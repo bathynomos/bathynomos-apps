@@ -1,6 +1,7 @@
 //! The film being played: libmpv decodes it, plays its sound and draws it in
 //! the window's video surface (`cpp/video_surface.h`).
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
@@ -477,9 +478,9 @@ struct Described {
     #[serde(default)]
     demux_channel_count: u32,
     external_filename: Option<String>,
-    /// Read apart: the list does not hold what a track says of itself.
-    #[serde(skip)]
-    lines: Option<u32>,
+    /// What the file says of the track, from libmpv 0.40 on.
+    #[serde(default)]
+    metadata: HashMap<String, String>,
 }
 
 impl From<Described> for Track {
@@ -490,6 +491,11 @@ impl From<Described> for Track {
             None => track.title,
         };
         let (purpose, is_forced) = tracks::told_by(&title);
+        // Matroska files count what shows; older tools name the language of the
+        // count.
+        let lines = ["NUMBER_OF_FRAMES", "NUMBER_OF_FRAMES-eng"]
+            .iter()
+            .find_map(|tag| track.metadata.get(*tag)?.parse().ok());
         Self {
             id: track.id,
             language: Language::read(&track.lang),
@@ -501,7 +507,8 @@ impl From<Described> for Track {
             is_forced: track.kind == SUBTITLES && (track.forced || is_forced),
             is_default: track.default,
             channels: track.demux_channel_count,
-            lines: track.lines,
+            lines,
+            is_partial: false,
             is_drawn: DRAWN_SUBTITLES.contains(&&*track.codec),
             title,
             file: track.external_filename,
@@ -541,30 +548,14 @@ fn read_tracks(mpv: &Mpv) -> (Vec<Track>, Vec<Track>) {
             Vec::new()
         });
     let (mut voices, mut subtitles) = (Vec::new(), Vec::new());
-    for (index, mut track) in described.into_iter().enumerate() {
+    for track in described {
         match &*track.kind {
             "audio" => voices.push(track.into()),
-            SUBTITLES => {
-                track.lines = read_lines(mpv, index);
-                subtitles.push(track.into());
-            }
+            SUBTITLES => subtitles.push(track.into()),
             _ => {}
         }
     }
     (voices, subtitles)
-}
-
-/// How many lines the subtitles at `index` in the list of the tracks have.
-/// Matroska files often count them; libmpv tells it from 0.40 on.
-fn read_lines(mpv: &Mpv, index: usize) -> Option<u32> {
-    // Older tools name the language of the count.
-    ["NUMBER_OF_FRAMES", "NUMBER_OF_FRAMES-eng"]
-        .iter()
-        .find_map(|tag| {
-            let property = format!("track-list/{index}/metadata/by-key/{tag}");
-            let count: String = mpv.get_property(&property).ok()?;
-            count.parse().ok()
-        })
 }
 
 /// What a film does not tell is left out: it plays all the same.

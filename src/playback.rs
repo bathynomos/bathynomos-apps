@@ -1885,6 +1885,7 @@ mod tests {
             is_default: false,
             channels,
             lines: None,
+            is_partial: false,
             is_drawn: false,
             file: None,
         }

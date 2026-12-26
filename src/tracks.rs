@@ -31,8 +31,11 @@ pub struct Track {
     pub is_default: bool,
     /// How many the sound has; 0 for subtitles.
     pub channels: u32,
-    /// How many lines subtitles have, when the film tells.
+    /// How many times subtitles show on the screen, when the film tells.
     pub lines: Option<u32>,
+    /// Forced subtitles by the look of their length only: the lists keep them,
+    /// as the guess may be wrong.
+    pub is_partial: bool,
     /// Subtitles that are pictures: they are always where the film puts them.
     pub is_drawn: bool,
     /// The path or the address of the file, when the film does not hold it.
@@ -100,6 +103,11 @@ pub struct Pick {
     language: Option<Language>,
     title: String,
     purpose: Purpose,
+    #[serde(default)]
+    is_partial: bool,
+    /// Where it stood among those of its language, title and purpose.
+    #[serde(default)]
+    place: usize,
 }
 
 /// What the viewer chose for a film or a series, where it goes before their
@@ -212,7 +220,7 @@ impl Tracks {
     pub fn has(&self, list: List) -> bool {
         match list {
             List::Voices => !self.voices.is_empty(),
-            List::Subtitles => self.subtitles.iter().any(|track| !track.is_forced),
+            List::Subtitles => self.subtitles.iter().any(Track::is_listed),
             List::SecondSubtitles => (0..self.subtitles.len()).any(|it| self.can_be_second(it)),
         }
     }
@@ -250,7 +258,7 @@ impl Tracks {
         let name = |track: &Track| track.language.as_ref().map(|it| names.name(it));
         self.list(list).iter().any(|other| {
             other.id != track.id
-                && !other.is_forced
+                && other.is_listed()
                 && name(other) == name(track)
                 && other.purpose == track.purpose
         })
@@ -261,12 +269,19 @@ impl Tracks {
     pub fn number(&self, list: List, track: &Track, names: &Names) -> Option<usize> {
         let told = |track: &Track| {
             let language = track.language.as_ref().map(|it| names.name(it));
-            (language, track.purpose, track.title.clone(), track.channels)
+            let title = track.title.clone();
+            (
+                language,
+                track.purpose,
+                title,
+                track.channels,
+                track.is_partial,
+            )
         };
         let alike: Vec<_> = self
             .list(list)
             .iter()
-            .filter(|other| !other.is_forced && told(other) == told(track))
+            .filter(|other| other.is_listed() && told(other) == told(track))
             .map(|other| other.id)
             .collect();
         let place = alike.iter().position(|id| *id == track.id)?;
@@ -303,7 +318,7 @@ impl Tracks {
                 if is_second {
                     self.can_be_second(*index)
                 } else {
-                    !track.is_forced
+                    track.is_listed()
                 }
             })
             .partition(|(index, track)| {
@@ -332,7 +347,13 @@ impl Tracks {
     pub fn is_current(&self, list: List, row: Row) -> bool {
         let current = match list {
             List::Voices => self.voice,
-            List::Subtitles => self.shown.filter(|shown| !self.subtitles[*shown].is_forced),
+            // Those that show without being asked for are not a choice.
+            List::Subtitles => self.shown.filter(|shown| {
+                let is_chosen =
+                    matches!(self.wishes.choice.subtitles, Some(PickedSubtitles::Like(_)));
+                let track = &self.subtitles[*shown];
+                !track.is_forced || track.is_partial && is_chosen
+            }),
             List::SecondSubtitles => self.second,
         };
         match row {
@@ -345,7 +366,7 @@ impl Tracks {
     pub fn choose(&mut self, list: List, row: Row) {
         let pick = match row {
             Row::NoSubtitles => None,
-            Row::Track(track) => self.track(list, track).map(Pick::of),
+            Row::Track(track) => Pick::of(self.list(list), track),
             Row::ClearVoices => {
                 let is_clear = &mut self.wishes.choice.has_clear_voices;
                 *is_clear = !*is_clear;
@@ -477,6 +498,25 @@ impl Wishes {
 }
 
 impl Track {
+    /// Whether the list of the subtitles offers it.
+    fn is_listed(&self) -> bool {
+        !self.is_forced || self.is_partial
+    }
+
+    /// Where it stands among those of `tracks` of its language, title and
+    /// purpose.
+    fn place_among(&self, tracks: &[Track]) -> usize {
+        tracks
+            .iter()
+            .take_while(|other| other.id != self.id)
+            .filter(|other| {
+                other.language == self.language
+                    && other.title == self.title
+                    && other.purpose == self.purpose
+            })
+            .count()
+    }
+
     /// Whether it can be played to a viewer who did not ask for it.
     fn suits_all(&self) -> bool {
         match self.purpose {
@@ -494,29 +534,36 @@ impl Track {
     }
 }
 
-/// The share of the lines of the fullest subtitles of its language under which a
-/// track only has the passages in another language.
+/// The share of the lines of the fullest subtitles like them under which a track
+/// only has the passages in another language.
 const PARTIAL: u32 = 4;
 
-/// Marks as forced the subtitles that are far shorter than others of their
-/// language and purpose: films do not all say which ones are.
+/// Marks as forced the subtitles that are far shorter than others which nothing
+/// else tells apart from them: films do not all say which ones are.
 fn mark_partial(subtitles: &mut [Track]) {
     let partial: Vec<_> = subtitles
         .iter()
         .map(|track| {
-            track.language.is_some()
-                && track.lines.is_some_and(|lines| {
-                    subtitles.iter().any(|other| {
-                        other.language == track.language
-                            && other.purpose == track.purpose
-                            && other
-                                .lines
-                                .is_some_and(|others| lines.saturating_mul(PARTIAL) < others)
-                    })
+            let Some(lines) = track.lines else {
+                return false;
+            };
+            !track.is_forced
+                && track.language.is_some()
+                && subtitles.iter().any(|other| {
+                    // Pictures are counted otherwise than texts.
+                    !other.is_forced
+                        && other.is_drawn == track.is_drawn
+                        && other.language == track.language
+                        && other.purpose == track.purpose
+                        && other.title == track.title
+                        && other
+                            .lines
+                            .is_some_and(|others| lines.saturating_mul(PARTIAL) < others)
                 })
         })
         .collect();
     for (track, is_partial) in subtitles.iter_mut().zip(partial) {
+        track.is_partial = is_partial;
         track.is_forced |= is_partial;
     }
 }
@@ -543,12 +590,15 @@ fn spoken_in(tracks: &[Track], language: &Language) -> Option<usize> {
 }
 
 impl Pick {
-    fn of(track: &Track) -> Self {
-        Self {
+    fn of(tracks: &[Track], index: usize) -> Option<Self> {
+        let track = tracks.get(index)?;
+        Some(Self {
             language: track.language.clone(),
             title: track.title.clone(),
             purpose: track.purpose,
-        }
+            is_partial: track.is_partial,
+            place: track.place_among(tracks),
+        })
     }
 
     /// The same track in another film, or the closest, among those that fit.
@@ -564,17 +614,21 @@ impl Pick {
         tracks
             .iter()
             .enumerate()
-            .filter(|(index, track)| !track.is_forced && fits(*index))
+            .filter(|(index, track)| track.is_listed() && fits(*index))
             .filter(|(_, track)| track.purpose == self.purpose || track.suits_all())
             .filter_map(|(index, track)| {
                 let has_another_purpose = track.purpose != self.purpose;
                 let has_another_title = track.title != self.title;
+                let has_another_length = track.is_partial != self.is_partial;
+                let has_another_place = track.place_among(tracks) != self.place;
                 let distance = distance(track)?;
                 Some((
                     has_another_purpose,
                     track.purpose,
                     distance,
                     has_another_title,
+                    has_another_length,
+                    has_another_place,
                     index,
                 ))
             })
@@ -601,6 +655,7 @@ mod tests {
             is_default: false,
             channels: 2,
             lines: None,
+            is_partial: false,
             is_drawn: false,
             file: None,
         }
@@ -746,8 +801,35 @@ mod tests {
         };
         assert_eq!(playing(&film("fr")), (Some(1), Some(1)));
         assert_eq!(playing(&film("")), (Some(2), Some(2)));
-        // The line that shows none, the two languages and the second language.
-        assert_eq!(film("").rows(List::Subtitles, true).len(), 4);
+
+        // They show without being asked for, and can still be chosen.
+        let mut tracks = film("fr");
+        assert!(tracks.is_current(List::Subtitles, Row::NoSubtitles));
+        let passages = row(&tracks, 1);
+        tracks.choose(List::Subtitles, passages);
+        assert!(tracks.is_current(List::Subtitles, passages));
+        tracks.choose(List::Subtitles, row(&tracks, 2));
+        assert_eq!(tracks.shown(), Some(2));
+    }
+
+    #[test]
+    fn tracks_that_nothing_tells_apart_are_each_chosen() {
+        let mut tracks = Tracks::new(
+            vec![voice(1, "ja")],
+            vec![subtitles(1, "fr"), subtitles(2, "fr")],
+            wishes("", TastedSubtitles::Console),
+        );
+        tracks.choose(List::Subtitles, row(&tracks, 2));
+        assert_eq!(tracks.shown(), Some(2));
+        let next = Tracks::new(
+            vec![voice(1, "ja")],
+            vec![subtitles(5, "fr"), subtitles(6, "fr")],
+            Wishes {
+                choice: tracks.choice().clone(),
+                ..wishes("", TastedSubtitles::Console)
+            },
+        );
+        assert_eq!(next.shown(), Some(6));
     }
 
     #[test]

@@ -7,7 +7,7 @@ What a player notices in each version, the newest first.
 ### Hearth Cinema
 
 - A finger on the subtitles or audio button closes its list, and one on the other button opens the other list.
-- Two subtitles of one language are told apart: those that only translate the passages in another language show by themselves when the film says how long they are, and the others are numbered.
+- Two subtitles of one language are told apart: one that only translates the passages in another language shows by itself and says so, when the film tells its length, and the others are numbered.
 - The list of subtitles stays readable over a bright picture.
 
 ## 0.2.1

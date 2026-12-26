@@ -422,6 +422,7 @@ impl Player {
         if let Some(number) = tracks.number(open.list, track, &state.names) {
             described.put("number", &i32::try_from(number).unwrap_or(i32::MAX));
         }
+        described.put("partial", &track.is_partial);
         described.put("original", &tracks.is_original(track));
         described.put("impaired", &(track.purpose == Purpose::Impaired));
         described.put("commentary", &(track.purpose == Purpose::Commentary));
