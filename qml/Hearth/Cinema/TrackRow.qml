@@ -60,7 +60,9 @@ Rectangle {
             parts.push(qsTr("commentary"));
         if (track.title)
             parts.push(track.title);
-        return capitalized(parts.join(", "));
+        const told = capitalized(parts.join(", "));
+        // Only a number tells it from another.
+        return track.number ? "%1 (%2)".arg(told).arg(track.number) : told;
     }
 
     function detail(): string {

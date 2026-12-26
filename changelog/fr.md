@@ -2,6 +2,14 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.2.2
+
+### Hearth Cinema
+
+- Un doigt sur le bouton des sous-titres ou de l'audio referme sa liste, et sur l'autre bouton ouvre l'autre liste.
+- Deux sous-titres d'une même langue se distinguent : ceux qui ne traduisent que les passages en langue étrangère s'affichent d'eux-mêmes quand le film indique leur longueur, et les autres sont numérotés.
+- La liste des sous-titres reste lisible sur une image claire.
+
 ## 0.2.1
 
 ### Pour les trois

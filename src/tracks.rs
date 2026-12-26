@@ -31,6 +31,8 @@ pub struct Track {
     pub is_default: bool,
     /// How many the sound has; 0 for subtitles.
     pub channels: u32,
+    /// How many lines subtitles have, when the film tells.
+    pub lines: Option<u32>,
     /// Subtitles that are pictures: they are always where the film puts them.
     pub is_drawn: bool,
     /// The path or the address of the file, when the film does not hold it.
@@ -164,6 +166,7 @@ pub struct Tracks {
 impl Tracks {
     /// Those of a film, the languages closest to the viewer first.
     pub fn new(mut voices: Vec<Track>, mut subtitles: Vec<Track>, wishes: Wishes) -> Self {
+        mark_partial(&mut subtitles);
         voices.sort_by_key(|track| (!wishes.is_original(track), track.purpose));
         subtitles.sort_by_key(|track| wishes.rank(track));
         let mut tracks = Self {
@@ -251,6 +254,23 @@ impl Tracks {
                 && name(other) == name(track)
                 && other.purpose == track.purpose
         })
+    }
+
+    /// Where a track stands, from 1, among those of its list that nothing else
+    /// tells apart from it.
+    pub fn number(&self, list: List, track: &Track, names: &Names) -> Option<usize> {
+        let told = |track: &Track| {
+            let language = track.language.as_ref().map(|it| names.name(it));
+            (language, track.purpose, track.title.clone(), track.channels)
+        };
+        let alike: Vec<_> = self
+            .list(list)
+            .iter()
+            .filter(|other| !other.is_forced && told(other) == told(track))
+            .map(|other| other.id)
+            .collect();
+        let place = alike.iter().position(|id| *id == track.id)?;
+        (alike.len() > 1).then_some(place + 1)
     }
 
     /// The language of the voices that the viewer chose or likes, when the film
@@ -474,6 +494,33 @@ impl Track {
     }
 }
 
+/// The share of the lines of the fullest subtitles of its language under which a
+/// track only has the passages in another language.
+const PARTIAL: u32 = 4;
+
+/// Marks as forced the subtitles that are far shorter than others of their
+/// language and purpose: films do not all say which ones are.
+fn mark_partial(subtitles: &mut [Track]) {
+    let partial: Vec<_> = subtitles
+        .iter()
+        .map(|track| {
+            track.language.is_some()
+                && track.lines.is_some_and(|lines| {
+                    subtitles.iter().any(|other| {
+                        other.language == track.language
+                            && other.purpose == track.purpose
+                            && other
+                                .lines
+                                .is_some_and(|others| lines.saturating_mul(PARTIAL) < others)
+                    })
+                })
+        })
+        .collect();
+    for (track, is_partial) in subtitles.iter_mut().zip(partial) {
+        track.is_forced |= is_partial;
+    }
+}
+
 /// The track of a language to play when nobody chose one. A commentary, or what
 /// describes the picture, is never forced on the viewer.
 fn spoken_in(tracks: &[Track], language: &Language) -> Option<usize> {
@@ -553,6 +600,7 @@ mod tests {
             is_forced: false,
             is_default: false,
             channels: 2,
+            lines: None,
             is_drawn: false,
             file: None,
         }
@@ -681,6 +729,25 @@ mod tests {
         // The last of the list.
         tracks.choose(List::Voices, Row::Track(2));
         assert_eq!(playing(&tracks).0, Some(1));
+    }
+
+    #[test]
+    fn far_shorter_subtitles_are_those_of_the_passages() {
+        let long = |id, code, lines| Track {
+            lines: Some(lines),
+            ..subtitles(id, code)
+        };
+        let film = |voices| {
+            Tracks::new(
+                vec![voice(1, "fr"), voice(2, "ja")],
+                vec![long(1, "fr", 40), long(2, "fr", 900), long(3, "en", 100)],
+                wishes(voices, TastedSubtitles::Console),
+            )
+        };
+        assert_eq!(playing(&film("fr")), (Some(1), Some(1)));
+        assert_eq!(playing(&film("")), (Some(2), Some(2)));
+        // The line that shows none, the two languages and the second language.
+        assert_eq!(film("").rows(List::Subtitles, true).len(), 4);
     }
 
     #[test]

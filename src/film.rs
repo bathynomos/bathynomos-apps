@@ -477,6 +477,9 @@ struct Described {
     #[serde(default)]
     demux_channel_count: u32,
     external_filename: Option<String>,
+    /// Read apart: the list does not hold what a track says of itself.
+    #[serde(skip)]
+    lines: Option<u32>,
 }
 
 impl From<Described> for Track {
@@ -498,6 +501,7 @@ impl From<Described> for Track {
             is_forced: track.kind == SUBTITLES && (track.forced || is_forced),
             is_default: track.default,
             channels: track.demux_channel_count,
+            lines: track.lines,
             is_drawn: DRAWN_SUBTITLES.contains(&&*track.codec),
             title,
             file: track.external_filename,
@@ -537,14 +541,30 @@ fn read_tracks(mpv: &Mpv) -> (Vec<Track>, Vec<Track>) {
             Vec::new()
         });
     let (mut voices, mut subtitles) = (Vec::new(), Vec::new());
-    for track in described {
+    for (index, mut track) in described.into_iter().enumerate() {
         match &*track.kind {
             "audio" => voices.push(track.into()),
-            SUBTITLES => subtitles.push(track.into()),
+            SUBTITLES => {
+                track.lines = read_lines(mpv, index);
+                subtitles.push(track.into());
+            }
             _ => {}
         }
     }
     (voices, subtitles)
+}
+
+/// How many lines the subtitles at `index` in the list of the tracks have.
+/// Matroska files often count them; libmpv tells it from 0.40 on.
+fn read_lines(mpv: &Mpv, index: usize) -> Option<u32> {
+    // Older tools name the language of the count.
+    ["NUMBER_OF_FRAMES", "NUMBER_OF_FRAMES-eng"]
+        .iter()
+        .find_map(|tag| {
+            let property = format!("track-list/{index}/metadata/by-key/{tag}");
+            let count: String = mpv.get_property(&property).ok()?;
+            count.parse().ok()
+        })
 }
 
 /// What a film does not tell is left out: it plays all the same.
