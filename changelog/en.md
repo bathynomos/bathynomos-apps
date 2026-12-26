@@ -2,13 +2,23 @@
 
 What a player notices in each version, the newest first.
 
+## 0.2.2
+
+### For all three
+
+- A series of comics and an album open on their cover in large, over its own colours, and a cover answers to the finger the same way everywhere.
+
 ## 0.2.1
 
-### On phones and tablets, for all three
+### For all three
 
-- Pages follow the finger more smoothly.
-- A page slides in from the right, and slides out over the one you came from.
-- A series of comics and an album open on their cover in large, over its own colours, and a cover answers to the finger the same way everywhere.
+- On a phone or a tablet, pages follow the finger more smoothly.
+- On a phone or a tablet, a page slides in from the right, and slides out over the one you came from.
+- What is new shows before you update, and is there to read again without a network.
+
+### Hearth Cinema
+
+- A "Downloaded" page lists the films and series on the device, with their size and the room left. Without the server, the application opens on it.
 
 ## 0.2.0
 

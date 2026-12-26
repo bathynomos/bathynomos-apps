@@ -16,11 +16,13 @@ pub mod memo;
 #[cfg(any(target_os = "linux", target_os = "android", windows))]
 pub mod mounts;
 pub mod network;
+pub mod news;
 pub mod notes;
 pub mod owed;
 pub mod pictures;
 pub mod readers;
 pub mod releases;
 pub mod servers;
+pub mod shelf;
 pub mod words;
 pub mod worker;
