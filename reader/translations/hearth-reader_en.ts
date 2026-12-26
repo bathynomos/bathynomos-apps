@@ -2,7 +2,7 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
-    <name>FeaturedInfo</name>
+    <name>HomeView</name>
     <message numerus="yes">
         <source>%n book(s)</source>
         <extracomment>How many books a series has.</extracomment>

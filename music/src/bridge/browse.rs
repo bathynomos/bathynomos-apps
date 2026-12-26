@@ -90,8 +90,8 @@ impl Music {
             .with("entry", &entry)
             .with("onSettings", &(browsing.entry() == Some(Entry::Settings)))
             .number("pages", browsing.pages().len().saturating_sub(1))
-            .number("rows", browsing.rows().len())
-            .number("row", browsing.row())
+            .number("rows", browsing.rows().all().len())
+            .number("row", browsing.rows().row())
             .with("featured", &described(browsing, browsing.featured()))
             .number("albums", records.albums().len())
             .number("artists", records.artists().len())
@@ -150,7 +150,7 @@ impl Music {
 
     pub fn row_at(&self, row: i32) -> Described {
         let row = usize::try_from(row).ok();
-        let Some(row) = row.and_then(|row| self.browsing().rows().get(row)) else {
+        let Some(row) = row.and_then(|row| self.browsing().rows().all().get(row)) else {
             return Described::default();
         };
         let about = match row.about {
@@ -165,13 +165,16 @@ impl Music {
 
     pub fn column_of(&self, row: i32) -> i32 {
         let row = usize::try_from(row).ok();
-        let row = row.and_then(|row| self.browsing().rows().get(row));
-        number(row.map_or(0, |row| row.column))
+        number(row.map_or(0, |row| self.browsing().rows().column(row)))
     }
 
     pub fn card_at(&self, row: i32, column: i32) -> Described {
         let place = || {
-            let row = self.browsing().rows().get(usize::try_from(row).ok()?)?;
+            let row = self
+                .browsing()
+                .rows()
+                .all()
+                .get(usize::try_from(row).ok()?)?;
             row.albums.get(usize::try_from(column).ok()?).copied()
         };
         self.album(place())

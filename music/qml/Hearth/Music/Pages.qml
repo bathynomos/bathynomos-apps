@@ -54,7 +54,7 @@ Navigation {
 
         page: Browse.Home
         content: HomePage {
-            footHeight: root.footOver(menu.footHeight)
+            overHeight: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }

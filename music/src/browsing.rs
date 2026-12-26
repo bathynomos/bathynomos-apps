@@ -5,6 +5,7 @@ use hearth_controller::buttons::Button;
 use hearth_design::navigation::Direction;
 use hearth_kit::grid::{self, Step};
 use hearth_kit::item::{Focus, Layout};
+use hearth_kit::rows::{self, Rows};
 
 use crate::downloads::{Copies, Progress};
 use crate::library::Album;
@@ -77,8 +78,16 @@ pub struct Row {
     pub about: About,
     /// One at least.
     pub albums: Vec<usize>,
-    /// Where the focus is, or comes back to.
-    pub column: usize,
+}
+
+impl rows::Row for Row {
+    fn count(&self) -> usize {
+        self.albums.len()
+    }
+
+    fn is_like(&self, other: &Self) -> bool {
+        self.about == other.about
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,8 +190,7 @@ pub struct Browsing {
     section: Section,
     /// The entry of the menu that has the focus.
     entry: Option<Entry>,
-    rows: Vec<Row>,
-    row: usize,
+    rows: Rows<Row>,
     /// Where the focus is in the grids of the pages.
     album: usize,
     artist: usize,
@@ -227,8 +235,7 @@ impl Browsing {
             downloaded: Vec::new(),
             section: Section::Home,
             entry: None,
-            rows: Vec::new(),
-            row: 0,
+            rows: Rows::default(),
             album: 0,
             artist: 0,
             playlist: 0,
@@ -276,13 +283,9 @@ impl Browsing {
         pages
     }
 
-    pub fn rows(&self) -> &[Row] {
+    /// The rows of the home.
+    pub fn rows(&self) -> &Rows<Row> {
         &self.rows
-    }
-
-    /// The row of the home that has the focus, or gets it back.
-    pub fn row(&self) -> usize {
-        self.row
     }
 
     pub fn search(&self) -> &Search {
@@ -318,8 +321,8 @@ impl Browsing {
 
     /// The album that the home tells about.
     pub fn featured(&self) -> Option<&Album> {
-        let row = self.rows.get(self.row)?;
-        self.records.albums().get(*row.albums.get(row.column)?)
+        let (row, column) = self.rows.focused()?;
+        self.records.albums().get(*row.albums.get(column)?)
     }
 
     /// A song of each album that was played, the last first.
@@ -385,16 +388,15 @@ impl Browsing {
         self.album = album(self.album).unwrap_or_default();
         self.artist = artist(self.artist).unwrap_or_default();
         self.playlist = playlist(self.playlist).unwrap_or_default();
-        for row in &mut self.rows {
-            let (passed, others) = row.albums.split_at(row.column);
-            let kept = |albums: &[usize]| -> Vec<_> {
-                albums.iter().filter_map(|&it| album(it)).collect()
-            };
-            let (mut passed, others) = (kept(passed), kept(others));
-            row.column = passed.len();
-            passed.extend(others);
-            row.albums = passed;
-        }
+        let kept =
+            |albums: &[usize]| -> Vec<_> { albums.iter().filter_map(|&it| album(it)).collect() };
+        let rows = self.rows.all().iter().map(|row| Row {
+            about: row.about,
+            albums: kept(&row.albums),
+        });
+        self.rows.renew(rows.collect(), |old, column, _| {
+            Some(kept(&old.albums[..column]).len())
+        });
         let leaves = std::mem::take(&mut self.leaves).into_iter();
         self.leaves = leaves
             .map_while(|leaf| match leaf {
@@ -545,7 +547,7 @@ impl Browsing {
 
     /// The rows of the home, which the search shows before anything is typed.
     fn offered(&self) -> Vec<search::Row> {
-        let rows = self.rows.iter().map(|row| {
+        let rows = self.rows.all().iter().map(|row| {
             let kind = match row.about {
                 About::Played => Kind::Played,
                 About::Downloaded => Kind::Downloaded,
@@ -580,23 +582,11 @@ impl Browsing {
             (About::Downloaded, self.records.albums_of(&self.downloaded)),
             (About::Added, self.records.added().to_vec()),
         ];
-        let abouts = |rows: &[Row]| rows.iter().map(|row| row.about).collect::<Vec<_>>();
-        let before = std::mem::take(&mut self.rows);
-        self.rows = rows
-            .into_iter()
-            .filter(|(_, albums)| !albums.is_empty())
-            .map(|(about, albums)| {
-                let old = before.iter().find(|row| row.about == about);
-                let column = old.and_then(|row| nearest(&row.albums, row.column, &albums));
-                Row {
-                    about,
-                    column: column.unwrap_or_default(),
-                    albums,
-                }
-            })
-            .collect();
-        let row = nearest(&abouts(&before), self.row, &abouts(&self.rows));
-        self.row = row.unwrap_or_default();
+        let rows = rows.into_iter().filter(|(_, albums)| !albums.is_empty());
+        let rows = rows.map(|(about, albums)| Row { about, albums }).collect();
+        self.rows.renew(rows, |old, column, new| {
+            nearest(&old.albums, column, &new.albums)
+        });
     }
 
     /// Puts the focus on what a finger touches. False when it is not there any more.
@@ -616,14 +606,9 @@ impl Browsing {
                 return is_there;
             }
             (Target::Card { row, column }, None) if self.section == Section::Home => {
-                let Some(it) = self.rows.get_mut(row) else {
-                    return false;
-                };
-                if column >= it.albums.len() {
+                if !self.rows.point(row, column) {
                     return false;
                 }
-                it.column = column;
-                self.row = row;
             }
             (Target::Cell(focus), Some(Leaf::Artist { artist, .. })) => {
                 let albums = self.records.artists().get(artist);
@@ -747,7 +732,7 @@ impl Browsing {
         self.options = None;
         self.section = Section::Home;
         self.entry = None;
-        self.row = 0;
+        self.rows.go_to_start();
     }
 
     fn open_options(&mut self, button: Button) {
@@ -772,8 +757,8 @@ impl Browsing {
             }),
             (None, Some(_), _) => None,
             (.., Section::Home) => {
-                let row = self.rows.get(self.row)?;
-                row.albums.get(row.column).copied().map(On::Album)
+                let (row, column) = self.rows.focused()?;
+                row.albums.get(column).copied().map(On::Album)
             }
             (.., Section::Albums) => Some(On::Album(self.album)),
             (.., Section::Artists) => Some(On::Artist(self.artist)),
@@ -960,7 +945,7 @@ impl Browsing {
             (Button::Back, section) => {
                 self.entry = Some(Entry::Page(section));
                 if section == Section::Home {
-                    self.row = 0;
+                    self.rows.go_to_start();
                 }
             }
             (_, Section::Home) => self.press_on_home(button),
@@ -1016,21 +1001,13 @@ impl Browsing {
     }
 
     fn press_on_home(&mut self, button: Button) {
-        let last = self.rows.len().saturating_sub(1);
-        let Some(row) = self.rows.get_mut(self.row) else {
+        if button == Button::Confirm
+            && let Some((row, column)) = self.rows.focused()
+        {
+            let album = row.albums.get(column).copied();
+            self.open(Of::Album(album.unwrap_or_default()));
+        } else if !self.rows.press(button) {
             self.leave_page(button);
-            return;
-        };
-        match button {
-            Button::Left if row.column > 0 => row.column -= 1,
-            Button::Right if row.column + 1 < row.albums.len() => row.column += 1,
-            Button::Up if self.row > 0 => self.row -= 1,
-            Button::Down if self.row < last => self.row += 1,
-            Button::Confirm => {
-                let album = row.albums.get(row.column).copied();
-                self.open(Of::Album(album.unwrap_or_default()));
-            }
-            _ => self.leave_page(button),
         }
     }
 
@@ -1317,15 +1294,15 @@ mod tests {
             browsing.remember(&track.unwrap_or_else(|| track_of(song)));
         }
         assert_eq!(browsing.played(), ["Sea 2", "Dawn 2"]);
-        assert_eq!(browsing.rows()[0].about, About::Played);
-        assert_eq!(browsing.rows()[0].albums, [3, 0]);
+        assert_eq!(browsing.rows().all()[0].about, About::Played);
+        assert_eq!(browsing.rows().all()[0].albums, [3, 0]);
         // The focus stays where it was.
-        assert_eq!((browsing.row(), browsing.rows()[1].column), (1, 1));
+        assert_eq!((browsing.rows().row(), browsing.rows().column(1)), (1, 1));
         press(&mut browsing, &[Button::Back, Button::Down]);
-        assert_eq!(browsing.row(), 0);
+        assert_eq!(browsing.rows().row(), 0);
         // A drive is taken out: its songs are not forgotten.
         browsing.renew(records(&ALL[1..2]));
-        assert_eq!(browsing.rows().len(), 1);
+        assert_eq!(browsing.rows().all().len(), 1);
         browsing.remember(&track_of("Moon 1"));
         assert_eq!(browsing.played(), ["Moon 1", "Sea 2", "Dawn 2"]);
     }
@@ -1363,7 +1340,7 @@ mod tests {
         browsing.renew(records(&ALL[..2]));
         assert_eq!(browsing.leaf(), None);
         browsing.renew(Records::default());
-        assert!(browsing.pages().is_empty() && browsing.rows().is_empty());
+        assert!(browsing.pages().is_empty() && browsing.rows().all().is_empty());
         press(&mut browsing, &[Button::Confirm, Button::Back]);
         assert_eq!(browsing.take_signs(), [Sign::Fill, Sign::Leave]);
         press(&mut browsing, &[Button::Up, Button::Confirm]);
@@ -1601,7 +1578,7 @@ mod tests {
             browsing.show_downloaded(songs.collect());
         };
         let focus = |browsing: &Browsing| {
-            let row = &browsing.rows()[browsing.row()];
+            let row = &browsing.rows().all()[browsing.rows().row()];
             let album = browsing.featured().and_then(|album| album.title.clone());
             (row.about, album.unwrap_or_default())
         };
@@ -1614,7 +1591,10 @@ mod tests {
         show(&mut browsing, &["Night"]);
         assert_eq!(focus(&browsing), downloaded("Night"));
         show(&mut browsing, &[]);
-        assert_eq!(browsing.rows()[browsing.row()].about, About::Added);
+        assert_eq!(
+            browsing.rows().all()[browsing.rows().row()].about,
+            About::Added
+        );
 
         // Without the server, its songs are gone too.
         show(&mut browsing, &["Night", "Moon", "Dawn"]);

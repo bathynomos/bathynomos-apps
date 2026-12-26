@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use hearth_controller::Change;
 use hearth_controller::buttons::{Button, Buttons, Device};
+use hearth_kit::rows::Rows;
 use hearth_kit::shelf::{Chosen, Entry, Shelf};
 use hearth_kit_ui::confirm::ConfirmButton;
 use jiff::Timestamp;
@@ -274,22 +275,13 @@ impl Removal {
     }
 }
 
-#[derive(Debug, Default)]
-struct Rows {
-    rows: Vec<Row>,
-    row: usize,
-    /// The title that has the focus in each row.
-    columns: Vec<usize>,
-}
+impl hearth_kit::rows::Row for Row {
+    fn count(&self) -> usize {
+        self.items.len()
+    }
 
-impl Rows {
-    fn point(&mut self, row: usize, column: usize) -> bool {
-        let is_there = self.rows.get(row).is_some_and(|it| column < it.items.len());
-        if is_there {
-            self.row = row;
-            self.columns[row] = column;
-        }
-        is_there
+    fn is_like(&self, other: &Self) -> bool {
+        self.about == other.about
     }
 }
 
@@ -299,7 +291,7 @@ pub struct Browse {
     page: Page,
     /// The entry of the menu that the viewer went to.
     menu: Option<usize>,
-    pages: [Rows; Page::ALL.len()],
+    pages: [Rows<Row>; Page::ALL.len()],
     /// The pages of titles, each opened from the one before.
     opened: Vec<TitlePage>,
     removal: Option<Removal>,
@@ -431,28 +423,10 @@ impl Browse {
     /// near it when it is gone. `day` and `seed` are those of [`rows`].
     pub fn show(&mut self, library: Library, day: Timestamp, seed: u64) {
         for (page, shown) in Page::ALL.into_iter().zip(&mut self.pages) {
-            let rows = page.rows(&library, day, seed);
-            let kept = |row: &Row| {
-                let before = shown.rows.iter().position(|old| old.about == row.about)?;
-                Some((before, shown.columns[before]))
-            };
-            let columns = rows
-                .iter()
-                .map(|row| {
-                    let (before, column) = kept(row)?;
-                    let title = library.twin_of(id(&self.library, &shown.rows[before], column)?);
-                    let same = (0..row.items.len())
-                        .find(|&column| id(&library, row, column) == Some(title));
-                    Some(same.unwrap_or(column.min(row.items.len() - 1)))
-                })
-                .map(Option::unwrap_or_default)
-                .collect();
-            let row = shown
-                .rows
-                .get(shown.row)
-                .and_then(|focused| rows.iter().position(|row| row.about == focused.about))
-                .unwrap_or(shown.row.min(rows.len().saturating_sub(1)));
-            *shown = Rows { rows, row, columns };
+            shown.renew(page.rows(&library, day, seed), |old, column, new| {
+                let title = library.twin_of(id(&self.library, old, column)?);
+                (0..new.items.len()).find(|&column| id(&library, new, column) == Some(title))
+            });
         }
         self.opened
             .retain_mut(|page| page.renew(&self.library, &library));
@@ -710,24 +684,24 @@ impl Browse {
     }
 
     pub fn rows(&self) -> &[Row] {
-        &self.shown().rows
+        self.shown().all()
     }
 
     /// The row of the page that has the focus, or gets it back from the menu.
     pub fn row(&self) -> usize {
-        self.shown().row
+        self.shown().row()
     }
 
     /// The title of a row that has the focus, or gets it back.
     pub fn column(&self, row: usize) -> usize {
-        self.shown().columns.get(row).copied().unwrap_or_default()
+        self.shown().column(row)
     }
 
-    fn shown(&self) -> &Rows {
+    fn shown(&self) -> &Rows<Row> {
         &self.pages[self.page as usize]
     }
 
-    fn shown_mut(&mut self) -> &mut Rows {
+    fn shown_mut(&mut self) -> &mut Rows<Row> {
         &mut self.pages[self.page as usize]
     }
 
@@ -812,8 +786,8 @@ impl Browse {
 
     /// The title that has the focus in the rows.
     fn focused(&self) -> Option<&str> {
-        let row = self.rows().get(self.row())?;
-        id(&self.library, row, self.column(self.row()))
+        let (row, column) = self.shown().focused()?;
+        id(&self.library, row, column)
     }
 
     fn start_feature(&mut self) -> Option<Wish> {
@@ -1219,27 +1193,7 @@ impl Browse {
             }
             _ => {}
         }
-        let shown = self.shown_mut();
-        step(
-            &mut shown.row,
-            shown.rows.len(),
-            button,
-            Button::Up,
-            Button::Down,
-        );
-        if let (Some(row), Some(column)) =
-            (shown.rows.get(shown.row), shown.columns.get_mut(shown.row))
-        {
-            step(column, row.items.len(), button, Button::Left, Button::Right);
-        }
-    }
-}
-
-fn step(place: &mut usize, count: usize, button: Button, back: Button, forth: Button) {
-    if button == back {
-        *place = place.saturating_sub(1);
-    } else if button == forth && *place + 1 < count {
-        *place += 1;
+        self.shown_mut().press(button);
     }
 }
 

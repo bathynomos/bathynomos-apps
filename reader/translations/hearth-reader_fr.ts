@@ -83,17 +83,6 @@
     </message>
 </context>
 <context>
-    <name>FeaturedInfo</name>
-    <message numerus="yes">
-        <source>%n book(s)</source>
-        <extracomment>How many books a series has.</extracomment>
-        <translation>
-            <numerusform>%n livre</numerusform>
-            <numerusform>%n livres</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>GridPage</name>
     <message>
         <source>“%1”</source>
@@ -154,6 +143,14 @@
         <source>Recently added: %1</source>
         <extracomment>The last comics of a library of the server. %1 is its name.</extracomment>
         <translation>Ajoutées récemment&#xa0;: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n book(s)</source>
+        <extracomment>How many books a series has.</extracomment>
+        <translation>
+            <numerusform>%n livre</numerusform>
+            <numerusform>%n livres</numerusform>
+        </translation>
     </message>
 </context>
 <context>

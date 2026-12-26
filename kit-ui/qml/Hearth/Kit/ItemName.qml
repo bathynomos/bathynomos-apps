@@ -10,6 +10,7 @@ Item {
     required property real logoWidth
     required property real logoHeight
     required property Metrics metrics
+    property bool narrow: false
 
     readonly property bool ready: logo.status !== Image.Loading
     readonly property bool hasLogo: logo.status === Image.Ready || logo.status === Image.Loading
@@ -45,9 +46,9 @@ Item {
         visible: !root.hasLogo
         text: root.item.name ?? ""
         wrapMode: Text.WordWrap
-        maximumLineCount: 2
+        maximumLineCount: root.narrow ? 3 : 2
         elide: Text.ElideRight
         metrics: root.metrics
-        textStyle: UiText.Display
+        textStyle: root.narrow ? UiText.Title : UiText.Display
     }
 }

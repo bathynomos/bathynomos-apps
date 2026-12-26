@@ -11,6 +11,8 @@ Column {
     required property Metrics metrics
     // Without what it is about.
     property bool brief: false
+    // Beside a cover, where a long name has little room.
+    property bool narrow: false
 
     readonly property alias ready: name.ready
 
@@ -24,6 +26,7 @@ Column {
         logoWidth: Math.min(600 * root.metrics.unit, root.width)
         logoHeight: 150 * root.metrics.unit
         metrics: root.metrics
+        narrow: root.narrow
     }
 
     UiText {

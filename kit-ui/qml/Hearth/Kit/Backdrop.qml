@@ -22,11 +22,9 @@ Item {
     property bool rows: false
     // What it is in can be seen: before, a picture does not fade in.
     property bool seen: true
-    // The height of the screen, of which an upright window gives it the top.
-    property real screenHeight: height
 
     readonly property bool ready: address === "" || pictures.front !== null
-    readonly property real pictureHeight: metrics.upright ? Math.min(0.58 * screenHeight, 1060 * metrics.unit) : height
+    readonly property real pictureHeight: metrics.upright ? Math.min(0.58 * height, 1060 * metrics.unit) : height
 
     Item {
         // Where the picture starts in the page, under the bar of the system.

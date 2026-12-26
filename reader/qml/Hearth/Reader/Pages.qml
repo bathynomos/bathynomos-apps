@@ -49,7 +49,6 @@ Navigation {
         reader: root.reader
         metrics: root.metrics
         covered: root.covered
-        headHeight: menu.headHeight
         footHeight: root.footHeight
     }
 

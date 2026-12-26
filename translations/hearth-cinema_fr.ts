@@ -365,6 +365,57 @@
         <source>Open</source>
         <translation>Ouvrir</translation>
     </message>
+    <message>
+        <source>Continue watching</source>
+        <extracomment>Films and series that the viewer has not finished.</extracomment>
+        <translation>Reprendre</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Ajoutés récemment</translation>
+    </message>
+    <message>
+        <source>Because you watched %1</source>
+        <extracomment>%1 is the title of a film or a series.</extracomment>
+        <translation>Parce que vous avez regardé %1</translation>
+    </message>
+    <message>
+        <source>For a short evening</source>
+        <extracomment>Films that do not last long.</extracomment>
+        <translation>Pour une soirée courte</translation>
+    </message>
+    <message>
+        <source>Never watched</source>
+        <translation>Jamais regardés</translation>
+    </message>
+    <message>
+        <source>Watch again</source>
+        <extracomment>Films and series that the viewer watched long ago.</extracomment>
+        <translation>À revoir</translation>
+    </message>
+    <message>
+        <source>All films</source>
+        <translation>Tous les films</translation>
+    </message>
+    <message>
+        <source>All series</source>
+        <translation>Toutes les séries</translation>
+    </message>
+    <message>
+        <source>On the USB drive</source>
+        <extracomment>Films and series of a drive plugged into the device.</extracomment>
+        <translation>Sur la clé USB</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Films and series copied from the server.</extracomment>
+        <translation>Téléchargés</translation>
+    </message>
+    <message>
+        <source>For you and %1</source>
+        <extracomment>Films that neither the viewer nor %1, someone else, has watched.</extracomment>
+        <translation>Pour vous et %1</translation>
+    </message>
 </context>
 <context>
     <name>LinkView</name>
@@ -716,60 +767,6 @@
     <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
-    </message>
-</context>
-<context>
-    <name>Rows</name>
-    <message>
-        <source>Continue watching</source>
-        <extracomment>Films and series that the viewer has not finished.</extracomment>
-        <translation>Reprendre</translation>
-    </message>
-    <message>
-        <source>Recently added</source>
-        <translation>Ajoutés récemment</translation>
-    </message>
-    <message>
-        <source>Because you watched %1</source>
-        <extracomment>%1 is the title of a film or a series.</extracomment>
-        <translation>Parce que vous avez regardé %1</translation>
-    </message>
-    <message>
-        <source>For a short evening</source>
-        <extracomment>Films that do not last long.</extracomment>
-        <translation>Pour une soirée courte</translation>
-    </message>
-    <message>
-        <source>Never watched</source>
-        <translation>Jamais regardés</translation>
-    </message>
-    <message>
-        <source>Watch again</source>
-        <extracomment>Films and series that the viewer watched long ago.</extracomment>
-        <translation>À revoir</translation>
-    </message>
-    <message>
-        <source>All films</source>
-        <translation>Tous les films</translation>
-    </message>
-    <message>
-        <source>All series</source>
-        <translation>Toutes les séries</translation>
-    </message>
-    <message>
-        <source>On the USB drive</source>
-        <extracomment>Films and series of a drive plugged into the device.</extracomment>
-        <translation>Sur la clé USB</translation>
-    </message>
-    <message>
-        <source>Downloaded</source>
-        <extracomment>Films and series copied from the server.</extracomment>
-        <translation>Téléchargés</translation>
-    </message>
-    <message>
-        <source>For you and %1</source>
-        <extracomment>Films that neither the viewer nor %1, someone else, has watched.</extracomment>
-        <translation>Pour vous et %1</translation>
     </message>
 </context>
 <context>

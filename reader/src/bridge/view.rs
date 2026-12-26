@@ -1,6 +1,7 @@
 //! What the screens draw, described to QML from the state.
 
 use cxx_qt_lib::QString;
+use hearth_kit::rows::Row as _;
 use hearth_kit::servers::Account as _;
 use hearth_kit_ui::described::{Describe, Described, number};
 use hearth_reader_core::copies::Copy;
@@ -46,15 +47,12 @@ pub fn menu(state: &State) -> Described {
 /// more.
 pub fn home(state: &State) -> Described {
     let home = &state.home;
-    let row = home.row.and_then(|row| i32::try_from(row).ok());
+    let row = home.row().and_then(|row| i32::try_from(row).ok());
     Described::default()
         .with("row", &row.unwrap_or(-1))
-        .number("place", home.place())
-        .number(
-            "column",
-            home.columns.get(home.place()).copied().unwrap_or_default(),
-        )
-        .number("count", home.rows.len())
+        .number("place", home.rows.row())
+        .number("column", home.rows.column(home.rows.row()))
+        .number("count", home.rows.all().len())
         .with("waiting", &state.is_home_awaited())
 }
 
@@ -102,7 +100,7 @@ pub fn featured(state: &State) -> Described {
 /// What the row is `about`, the `name` of its category, how many cards there are,
 /// and the `column` that has the focus, or comes back to it.
 pub fn home_row(state: &State, row: usize) -> Described {
-    let Some(it) = state.home.rows.get(row) else {
+    let Some(it) = state.home.rows.all().get(row) else {
         return Described::default();
     };
     let described = match it {
@@ -129,15 +127,14 @@ pub fn home_row(state: &State, row: usize) -> Described {
             .text("notice", notice(*it))
             .text("server", &state.server_among(*server).unwrap_or_default()),
     };
-    let column = state.home.columns.get(row).copied();
     described
-        .number("count", it.len())
-        .number("column", column.unwrap_or_default())
+        .number("count", it.count())
+        .number("column", state.home.rows.column(row))
 }
 
 /// A book or a series; only `more` for the card that opens all the others.
 pub fn home_card(state: &State, row: usize, column: usize) -> Described {
-    match state.home.rows.get(row) {
+    match state.home.rows.all().get(row) {
         Some(Row::Started(books)) => books.get(column).map(book).unwrap_or_default(),
         Some(Row::Copies(them)) => them.get(column).map(series).unwrap_or_default(),
         Some(Row::Latest(.., part)) => match part.series.get(column) {

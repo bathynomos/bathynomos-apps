@@ -146,7 +146,6 @@ impl State {
     fn order_link(&mut self, account: Account, before: Option<ShelfId>) {
         self.asking = None;
         self.open_page_of_menu(Page::Home);
-        self.home.row = None;
         self.orders.push(Order::Link { account, before });
     }
 
