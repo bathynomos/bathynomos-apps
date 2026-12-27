@@ -91,6 +91,8 @@ DialogLayer {
             model: root.answers
 
             delegate: PillButton {
+                id: answer
+
                 required property int index
                 required property string modelData
 
@@ -100,10 +102,17 @@ DialogLayer {
                 text: modelData
 
                 Tap {
+                    id: tap
+
                     // As far as the next one.
                     margin: grid.spacing / 2
                     gesturePolicy: TapHandler.ReleaseWithinBounds
                     onTapped: root.tapped(parent.index)
+                }
+
+                Veil {
+                    shown: tap.felt
+                    radius: answer.radius
                 }
             }
         }

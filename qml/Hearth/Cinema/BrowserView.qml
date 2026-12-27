@@ -344,6 +344,8 @@ Item {
     }
 
     PillButton {
+        id: again
+
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height / 2 + root.metrics.space6
         width: 420 * root.metrics.unit
@@ -353,7 +355,14 @@ Item {
         metrics: root.metrics
 
         Tap {
+            id: tap
+
             onTapped: root.browser.tryAgain()
+        }
+
+        Veil {
+            shown: tap.felt
+            radius: again.radius
         }
     }
 

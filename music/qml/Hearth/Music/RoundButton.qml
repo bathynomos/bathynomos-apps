@@ -34,9 +34,17 @@ Rectangle {
     }
 
     Tap {
+        id: tap
+
         margin: Math.max(0, (root.metrics.touchTarget - root.height) / 2)
         gesturePolicy: root.alone ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold
         onTapped: root.chosen()
+    }
+
+    Veil {
+        shown: tap.felt && !root.held
+        overWhite: root.main
+        radius: root.radius
     }
 
     PathShape {

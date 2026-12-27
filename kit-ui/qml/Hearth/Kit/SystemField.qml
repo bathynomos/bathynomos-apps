@@ -164,6 +164,8 @@ Rectangle {
         }
 
         Tap {
+            id: tap
+
             onTapped: {
                 if (root.password) {
                     root.revealed = !root.revealed;
@@ -173,6 +175,11 @@ Rectangle {
                 input.clear();
                 root.open();
             }
+        }
+
+        Veil {
+            shown: tap.felt
+            radius: root.radius
         }
 
         Accessible.role: Accessible.Button

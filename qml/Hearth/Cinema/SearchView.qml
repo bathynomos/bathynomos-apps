@@ -60,7 +60,14 @@ SearchPage {
                 color: focused ? Tokens.focusFill : "transparent"
 
                 Tap {
+                    id: tap
+
                     onTapped: root.browser.touch(Browse.SearchIdea, 0, idea.index)
+                }
+
+                Veil {
+                    shown: tap.felt
+                    radius: idea.radius
                 }
 
                 UiText {

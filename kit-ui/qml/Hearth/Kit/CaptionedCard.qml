@@ -47,7 +47,7 @@ Item {
         radius: root.round ? width / 2 : root.metrics.radiusMedium
         dimmed: root.dimmed
         focused: root.focused
-        pressed: tap.pressed
+        touched: tap.felt
     }
 
     CardWords {

@@ -33,9 +33,16 @@ Rectangle {
 
     // Over the film, a finger does nothing more than this.
     Tap {
+        id: tap
+
         margin: root.metrics.touchReach(root.height)
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.tapped()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     PathShape {

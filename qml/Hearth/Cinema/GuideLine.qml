@@ -100,7 +100,14 @@ Item {
                 border.width: focused ? root.metrics.focusRingWidth : 0
 
                 Tap {
+                    id: tap
+
                     onTapped: root.browser.touch(Browse.GuideCell, root.channel, cell.index)
+                }
+
+                Veil {
+                    shown: tap.felt
+                    radius: cell.radius
                 }
 
                 UiText {

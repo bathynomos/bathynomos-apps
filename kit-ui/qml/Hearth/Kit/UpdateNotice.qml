@@ -39,8 +39,15 @@ Rectangle {
 
     // What is under it is not touched.
     Tap {
+        id: tap
+
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: Updates.show()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     Icon {

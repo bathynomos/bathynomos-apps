@@ -49,12 +49,22 @@ Column {
     }
 
     PillButton {
+        id: button
+
         anchors.horizontalCenter: parent.horizontalCenter
         metrics: root.metrics
         focused: !root.music.browse.inMenu || Touch.used
 
         Tap {
+            id: tap
+
             onTapped: root.music.touch(Touching.Button, 0, 0)
+        }
+
+        Veil {
+            shown: tap.felt
+            overWhite: button.focused
+            radius: button.radius
         }
 
         text: {

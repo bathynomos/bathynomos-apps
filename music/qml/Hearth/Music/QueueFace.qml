@@ -153,7 +153,14 @@ Item {
                 selected: current
 
                 Tap {
+                    id: tap
+
                     onTapped: root.music.touch(Touching.Upcoming, row.place, 0)
+                }
+
+                Veil {
+                    shown: tap.felt
+                    radius: row.radius
                 }
 
                 Column {
@@ -215,9 +222,16 @@ Item {
                     }
 
                     Tap {
+                        id: removalTap
+
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         margin: 12 * root.metrics.unit
                         onTapped: root.music.touch(Touching.Removal, row.place, 0)
+                    }
+
+                    Veil {
+                        shown: removalTap.felt
+                        radius: removal.radius
                     }
 
                     Icon {

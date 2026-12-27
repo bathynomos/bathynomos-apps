@@ -41,7 +41,7 @@ Rectangle {
     color: {
         if (lit)
             return Tokens.focusFill;
-        if (current && !stacked || tap.pressed)
+        if (current && !stacked)
             return Tokens.strokeStrong;
         return disc ? Qt.alpha(Tokens.bgElevated, 0.8) : "transparent";
     }
@@ -52,6 +52,11 @@ Rectangle {
         margin: root.reach
         gesturePolicy: root.overPicture ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold
         onTapped: root.chosen()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     PathShape {

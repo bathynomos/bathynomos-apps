@@ -14,6 +14,13 @@ PillButton {
     text: qsTr("Quit")
 
     Tap {
+        id: tap
+
         onTapped: root.chosen()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 }

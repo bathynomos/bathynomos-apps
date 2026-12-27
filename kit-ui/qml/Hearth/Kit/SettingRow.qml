@@ -15,11 +15,22 @@ RowFrame {
     // How far around it a finger may be, where nothing else is.
     property real reach: 0
 
+    // Whether a finger does something there.
+    property bool touchable: true
+
     signal tapped
 
     Tap {
+        id: tap
+
+        enabled: root.touchable
         margin: root.reach
         onTapped: root.tapped()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     UiText {

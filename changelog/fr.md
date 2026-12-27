@@ -9,6 +9,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Sur Android, Hearth Reader et Hearth Music continuent leurs téléchargements en arrière-plan, comme Hearth Cinema, avec la progression dans une notification. Les téléchargements attendent le Wi-Fi, sauf si les paramètres autorisent les données mobiles.
 - Ce qui est téléchargé a sa page dans le menu de Hearth Reader et de Hearth Music aussi, par série et par album, avec la place prise. Un téléchargement s’y annule ou s’y supprime.
 - Un téléchargement qui ne trouve pas de place sur l’appareil ne retient plus les autres.
+- Les couvertures ne s’assombrissent plus sous un doigt qui fait défiler. Un voile clair montre ce sur quoi vous appuyez, boutons compris.
 
 ### Hearth Cinema
 

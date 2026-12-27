@@ -13,6 +13,7 @@ Item {
     // It is the one that plays.
     required property bool current
     required property bool focused
+    property bool touched: false
     required property Metrics metrics
 
     Card {
@@ -22,6 +23,7 @@ Item {
         height: 220 * root.metrics.unit
         address: root.programme.picture ?? ""
         focused: root.focused
+        touched: root.touched
         metrics: root.metrics
 
         Rectangle {

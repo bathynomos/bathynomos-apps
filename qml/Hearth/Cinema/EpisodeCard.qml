@@ -11,6 +11,7 @@ Item {
     // It is the one that plays.
     required property bool current
     required property bool focused
+    property bool touched: false
     required property Metrics metrics
 
     EpisodePicture {
@@ -20,6 +21,7 @@ Item {
         height: 220 * root.metrics.unit
         episode: root.episode
         focused: root.focused
+        touched: root.touched
         metrics: root.metrics
 
         WatchingNow {

@@ -49,8 +49,11 @@ Column {
             current: index === root.player.current
             focused: index === root.player.chosen
             metrics: root.metrics
+            touched: tap.felt
 
             Tap {
+                id: tap
+
                 onTapped: root.player.touchPlace(parent.index)
             }
         }
@@ -68,8 +71,11 @@ Column {
             current: index === root.player.current
             focused: index === root.player.chosen
             metrics: root.metrics
+            touched: tap.felt
 
             Tap {
+                id: tap
+
                 onTapped: root.player.touchPlace(parent.index)
             }
         }

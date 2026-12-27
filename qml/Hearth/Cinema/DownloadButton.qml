@@ -10,6 +10,7 @@ Rectangle {
     // As Browser.episodeDownload() describes it.
     required property var download
     required property bool focused
+    property bool touched: false
     required property Metrics metrics
 
     readonly property bool pending: download.state !== undefined && download.state !== "done"
@@ -23,6 +24,11 @@ Rectangle {
         focused: root.focused
     }
     color: focused ? Tokens.focusFill : Tokens.bgElevated
+
+    Veil {
+        shown: root.touched
+        radius: root.radius
+    }
 
     Icon {
         anchors.centerIn: parent

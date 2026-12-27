@@ -38,15 +38,16 @@ Item {
         width: root.size
         height: width
         radius: width / 2
-        color: {
-            if (root.lit)
-                return Tokens.focusFill;
-            return tap.pressed ? Tokens.strokeStrong : Tokens.bgElevated;
-        }
+        color: root.lit ? Tokens.focusFill : Tokens.bgElevated
         transform: Lift {
             target: disc
             focused: root.lit
             focusScale: Tokens.buttonFocusScale
+        }
+
+        Veil {
+            shown: tap.felt
+            radius: disc.radius
         }
 
         PathShape {

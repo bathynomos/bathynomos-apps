@@ -21,7 +21,7 @@ Rectangle {
     // A finger needs more of a small window.
     implicitHeight: (metrics.upright ? 88 : 72) * metrics.unit
     radius: height / 2
-    color: focused ? Tokens.focusFill : tap.pressed ? Tokens.strokeStrong : Tokens.stroke
+    color: focused ? Tokens.focusFill : Tokens.stroke
     transform: Lift {
         target: root
         focused: root.focused
@@ -39,6 +39,11 @@ Rectangle {
             gesturePolicy: root.overPages ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold
             onTapped: root.chosen()
         }
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     Row {

@@ -169,8 +169,15 @@ Item {
                     focused: root.shown && index === root.focusIndex && !Touch.used
 
                     Tap {
+                        id: tap
+
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: root.chosen(row.index)
+                    }
+
+                    Veil {
+                        shown: tap.felt
+                        radius: row.radius
                     }
 
                     PathShape {

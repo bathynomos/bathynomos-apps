@@ -45,8 +45,15 @@ SongsPage {
             focused: root.browse.spot === Browse.Song && root.browse.song === cell.index && !Touch.used
 
             Tap {
+                id: tap
+
                 onTapped: root.music.touch(Touching.Song, cell.index, 0)
                 onLongPressed: root.music.hold(Touching.Song, cell.index, 0)
+            }
+
+            Veil {
+                shown: tap.felt
+                radius: row.radius
             }
 
             Icon {

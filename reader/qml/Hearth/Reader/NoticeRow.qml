@@ -52,6 +52,8 @@ Item {
         }
 
         PillButton {
+            id: button
+
             metrics: root.metrics
             focused: root.focused
             text: {
@@ -66,7 +68,14 @@ Item {
             }
 
             Tap {
+                id: tap
+
                 onTapped: root.chosen()
+            }
+
+            Veil {
+                shown: tap.felt
+                radius: button.radius
             }
         }
     }
