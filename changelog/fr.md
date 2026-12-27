@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.2.6
+
+### Pour les trois
+
+- L’application trouve ses mises à jour à une adresse qui ne change plus, quel que soit le nom du projet.
+
 ## 0.2.5
 
 ### Pour les trois
