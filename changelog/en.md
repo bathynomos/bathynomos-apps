@@ -2,6 +2,14 @@
 
 What a player notices in each version, the newest first.
 
+## 0.2.4
+
+### For all three
+
+- On Android, Hearth Reader and Hearth Music go on with their downloads in the background, as Hearth Cinema does, with the progress in a notification. The downloads wait for Wi-Fi, unless the settings allow mobile data.
+- What was downloaded has a page of its own in the menu of Hearth Reader and Hearth Music too, by series and by album, with the space it takes. A download is given up or removed there.
+- One download that finds no room on the device does not hold back the others.
+
 ## 0.2.3
 
 ### For all three
@@ -10,7 +18,6 @@ What a player notices in each version, the newest first.
 - The search is the same page everywhere: the letters on one side, and what is found on the other as you type.
 - The settings are laid out the same way everywhere, and Hearth Music has them among the pages of its menu.
 - What can be done with a title, an episode, a book or a server opens in the same panel, on the left.
-- On Android, Hearth Reader and Hearth Music go on with their downloads in the background, as Hearth Cinema does, with the progress in a notification. The downloads wait for Wi-Fi, unless the settings allow mobile data.
 
 ## 0.2.2
 
