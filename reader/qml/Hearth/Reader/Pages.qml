@@ -49,11 +49,12 @@ Navigation {
         reader: root.reader
         metrics: root.metrics
         covered: root.covered
-        headHeight: menu.headHeight
         footHeight: root.footHeight
     }
 
     MenuPage {
+        id: library
+
         showing: root.reader.root === Reading.Library ? `library ${root.reader.library.key}` : ""
         content: GridPage {
             reader: root.reader
@@ -81,7 +82,7 @@ Navigation {
         metrics: root.metrics
         covered: root.covered
         upright: root.metrics.upright
-        scrolled: home.shown ? home.scrolled : 0
+        scrolled: home.shown ? home.scrolled : library.scrolled
     }
 
     Hints {

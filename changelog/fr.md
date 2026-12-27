@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.2.3
+
+### Pour les trois
+
+- L’accueil et les pages de couvertures ont partout la même disposition et les mêmes déplacements, et le nom de la rangée suivante s’affiche sous celle où vous êtes.
+
 ## 0.2.2
 
 ### Pour les trois

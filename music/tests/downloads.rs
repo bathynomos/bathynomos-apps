@@ -729,7 +729,7 @@ fn is_all_done(stage: &Stage) -> bool {
 }
 
 fn has_row(stage: &Stage) -> bool {
-    let mut rows = stage.browsing.rows().iter();
+    let mut rows = stage.browsing.rows().all().iter();
     rows.any(|row| row.about == About::Downloaded)
 }
 

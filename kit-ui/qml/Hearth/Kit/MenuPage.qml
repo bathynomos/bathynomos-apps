@@ -54,6 +54,15 @@ Passage {
             onLoaded: scene.restore()
         }
 
+        // A grid goes to its focus as it opens.
+        Connections {
+            target: scene.scroller as CardGrid
+
+            function onOpenedChanged() {
+                scene.restore();
+            }
+        }
+
         Connections {
             target: scene.scroller
             // As long as it comes: what it holds is still being measured.

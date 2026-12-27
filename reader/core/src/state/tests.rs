@@ -168,7 +168,7 @@ fn press(state: &mut State, buttons: &[Button]) {
 fn leaving_the_application_is_asked_twice() {
     let mut state = state();
     press(&mut state, &[Button::Back]);
-    assert_eq!((state.home.row, state.dialog()), (None, None));
+    assert_eq!((state.home.row(), state.dialog()), (None, None));
     assert_eq!(state.home.tops[state.home.top], Top::Home);
     press(&mut state, &[Button::Back]);
     assert_eq!(state.dialog(), Some((Dialog::Quit, 0)));
@@ -183,13 +183,13 @@ fn leaving_the_application_is_asked_twice() {
 fn the_menu_goes_back_to_the_row_that_was_left() {
     let mut state = state();
     press(&mut state, &[Button::Right, Button::Back]);
-    assert_eq!(state.home.row, None);
+    assert_eq!(state.home.row(), None);
     press(&mut state, &[Button::Confirm]);
-    assert_eq!((state.home.row, state.home.columns[0]), (Some(0), 1));
+    assert_eq!((state.home.row(), state.home.rows.column(0)), (Some(0), 1));
 
     // From elsewhere in the menu too.
     press(&mut state, &[Button::Up, Button::Left, Button::Down]);
-    assert_eq!((state.home.row, state.home.columns[0]), (Some(0), 1));
+    assert_eq!((state.home.row(), state.home.rows.column(0)), (Some(0), 1));
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn the_home_of_the_menu_waits_for_the_rows() {
         latest: Vec::new(),
     };
     bring(&mut state, DRIVES, Ok(rows));
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
 }
 
 #[test]
@@ -224,9 +224,9 @@ fn a_finger_on_the_home_goes_to_the_first_row() {
     };
     bring(&mut state, DRIVES, Ok(rows));
     press(&mut state, &[Button::Down]);
-    assert_eq!(state.home.row, Some(1));
+    assert_eq!(state.home.row(), Some(1));
     state.choose_top(2);
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
 }
 
 #[test]
@@ -254,13 +254,13 @@ fn the_categories_are_under_the_rows_in_an_upright_window() {
 
     state.resize((400.0, 900.0), 1.0);
     press(&mut state, &[Button::Up]);
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
     press(&mut state, &[Button::Up]);
     assert_eq!(state.home.tops[state.home.top], Top::Search);
     press(&mut state, &[Button::Right]);
     assert_eq!(state.home.tops[state.home.top], Top::Search);
     press(&mut state, &[Button::Down, Button::Down]);
-    assert_eq!(state.home.row, None);
+    assert_eq!(state.home.row(), None);
     assert_eq!(state.home.tops[state.home.top], Top::Home);
     press(&mut state, &[Button::Left]);
     assert_eq!(state.home.tops[state.home.top], Top::Home);
@@ -285,23 +285,23 @@ fn the_focus_comes_back_from_the_categories_to_the_last_row() -> TestResult {
     bring(&mut state, SERVER, Ok(rows.clone()));
     state.resize((400.0, 900.0), 1.0);
     press(&mut state, &[Button::Down]);
-    let last = state.home.row;
-    assert_eq!(last, Some(state.home.rows.len() - 1));
+    let last = state.home.row();
+    assert_eq!(last, Some(state.home.rows.all().len() - 1));
     let featured = |state: &State| state.home.featured().map(|it| it.series().clone());
     let shown = featured(&state);
 
     press(&mut state, &[Button::Down]);
-    assert_eq!((state.home.row, featured(&state)), (None, shown.clone()));
+    assert_eq!((state.home.row(), featured(&state)), (None, shown.clone()));
     bring(&mut state, SERVER, Ok(rows));
-    assert_eq!((state.home.row, featured(&state)), (None, shown));
+    assert_eq!((state.home.row(), featured(&state)), (None, shown));
     press(&mut state, &[Button::Up]);
-    assert_eq!(state.home.row, last);
+    assert_eq!(state.home.row(), last);
 
     // Once the window lies down, the categories are over the rows.
     press(&mut state, &[Button::Down]);
     state.resize((900.0, 400.0), 1.0);
     press(&mut state, &[Button::Down]);
-    assert_eq!(state.home.row, last);
+    assert_eq!(state.home.row(), last);
     Ok(())
 }
 
@@ -311,10 +311,10 @@ fn a_category_that_goes_away_leaves_the_focus_in_the_menu() {
     state.resize((400.0, 900.0), 1.0);
     press(&mut state, &[Button::Down, Button::Right]);
     bring(&mut state, DRIVES, Ok(HomeRows::default()));
-    assert_eq!(state.home.row, None);
+    assert_eq!(state.home.row(), None);
     assert_eq!(state.home.tops[state.home.top], Top::Home);
     press(&mut state, &[Button::Up]);
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
 }
 
 #[test]
@@ -540,7 +540,7 @@ fn an_answer_that_was_asked_again_since_is_not_shown() {
             more: false,
         },
     )];
-    assert_eq!(state.home.rows, shown);
+    assert_eq!(state.home.rows.all(), shown);
 }
 
 #[test]
@@ -553,7 +553,7 @@ fn the_focus_stays_on_its_series_when_others_come() {
         latest: vec![row(None, all.to_vec(), false)],
     };
     bring(&mut state, DRIVES, Ok(rows));
-    assert_eq!(state.home.columns, [2]);
+    assert_eq!(state.home.rows.column(0), 2);
 }
 
 #[test]
@@ -730,11 +730,11 @@ fn what_is_on_this_device_is_there_when_the_server_is_not() -> TestResult {
     };
     state.learn(News::Copies(SERVER, copied.clone()));
     let mut rows = vec![Row::Started(copied.started), Row::Copies(copied.series)];
-    assert_eq!(state.home.rows, rows);
+    assert_eq!(state.home.rows.all(), rows);
     let gone = server::Error::Unreachable(ureq::Error::ConnectionFailed);
     bring(&mut state, SERVER, Err(shelf::Error::Server(gone)));
     rows.push(Row::Notice(SERVER, Notice::Unreachable));
-    assert_eq!(state.home.rows, rows);
+    assert_eq!(state.home.rows.all(), rows);
     Ok(())
 }
 
@@ -936,7 +936,7 @@ fn the_focus_stays_on_its_row_when_others_come() -> TestResult {
             latest: vec![comics()],
         }),
     );
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
     press(&mut state, &[Button::Right]);
 
     // A drive was plugged in: its row comes first.
@@ -948,8 +948,8 @@ fn the_focus_stays_on_its_row_when_others_come() -> TestResult {
             latest: vec![row(None, vec![series(DRIVES, "Blake")], false)],
         }),
     );
-    assert_eq!(state.home.rows.len(), 3);
-    assert_eq!((state.home.row, state.home.columns[2]), (Some(2), 1));
+    assert_eq!(state.home.rows.all().len(), 3);
+    assert_eq!((state.home.row(), state.home.rows.column(2)), (Some(2), 1));
 
     // The last card opens the whole library.
     state.take_orders();
@@ -1001,7 +1001,7 @@ fn a_server_that_does_not_answer_leaves_what_it_brought() -> TestResult {
         Row::Latest(SERVER, Some(library("Comics")), latest.1),
         Row::Notice(SERVER, Notice::Failed),
     ];
-    assert_eq!(state.home.rows, rows);
+    assert_eq!(state.home.rows.all(), rows);
 
     // It is tried again.
     state.take_orders();
@@ -1016,7 +1016,7 @@ fn the_focus_comes_back_to_the_rows_that_were_gone() -> TestResult {
     bring(&mut state, DRIVES, Ok(HomeRows::default()));
     let gone = || server::Error::Failed(ureq::Error::BadUri("cut".to_owned()));
     bring(&mut state, SERVER, Err(shelf::Error::Server(gone())));
-    assert_eq!(state.home.rows, [Row::Notice(SERVER, Notice::Failed)]);
+    assert_eq!(state.home.rows.all(), [Row::Notice(SERVER, Notice::Failed)]);
 
     // The notice goes when it is chosen, until the answer.
     press(&mut state, &[Button::Up, Button::Down, Button::Confirm]);
@@ -1029,12 +1029,12 @@ fn the_focus_comes_back_to_the_rows_that_were_gone() -> TestResult {
         )],
     };
     bring(&mut state, SERVER, Ok(comics()));
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
 
     // A reader who went to the top stays there.
     press(&mut state, &[Button::Up]);
     bring(&mut state, SERVER, Ok(comics()));
-    assert_eq!(state.home.row, None);
+    assert_eq!(state.home.row(), None);
     Ok(())
 }
 
@@ -1074,7 +1074,7 @@ fn a_press_before_the_rows_come_leaves_the_focus_to_them() {
         latest: Vec::new(),
     };
     bring(&mut state, DRIVES, Ok(rows));
-    assert_eq!(state.home.row, Some(0));
+    assert_eq!(state.home.row(), Some(0));
 }
 
 #[test]
@@ -1119,7 +1119,7 @@ fn the_focus_comes_back_to_what_was_chosen_at_the_top() {
     press(&mut state, &[Button::Left, Button::Confirm]);
     assert_eq!(state.page(), Page::Asking);
     bring(&mut state, DRIVES, rows());
-    assert_eq!(state.home.row, None);
+    assert_eq!(state.home.row(), None);
 
     // By a finger, after the rows were used.
     let mut state = State::new(Vec::new(), PREFERENCES);
@@ -1128,7 +1128,7 @@ fn the_focus_comes_back_to_what_was_chosen_at_the_top() {
     state.choose_top(0);
     assert_eq!(state.page(), Page::Settings);
     bring(&mut state, DRIVES, rows());
-    assert_eq!(state.home.row, None);
+    assert_eq!(state.home.row(), None);
 }
 
 fn find(request: Request, address: &str) -> Order {
@@ -1482,12 +1482,12 @@ fn unreachable() -> shelf::Error {
 #[test]
 fn servers_are_read_as_one() -> TestResult {
     let mut state = two_servers()?;
-    let started = |state: &State| match &state.home.rows[0] {
+    let started = |state: &State| match &state.home.rows.all()[0] {
         Row::Started(books) => books.iter().map(|book| book.key.shelf).collect(),
         _ => Vec::new(),
     };
     assert_eq!(started(&state), [OTHER, SERVER]);
-    assert_eq!(state.home.rows.len(), 3);
+    assert_eq!(state.home.rows.all().len(), 3);
 
     // One that goes away leaves the others as they are.
     state.home.trouble.clear();
@@ -1495,7 +1495,7 @@ fn servers_are_read_as_one() -> TestResult {
     assert_eq!(started(&state), [OTHER]);
     // It is told after what it brought before.
     let told = Row::Notice(SERVER, Notice::Unreachable);
-    assert_eq!(state.home.rows.get(2), Some(&told));
+    assert_eq!(state.home.rows.all().get(2), Some(&told));
     assert_eq!(state.trouble(OTHER), None);
 
     // It is the only one that is asked again.
@@ -1612,6 +1612,6 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     assert_eq!(state.take_orders(), [Order::SignOut(SERVER)]);
     assert_eq!(state.server_names(), ["Kavita 2"]);
     let is_left = |row: &Row| matches!(row, Row::Latest(SERVER, ..));
-    assert!(!state.home.rows.iter().any(is_left));
+    assert!(!state.home.rows.all().iter().any(is_left));
     Ok(())
 }

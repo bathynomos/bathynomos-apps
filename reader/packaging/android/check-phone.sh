@@ -83,9 +83,12 @@ adb shell input keyevent KEYCODE_DPAD_RIGHT
 sleep 2
 adb shell input keyevent KEYCODE_DPAD_CENTER
 sleep 3
-adb shell input keyevent KEYCODE_DPAD_CENTER
+# The page of the series has a large cover, and stays upright.
+hold 1
+waits opens || fail 'the PDF does not open'
 waits shows || fail 'the PDF does not show'
 picture pdf
+hold 0
 adb shell am force-stop "$application"
 
 adb shell wm size 1600x2560

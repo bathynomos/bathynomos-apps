@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.2.3
+
+### For all three
+
+- The home and the pages of covers are laid out and move the same way everywhere, and the name of the next row shows under the one you are on.
+
 ## 0.2.2
 
 ### For all three

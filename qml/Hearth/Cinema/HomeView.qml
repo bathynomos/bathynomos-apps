@@ -5,8 +5,7 @@ import Hearth.Design
 import Hearth.Kit
 import Hearth.Cinema
 
-// A page of titles: the one that has the focus, and the rows at the bottom. In
-// an upright window, the rows push it out of the way.
+// The pages of the menu that have rows of titles: one takes the place of another.
 Fading {
     id: root
 
@@ -17,141 +16,150 @@ Fading {
     // What the menu takes at the bottom.
     required property real footHeight
 
-    // The room for the title in an upright window.
-    readonly property real headHeight: Math.min(0.5 * height, 900 * metrics.unit)
+    readonly property var feature: browser.edition > 0 ? browser.feature() : ({})
 
-    Passage {
-        x: root.metrics.marginX
-        y: root.metrics.unit * 124
-        width: 900 * root.metrics.unit
-        height: 480 * root.metrics.unit
-        visible: !root.metrics.upright
-        showing: root.title.id ?? ""
-
-        Scene {
-            ready: info.ready
-
-            ItemInfo {
-                id: info
-
-                anchors.bottom: parent.bottom
-                width: parent.width
-                item: TitleWords.item(root.title)
-                metrics: root.metrics
-            }
+    function heading(row: var): string {
+        switch (row.about) {
+        case Browse.Started:
+            //: Films and series that the viewer has not finished.
+            return qsTr("Continue watching");
+        case Browse.Together:
+            //: Films that neither the viewer nor %1, someone else, has watched.
+            return qsTr("For you and %1").arg(row.subject);
+        case Browse.New:
+            return qsTr("Recently added");
+        case Browse.OnConsole:
+            //: Films and series copied from the server.
+            return qsTr("Downloaded");
+        case Browse.OnDrive:
+            //: Films and series of a drive plugged into the device.
+            return qsTr("On the USB drive");
+        case Browse.Like:
+            //: %1 is the title of a film or a series.
+            return qsTr("Because you watched %1").arg(row.subject);
+        case Browse.Genre:
+            return row.subject;
+        case Browse.ShortFilms:
+            //: Films that do not last long.
+            return qsTr("For a short evening");
+        case Browse.NeverWatched:
+            return qsTr("Never watched");
+        case Browse.WatchedLongAgo:
+            //: Films and series that the viewer watched long ago.
+            return qsTr("Watch again");
+        case Browse.AllFilms:
+            return qsTr("All films");
+        case Browse.AllSeries:
+            return qsTr("All series");
+        default:
+            return "";
         }
     }
 
-    // Each page has rows of its own.
-    Passage {
-        id: rows
+    function rowAt(index: int): var {
+        if (browser.edition === 0)
+            return {};
+        const row = browser.rowAt(index);
+        return {
+            heading: heading(row),
+            count: row.count,
+            column: index === browser.row ? browser.column : browser.columnOf(index),
+            wide: row.about === Browse.Started
+        };
+    }
 
+    Passage {
         // What scrolls goes on under the bar of the system.
-        anchors.left: parent.left
+        anchors.fill: parent
         anchors.leftMargin: -SafeArea.left
-        anchors.right: parent.right
+        anchors.topMargin: -SafeArea.top
         anchors.rightMargin: -SafeArea.right
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.footHeight
-        height: root.metrics.upright ? parent.height - root.footHeight + SafeArea.top : 456 * root.metrics.unit
         covers: root.metrics.upright
         showing: root.browser.edition > 0 && root.shown ? String(root.browser.page) : ""
 
         Scene {
-            id: page
+            id: scene
 
-            ready: behind.item?.ready ?? true
+            ready: page.ready
 
-            // An upright page moves with its picture.
-            Loader {
-                id: behind
-
+            Rectangle {
                 anchors.fill: parent
-                active: root.metrics.upright
-                sourceComponent: Item {
-                    readonly property alias ready: backdrop.ready
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Tokens.bgBase
-                    }
-
-                    Backdrop {
-                        id: backdrop
-
-                        anchors.fill: parent
-                        address: root.title.backdrop ?? ""
-                        metrics: root.metrics
-                        page: lines
-                        seen: page.arrived
-                        screenHeight: height + root.footHeight + SafeArea.bottom
-                    }
-                }
-            }
-
-            Rows {
-                id: lines
-
-                anchors.fill: parent
-                anchors.leftMargin: SafeArea.left
-                anchors.topMargin: root.metrics.upright ? SafeArea.top : 0
-                anchors.rightMargin: SafeArea.right
-                browser: root.browser
-                metrics: root.metrics
-                focused: root.browser.menu < 0
-                header: root.metrics.upright ? head : null
-                headHeight: root.metrics.upright ? root.headHeight : 0
+                visible: root.metrics.upright
+                color: Tokens.bgBase
             }
 
             Item {
                 anchors.fill: parent
+                anchors.leftMargin: SafeArea.left
                 anchors.topMargin: SafeArea.top
+                anchors.rightMargin: SafeArea.right
+
+                RowsPage {
+                    id: page
+
+                    anchors.fill: parent
+                    metrics: root.metrics
+                    focused: root.browser.menu < 0
+                    entries: root.browser.edition > 0 ? root.browser.rowCount() : 0
+                    place: root.browser.row
+                    rowAt: root.rowAt
+                    item: TitleWords.item(root.title)
+                    itemKey: root.title.id ?? ""
+                    icon: Icons.path("play")
+                    label: root.feature.playable ? WatchWords.action(root.feature) : qsTr("Open")
+                    footHeight: root.footHeight
+                    seen: scene.arrived
+                    onChosen: root.browser.touch(Browse.Feature, 0, 0)
+
+                    card: Loader {
+                        id: card
+
+                        required property int index
+
+                        readonly property int line: ListView.view?.line ?? 0
+                        readonly property bool focused: ListView.view?.lit === true && index === ListView.view.place
+                        readonly property var title: root.browser.edition > 0 ? root.browser.titleAt(line, index) : ({})
+
+                        width: ListView.view?.cardWidth ?? 0
+                        height: ListView.view?.height ?? 0
+                        sourceComponent: ListView.view?.wide === true ? started : poster
+
+                        Tap {
+                            id: tap
+
+                            onTapped: root.browser.touch(Browse.TitleCard, card.line, card.index)
+                            onLongPressed: root.browser.hold(Browse.TitleCard, card.line, card.index)
+                        }
+
+                        Component {
+                            id: poster
+
+                            PosterCard {
+                                title: card.title
+                                focused: card.focused
+                                pressed: tap.pressed
+                                metrics: root.metrics
+                            }
+                        }
+
+                        Component {
+                            id: started
+
+                            StartedCard {
+                                title: card.title
+                                started: root.browser.edition > 0 ? root.browser.startedAt(card.index) : ({})
+                                focused: card.focused
+                                pressed: tap.pressed
+                                metrics: root.metrics
+                            }
+                        }
+                    }
+                }
 
                 TopShade {
                     visible: root.metrics.upright
                     metrics: root.metrics
-                    scrolled: lines.contentY - lines.originY
-                }
-            }
-        }
-    }
-
-    Component {
-        id: head
-
-        Item {
-            id: top
-
-            readonly property var feature: root.browser.edition > 0 ? root.browser.feature() : ({})
-
-            width: root.width
-            height: root.headHeight
-
-            Column {
-                x: root.metrics.marginX
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.metrics.space5
-                width: parent.width - 2 * x
-                spacing: root.metrics.space4
-
-                ItemInfo {
-                    width: parent.width
-                    item: TitleWords.item(root.title)
-                    metrics: root.metrics
-                    brief: true
-                }
-
-                ActionPill {
-                    // What has the focus says it to a controller.
-                    visible: Touch.used && top.feature.id !== undefined
-                    width: Math.min(900 * root.metrics.unit, parent.width)
-                    centered: true
-                    icon: Icons.path("play")
-                    label: top.feature.playable ? WatchWords.action(top.feature) : qsTr("Open")
-                    focused: false
-                    primary: true
-                    metrics: root.metrics
-                    onTapped: root.browser.touch(Browse.Feature, 0, 0)
+                    scrolled: page.scrolled
                 }
             }
         }

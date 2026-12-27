@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use hearth_controller::buttons::{Button, Repeat};
 use hearth_design::navigation::Direction;
 use hearth_design::text_entry::Arrangement;
-use hearth_kit::grid::{self, LEAP, Step};
+use hearth_kit::grid::{self, Step};
 use hearth_kit::item::{Focus, Layout};
 use hearth_kit::mounts::Access;
 use hearth_kit::servers::{self, Linked};
@@ -507,7 +507,7 @@ impl State {
     /// Whether the focus is in the menu: a page with nothing in it leaves it there.
     pub fn is_in_menu(&self) -> bool {
         match self.root() {
-            Page::Home => self.home.row.is_none(),
+            Page::Home => self.home.row().is_none(),
             _ => self.is_in_menu || self.library().is_some_and(|grid| grid.series.is_empty()),
         }
     }
@@ -1142,10 +1142,8 @@ impl State {
         }
         match self.page() {
             Page::Home => {
-                let home = &mut self.home;
-                if home.rows.get(row).is_some_and(|it| column < it.len()) {
-                    home.row = Some(row);
-                    home.columns[row] = column;
+                if self.home.rows.point(row, column) {
+                    self.home.led = Led::Rows;
                     self.press(Button::Confirm);
                 }
             }
@@ -1350,10 +1348,7 @@ impl State {
         }
         if self.page() == Page::Home {
             self.home.led = Led::Rows;
-            self.home.row = self.home.rows.first().map(|_| 0);
-            if let Some(column) = self.home.columns.first_mut() {
-                *column = 0;
-            }
+            self.home.rows.point(0, 0);
         }
         let shelf = book.shelf;
         self.orders.push(Order::Close(book));
@@ -1476,25 +1471,20 @@ impl State {
     }
 
     fn press_home(&mut self, button: Button) {
-        let upright = self.is_upright();
-        let home = &mut self.home;
-        let Some(row) = home.row else {
+        if self.home.row().is_none() {
             return;
-        };
-        home.led = Led::Rows;
-        let column = home.columns[row];
+        }
+        self.home.led = Led::Rows;
+        if self.home.rows.press(button) {
+            return;
+        }
         match button {
-            Button::Up if row == 0 => self.rise(),
-            Button::Up => home.row = Some(row - 1),
-            Button::Down if row + 1 < home.rows.len() => home.row = Some(row + 1),
-            Button::Down if upright => self.go_to_menu(),
-            Button::Previous if row > 0 => home.row = Some(row.saturating_sub(LEAP)),
-            Button::Next if row + 1 < home.rows.len() => {
-                home.row = Some((row + LEAP).min(home.rows.len() - 1));
+            Button::Up => self.rise(),
+            Button::Down if self.is_upright() => self.go_to_menu(),
+            Button::Confirm => {
+                let row = self.home.rows.row();
+                self.open_card(row, self.home.rows.column(row));
             }
-            Button::Left if column > 0 => home.columns[row] -= 1,
-            Button::Right if column + 1 < home.rows[row].len() => home.columns[row] += 1,
-            Button::Confirm => self.open_card(row, column),
             Button::Back => self.go_to_menu(),
             _ => self.nudge(button),
         }
@@ -1525,7 +1515,7 @@ impl State {
     }
 
     fn open_card(&mut self, row: usize, column: usize) {
-        match &self.home.rows[row] {
+        match &self.home.rows.all()[row] {
             Row::Started(books) => {
                 let book = books[column].clone();
                 // The books beside it, and which way it is read.

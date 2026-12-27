@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
+use hearth_kit::rows::{self, Rows};
+
 use super::{DRIVES, HomeRows, Request};
 use crate::copies::Copied;
 use crate::naming;
@@ -38,25 +40,23 @@ pub enum Row {
 }
 
 impl Row {
-    pub fn len(&self) -> usize {
+    fn series(&self) -> &[Series] {
+        match self {
+            Self::Copies(series) => series,
+            Self::Latest(.., part) => &part.series,
+            Self::Started(_) | Self::Link | Self::Notice(..) => &[],
+        }
+    }
+}
+
+impl rows::Row for Row {
+    fn count(&self) -> usize {
         match self {
             Self::Started(books) => books.len(),
             Self::Copies(series) => series.len(),
             // When there are more, the last card opens them all.
             Self::Latest(.., part) => part.series.len() + usize::from(part.more),
             Self::Link | Self::Notice(..) => 1,
-        }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    fn series(&self) -> &[Series] {
-        match self {
-            Self::Copies(series) => series,
-            Self::Latest(.., part) => &part.series,
-            Self::Started(_) | Self::Link | Self::Notice(..) => &[],
         }
     }
 
@@ -136,16 +136,10 @@ pub struct Home {
     pub(super) awaited: HashMap<ShelfId, Request>,
     /// By series.
     pub(super) told: HashMap<Key, Told>,
-    pub rows: Vec<Row>,
-    /// `None` while the top has the focus.
-    pub row: Option<usize>,
-    /// The row that the focus comes back to from the top.
-    pub(super) back: usize,
+    pub rows: Rows<Row>,
     pub(super) led: Led,
     pub tops: Vec<Top>,
     pub top: usize,
-    /// Where the focus is in each row, or comes back to.
-    pub columns: Vec<usize>,
     /// Changes with what the menu and the rows hold, and not with the focus.
     pub edition: i32,
 }
@@ -229,55 +223,31 @@ impl Home {
         rows.push(Row::Copies(copied));
         rows.extend(servers(shelves).flat_map(served));
         rows.extend(servers(shelves).flat_map(genres));
-        rows.retain(|row| !row.is_empty());
+        rows.retain(|row| rows::Row::count(row) > 0);
         if rows.is_empty() && self.awaited.is_empty() {
             rows.push(Row::Link);
         }
 
-        let before = std::mem::replace(&mut self.rows, rows);
-        let columns = std::mem::take(&mut self.columns);
-        let find = |row: &Row| before.iter().position(|it| it.is_like(row));
-        self.columns = self
-            .rows
-            .iter()
-            .map(|row| {
-                let index = find(row);
-                let column = index.and_then(|index| columns.get(index).copied());
-                let column = column.unwrap_or_default();
-                // The focus stays on its series, whatever comes around it. A row
-                // where the reader never went starts with what is new.
-                let is_reached = |index: &usize| column > 0 || self.row == Some(*index);
-                let held = index.filter(is_reached);
-                let held = held.and_then(|index| before[index].series().get(column));
-                let same = held.and_then(|held| {
-                    let mut series = row.series().iter();
-                    series.position(|series| series.key == held.key)
-                });
-                same.unwrap_or(column).min(row.len() - 1)
-            })
-            .collect();
-        let place = match before.get(self.place()) {
-            Some(row) if self.led != Led::Nowhere => {
-                let same = self.rows.iter().position(|it| it.is_like(row));
-                same.unwrap_or(self.place().min(self.rows.len().saturating_sub(1)))
-            }
-            // They were all gone for a while, or the reader never went there.
-            _ => 0,
-        };
-        let is_on_top = self.row.is_none() && self.led == Led::Top;
-        self.row = (!is_on_top && !self.rows.is_empty()).then_some(place);
-        self.back = place;
+        let focused = self.row().map(|row| self.rows.all()[row].clone());
+        self.rows.renew(rows, |old, column, new| {
+            // A row where the reader never went starts with what is new.
+            let is_reached = column > 0 || focused.as_ref() == Some(old);
+            let held = old.series().get(column).filter(|_| is_reached)?;
+            new.series().iter().position(|it| it.key == held.key)
+        });
+        if self.led == Led::Nowhere {
+            self.rows.go_to_start();
+        }
     }
 
-    /// The row that has the focus, or that it comes back to.
-    pub fn place(&self) -> usize {
-        self.row.unwrap_or(self.back)
+    /// The row that has the focus; `None` while the menu has it.
+    pub fn row(&self) -> Option<usize> {
+        (self.led != Led::Top && !self.rows.all().is_empty()).then_some(self.rows.row())
     }
 
     /// Gives the focus to an entry of the menu.
     pub(super) fn go_to_top(&mut self, top: usize) {
-        self.back = self.place();
-        (self.led, self.row, self.top) = (Led::Top, None, top);
+        (self.led, self.top) = (Led::Top, top);
     }
 
     fn arrange_top(&mut self, shelves: &[ShelfId]) {
@@ -318,11 +288,11 @@ impl Home {
 
     /// Goes from the menu to the row that had the focus. False when there is none.
     pub(super) fn go_to_rows(&mut self) -> bool {
-        if self.rows.is_empty() {
-            return false;
+        let is_filled = !self.rows.all().is_empty();
+        if is_filled {
+            self.led = Led::Rows;
         }
-        (self.led, self.row) = (Led::Rows, Some(self.back));
-        true
+        is_filled
     }
 
     /// Opens the page of the menu: goes to its rows, once they are there.
@@ -334,16 +304,15 @@ impl Home {
 
     /// Goes to the first row, wherever the focus is.
     pub(super) fn go_to_start(&mut self) {
-        self.back = 0;
+        self.rows.go_to_start();
         self.open_page();
     }
 
     /// What the home screen tells about: where the focus is among the rows, or
     /// comes back to.
     pub fn featured(&self) -> Option<Featured<'_>> {
-        let row = self.place();
-        let column = *self.columns.get(row)?;
-        match self.rows.get(row)? {
+        let (row, column) = self.rows.focused()?;
+        match row {
             Row::Started(books) => books.get(column).map(Featured::Book),
             Row::Copies(series) => series.get(column).map(Featured::Series),
             Row::Latest(.., part) => part.series.get(column).map(Featured::Series),

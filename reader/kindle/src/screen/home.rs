@@ -2,6 +2,7 @@
 
 use hearth_ink::canvas::{BLACK, Rect};
 use hearth_ink::text::Align;
+use hearth_kit::rows::Row as _;
 use hearth_reader_core::shelf::{Book, CategoryKind, Cover};
 use hearth_reader_core::state::{DRIVES, Row, Top};
 
@@ -32,8 +33,8 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
     status::button(paint, scene.now, scene.words);
     navigation(paint, scene);
     let state = scene.state;
-    let rows = &state.home.rows;
-    if let [row] = &**rows
+    let rows = state.home.rows.all();
+    if let [row] = rows
         && let Some(trouble) = told(scene, row)
     {
         return tell(paint, paint.px(560), &trouble, Action::Choose(0, 0));
@@ -111,7 +112,7 @@ fn navigation(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
 fn strips(scene: &Scene<'_>, has_last: bool) -> Vec<Part> {
     let words = scene.words;
     let mut strips = Vec::new();
-    for (at, row) in scene.state.home.rows.iter().enumerate() {
+    for (at, row) in scene.state.home.rows.all().iter().enumerate() {
         let title = match row {
             Row::Started(_) => words.resume.to_owned(),
             Row::Copies(_) => words.downloaded.to_owned(),
@@ -136,12 +137,12 @@ fn strips(scene: &Scene<'_>, has_last: bool) -> Vec<Part> {
             });
         };
         let first = usize::from(at == 0 && has_last);
-        let columns: Vec<usize> = (first..row.len()).collect();
+        let columns: Vec<usize> = (first..row.count()).collect();
         match row {
             // The last card, which opens them all, stands for those that do not fit.
             Row::Latest(.., part) if part.more && columns.len() > COLUMNS => {
                 let mut columns = columns[..COLUMNS - 1].to_vec();
-                columns.push(row.len() - 1);
+                columns.push(row.count() - 1);
                 push(&columns);
             }
             _ => columns.chunks(COLUMNS).for_each(push),
@@ -158,7 +159,7 @@ fn draw_strip(
     top: i32,
 ) {
     let state = scene.state;
-    let Some(row) = state.home.rows.get(strip.row) else {
+    let Some(row) = state.home.rows.all().get(strip.row) else {
         return;
     };
     if let Some(trouble) = told(scene, row) {

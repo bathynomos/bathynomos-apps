@@ -23,6 +23,7 @@ pub mod owed;
 pub mod pictures;
 pub mod readers;
 pub mod releases;
+pub mod rows;
 pub mod servers;
 pub mod shelf;
 pub mod words;
