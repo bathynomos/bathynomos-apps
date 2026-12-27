@@ -2,12 +2,17 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.2.3
+
+### Pour les trois
+
+- L’accueil et les pages de couvertures ont partout la même disposition et les mêmes déplacements, et le nom de la rangée suivante s’affiche sous celle où vous êtes.
+
 ## 0.2.2
 
 ### Pour les trois
 
 - Une série de BD et un album s’ouvrent sur leur couverture en grand, au-dessus de ses propres couleurs, et une couverture répond au doigt de la même façon partout.
-- L’accueil et les pages de couvertures ont partout la même disposition et les mêmes déplacements, et le nom de la rangée suivante s’affiche sous celle où vous êtes.
 
 ### Hearth Reader et Hearth Music
 

@@ -2,12 +2,17 @@
 
 What a player notices in each version, the newest first.
 
+## 0.2.3
+
+### For all three
+
+- The home and the pages of covers are laid out and move the same way everywhere, and the name of the next row shows under the one you are on.
+
 ## 0.2.2
 
 ### For all three
 
 - A series of comics and an album open on their cover in large, over its own colours, and a cover answers to the finger the same way everywhere.
-- The home and the pages of covers are laid out and move the same way everywhere, and the name of the next row shows under the one you are on.
 
 ### Hearth Reader and Hearth Music
 
