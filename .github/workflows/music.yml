@@ -41,7 +41,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: music-${{ github.ref }}
+  # A release calls this workflow: it neither waits for a run of main nor gives way to it.
+  group: music-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

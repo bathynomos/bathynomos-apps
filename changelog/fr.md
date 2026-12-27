@@ -7,6 +7,15 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 ### Pour les trois
 
 - Les couvertures ne s’assombrissent plus sous un doigt qui fait défiler. Un voile clair montre ce sur quoi vous appuyez, boutons compris.
+- Sur Android, il n’arrive plus que l’application reste sur un écran noir quand vous l’ouvrez ou quand vous y revenez.
+
+### Hearth Cinema
+
+- Sur Android, il n’arrive plus que le son reste coupé quand il devrait revenir après une pause, par exemple après un appel.
+
+### Hearth Music
+
+- Sur Android, il n’arrive plus que le son reste coupé quand il devrait revenir après une pause, par exemple après un appel.
 
 ## 0.2.4
 

@@ -7,6 +7,15 @@ What a player notices in each version, the newest first.
 ### For all three
 
 - Covers no longer darken under a finger that scrolls. A light veil shows what you press, buttons included.
+- On Android, the application no longer sometimes stays on a black screen when it opens or when you come back to it.
+
+### Hearth Cinema
+
+- On Android, the sound no longer stays off at times when it should come back after a pause, such as after a phone call.
+
+### Hearth Music
+
+- On Android, the sound no longer stays off at times when it should come back after a pause, such as after a phone call.
 
 ## 0.2.4
 

@@ -1,6 +1,6 @@
 #pragma once
 
-class QWindow;
+class QQuickWindow;
 
 namespace hearth::kit {
 
@@ -16,6 +16,6 @@ enum class Scene {
 // Shows the window of an application over the whole screen. On a phone or a
 // tablet, the bars of the system stay over the pages, as `SafeArea` tells, and
 // leave the other scenes. To call to show the window, and as the scene changes.
-void takeStage(QWindow &window, Scene scene);
+void takeStage(QQuickWindow &window, Scene scene);
 
 } // namespace hearth::kit
