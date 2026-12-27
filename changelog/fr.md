@@ -8,6 +8,12 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 - Une série de BD et un album s’ouvrent sur leur couverture en grand, au-dessus de ses propres couleurs, et une couverture répond au doigt de la même façon partout.
 
+### Hearth Cinema
+
+- Un doigt sur le bouton des sous-titres ou de l’audio referme sa liste, et sur l’autre bouton ouvre l’autre liste.
+- Deux sous-titres d’une même langue se distinguent : ceux qui ne traduisent que les passages en langue étrangère s’affichent d’eux-mêmes et le disent, quand le film indique leur longueur, et les autres sont numérotés.
+- La liste des sous-titres reste lisible sur une image claire.
+
 ### Hearth Reader et Hearth Music
 
 - Les couvertures sont gardées sur l’appareil : elles sont là tout de suite quand vous rouvrez l’application.

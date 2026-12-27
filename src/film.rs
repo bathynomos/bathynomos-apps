@@ -1,6 +1,7 @@
 //! The film being played: libmpv decodes it, plays its sound and draws it in
 //! the window's video surface (`cpp/video_surface.h`).
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
@@ -477,6 +478,9 @@ struct Described {
     #[serde(default)]
     demux_channel_count: u32,
     external_filename: Option<String>,
+    /// What the file says of the track, from libmpv 0.40 on.
+    #[serde(default)]
+    metadata: HashMap<String, String>,
 }
 
 impl From<Described> for Track {
@@ -487,6 +491,11 @@ impl From<Described> for Track {
             None => track.title,
         };
         let (purpose, is_forced) = tracks::told_by(&title);
+        // Matroska files count what shows; older tools name the language of the
+        // count.
+        let lines = ["NUMBER_OF_FRAMES", "NUMBER_OF_FRAMES-eng"]
+            .iter()
+            .find_map(|tag| track.metadata.get(*tag)?.parse().ok());
         Self {
             id: track.id,
             language: Language::read(&track.lang),
@@ -498,6 +507,8 @@ impl From<Described> for Track {
             is_forced: track.kind == SUBTITLES && (track.forced || is_forced),
             is_default: track.default,
             channels: track.demux_channel_count,
+            lines,
+            is_partial: false,
             is_drawn: DRAWN_SUBTITLES.contains(&&*track.codec),
             title,
             file: track.external_filename,

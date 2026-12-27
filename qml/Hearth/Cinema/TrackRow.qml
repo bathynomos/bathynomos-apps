@@ -58,9 +58,14 @@ Rectangle {
         if (track.commentary)
             //: Voices or subtitles where the makers of the film comment on it.
             parts.push(qsTr("commentary"));
+        if (track.partial)
+            //: After the language: subtitles that only translate what is said in a language other than that of the voices.
+            parts.push(qsTr("foreign passages only"));
         if (track.title)
             parts.push(track.title);
-        return capitalized(parts.join(", "));
+        const told = capitalized(parts.join(", "));
+        // Only a number tells it from another.
+        return track.number ? "%1 (%2)".arg(told).arg(track.number) : told;
     }
 
     function detail(): string {
