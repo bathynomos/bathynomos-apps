@@ -15,9 +15,9 @@ use crate::http;
 /// The newest first. GitHub redirects the address of a repository that was
 /// renamed.
 const RELEASES: &str =
-    "https://api.github.com/repos/hearth-console/hearth-cinema/releases?per_page=100";
+    "https://api.github.com/repos/hearth-console/hearth-apps/releases?per_page=100";
 /// Where a person finds them.
-pub const PAGE: &str = "github.com/hearth-console/hearth-cinema/releases";
+pub const PAGE: &str = "github.com/hearth-console/hearth-apps/releases";
 /// A silent server is given up after so long, however large the file.
 const SILENCE: Duration = Duration::from_secs(30);
 /// How much is read at once, in bytes.
