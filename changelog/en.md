@@ -4,7 +4,11 @@ What a player notices in each version, the newest first.
 
 ## 0.2.5
 
-### Hearth Cinema and Hearth Music
+### Hearth Cinema
+
+- On Android, the sound no longer stays off at times when it should come back after a pause, such as after a phone call.
+
+### Hearth Music
 
 - On Android, the sound no longer stays off at times when it should come back after a pause, such as after a phone call.
 
