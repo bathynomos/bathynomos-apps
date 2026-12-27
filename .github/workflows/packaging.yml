@@ -1,0 +1,59 @@
+name: Packaging
+
+# The packages for Linux and for the processors of Android's devices, for the pull
+# requests that change how they are made. `main` has them every night.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .github/actions/**
+      - .github/workflows/android-package.yml
+      - .github/workflows/linux-package.yml
+      - .github/workflows/packaging.yml
+      - "**/Cargo.toml"
+      - "**/build.rs"
+      - Cargo.lock
+      - music/packaging/linux/**
+      - packaging/android/**
+      - packaging/linux/**
+      - packaging/sources.sh
+      - packaging/*.patch
+      - reader/packaging/linux/**
+      - rust-toolchain.toml
+      - xtask/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packaging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Package for Linux
+    if: ${{ !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        application: [hearth-cinema, hearth-music, hearth-reader]
+        system: [x86_64]
+        include:
+          - application: hearth-reader
+            system: aarch64
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      application: ${{ matrix.application }}
+      system: ${{ matrix.system }}
+
+  android:
+    name: Package for Android
+    if: ${{ !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        application: [hearth-cinema, hearth-music, hearth-reader]
+    uses: ./.github/workflows/android-package.yml
+    with:
+      application: ${{ matrix.application }}
+      for: '["devices"]'

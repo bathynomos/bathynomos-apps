@@ -6,6 +6,10 @@ on:
       application:
         type: string
         required: true
+      for:
+        description: A JSON list of what to build for, devices or emulator; arm only checks the code for 32-bit ones
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -21,15 +25,13 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        include:
-          - for: devices
-            abis: arm64-v8a armeabi-v7a
-            targets: aarch64-linux-android armv7-linux-androideabi
-            file: ${{ inputs.application }}-android.apk
-          - for: emulator
-            abis: x86_64
-            targets: x86_64-linux-android
-            file: emulator.apk
+        for: ${{ fromJSON(inputs.for) }}
+    env:
+      # The same for arm as for devices, which share what is kept.
+      ABIS: ${{ matrix.for == 'emulator' && 'x86_64' || 'arm64-v8a armeabi-v7a' }}
+      TARGETS: ${{ matrix.for == 'emulator' && 'x86_64-linux-android' || 'aarch64-linux-android armv7-linux-androideabi' }}
+      KEPT: ${{ matrix.for == 'emulator' && 'emulator' || 'devices' }}
+      FILE: ${{ matrix.for == 'devices' && format('{0}-android.apk', inputs.application) || 'emulator.apk' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/packages
@@ -50,41 +52,46 @@ jobs:
       - name: Point the build at Qt
         run: echo "QMAKE=$QT_ROOT_DIR/bin/qmake" >> "$GITHUB_ENV"
       - uses: ./.github/actions/toolchain
-      - run: rustup target add ${{ matrix.targets }}
+      - run: rustup target add $TARGETS
       - id: toolchain
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/toolchain
-          key: android-toolchain-${{ matrix.for }}-${{ hashFiles('packaging/android/toolchain.sh') }}
+          key: android-toolchain-${{ env.KEPT }}-${{ hashFiles('packaging/android/toolchain.sh') }}
       - name: Fetch what builds for Android
         if: steps.toolchain.outputs.cache-hit != 'true'
-        run: packaging/android/toolchain.sh "$RUNNER_TEMP/toolchain" ${{ matrix.abis }}
+        run: packaging/android/toolchain.sh "$RUNNER_TEMP/toolchain" $ABIS
       - id: dependencies
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/dependencies
           # The applications that play share theirs.
-          key: android-dependencies-${{ inputs.application == 'hearth-reader' && 'reading' || 'playing' }}-${{ matrix.for }}-${{ hashFiles('packaging/sources.sh', 'packaging/*.patch', 'packaging/android/toolchain.sh', 'packaging/android/dependencies.sh') }}
+          key: android-dependencies-${{ inputs.application == 'hearth-reader' && 'reading' || 'playing' }}-${{ env.KEPT }}-${{ hashFiles('packaging/sources.sh', 'packaging/*.patch', 'packaging/android/toolchain.sh', 'packaging/android/dependencies.sh') }}
       - name: Build what the application needs
         if: steps.dependencies.outputs.cache-hit != 'true'
         run: |
           export ANDROID_NDK_ROOT=$(realpath "$RUNNER_TEMP"/toolchain/sdk/ndk/*)
-          for abi in ${{ matrix.abis }}; do
+          for abi in $ABIS; do
             packaging/android/dependencies.sh "$APPLICATION" "$abi" "$RUNNER_TEMP/dependencies/$abi" "$RUNNER_TEMP/work/$abi"
           done
-      - if: matrix.for == 'emulator'
+      - if: matrix.for != 'devices'
+        env:
+          ABI: ${{ matrix.for == 'emulator' && 'x86_64' || 'armeabi-v7a' }}
+          TARGET: ${{ matrix.for == 'emulator' && 'x86_64-linux-android' || 'armv7-linux-androideabi' }}
         run: >-
-          packaging/android/run.sh x86_64 "$RUNNER_TEMP/toolchain" "$RUNNER_TEMP/dependencies/x86_64"
+          packaging/android/run.sh "$ABI" "$RUNNER_TEMP/toolchain" "$RUNNER_TEMP/dependencies/$ABI"
           cargo clippy --release --locked --package "$APPLICATION" --package "$APPLICATION-android"
-          --target x86_64-linux-android -- -D warnings
+          --target "$TARGET" -- -D warnings
       - name: Keep the tools that pack the application
+        if: matrix.for != 'arm'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
           key: android-gradle-${{ hashFiles('packaging/android/toolchain.sh', 'packaging/android/common/build.gradle') }}
-      - run: packaging/android/package.sh "$APPLICATION" "$RUNNER_TEMP/toolchain" "$RUNNER_TEMP/dependencies" ${{ matrix.file }} ${{ matrix.abis }}
+      - if: matrix.for != 'arm'
+        run: packaging/android/package.sh "$APPLICATION" "$RUNNER_TEMP/toolchain" "$RUNNER_TEMP/dependencies" "$FILE" $ABIS
       # Without the same key, Android would not replace the application with a
       # later version. Only a run started by hand has it, as a release is, and no
       # step that builds sees it.
@@ -96,17 +103,19 @@ jobs:
         run: |
           base64 --decode <<< "${KEY:?}" > "$RUNNER_TEMP/key"
           "$RUNNER_TEMP"/toolchain/sdk/build-tools/*/apksigner sign --v4-signing-enabled false \
-            --ks "$RUNNER_TEMP/key" --ks-pass env:PASSWORD ${{ matrix.file }}
+            --ks "$RUNNER_TEMP/key" --ks-pass env:PASSWORD "$FILE"
           rm "$RUNNER_TEMP/key"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - if: matrix.for != 'arm'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.application }}-android-${{ matrix.for }}
-          path: ${{ matrix.file }}*
+          path: ${{ env.FILE }}*
           compression-level: 0
 
   check:
     name: Open ${{ inputs.application }} on a ${{ matrix.on }}
     needs: package
+    if: contains(fromJSON(inputs.for), 'emulator')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

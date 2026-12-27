@@ -8,18 +8,17 @@ on:
       - .github/workflows/windows.yml
       - Cargo.lock
       - Cargo.toml
-      - assets/**
       - build.rs
       - cpp/**
       - kit/**
       - kit-ui/**
+      # Compiled as on Linux.
+      - "!kit-ui/qml/**"
       - packaging/sources.sh
       - packaging/*.patch
       - packaging/windows/**
-      - qml/**
       - rust-toolchain.toml
       - src/**
-      - translations/**
       - xtask/**
   # The pull requests and a release read the caches of main. A change of the packaging
   # renews them at once, a new image of the runner the next night.

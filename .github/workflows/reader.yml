@@ -6,24 +6,24 @@ on:
     paths:
       - .github/actions/**
       - .github/workflows/android-package.yml
-      - .github/workflows/linux-package.yml
       - .github/workflows/reader.yml
       - Cargo.lock
       - Cargo.toml
       - kit/**
       - kit-ui/**
       - packaging/android/**
-      - packaging/linux/**
       - packaging/sources.sh
       - reader/Cargo.toml
       - reader/android/**
       - reader/build.rs
       - reader/core/**
       - reader/cpp/**
+      - reader/novel/**
       - reader/packaging/**
       - reader/pdf/**
       - reader/qml/**
       - reader/src/**
+      - reader/translations/**
       - rust-toolchain.toml
       - xtask/**
   # The pull requests and a release read the caches of main. A change of the packaging
@@ -55,7 +55,8 @@ concurrency:
 jobs:
   package:
     name: Package for Linux
-    if: ${{ !github.event.pull_request.draft }}
+    # `packaging.yml` does for a pull request.
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -71,4 +72,5 @@ jobs:
     uses: ./.github/workflows/android-package.yml
     with:
       application: hearth-reader
+      for: ${{ github.event_name == 'pull_request' && '["arm", "emulator"]' || '["devices", "emulator"]' }}
     secrets: inherit

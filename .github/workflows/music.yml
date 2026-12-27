@@ -6,7 +6,6 @@ on:
     paths:
       - .github/actions/**
       - .github/workflows/android-package.yml
-      - .github/workflows/linux-package.yml
       - .github/workflows/music.yml
       - Cargo.lock
       - Cargo.toml
@@ -14,7 +13,6 @@ on:
       - kit-ui/**
       - music/**
       - packaging/android/**
-      - packaging/linux/**
       - packaging/sources.sh
       - packaging/*.patch
       - rust-toolchain.toml
@@ -48,7 +46,8 @@ concurrency:
 jobs:
   linux:
     name: Package for Linux
-    if: ${{ !github.event.pull_request.draft }}
+    # `packaging.yml` does for a pull request.
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/linux-package.yml
     with:
       application: hearth-music
@@ -60,4 +59,5 @@ jobs:
     uses: ./.github/workflows/android-package.yml
     with:
       application: hearth-music
+      for: ${{ github.event_name == 'pull_request' && '["arm", "emulator"]' || '["devices", "emulator"]' }}
     secrets: inherit
