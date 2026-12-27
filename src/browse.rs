@@ -5,13 +5,13 @@
 
 use std::time::Duration;
 
-use hearth_controller::Change;
-use hearth_controller::buttons::{Button, Buttons, Device};
-use hearth_kit::choices::{Choices, Step};
-use hearth_kit::menu::{self, Menu};
-use hearth_kit::rows::Rows;
-use hearth_kit::shelf::{Chosen, Entry, Shelf};
-use hearth_kit_ui::confirm::ConfirmButton;
+use bathynomos_controller::Change;
+use bathynomos_controller::buttons::{Button, Buttons, Device};
+use bathynomos_kit::choices::{Choices, Step};
+use bathynomos_kit::menu::{self, Menu};
+use bathynomos_kit::rows::Rows;
+use bathynomos_kit::shelf::{Chosen, Entry, Shelf};
+use bathynomos_kit_ui::confirm::ConfirmButton;
 use jiff::Timestamp;
 
 use crate::grid::Grid;
@@ -268,7 +268,7 @@ impl Removal {
     }
 }
 
-impl hearth_kit::rows::Row for Row {
+impl bathynomos_kit::rows::Row for Row {
     fn count(&self) -> usize {
         self.items.len()
     }
@@ -1163,7 +1163,7 @@ mod tests {
     use crate::library::{Episode, EpisodeVideo, Pictures, Title, Watched};
     use crate::title_page::{Aim, Part};
     use crate::tv::Channel;
-    use hearth_kit::letter_pad::LetterPad;
+    use bathynomos_kit::letter_pad::LetterPad;
 
     const PAD: Device = Device::Controller(0);
 

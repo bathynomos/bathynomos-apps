@@ -4,13 +4,13 @@
 
 #include <memory>
 
-#include "hearth-kit-ui/awake.h"
-#include "hearth-kit-ui/stage.h"
+#include "bathynomos-kit-ui/awake.h"
+#include "bathynomos-kit-ui/stage.h"
 #include "rust/cxx.h"
 
 struct mpv_handle;
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 class Browser;
 class Linker;
@@ -42,7 +42,7 @@ private:
     kit::Scene m_scene = kit::Scene::Film;
     // The application was in the background.
     bool m_suspended = false;
-    kit::Awake m_awake { QStringLiteral("Hearth Cinema") };
+    kit::Awake m_awake { QStringLiteral("Cinema") };
 };
 
 std::unique_ptr<Window> newWindow(Player &player, mpv_handle *film,
@@ -51,4 +51,4 @@ std::unique_ptr<Window> newWindow(Player &player, mpv_handle *film,
 // To call once Qt has started, before the first window.
 void prepareQt();
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

@@ -1,6 +1,6 @@
-#include "hearth-cinema/video_surface.h"
+#include "bathynomos-cinema/video_surface.h"
 
-#include "hearth-cinema/redraw.h"
+#include "bathynomos-cinema/redraw.h"
 
 #include <QtCore/QLoggingCategory>
 #include <QtGui/QGuiApplication>
@@ -11,11 +11,11 @@
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcVideo, "hearth.cinema.video")
+Q_LOGGING_CATEGORY(lcVideo, "bathynomos.cinema.video")
 
 void *openGlFunction(void *, const char *name)
 {
@@ -115,4 +115,4 @@ QQuickFramebufferObject::Renderer *VideoSurface::createRenderer() const
     return new VideoRenderer;
 }
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

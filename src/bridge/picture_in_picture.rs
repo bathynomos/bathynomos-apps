@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
 
-#[cxx_qt::bridge(namespace = "hearth::cinema")]
+#[cxx_qt::bridge(namespace = "bathynomos::cinema")]
 pub mod ffi {
     // SAFETY: types from cxx-qt-lib, declared with the header that defines
     // them.
@@ -23,7 +23,7 @@ pub mod ffi {
     // SAFETY: declared with the header that defines it; it takes values alone,
     // and any thread may call it.
     unsafe extern "C++" {
-        include!("hearth-cinema/picture_in_picture.h");
+        include!("bathynomos-cinema/picture_in_picture.h");
         #[rust_name = "offer_to_system"]
         fn offerPictureInPicture(film: i32, has_picture: bool, shape: f64, play: &str, pause: &str);
         #[rust_name = "enter_system_window"]
@@ -128,7 +128,7 @@ fn keep(change: impl Fn(&mut bool, &mut bool) + Send + Copy + 'static) {
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_hearth_1cinema_PictureInPicture_tellShown(
+extern "system" fn Java_io_github_bathynomos_cinema_PictureInPicture_tellShown(
     _: *mut std::ffi::c_void,
     _: *mut std::ffi::c_void,
     is_shown: u8,
@@ -140,7 +140,7 @@ extern "system" fn Java_io_github_hearth_1console_hearth_1cinema_PictureInPictur
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_hearth_1cinema_PictureInPicture_tellPossible(
+extern "system" fn Java_io_github_bathynomos_cinema_PictureInPicture_tellPossible(
     _: *mut std::ffi::c_void,
     _: *mut std::ffi::c_void,
     is_possible: u8,

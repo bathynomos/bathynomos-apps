@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use hearth_kit::downloads::Underway;
-use hearth_kit::files;
-use hearth_kit_ui::transfers::{self, Transfers};
+use bathynomos_kit::downloads::Underway;
+use bathynomos_kit::files;
+use bathynomos_kit_ui::transfers::{self, Transfers};
 use tracing::error;
 
 use crate::downloads::{self, Downloads};
@@ -23,7 +23,10 @@ impl Transfers for Songs {
 
 /// Goes on with the downloads, in a process that may have no window.
 pub fn prepare() {
-    let (state, data) = (files::state("hearth-music"), files::data("hearth-music"));
+    let (state, data) = (
+        files::state("bathynomos-music"),
+        files::data("bathynomos-music"),
+    );
     let (Some(state), Some(data)) = (state, data) else {
         error!("there is no home directory");
         return;

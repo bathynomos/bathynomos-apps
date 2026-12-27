@@ -29,5 +29,5 @@ jobs:
     name: Package for Linux
     uses: ./.github/workflows/linux-package.yml
     with:
-      application: hearth-cinema
+      application: bathynomos-cinema
       system: x86_64

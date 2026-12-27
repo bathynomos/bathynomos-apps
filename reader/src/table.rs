@@ -2,11 +2,11 @@
 
 use std::time::Instant;
 
-use hearth_controller::buttons::{Button, Buttons, Device};
-use hearth_controller::{Change, Hand, Heard};
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{Button as Key, Input};
-use hearth_reader_core::session::Session;
+use bathynomos_controller::buttons::{Button, Buttons, Device};
+use bathynomos_controller::{Change, Hand, Heard};
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{Button as Key, Input};
+use bathynomos_reader_core::session::Session;
 
 /// What came of something that the reader did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,10 +1,10 @@
 //! A page of a novel, and what a touch in its middle shows over it.
 
-use hearth_ink::canvas::{BLACK, Rect, WHITE};
-use hearth_ink::text::Align;
-use hearth_reader_core::gallery::Subject;
-use hearth_reader_core::novel::reading::{Control, Novel, Over};
-use hearth_reader_core::novel::text::{Step, Text, Theme, Typeface};
+use bathynomos_ink::canvas::{BLACK, Rect, WHITE};
+use bathynomos_ink::text::Align;
+use bathynomos_reader_core::gallery::Subject;
+use bathynomos_reader_core::novel::reading::{Control, Novel, Over};
+use bathynomos_reader_core::novel::text::{Step, Text, Theme, Typeface};
 
 use super::Scene;
 use super::parts::{

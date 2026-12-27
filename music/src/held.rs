@@ -2,8 +2,8 @@
 
 use std::time::Instant;
 
-use hearth_controller::buttons::{Button, Buttons, Device, Repeat};
-use hearth_controller::{Change, Hand, Heard};
+use bathynomos_controller::buttons::{Button, Buttons, Device, Repeat};
+use bathynomos_controller::{Change, Hand, Heard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {

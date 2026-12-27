@@ -3,7 +3,7 @@
 // The code that cxx-qt generates.
 #![allow(unsafe_code)]
 
-use hearth_kit::letter_pad::{COLUMNS, Key, LetterPad};
+use bathynomos_kit::letter_pad::{COLUMNS, Key, LetterPad};
 
 use crate::described::{Describe, Described, number};
 use cxx_qt_lib::QString;
@@ -11,7 +11,7 @@ use cxx_qt_lib::QString;
 /// `Qt::Key_Backspace`.
 const BACKSPACE: i32 = 0x0100_0003;
 
-#[cxx_qt::bridge(namespace = "hearth::kit")]
+#[cxx_qt::bridge(namespace = "bathynomos::kit")]
 mod ffi {
     // SAFETY: a type from cxx-qt-lib, declared with the header that defines
     // it.

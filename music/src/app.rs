@@ -4,19 +4,19 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use anyhow::Context;
+#[cfg(not(target_os = "android"))]
+use bathynomos_kit::bathynomos;
+use bathynomos_kit::covers::{self, Covers};
+use bathynomos_kit::files;
+#[cfg(target_os = "android")]
+use bathynomos_kit::network::MobileData;
+#[cfg(target_os = "android")]
+use bathynomos_kit_ui::android;
+use bathynomos_kit_ui::keyboard::BUTTONS;
+use bathynomos_kit_ui::language::{languages, speak};
+use bathynomos_kit_ui::updates::{self, Application};
 use clap::Parser;
 use cxx_qt_lib::QGuiApplication;
-use hearth_kit::covers::{self, Covers};
-use hearth_kit::files;
-#[cfg(not(target_os = "android"))]
-use hearth_kit::hearth;
-#[cfg(target_os = "android")]
-use hearth_kit::network::MobileData;
-#[cfg(target_os = "android")]
-use hearth_kit_ui::android;
-use hearth_kit_ui::keyboard::BUTTONS;
-use hearth_kit_ui::language::{languages, speak};
-use hearth_kit_ui::updates::{self, Application};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
@@ -87,15 +87,19 @@ fn log() -> BoxMakeWriter {
 /// Where to write what happens: Android shows the standard error to nobody.
 #[cfg(target_os = "android")]
 fn log() -> BoxMakeWriter {
-    BoxMakeWriter::new(|| android::Log(c"HearthMusic"))
+    BoxMakeWriter::new(|| android::Log(c"BathynomosMusic"))
 }
 
 /// Hears the controllers for the window.
 #[cfg(not(target_os = "android"))]
 fn listen(window: &Window) -> anyhow::Result<()> {
     let listener = window.listener().context("the window is gone")?;
-    hearth_controller::listen(BUTTONS, !hearth::swaps_confirm(), updates::before(listener))
-        .context("cannot listen to the controllers")?;
+    bathynomos_controller::listen(
+        BUTTONS,
+        !bathynomos::swaps_confirm(),
+        updates::before(listener),
+    )
+    .context("cannot listen to the controllers")?;
     Ok(())
 }
 
@@ -131,19 +135,19 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
         none if none.is_empty() => Place::Drives,
         directories => Place::Directories(directories),
     };
-    let kept_in = files::state("hearth-music").context("there is no home directory")?;
-    let downloaded_in = files::data("hearth-music").context("there is no home directory")?;
+    let kept_in = files::state("bathynomos-music").context("there is no home directory")?;
+    let downloaded_in = files::data("bathynomos-music").context("there is no home directory")?;
     let mut stage = Stage::default();
     #[cfg(target_os = "android")]
     stage.limit_drives(android::access_to_drives());
-    if let Some(cache) = files::cache("hearth-music") {
+    if let Some(cache) = files::cache("bathynomos-music") {
         match Covers::open(cache.join("covers"), covers::MOST) {
             Ok(covers) => stage.keep_covers(covers),
             Err(error) => warn!(%error, "no cover can be kept on this device"),
         }
         updates::start(Application {
-            name: "hearth-music",
-            title: "Hearth Music",
+            name: "bathynomos-music",
+            title: "Music",
             language,
             version: env!("CARGO_PKG_VERSION"),
             state: kept_in.join("updates.json"),

@@ -1,11 +1,11 @@
-#include "hearth-kit-ui/language.h"
+#include "bathynomos-kit-ui/language.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QLocale>
 #include <QtCore/QTranslator>
 #include <QtGui/QFontDatabase>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 ::rust::Vec<::rust::String> languages() {
   ::rust::Vec<::rust::String> languages;
@@ -29,4 +29,4 @@ void installTypeface(::rust::Slice<const std::uint8_t> typeface) {
       static_cast<qsizetype>(typeface.size())));
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

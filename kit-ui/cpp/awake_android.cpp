@@ -1,9 +1,9 @@
-#include "hearth-kit-ui/awake.h"
+#include "bathynomos-kit-ui/awake.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniObject>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
@@ -29,4 +29,4 @@ void Awake::hold(const QString &) { tellWindow(true); }
 
 void Awake::release() { tellWindow(false); }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

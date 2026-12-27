@@ -4,7 +4,7 @@
 
 #include "rust/cxx.h"
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 class Browser;
 struct BrowserSetup;
@@ -17,4 +17,4 @@ std::unique_ptr<Browser> newBrowser(BrowserSetup setup);
 std::unique_ptr<Linker> newLinker(LinkerSetup setup);
 std::unique_ptr<Player> newPlayer(PlayerSetup setup);
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

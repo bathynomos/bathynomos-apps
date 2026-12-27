@@ -1,9 +1,9 @@
 //! The parts that the screens are made of: buttons, bars and lines of text, each
 //! with what a touch on it does.
 
-use hearth_ink::canvas::{BLACK, Canvas, Rect, Shade, WHITE};
-use hearth_ink::text::{Align, Look, Writer};
-use hearth_ink::touch::Places;
+use bathynomos_ink::canvas::{BLACK, Canvas, Rect, Shade, WHITE};
+use bathynomos_ink::text::{Align, Look, Writer};
+use bathynomos_ink::touch::Places;
 
 use crate::action::Side;
 use crate::icons;

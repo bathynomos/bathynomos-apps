@@ -2,11 +2,11 @@
 
 use std::pin::Pin;
 
+use bathynomos_controller::buttons::Button;
+use bathynomos_design::text_entry::{Input, TouchPhase, char_index};
+use bathynomos_kit_ui::keyboard::retype;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use hearth_controller::buttons::Button;
-use hearth_design::text_entry::{Input, TouchPhase, char_index};
-use hearth_kit_ui::keyboard::retype;
 
 use super::music::ffi::{self, Music};
 use crate::browsing::{self, Action, Section, Setting, Spot};

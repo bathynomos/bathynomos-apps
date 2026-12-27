@@ -14,13 +14,13 @@ trap 'rm --recursive --force "$work"' EXIT
 
 cd "$here/../.."
 for_windows=("$here/run.sh" "$toolchain" "$dependencies")
-"${for_windows[@]}" cargo build --release --locked --package hearth-cinema \
+"${for_windows[@]}" cargo build --release --locked --package bathynomos-cinema \
   --target x86_64-pc-windows-gnullvm
 "${for_windows[@]}" cargo xtask bundle windows --dependencies "$dependencies" \
-  --toolchain "$toolchain/llvm-mingw" "$work/hearth-cinema"
+  --toolchain "$toolchain/llvm-mingw" "$work/bathynomos-cinema"
 
-version=$(cargo pkgid --package hearth-cinema)
+version=$(cargo pkgid --package bathynomos-cinema)
 mkdir --parents "$(dirname "$file")"
-makensis -V2 -WX -DPROGRAM="$work/hearth-cinema" -DVERSION="${version##*[#@]}" -DFILE="$file" \
+makensis -V2 -WX -DPROGRAM="$work/bathynomos-cinema" -DVERSION="${version##*[#@]}" -DFILE="$file" \
   "$here/installer.nsi"
-cp "$work/hearth-cinema/licenses/sources.txt" "$file.sources.txt"
+cp "$work/bathynomos-cinema/licenses/sources.txt" "$file.sources.txt"

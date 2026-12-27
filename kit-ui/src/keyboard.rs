@@ -3,10 +3,10 @@
 
 use std::path::PathBuf;
 
-use hearth_controller::buttons::Button;
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{Arrangement, Button as Key, Edit, Input, TextEntry};
-use hearth_kit::files;
+use bathynomos_controller::buttons::Button;
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{Arrangement, Button as Key, Edit, Input, TextEntry};
+use bathynomos_kit::files;
 use tracing::warn;
 
 /// The buttons of a controller that press a key while the viewer types.
@@ -93,7 +93,7 @@ impl Letters {
 
 #[cfg(test)]
 mod tests {
-    use hearth_design::text_entry::{Charset, Kind, Limit, Request};
+    use bathynomos_design::text_entry::{Charset, Kind, Limit, Request};
 
     use super::*;
 

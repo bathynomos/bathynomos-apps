@@ -3,11 +3,11 @@
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
-use hearth_kit::http;
-use hearth_kit::jellyfin::Server as Link;
-use hearth_music::library::Clue;
-use hearth_music::server::jellyfin::{APPLICATION, Server};
-use hearth_music::server::{Error, Moment, Row, Server as _};
+use bathynomos_kit::http;
+use bathynomos_kit::jellyfin::Server as Link;
+use bathynomos_music::library::Clue;
+use bathynomos_music::server::jellyfin::{APPLICATION, Server};
+use bathynomos_music::server::{Error, Moment, Row, Server as _};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 

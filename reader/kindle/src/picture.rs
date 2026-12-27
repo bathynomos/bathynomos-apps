@@ -1,8 +1,8 @@
 //! Pictures as electronic ink shows them: in sixteen greys, on white paper.
 
+use bathynomos_ink::canvas::Shade;
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
-use hearth_ink::canvas::Shade;
 
 /// From one grey of the screen to the next.
 const STEP: i32 = 17;
@@ -66,7 +66,7 @@ impl Grey {
 
 #[cfg(test)]
 mod tests {
-    use hearth_ink::canvas::{BLACK, WHITE};
+    use bathynomos_ink::canvas::{BLACK, WHITE};
 
     use super::*;
 

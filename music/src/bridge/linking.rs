@@ -1,7 +1,7 @@
 //! How the view is told of the server that the listener links.
 
+use bathynomos_kit_ui::described::{Describe, Described};
 use cxx_qt::CxxQtType;
-use hearth_kit_ui::described::{Describe, Described};
 
 use super::music::ffi::Music;
 use crate::linking::{Question, Trouble};

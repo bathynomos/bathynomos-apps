@@ -21,8 +21,8 @@ trap 'rm --recursive --force "$work"' EXIT
 
 cd "$here/../.."
 packages=(--package "$application-android")
-if [ "$application" = hearth-reader ]; then
-  packages+=(--package hearth-reader-pdf)
+if [ "$application" = bathynomos-reader ]; then
+  packages+=(--package bathynomos-reader-pdf)
 fi
 abis=()
 for abi in "$@"; do

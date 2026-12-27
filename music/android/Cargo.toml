@@ -1,6 +1,6 @@
 [package]
-name = "hearth-music-android"
-description = "Hearth Music as Android starts it"
+name = "bathynomos-music-android"
+description = "Music as Android starts it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ crate-type = ["cdylib"]
 test = false
 
 [dependencies]
-hearth-kit-ui.workspace = true
-hearth-music = { path = ".." }
+bathynomos-kit-ui.workspace = true
+bathynomos-music = { path = ".." }
 
 [lints]
 workspace = true

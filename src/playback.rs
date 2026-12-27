@@ -14,8 +14,8 @@ use std::mem;
 use std::ops::Range;
 use std::time::Duration;
 
-use hearth_controller::buttons::{Button, Buttons, Device};
-use hearth_kit_ui::keys::Command;
+use bathynomos_controller::buttons::{Button, Buttons, Device};
+use bathynomos_kit_ui::keys::Command;
 
 use crate::tracks::{List, Row, Tracks};
 use live::Live;

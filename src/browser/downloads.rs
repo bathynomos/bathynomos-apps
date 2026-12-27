@@ -2,10 +2,10 @@
 
 use std::pin::Pin;
 
-use cxx_qt::{CxxQtType, Threading};
-use hearth_kit_ui::downloads::put_progress;
+use bathynomos_kit_ui::downloads::put_progress;
 #[cfg(target_os = "android")]
-use hearth_kit_ui::transfers;
+use bathynomos_kit_ui::transfers;
+use cxx_qt::{CxxQtType, Threading};
 use tracing::warn;
 
 use super::{BrowserRust, Describe, Described};

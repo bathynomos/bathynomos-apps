@@ -1,6 +1,6 @@
 //! How the view is told of a copy, for the words of `DownloadWords.qml`.
 
-use hearth_kit::downloads::Progress;
+use bathynomos_kit::downloads::Progress;
 
 use crate::described::{Describe, Described};
 

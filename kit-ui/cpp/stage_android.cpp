@@ -1,6 +1,6 @@
-#include "hearth-kit-ui/stage.h"
+#include "bathynomos-kit-ui/stage.h"
 
-#include "hearth-kit-ui/src/touch.cxxqt.h"
+#include "bathynomos-kit-ui/src/touch.cxxqt.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
@@ -11,11 +11,11 @@
 
 #include <atomic>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
-constexpr auto Stage = "io/github/hearth_console/kit/Stage";
+constexpr auto Stage = "io/github/bathynomos/kit/Stage";
 
 bool isHandheld() {
   static const bool answer = QJniObject::callStaticMethod<jboolean>(
@@ -49,7 +49,7 @@ void tellPictures(QQuickWindow &window) {
       &window, &QQuickWindow::frameSwapped, &window, [] { ++pictures; },
       Qt::DirectConnection);
   QJniEnvironment().registerNativeMethods(
-      "io/github/hearth_console/kit/Surfaces",
+      "io/github/bathynomos/kit/Surfaces",
       {{"countPictures", "()I", reinterpret_cast<void *>(countPictures)}});
 }
 
@@ -84,4 +84,4 @@ void takeStage(QQuickWindow &window, Scene scene) {
   });
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

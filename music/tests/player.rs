@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
+use bathynomos_music::playback::{Order, Playback};
+use bathynomos_music::player::{self, Player, Report};
+use bathynomos_music::queue::{Queue, Repeat};
 use common::make;
-use hearth_music::playback::{Order, Playback};
-use hearth_music::player::{self, Player, Report};
-use hearth_music::queue::{Queue, Repeat};
 
 type Outcome = Result<(), Box<dyn Error>>;
 

@@ -6,13 +6,13 @@ use std::fs::{self, File};
 use std::path::Path;
 use std::process::Command;
 
+use bathynomos_cinema::artwork::{Art, Place};
+use bathynomos_cinema::descriptions::{self, Nfo};
+use bathynomos_cinema::drive::{self, Contents, Drive, Written};
+use bathynomos_cinema::frames::{self, Frames};
+use bathynomos_cinema::library::Library;
+use bathynomos_cinema::pictures::Kind;
 use ffmpeg_next::frame::Video as Picture;
-use hearth_cinema::artwork::{Art, Place};
-use hearth_cinema::descriptions::{self, Nfo};
-use hearth_cinema::drive::{self, Contents, Drive, Written};
-use hearth_cinema::frames::{self, Frames};
-use hearth_cinema::library::Library;
-use hearth_cinema::pictures::Kind;
 
 type Error = Box<dyn std::error::Error>;
 

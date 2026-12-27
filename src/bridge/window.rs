@@ -6,16 +6,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
+use bathynomos_controller::{Change, Heard};
+use bathynomos_kit::jellyfin::Account;
+#[cfg(target_os = "android")]
+use bathynomos_kit_ui::android::Commanded;
+use bathynomos_kit_ui::confirm::Confirm;
+use bathynomos_kit_ui::keyboard::Letters;
+use bathynomos_kit_ui::pictures::{self as shared, Reply};
+use bathynomos_kit_ui::touch;
 use cxx::{ExternType, UniquePtr, type_id};
 use cxx_qt::{CxxQtType, Threading};
-use hearth_controller::{Change, Heard};
-use hearth_kit::jellyfin::Account;
-#[cfg(target_os = "android")]
-use hearth_kit_ui::android::Commanded;
-use hearth_kit_ui::confirm::Confirm;
-use hearth_kit_ui::keyboard::Letters;
-use hearth_kit_ui::pictures::{self as shared, Reply};
-use hearth_kit_ui::touch;
 use tracing::warn;
 
 use crate::bridge::browser::{self, ffi::Browser};
@@ -37,7 +37,7 @@ const PICTURES_IN_MEMORY: usize = 64 << 20;
 /// How often the server is asked again for the pictures that it could not give.
 const ASKED_AGAIN_EVERY: Duration = Duration::from_secs(3);
 
-#[cxx::bridge(namespace = "hearth::cinema")]
+#[cxx::bridge(namespace = "bathynomos::cinema")]
 mod ffi {
     /// As [`crate::thumbnails::Thumbnail`].
     #[derive(Default)]
@@ -58,7 +58,7 @@ mod ffi {
     // SAFETY: declared with the header that defines them; `prepareQt` only
     // sets the graphics API and the numeric locale.
     unsafe extern "C++" {
-        include!("hearth-cinema/window.h");
+        include!("bathynomos-cinema/window.h");
         type Player = crate::bridge::player::ffi::Player;
         type Browser = crate::bridge::browser::ffi::Browser;
         type Linker = crate::bridge::linker::ffi::Linker;
@@ -151,7 +151,7 @@ impl Pictures {
         let of_server = kept_in.pictures();
         let of_drives = kept_in.pictures_of_drives();
         for directory in [&of_server, &of_drives] {
-            match hearth_kit::pictures::clear_unfinished(directory) {
+            match bathynomos_kit::pictures::clear_unfinished(directory) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => {
                     warn!(%error, "unfinished pictures stay on the disk");
                 }

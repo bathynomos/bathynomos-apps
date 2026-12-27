@@ -20,7 +20,7 @@ fn main() {
         .define("_GNU_SOURCE", None)
         .define("FBINK_FOR_KINDLE", None)
         .define("FBINK_MINIMAL", None)
-        .define("FBINK_VERSION", "\"hearth\"")
+        .define("FBINK_VERSION", "\"bathynomos\"")
         .warnings(false)
         .compile("fbink");
     cc::Build::new()

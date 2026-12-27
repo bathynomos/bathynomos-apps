@@ -4,8 +4,8 @@
 
 use crate::releases::Version;
 
-/// How the name of an application starts, and no other word of a heading does.
-const NAME: &str = "Hearth ";
+/// The applications. A heading that names none of them is for all.
+const APPLICATIONS: [&str; 3] = ["Cinema", "Reader", "Music"];
 
 /// What is new for `application` in the versions that `wanted` accepts, one
 /// sentence each, the newest first.
@@ -18,7 +18,8 @@ pub fn read(changelog: &str, application: &str, wanted: impl Fn(Version) -> bool
             is_wanted = version.parse().is_ok_and(&wanted);
             is_its_own = false;
         } else if let Some(name) = line.strip_prefix("### ") {
-            is_its_own = name.contains(application) || !name.contains(NAME);
+            is_its_own = name.contains(application)
+                || !APPLICATIONS.iter().any(|other| name.contains(other));
         } else if let Some(sentence) = line.strip_prefix("- ")
             && is_wanted
             && is_its_own
@@ -45,15 +46,15 @@ mod tests {
 
 They come out together.
 
-### Hearth Cinema
+### Cinema
 
 - Films.
 
-### Hearth Music
+### Music
 
 - Songs.
 
-### Hearth Reader and Hearth Music
+### Reader and Music
 
 - Covers.
 
@@ -63,7 +64,7 @@ They come out together.
 
 ## 0.2.0
 
-### Hearth Cinema
+### Cinema
 
 - Series.
 ";
@@ -73,15 +74,15 @@ They come out together.
     -> Result<(), crate::releases::NotAVersion> {
         let first: Version = "0.2.0".parse()?;
         assert_eq!(
-            read(SOME, "Hearth Cinema", |_| true),
+            read(SOME, "Cinema", |_| true),
             ["Films.", "Smoother.", "Series."]
         );
         assert_eq!(
-            read(SOME, "Hearth Music", |it| it > first),
+            read(SOME, "Music", |it| it > first),
             ["Songs.", "Covers.", "Smoother."]
         );
-        assert_eq!(read(SOME, "Hearth Cinema", |it| it == first), ["Series."]);
-        assert!(read("not a changelog", "Hearth Cinema", |_| true).is_empty());
+        assert_eq!(read(SOME, "Cinema", |it| it == first), ["Series."]);
+        assert!(read("not a changelog", "Cinema", |_| true).is_empty());
         Ok(())
     }
 
@@ -94,7 +95,7 @@ They come out together.
             versions
                 .filter_map(|name| name.parse::<Version>().ok())
                 .flat_map(|version| {
-                    ["Hearth Cinema", "Hearth Reader", "Hearth Music"].map(|application| {
+                    APPLICATIONS.map(|application| {
                         let news = read(changelog, application, |it| it == version);
                         (version, application, news.len())
                     })

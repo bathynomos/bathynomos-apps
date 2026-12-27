@@ -1,6 +1,6 @@
 //! What the reader can change of the whole application.
 
-use hearth_reader_core::state::Setting;
+use bathynomos_reader_core::state::Setting;
 
 use super::Scene;
 use super::parts::{entry, head};

@@ -6,7 +6,7 @@
 //! before the user accepts. Android then asks them to confirm, and only takes a
 //! file that has the name of the application and the key of the version that is
 //! there. On a computer, nothing vouches for a file in that way: the page only
-//! tells of the version, and where it is. Hearth updates its applications itself.
+//! tells of the version, and where it is. BathynomOS updates its applications itself.
 
 // The code that cxx-qt generates.
 #![allow(unsafe_code)]
@@ -20,13 +20,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 use std::{fs, io};
 
+use bathynomos_controller::buttons::Button;
+use bathynomos_controller::{Change, Heard};
+use bathynomos_kit::releases::{self, Halt, Release, Version};
+use bathynomos_kit::worker::Worker;
+use bathynomos_kit::{bathynomos, files, news};
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::{QString, QStringList};
-use hearth_controller::buttons::Button;
-use hearth_controller::{Change, Heard};
-use hearth_kit::releases::{self, Halt, Release, Version};
-use hearth_kit::worker::Worker;
-use hearth_kit::{files, hearth, news};
 use tracing::{info, warn};
 
 use page::{Focus, Order, Page, Rest, Stage};
@@ -37,14 +37,14 @@ const CHANGELOGS: [(&str, &str); 2] = [
     ("fr", include_str!("../../changelog/fr.md")),
 ];
 
-#[cxx_qt::bridge(namespace = "hearth::kit")]
+#[cxx_qt::bridge(namespace = "bathynomos::kit")]
 pub mod ffi {
     #[qml_element]
-    qnamespace!("hearth::Updating");
+    qnamespace!("bathynomos::Updating");
 
     /// What there is to say of the updates.
     #[qenum]
-    #[namespace = "hearth::Updating"]
+    #[namespace = "bathynomos::Updating"]
     enum Stage {
         UpToDate,
         Looking,
@@ -63,7 +63,7 @@ pub mod ffi {
 
     /// What has the focus in the page.
     #[qenum]
-    #[namespace = "hearth::Updating"]
+    #[namespace = "bathynomos::Updating"]
     enum Part {
         Switch,
         Leaving,
@@ -293,10 +293,10 @@ impl ffi::Updates {
     }
 }
 
-/// Has the application look for its updates, unless Hearth runs it. Called once,
+/// Has the application look for its updates, unless BathynomOS runs it. Called once,
 /// before the view is loaded.
 pub fn start(application: Application) -> io::Result<()> {
-    if hearth::is_there() {
+    if bathynomos::is_there() {
         return Ok(());
     }
     // What the last run did not install.
@@ -543,7 +543,7 @@ mod system {
     /// `Updates.resumed`: the user may have let the application install.
     // SAFETY: the name that the Java virtual machine gives to that method alone.
     #[unsafe(no_mangle)]
-    extern "system" fn Java_io_github_hearth_1console_kit_Updates_resumed(
+    extern "system" fn Java_io_github_bathynomos_kit_Updates_resumed(
         _: *mut c_void,
         _: *mut c_void,
     ) {
@@ -553,7 +553,7 @@ mod system {
     /// `Updates.awaitsQuestion`: whether the user still waits for the system to ask.
     // SAFETY: as above.
     #[unsafe(no_mangle)]
-    extern "system" fn Java_io_github_hearth_1console_kit_Updates_awaitsQuestion(
+    extern "system" fn Java_io_github_bathynomos_kit_Updates_awaitsQuestion(
         _: *mut c_void,
         _: *mut c_void,
     ) -> u8 {
@@ -563,7 +563,7 @@ mod system {
     /// `Updates.stopped`: the update is not installed, as the user chose or not.
     // SAFETY: as above.
     #[unsafe(no_mangle)]
-    extern "system" fn Java_io_github_hearth_1console_kit_Updates_stopped(
+    extern "system" fn Java_io_github_bathynomos_kit_Updates_stopped(
         _: *mut c_void,
         _: *mut c_void,
         is_chosen: u8,

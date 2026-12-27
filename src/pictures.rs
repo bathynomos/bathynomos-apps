@@ -11,8 +11,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use hearth_kit::files;
-use hearth_kit::pictures::{self as kept, Fate};
+use bathynomos_kit::files;
+use bathynomos_kit::pictures::{self as kept, Fate};
 use tracing::warn;
 
 use crate::artwork::{self, Art, Gallery};

@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use hearth_kit::downloads::Underway;
-use hearth_kit_ui::transfers::{self, Transfers};
+use bathynomos_kit::downloads::Underway;
+use bathynomos_kit_ui::transfers::{self, Transfers};
 use tracing::error;
 
 use crate::directories::Directories;

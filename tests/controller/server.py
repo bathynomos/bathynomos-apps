@@ -1,4 +1,4 @@
-"""A pretend film server for the walk of Hearth Cinema: a series of two episodes
+"""A pretend film server for the walk of Cinema: a series of two episodes
 and a few films. Usage: server.py <video> <picture>. Prints its port."""
 
 import json

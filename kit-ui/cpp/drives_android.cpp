@@ -1,17 +1,17 @@
-#include "hearth-kit-ui/drives_android.h"
+#include "bathynomos-kit-ui/drives_android.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniArray>
 #include <QtCore/QJniObject>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
 QJniObject ofActivity()
 {
     const QJniObject activity = QNativeInterface::QAndroidApplication::context();
-    return activity.callObjectMethod("drives", "()Lio/github/hearth_console/kit/Drives;");
+    return activity.callObjectMethod("drives", "()Lio/github/bathynomos/kit/Drives;");
 }
 
 } // namespace
@@ -41,4 +41,4 @@ void askForDrives()
     QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] { ofActivity().callMethod<void>("ask"); });
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

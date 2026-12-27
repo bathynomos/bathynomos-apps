@@ -3,8 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hearth_controller::buttons::Button;
-use hearth_kit::letter_pad::LetterPad;
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::letter_pad::LetterPad;
 
 use super::{Order, Page, State, Subject, Top, walk};
 use crate::shelf::{Series, ShelfId};

@@ -5,14 +5,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use bathynomos_controller::buttons::{Button, Device};
+use bathynomos_controller::labels::Labels;
+use bathynomos_controller::{Change, Hand};
+use bathynomos_design::bridge::ffi::ButtonLabels;
+use bathynomos_kit_ui::described::{Describe, Described, number};
+use bathynomos_kit_ui::keys::Command;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString};
-use hearth_controller::buttons::{Button, Device};
-use hearth_controller::labels::Labels;
-use hearth_controller::{Change, Hand};
-use hearth_design::bridge::ffi::ButtonLabels;
-use hearth_kit_ui::described::{Describe, Described, number};
-use hearth_kit_ui::keys::Command;
 use tracing::error;
 
 use crate::bridge::player::ffi::{Button as ViewButton, Control as ViewControl, Player};

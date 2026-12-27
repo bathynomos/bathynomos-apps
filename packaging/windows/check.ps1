@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)] [string] $File)
 $ErrorActionPreference = 'Stop'
 
-$program = "$env:LOCALAPPDATA\Programs\Hearth Cinema"
+$program = "$env:LOCALAPPDATA\Programs\BathynomOS Cinema"
 Start-Process $File /S -Wait
 
 # A hosted runner has no graphics driver: Qt then draws with this library.
@@ -16,7 +16,7 @@ if ((Get-FileHash $archive).Hash -ne 'c61f801c1760aa24b02c7a8354323cddf368b86f8f
 $env:QT_OPENGL = 'software'
 
 # It ends by itself only when it cannot open.
-$interface = Start-Process "$program\hearth-cinema.exe" -PassThru
+$interface = Start-Process "$program\bathynomos-cinema.exe" -PassThru
 if ($interface.WaitForExit(20000)) { throw "it ended with $($interface.ExitCode)" }
 $interface.Refresh()
 if (-not $interface.MainWindowHandle) { throw 'it has no window' }
@@ -29,10 +29,10 @@ if (-not $interface.HasExited) { throw 'it runs during its replacement' }
 Start-Process "$program\uninstall.exe" /S -Wait
 $places = $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs", `
   "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
-for ($second = 0; $left = Get-ChildItem $places -Filter 'hearth*'; $second++) {
+for ($second = 0; $left = Get-ChildItem $places -Filter 'bathynomos*'; $second++) {
   if ($second -eq 30) { throw "these are left: $left" }
   Start-Sleep 1
 }
-if (Test-Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\hearth-cinema) {
+if (Test-Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\bathynomos-cinema) {
   throw 'Windows still lists it'
 }

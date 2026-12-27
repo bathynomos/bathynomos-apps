@@ -1,6 +1,6 @@
 //! A song that can play, wherever it is kept.
 
-use hearth_kit::covers::AccountCovers;
+use bathynomos_kit::covers::AccountCovers;
 use std::fmt::{self, Debug, Formatter};
 use std::fs;
 use std::io;

@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use hearth_novel::draw::{self, Pen};
-use hearth_novel::epub::{self, Entry, Epub};
-use hearth_novel::fonts::Fonts;
-use hearth_novel::layout::{self, Laid, Settings, Sheet};
+use bathynomos_novel::draw::{self, Pen};
+use bathynomos_novel::epub::{self, Entry, Epub};
+use bathynomos_novel::fonts::Fonts;
+use bathynomos_novel::layout::{self, Laid, Settings, Sheet};
 use tracing::warn;
 
 use self::text::Typeface;
@@ -437,7 +437,7 @@ mod tests {
     use crate::server::Places;
     use crate::shelf::{Cover, Progress, Shelf, Spot};
     use crate::state::DRIVES;
-    use hearth_kit::notes::Notes;
+    use bathynomos_kit::notes::Notes;
 
     type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 

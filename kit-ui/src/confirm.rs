@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use hearth_controller::Listener;
-use hearth_kit::files;
+use bathynomos_controller::Listener;
+use bathynomos_kit::files;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 

@@ -1,9 +1,10 @@
-//! What the applications of Hearth have in common.
+//! What the applications of BathynomOS have in common.
 //!
 //! Nothing here knows what an application is for: that belongs to the crate of
 //! each.
 
 pub mod address;
+pub mod bathynomos;
 pub mod choices;
 pub mod copying;
 pub mod covers;
@@ -11,7 +12,6 @@ pub mod downloads;
 pub mod files;
 pub mod fling;
 pub mod grid;
-pub mod hearth;
 pub mod http;
 pub mod item;
 pub mod jellyfin;

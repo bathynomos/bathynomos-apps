@@ -3,12 +3,12 @@
 use std::io::{Cursor, Write};
 use std::sync::Arc;
 
-use hearth_novel::draw::{Pen, draw};
-use hearth_novel::epub::{Epub, Error};
-use hearth_novel::fonts::Fonts;
-use hearth_novel::layout::{Settings, Sheet, lay};
-use hearth_novel::place::Lengths;
-use hearth_novel::text::{Block, Chapter, Content};
+use bathynomos_novel::draw::{Pen, draw};
+use bathynomos_novel::epub::{Epub, Error};
+use bathynomos_novel::fonts::Fonts;
+use bathynomos_novel::layout::{Settings, Sheet, lay};
+use bathynomos_novel::place::Lengths;
+use bathynomos_novel::text::{Block, Chapter, Content};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -343,7 +343,7 @@ fn what_books_often_do_is_read_as_they_mean_it() -> TestResult {
 }
 
 /// How many pixels of a page have ink, in each of its columns.
-fn columns(page: &hearth_novel::draw::Page) -> Vec<usize> {
+fn columns(page: &bathynomos_novel::draw::Page) -> Vec<usize> {
     let count = |x: usize| {
         let rows = page.ink.chunks(page.width as usize);
         rows.filter(|row| row[x] > 128).count()

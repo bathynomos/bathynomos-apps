@@ -6,7 +6,7 @@
 # Usage: check-phone.sh <file> <directory for the pictures of the screen>
 set -euo pipefail
 
-application=io.github.hearth_console.hearth_cinema
+application=io.github.bathynomos.cinema
 activity=.CinemaActivity
 pictures=$2
 launcher=LAUNCHER

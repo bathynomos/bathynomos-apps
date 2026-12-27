@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::files;
-use hearth_kit::http;
-use hearth_kit::worker::Worker;
+use bathynomos_kit::files;
+use bathynomos_kit::http;
+use bathynomos_kit::worker::Worker;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tracing::warn;

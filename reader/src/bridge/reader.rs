@@ -4,30 +4,30 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use bathynomos_controller::buttons::{Button, Device};
+use bathynomos_controller::labels::Labels;
+use bathynomos_controller::{Change, Heard};
+use bathynomos_design::bridge::ffi::{ButtonLabels, Direction as DesignDirection};
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{HardwareKey, Input, TextEntryView, TouchPhase, char_index};
+use bathynomos_kit_ui::described::number;
+use bathynomos_kit_ui::keyboard::retype;
+use bathynomos_kit_ui::touch;
 use cxx::UniquePtr;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hearth_controller::buttons::{Button, Device};
-use hearth_controller::labels::Labels;
-use hearth_controller::{Change, Heard};
-use hearth_design::bridge::ffi::{ButtonLabels, Direction as DesignDirection};
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{HardwareKey, Input, TextEntryView, TouchPhase, char_index};
-use hearth_kit_ui::described::number;
-use hearth_kit_ui::keyboard::retype;
-use hearth_kit_ui::touch;
 
 use crate::bridge::view;
 use crate::table::{Outcome, Table};
 #[cfg(target_os = "android")]
 use crate::transfers;
-use hearth_reader_core::gallery::{Gallery, Limits};
-use hearth_reader_core::reading::{Paged, Reading};
+use bathynomos_reader_core::gallery::{Gallery, Limits};
+use bathynomos_reader_core::reading::{Paged, Reading};
 #[cfg(target_os = "android")]
-use hearth_reader_core::state::News;
-use hearth_reader_core::state::{Dialog, Page, Sign, State, Unreadable};
+use bathynomos_reader_core::state::News;
+use bathynomos_reader_core::state::{Dialog, Page, Sign, State, Unreadable};
 
-#[cxx_qt::bridge(namespace = "hearth::reader")]
+#[cxx_qt::bridge(namespace = "bathynomos::reader")]
 pub mod ffi {
     // SAFETY: types from cxx-qt-lib, declared with the headers that define
     // them.
@@ -39,17 +39,17 @@ pub mod ffi {
         type QMap_QString_QVariant = cxx_qt_lib::QMap<cxx_qt_lib::QMapPair_QString_QVariant>;
     }
 
-    // SAFETY: a QObject of `Hearth.Design`, declared with its header.
-    #[namespace = "hearth"]
+    // SAFETY: a QObject of `BathynomOS.Design`, declared with its header.
+    #[namespace = "bathynomos"]
     unsafe extern "C++" {
-        include!("hearth-design/src/text_entry_bridge.cxxqt.h");
-        type TextEntryView = hearth_design::text_entry::TextEntryView;
+        include!("bathynomos-design/src/text_entry_bridge.cxxqt.h");
+        type TextEntryView = bathynomos_design::text_entry::TextEntryView;
     }
 
     // SAFETY: the factory is defined in cpp/window.cpp with this signature; it
     // only constructs the object.
     unsafe extern "C++" {
-        include!("hearth-reader/window.h");
+        include!("bathynomos-reader/window.h");
         #[rust_name = "new_reader"]
         fn newReader(setup: ReaderSetup) -> UniquePtr<Reader>;
     }
@@ -62,10 +62,10 @@ pub mod ffi {
     // The enums of the view, reached in QML as `Reading.<value>`; the names of
     // the values are unique across them.
     #[qml_element]
-    qnamespace!("hearth::Reading");
+    qnamespace!("bathynomos::Reading");
 
     #[qenum]
-    #[namespace = "hearth::Reading"]
+    #[namespace = "bathynomos::Reading"]
     enum Page {
         Home,
         Library,
@@ -76,7 +76,7 @@ pub mod ffi {
 
     /// What stands over the page.
     #[qenum]
-    #[namespace = "hearth::Reading"]
+    #[namespace = "bathynomos::Reading"]
     enum Over {
         NothingOver,
         Quitting,
@@ -100,7 +100,7 @@ pub mod ffi {
 
     /// Those that a key can stand for.
     #[qenum]
-    #[namespace = "hearth::Reading"]
+    #[namespace = "bathynomos::Reading"]
     enum Button {
         Up,
         Down,

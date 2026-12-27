@@ -12,9 +12,9 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::http::{self, ANSWER_WITHIN};
-use hearth_kit::notes::Notes;
-use hearth_kit::servers;
+use bathynomos_kit::http::{self, ANSWER_WITHIN};
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::servers;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ureq::http::Response;
@@ -25,7 +25,7 @@ use url::form_urlencoded::byte_serialize;
 use crate::shelf::{Shelf, ShelfId};
 
 /// How the application names itself to a server.
-const NAME: &str = "Hearth Reader";
+const NAME: &str = "BathynomOS Reader";
 /// How many times the address that the reader typed may lead to another one.
 const MOST_REDIRECTS: u32 = 5;
 /// Larger than any page of a book, in bytes.
@@ -187,7 +187,7 @@ pub struct Account {
 #[serde(untagged)]
 enum Secret {
     Key(String),
-    Jellyfin(hearth_kit::jellyfin::Account),
+    Jellyfin(bathynomos_kit::jellyfin::Account),
 }
 
 impl servers::Account for Account {

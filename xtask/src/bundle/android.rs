@@ -121,8 +121,8 @@ pub fn make(
     let qt = Qt::find()?;
     let design = packages(root, application.name(), system)?
         .into_iter()
-        .find(|it| it.name == "hearth-design")
-        .context("the program no longer uses hearth-design")?;
+        .find(|it| it.name == "bathynomos-design")
+        .context("the program no longer uses bathynomos-design")?;
     let number = version(root, application, system)?;
     let mut settings = json!({
         "sdk": toolchain.join("sdk"),

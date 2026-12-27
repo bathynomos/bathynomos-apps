@@ -9,8 +9,8 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use hearth_kit::memo::Memo;
-use hearth_kit::readers::{Count, Read, Readers};
+use bathynomos_kit::memo::Memo;
+use bathynomos_kit::readers::{Count, Read, Readers};
 use image::DynamicImage;
 use tracing::warn;
 
@@ -365,7 +365,7 @@ mod tests {
     use crate::server::Places;
     use crate::shelf::Shelf;
     use crate::state::DRIVES;
-    use hearth_kit::notes::Notes;
+    use bathynomos_kit::notes::Notes;
 
     struct Told(Sender<(u32, u32)>);
 

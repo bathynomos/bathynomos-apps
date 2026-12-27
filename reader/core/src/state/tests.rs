@@ -1,5 +1,5 @@
-use hearth_design::text_entry::{Button as Key, Input};
-use hearth_kit::item;
+use bathynomos_design::text_entry::{Button as Key, Input};
+use bathynomos_kit::item;
 use serde_json::json;
 
 use super::*;

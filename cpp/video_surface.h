@@ -5,7 +5,7 @@
 
 struct mpv_handle;
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 // The picture of the film, which libmpv draws with OpenGL.
 class VideoSurface : public QQuickFramebufferObject
@@ -31,4 +31,4 @@ private:
     mpv_handle *m_film = nullptr;
 };
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

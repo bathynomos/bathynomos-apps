@@ -3,9 +3,9 @@
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::files;
-use hearth_kit::notes::Notes;
-use hearth_kit::worker::Worker;
+use bathynomos_kit::files;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::worker::Worker;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tracing::warn;

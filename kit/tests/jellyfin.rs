@@ -7,7 +7,7 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::thread;
 
-use hearth_kit::jellyfin::{Application, Error, Server, Session, Trial};
+use bathynomos_kit::jellyfin::{Application, Error, Server, Session, Trial};
 use rustls::pki_types::PrivatePkcs8KeyDer;
 use rustls::{ServerConfig, ServerConnection};
 use serde_json::{Value, json};

@@ -8,11 +8,11 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use anyhow::anyhow;
-use hearth_ink::canvas::{Canvas, Rect, Shade};
-use hearth_ink::touch::{Phase, Touch};
-use hearth_reader_kindle::app::{self, App, Happening};
-use hearth_reader_kindle::device::{Device, Event, Light, Network, Refresh, Status};
-use hearth_reader_kindle::words::Language;
+use bathynomos_ink::canvas::{Canvas, Rect, Shade};
+use bathynomos_ink::touch::{Phase, Touch};
+use bathynomos_reader_kindle::app::{self, App, Happening};
+use bathynomos_reader_kindle::device::{Device, Event, Light, Network, Refresh, Status};
+use bathynomos_reader_kindle::words::Language;
 use image::{ImageFormat, Luma, Pixel};
 use zip::write::SimpleFileOptions;
 

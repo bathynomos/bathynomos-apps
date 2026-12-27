@@ -1,6 +1,6 @@
 //! What a touch does.
 
-use hearth_reader_core::novel::text::{Setting, Step, Text, Theme, Typeface};
+use bathynomos_reader_core::novel::text::{Setting, Step, Text, Theme, Typeface};
 
 /// Of a button, or of another place on the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

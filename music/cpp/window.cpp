@@ -1,10 +1,10 @@
-#include "hearth-music/window.h"
+#include "bathynomos-music/window.h"
 
-#include "hearth-kit-ui/memory.h"
-#include "hearth-kit-ui/stage.h"
-#include "hearth-kit-ui/touch.h"
-#include "hearth-music/src/bridge/music.cxxqt.h"
-#include "hearth-music/src/bridge/window.cxx.h"
+#include "bathynomos-kit-ui/memory.h"
+#include "bathynomos-kit-ui/stage.h"
+#include "bathynomos-kit-ui/touch.h"
+#include "bathynomos-music/src/bridge/music.cxxqt.h"
+#include "bathynomos-music/src/bridge/window.cxx.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QLoggingCategory>
@@ -21,11 +21,11 @@
 #include <clocale>
 #include <utility>
 
-namespace hearth::music {
+namespace bathynomos::music {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcWindow, "hearth.music.window")
+Q_LOGGING_CATEGORY(lcWindow, "bathynomos.music.window")
 
 } // namespace
 
@@ -42,7 +42,7 @@ bool Window::open()
 {
     setInitialProperties({ { QStringLiteral("music"), QVariant::fromValue(&m_music) } });
     setGeometry(screen()->geometry());
-    loadFromModule("Hearth.Music", "Main");
+    loadFromModule("BathynomOS.Music", "Main");
     if (!rootObject()) {
         for (const QQmlError &error : errors()) {
             qCCritical(lcWindow) << error;
@@ -93,4 +93,4 @@ std::unique_ptr<Window> newWindow(Music &music)
     return std::make_unique<Window>(music);
 }
 
-} // namespace hearth::music
+} // namespace bathynomos::music

@@ -5,8 +5,8 @@ mod live;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use hearth_kit::notes::Notes;
-use hearth_kit::worker::Worker;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::worker::Worker;
 use tracing::warn;
 
 use crate::downloads::Local;

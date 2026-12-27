@@ -1,9 +1,9 @@
 //! A question over the page.
 
-use hearth_ink::canvas::{BLACK, Rect};
-use hearth_ink::text::Align;
-use hearth_reader_core::copies::Copy;
-use hearth_reader_core::state::{Dialog, Notice, State, Unreadable};
+use bathynomos_ink::canvas::{BLACK, Rect};
+use bathynomos_ink::text::Align;
+use bathynomos_reader_core::copies::Copy;
+use bathynomos_reader_core::state::{Dialog, Notice, State, Unreadable};
 
 use super::Scene;
 use super::parts::label;

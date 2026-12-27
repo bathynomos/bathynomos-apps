@@ -5,20 +5,20 @@ use std::path::{self, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, anyhow};
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::bathynomos;
+use bathynomos_kit::mounts::Access;
+use bathynomos_kit::notes::Notes;
+#[cfg(target_os = "android")]
+use bathynomos_kit_ui::android;
+#[cfg(not(target_os = "android"))]
+use bathynomos_kit_ui::confirm::Confirm;
+use bathynomos_kit_ui::confirm::ConfirmButton;
+use bathynomos_kit_ui::keyboard::{self, Letters};
+use bathynomos_kit_ui::language::{languages, speak};
+use bathynomos_kit_ui::updates::{self, Application};
 use clap::Parser;
 use cxx_qt_lib::QGuiApplication;
-use hearth_controller::buttons::Button;
-use hearth_kit::hearth;
-use hearth_kit::mounts::Access;
-use hearth_kit::notes::Notes;
-#[cfg(target_os = "android")]
-use hearth_kit_ui::android;
-#[cfg(not(target_os = "android"))]
-use hearth_kit_ui::confirm::Confirm;
-use hearth_kit_ui::confirm::ConfirmButton;
-use hearth_kit_ui::keyboard::{self, Letters};
-use hearth_kit_ui::language::{languages, speak};
-use hearth_kit_ui::updates::{self, Application};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{error, warn};
@@ -127,7 +127,7 @@ fn log() -> BoxMakeWriter {
 /// Where to write what happens: Android shows the standard error to nobody.
 #[cfg(target_os = "android")]
 fn log() -> BoxMakeWriter {
-    BoxMakeWriter::new(|| android::Log(c"HearthCinema"))
+    BoxMakeWriter::new(|| android::Log(c"BathynomosCinema"))
 }
 
 /// Films still play when nothing can be remembered of them.
@@ -154,7 +154,7 @@ fn listen(
     let follows_labels = confirm
         .as_ref()
         .is_some_and(|(button, _)| button.follows_labels());
-    let listener = hearth_controller::listen(buttons, follows_labels, updates::before(hear))
+    let listener = bathynomos_controller::listen(buttons, follows_labels, updates::before(hear))
         .context("cannot listen to the controllers")?;
     if let Some((_, file)) = confirm {
         window.set_confirm(Confirm { file, listener });
@@ -183,7 +183,7 @@ fn listen(
 /// Whether the button that confirms is always the bottom one for the
 /// application, as Android has it for all.
 fn swaps_confirm() -> bool {
-    cfg!(target_os = "android") || hearth::swaps_confirm()
+    cfg!(target_os = "android") || bathynomos::swaps_confirm()
 }
 
 /// `None` where every application may read the drives.
@@ -200,7 +200,7 @@ fn access_to_drives() -> Option<Access> {
 
 fn run(cli: Cli) -> anyhow::Result<i32> {
     #[cfg(windows)]
-    hearth_kit::mounts::never_ask();
+    bathynomos_kit::mounts::never_ask();
     bridge::init();
     let mut app = QGuiApplication::new();
     window::prepare_qt();
@@ -252,8 +252,8 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
             let locale = console.as_ref().map(Language::locale).unwrap_or_default();
             let letters = Letters::open(kept_in.state.join(LETTERS), &locale);
             updates::start(Application {
-                name: "hearth-cinema",
-                title: "Hearth Cinema",
+                name: "bathynomos-cinema",
+                title: "Cinema",
                 language: interface.language,
                 version: env!("CARGO_PKG_VERSION"),
                 state: kept_in.state.join(UPDATES),

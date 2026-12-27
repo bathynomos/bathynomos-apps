@@ -1,8 +1,8 @@
 //! What was downloaded: the series, or the books of the one that is open.
 
-use hearth_ink::canvas::Rect;
-use hearth_kit::shelf::Line;
-use hearth_reader_core::copies::Copy;
+use bathynomos_ink::canvas::Rect;
+use bathynomos_kit::shelf::Line;
+use bathynomos_reader_core::copies::Copy;
 
 use super::Scene;
 use super::parts::{copied, entry, head, label, pages};

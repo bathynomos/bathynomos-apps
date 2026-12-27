@@ -4,10 +4,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Context;
+use bathynomos_controller::Heard;
+use bathynomos_kit_ui::pictures::{self, Reply};
 use cxx::UniquePtr;
 use cxx_qt::Threading;
-use hearth_controller::Heard;
-use hearth_kit_ui::pictures::{self, Reply};
 
 use crate::bridge::music::{self, ffi::Music};
 use crate::covers;
@@ -18,11 +18,11 @@ use crate::stage::Stage;
 /// In bytes: a few pages of covers.
 const COVERS_IN_MEMORY: usize = 32 << 20;
 
-#[cxx::bridge(namespace = "hearth::music")]
+#[cxx::bridge(namespace = "bathynomos::music")]
 mod ffi {
     // SAFETY: declared with the header that defines them.
     unsafe extern "C++" {
-        include!("hearth-music/window.h");
+        include!("bathynomos-music/window.h");
         type Music = crate::bridge::music::ffi::Music;
         type Window;
         #[namespace = ""]

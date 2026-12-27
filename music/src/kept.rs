@@ -1,7 +1,7 @@
 //! The page of what was downloaded: the songs of an album are one line, which opens on
 //! them.
 
-use hearth_kit::shelf::{Chosen, Entry, Line, Shelf};
+use bathynomos_kit::shelf::{Chosen, Entry, Line, Shelf};
 
 use crate::downloads::{Download, Progress};
 use crate::library::Song;
@@ -102,7 +102,7 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
-    use hearth_controller::buttons::Button;
+    use bathynomos_controller::buttons::Button;
 
     use super::*;
 

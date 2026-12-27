@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.hearth_console.hearth_cinema"
+    package="io.github.bathynomos.cinema"
     android:versionCode="-- %%INSERT_VERSION_CODE%% --"
     android:versionName="-- %%INSERT_VERSION_NAME%% --">
     <uses-permission android:name="android.permission.INTERNET" />
@@ -30,10 +30,10 @@
     <!-- What it keeps signs the viewer in to their server: it stays on the device. -->
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
-        android:label="Hearth Cinema"
+        android:label="Cinema"
         android:icon="@mipmap/icon"
         android:banner="@drawable/banner"
-        android:theme="@style/Hearth"
+        android:theme="@style/BathynomOS"
         android:appCategory="video"
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="true"
@@ -60,15 +60,15 @@
                 android:value="true" />
         </activity>
         <service
-            android:name="io.github.hearth_console.kit.TransferJob"
+            android:name="io.github.bathynomos.kit.TransferJob"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false" />
         <service
-            android:name="io.github.hearth_console.kit.TransferService"
+            android:name="io.github.bathynomos.kit.TransferService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
         <receiver
-            android:name="io.github.hearth_console.kit.Transfers$Cancel"
+            android:name="io.github.bathynomos.kit.Transfers$Cancel"
             android:exported="false" />
         <receiver
             android:name=".PictureInPicture$Press"

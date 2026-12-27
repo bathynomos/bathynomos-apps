@@ -53,6 +53,6 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/android-package.yml
     with:
-      application: hearth-cinema
+      application: bathynomos-cinema
       for: ${{ github.event_name == 'pull_request' && '["arm", "emulator"]' || '["devices", "emulator"]' }}
     secrets: inherit

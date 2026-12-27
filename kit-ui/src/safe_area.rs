@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 
-#[cxx_qt::bridge(namespace = "hearth::kit")]
+#[cxx_qt::bridge(namespace = "bathynomos::kit")]
 pub mod ffi {
     extern "RustQt" {
         #[qobject]
@@ -65,7 +65,7 @@ impl cxx_qt::Initialize for ffi::SafeArea {
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_Stage_changed(
+extern "system" fn Java_io_github_bathynomos_kit_Stage_changed(
     _: *mut std::ffi::c_void,
     _: *mut std::ffi::c_void,
     left: f32,

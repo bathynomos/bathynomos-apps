@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use hearth_kit::downloads::{Progress as Going, Underway};
-use hearth_kit::notes::Notes;
+use bathynomos_kit::downloads::{Progress as Going, Underway};
+use bathynomos_kit::notes::Notes;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 use uuid::Uuid;
@@ -513,10 +513,12 @@ impl Copies {
         let kept = self.kept();
         if Self::is_wanted(&kept, book) {
             let place = self.place(book);
-            let before = hearth_kit::files::read(&place.join(PAGES)).ok().flatten();
+            let before = bathynomos_kit::files::read(&place.join(PAGES))
+                .ok()
+                .flatten();
             if before.as_ref() != Some(pages) {
                 remove(&place)?;
-                hearth_kit::files::keep(&place.join(PAGES), pages)?;
+                bathynomos_kit::files::keep(&place.join(PAGES), pages)?;
             }
         }
         Ok(())
@@ -528,7 +530,7 @@ impl Copies {
         let kept = self.kept();
         if Self::is_wanted(&kept, book) {
             files::make_sure_of_room(&self.directory, picture.len() as u64)?;
-            hearth_kit::files::replace(&self.place(book).join(index.to_string()), picture)?;
+            bathynomos_kit::files::replace(&self.place(book).join(index.to_string()), picture)?;
         }
         Ok(())
     }
@@ -543,7 +545,7 @@ impl Copies {
         remove(&place)?;
         files::make_sure_of_room(&self.directory, novel.seek(SeekFrom::End(0))?)?;
         novel.rewind()?;
-        let copied = hearth_kit::files::copy(&place, novel)?;
+        let copied = bathynomos_kit::files::copy(&place, novel)?;
         // Held so that a book that is removed does not come back.
         let kept = self.kept();
         if Self::is_wanted(&kept, book) {
@@ -562,7 +564,7 @@ impl Copies {
             Cover::Book(id) => Self::is_wanted(&kept, id),
         };
         if is_wanted {
-            hearth_kit::files::replace(&self.cover_place(of), picture)?;
+            bathynomos_kit::files::replace(&self.cover_place(of), picture)?;
         }
         Ok(())
     }
@@ -719,7 +721,7 @@ impl Copies {
 
     pub fn pages(&self, book: &str) -> Option<Pages> {
         let place = self.whole(book)?;
-        hearth_kit::files::read(&place.join(PAGES)).ok()?
+        bathynomos_kit::files::read(&place.join(PAGES)).ok()?
     }
 
     pub fn novel(&self, book: &str) -> Option<Box<dyn Source>> {

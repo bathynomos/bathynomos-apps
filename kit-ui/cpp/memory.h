@@ -1,6 +1,6 @@
 #pragma once
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 // Has QML free its memory at once, and not a few milliseconds at a time. When a
 // step runs out of time before it has done anything, as on a slow device, Qt
@@ -8,4 +8,4 @@ namespace hearth::kit {
 // first view is made.
 void freeMemoryAtOnce();
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

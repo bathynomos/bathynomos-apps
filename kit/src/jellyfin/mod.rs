@@ -108,7 +108,7 @@ impl Server {
     /// The header of that name.
     pub fn authorization(&self, session: Option<&Session>) -> String {
         let mut authorization = format!(
-            r#"MediaBrowser Client="{}", Device="Hearth", DeviceId="{}", Version="{}""#,
+            r#"MediaBrowser Client="{}", Device="BathynomOS", DeviceId="{}", Version="{}""#,
             self.application.name, self.device, self.application.version
         );
         if let Some(session) = session {

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::mem;
 
-use hearth_kit::words::words_of;
+use bathynomos_kit::words::words_of;
 use jiff::Timestamp;
 
 use crate::artwork::Gallery;

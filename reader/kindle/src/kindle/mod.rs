@@ -10,7 +10,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use hearth_ink::canvas::{Canvas, Rect};
+use bathynomos_ink::canvas::{Canvas, Rect};
 
 use crate::device::{Device, Light, Refresh, Status, Tell};
 use screen::Screen;

@@ -2,9 +2,9 @@
 
 mod answers;
 
-use hearth_kit::copying::Part;
-use hearth_kit::http;
-use hearth_kit::jellyfin::{Application, Session};
+use bathynomos_kit::copying::Part;
+use bathynomos_kit::http;
+use bathynomos_kit::jellyfin::{Application, Session};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use ureq::http::header::AUTHORIZATION;
@@ -18,7 +18,7 @@ use crate::lyrics::Lyrics;
 use answers::{Items, UserData, Words};
 
 pub const APPLICATION: Application = Application {
-    name: "Hearth Music",
+    name: "BathynomOS Music",
     version: env!("CARGO_PKG_VERSION"),
 };
 
@@ -26,12 +26,12 @@ pub const APPLICATION: Application = Application {
 const SONGS_PER_ROW: usize = 500;
 
 pub struct Server {
-    server: hearth_kit::jellyfin::Server,
+    server: bathynomos_kit::jellyfin::Server,
     session: Session,
 }
 
 impl Server {
-    pub fn new(server: hearth_kit::jellyfin::Server, session: Session) -> Self {
+    pub fn new(server: bathynomos_kit::jellyfin::Server, session: Session) -> Self {
         Self { server, session }
     }
 

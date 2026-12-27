@@ -6,7 +6,7 @@ use cxx::UniquePtr;
 
 use crate::player::PlayerRust;
 
-#[cxx_qt::bridge(namespace = "hearth::cinema")]
+#[cxx_qt::bridge(namespace = "bathynomos::cinema")]
 pub mod ffi {
     // SAFETY: types from cxx-qt-lib, declared with the headers that define
     // them.
@@ -23,7 +23,7 @@ pub mod ffi {
     // SAFETY: the factory is defined in cpp/window.cpp with this
     // signature; it only constructs the object.
     unsafe extern "C++" {
-        include!("hearth-cinema/factories.h");
+        include!("bathynomos-cinema/factories.h");
         #[rust_name = "new_player"]
         fn newPlayer(setup: PlayerSetup) -> UniquePtr<Player>;
     }
@@ -36,11 +36,11 @@ pub mod ffi {
     // The view's enums, reached in QML as `Cinema.<value>`; value names are
     // unique across them.
     #[qml_element]
-    qnamespace!("hearth::Cinema");
+    qnamespace!("bathynomos::Cinema");
 
     /// What has the focus over the film.
     #[qenum]
-    #[namespace = "hearth::Cinema"]
+    #[namespace = "bathynomos::Cinema"]
     enum Control {
         NoControl,
         Bar,
@@ -56,7 +56,7 @@ pub mod ffi {
     }
 
     #[qenum]
-    #[namespace = "hearth::Cinema"]
+    #[namespace = "bathynomos::Cinema"]
     enum Button {
         Up,
         Down,

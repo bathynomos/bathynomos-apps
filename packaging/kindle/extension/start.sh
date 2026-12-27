@@ -1,9 +1,9 @@
 #!/bin/sh
-# Gives the screen to Hearth Reader, and then back to the system of the Kindle.
+# Gives the screen to Reader, and then back to the system of the Kindle.
 
 extension=$(cd "$(dirname "$0")" && pwd)
 storage=${extension%/extensions/*}
-running=/var/tmp/hearth-reader
+running=/var/tmp/bathynomos-reader
 screen=$running/screen
 services="stored webreader kfxreader kfxview todo tmd rcm archive scanner otav3 otaupd"
 [ -e /etc/upstart/statusbar.conf ] && services="$services statusbar"
@@ -11,7 +11,7 @@ services="stored webreader kfxreader kfxview todo tmd rcm archive scanner otav3 
 # It takes a moment to come: a second touch on it does nothing. What a run that was
 # cut short has left there does not count.
 if ! mkdir "$running" 2> /dev/null; then
-  pidof hearth-reader-kindle > /dev/null && exit 0
+  pidof bathynomos-reader-kindle > /dev/null && exit 0
   grep -q start.sh "/proc/$(cat "$running/pid")/cmdline" 2> /dev/null && exit 0
 fi
 echo $$ > "$running/pid"
@@ -51,4 +51,4 @@ done
 killall -STOP volumd
 
 mkdir -p "$storage/books" "$extension/kept"
-"$extension/hearth-reader-kindle" --kept "$extension/kept" "$storage/books" 2> "$extension/log.txt"
+"$extension/bathynomos-reader-kindle" --kept "$extension/kept" "$storage/books" 2> "$extension/log.txt"

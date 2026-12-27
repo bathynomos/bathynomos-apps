@@ -1,6 +1,6 @@
 [package]
-name = "hearth-reader-android"
-description = "Hearth Reader as Android starts it"
+name = "bathynomos-reader-android"
+description = "Reader as Android starts it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ crate-type = ["cdylib"]
 test = false
 
 [dependencies]
-hearth-kit-ui.workspace = true
-hearth-reader = { path = ".." }
+bathynomos-kit-ui.workspace = true
+bathynomos-reader = { path = ".." }
 
 [lints]
 workspace = true

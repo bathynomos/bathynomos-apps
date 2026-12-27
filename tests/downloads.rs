@@ -10,11 +10,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hearth_cinema::downloads::{Downloads, Progress};
-use hearth_cinema::jellyfin::APPLICATION;
-use hearth_cinema::library::{Episode, EpisodeVideo, Kind, Library, Pictures, Title, Watched};
-use hearth_cinema::pictures;
-use hearth_kit::jellyfin::{Account, Server};
+use bathynomos_cinema::downloads::{Downloads, Progress};
+use bathynomos_cinema::jellyfin::APPLICATION;
+use bathynomos_cinema::library::{Episode, EpisodeVideo, Kind, Library, Pictures, Title, Watched};
+use bathynomos_cinema::pictures;
+use bathynomos_kit::jellyfin::{Account, Server};
 use serde_json::json;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

@@ -137,12 +137,12 @@ impl From<rar_reader::Error> for Error {
     }
 }
 
-impl From<hearth_reader_pdf::Error> for Error {
-    fn from(error: hearth_reader_pdf::Error) -> Self {
+impl From<bathynomos_reader_pdf::Error> for Error {
+    fn from(error: bathynomos_reader_pdf::Error) -> Self {
         match error {
-            hearth_reader_pdf::Error::Program(error) => Self::File(error),
-            hearth_reader_pdf::Error::Protected => Self::Unsupported(error.to_string()),
-            hearth_reader_pdf::Error::Damaged(_) => Self::Damaged(error.to_string()),
+            bathynomos_reader_pdf::Error::Program(error) => Self::File(error),
+            bathynomos_reader_pdf::Error::Protected => Self::Unsupported(error.to_string()),
+            bathynomos_reader_pdf::Error::Damaged(_) => Self::Damaged(error.to_string()),
         }
     }
 }
@@ -151,15 +151,15 @@ impl From<hearth_reader_pdf::Error> for Error {
 /// libraries, whose place the activity gives.
 #[cfg(target_os = "android")]
 fn drawer() -> io::Result<PathBuf> {
-    let libraries = std::env::var_os("HEARTH_LIBRARIES").ok_or(io::ErrorKind::NotFound)?;
-    let name = format!("lib{}.so", hearth_reader_pdf::PROGRAM);
+    let libraries = std::env::var_os("BATHYNOMOS_LIBRARIES").ok_or(io::ErrorKind::NotFound)?;
+    let name = format!("lib{}.so", bathynomos_reader_pdf::PROGRAM);
     Ok(PathBuf::from(libraries).join(name))
 }
 
 /// The program that draws a PDF is installed beside this one.
 #[cfg(not(target_os = "android"))]
 fn drawer() -> io::Result<PathBuf> {
-    Ok(std::env::current_exe()?.with_file_name(hearth_reader_pdf::PROGRAM))
+    Ok(std::env::current_exe()?.with_file_name(bathynomos_reader_pdf::PROGRAM))
 }
 
 /// RAR files from Windows may have its separator.
@@ -196,7 +196,7 @@ impl Page {
     pub fn picture(self) -> Result<Vec<u8>> {
         match self {
             Self::Read(file) => Ok(file),
-            Self::Undrawn(pdf, index) => Ok(hearth_reader_pdf::page(&drawer()?, &pdf, index)?),
+            Self::Undrawn(pdf, index) => Ok(bathynomos_reader_pdf::page(&drawer()?, &pdf, index)?),
         }
     }
 }
@@ -314,7 +314,7 @@ impl Pdf {
     fn sizes(&mut self) -> Result<&[Option<Size>]> {
         let sizes = match self.sizes.take() {
             Some(sizes) => sizes,
-            None => hearth_reader_pdf::sizes(&drawer()?, &self.file)?
+            None => bathynomos_reader_pdf::sizes(&drawer()?, &self.file)?
                 .into_iter()
                 .map(|(width, height)| Size::new(width, height))
                 .collect(),

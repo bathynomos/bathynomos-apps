@@ -1,6 +1,6 @@
 //! All that the listener has, ready to be shown and played.
 
-use hearth_kit::covers::AccountCovers;
+use bathynomos_kit::covers::AccountCovers;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
@@ -534,7 +534,7 @@ mod tests {
     use std::fs::{self, File};
     use std::time::{Duration, SystemTime};
 
-    use hearth_kit::http;
+    use bathynomos_kit::http;
 
     use super::*;
     use crate::server::test::{Noting, song};

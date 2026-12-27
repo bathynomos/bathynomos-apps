@@ -4,8 +4,8 @@
 # Usage: check-television.sh <file> <directory for the pictures of the screen>
 set -euo pipefail
 
-application=io.github.hearth_console.hearth_music
-activity=io.github.hearth_console.kit.HearthActivity
+application=io.github.bathynomos.music
+activity=io.github.bathynomos.kit.BathynomosActivity
 launcher=LEANBACK_LAUNCHER
 pictures=$2
 here=$(dirname "$0")

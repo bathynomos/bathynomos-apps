@@ -1,6 +1,6 @@
 //! What can be done with what has the focus, beside opening it.
 
-use hearth_kit::choices::Choices;
+use bathynomos_kit::choices::Choices;
 
 use crate::downloads::Progress;
 use crate::track::Track;

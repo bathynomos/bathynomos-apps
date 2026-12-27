@@ -5,10 +5,10 @@
 
 #include <memory>
 
-#include "hearth-kit-ui/awake.h"
-#include "hearth-kit-ui/stage.h"
+#include "bathynomos-kit-ui/awake.h"
+#include "bathynomos-kit-ui/stage.h"
 
-namespace hearth::reader {
+namespace bathynomos::reader {
 
 class Reader;
 struct ReaderSetup;
@@ -32,7 +32,7 @@ private:
 
     Reader &m_reader;
     kit::Scene m_scene = kit::Scene::Pages;
-    kit::Awake m_awake { QStringLiteral("Hearth Reader") };
+    kit::Awake m_awake { QStringLiteral("Reader") };
     // Runs while a page may still be read.
     QTimer m_attention;
 };
@@ -45,4 +45,4 @@ std::unique_ptr<Window> newWindow(Reader &reader);
 // come before the threads.
 void giveMemoryBack();
 
-} // namespace hearth::reader
+} // namespace bathynomos::reader

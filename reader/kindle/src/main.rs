@@ -1,4 +1,4 @@
-//! hearth-reader-kindle: shows comics and novels on the screen of a Kindle.
+//! bathynomos-reader-kindle: shows comics and novels on the screen of a Kindle.
 
 #[cfg(all(target_os = "linux", target_arch = "arm"))]
 mod run {
@@ -7,11 +7,11 @@ mod run {
     use std::sync::{Arc, mpsc};
 
     use anyhow::{Context, anyhow};
+    use bathynomos_reader_kindle::app::{self, App, Happening};
+    use bathynomos_reader_kindle::device::Tell;
+    use bathynomos_reader_kindle::kindle::Kindle;
+    use bathynomos_reader_kindle::words::Language;
     use clap::Parser;
-    use hearth_reader_kindle::app::{self, App, Happening};
-    use hearth_reader_kindle::device::Tell;
-    use hearth_reader_kindle::kindle::Kindle;
-    use hearth_reader_kindle::words::Language;
 
     #[derive(Debug, Parser)]
     #[command(version, about)]
@@ -65,5 +65,5 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(not(all(target_os = "linux", target_arch = "arm")))]
 fn main() {
-    eprintln!("hearth-reader-kindle only runs on a Kindle");
+    eprintln!("bathynomos-reader-kindle only runs on a Kindle");
 }

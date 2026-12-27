@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use hearth_kit::mounts::Mounts;
-use hearth_kit::notes::Notes;
+use bathynomos_kit::mounts::Mounts;
+use bathynomos_kit::notes::Notes;
 use tracing::{error, warn};
 use uuid::Uuid;
 

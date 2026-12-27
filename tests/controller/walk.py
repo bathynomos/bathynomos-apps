@@ -59,7 +59,7 @@ def cinema(directory, state):
                               stdout=subprocess.PIPE, text=True)
     account = {"address": f"http://127.0.0.1:{server.stdout.readline().strip()}", "device": "walk",
                "session": {"viewer": "alice", "token": "walk"}, "companion": None}
-    (state / "hearth-cinema" / "account.json").write_text(json.dumps(account))
+    (state / "bathynomos-cinema" / "account.json").write_text(json.dumps(account))
     return [], server
 
 
@@ -92,7 +92,7 @@ def walk(application, prepare, driver, libraries, display, directory):
     for name in ("state", "cache", "data", "run"):
         (directory / name).mkdir(mode=0o700)
     # What is published must not change what the screens show.
-    kept = directory / "state" / f"hearth-{application}"
+    kept = directory / "state" / f"bathynomos-{application}"
     kept.mkdir()
     (kept / "updates.json").write_text(json.dumps({"looks": False, "told": None}))
     arguments, server = prepare(directory, directory / "state")
@@ -111,7 +111,7 @@ def walk(application, prepare, driver, libraries, display, directory):
     log = directory / "log"
     with log.open("w") as out:
         try:
-            status = subprocess.run([TARGET / f"hearth-{application}", *arguments], env=environment,
+            status = subprocess.run([TARGET / f"bathynomos-{application}", *arguments], env=environment,
                                     stdout=out, stderr=out, timeout=240).returncode
         except subprocess.TimeoutExpired:
             status = "still running"

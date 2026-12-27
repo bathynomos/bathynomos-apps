@@ -4,8 +4,8 @@
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::covers::{AccountCovers, Covers};
-use hearth_kit::servers::Account as _;
+use bathynomos_kit::covers::{AccountCovers, Covers};
+use bathynomos_kit::servers::Account as _;
 use tracing::warn;
 
 use crate::backed::Backed;

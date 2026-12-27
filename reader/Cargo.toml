@@ -1,5 +1,5 @@
 [package]
-name = "hearth-reader"
+name = "bathynomos-reader"
 description = "Comics, manga, webtoons and novels on a television, with a controller"
 version.workspace = true
 edition.workspace = true
@@ -13,18 +13,18 @@ clap.workspace = true
 cxx = "1"
 cxx-qt = "0.10"
 cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
-hearth-controller = { workspace = true, features = ["listen"] }
-hearth-design = { workspace = true, features = ["qt"] }
-hearth-kit.workspace = true
-hearth-kit-ui.workspace = true
-hearth-reader-core = { path = "core" }
+bathynomos-controller = { workspace = true, features = ["listen"] }
+bathynomos-design = { workspace = true, features = ["qt"] }
+bathynomos-kit.workspace = true
+bathynomos-kit-ui.workspace = true
+bathynomos-reader-core = { path = "core" }
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [build-dependencies]
 cxx-qt-build = "0.10"
-hearth-qt-build.workspace = true
+bathynomos-qt-build.workspace = true
 
 [lints]
 workspace = true

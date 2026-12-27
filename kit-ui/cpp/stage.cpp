@@ -1,9 +1,9 @@
-#include "hearth-kit-ui/stage.h"
+#include "bathynomos-kit-ui/stage.h"
 
 #include <QtQuick/QQuickWindow>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 void takeStage(QQuickWindow &window, Scene) { window.showFullScreen(); }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

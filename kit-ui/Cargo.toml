@@ -1,12 +1,12 @@
 [package]
-name = "hearth-kit-ui"
-description = "What the interfaces of Hearth's applications have in common"
+name = "bathynomos-kit-ui"
+description = "What the interfaces of BathynomOS's applications have in common"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-links = "hearth-kit-ui"
+links = "bathynomos-kit-ui"
 
 [features]
 # Has FFmpeg, which the application links, reach the decoders of Android.
@@ -16,9 +16,9 @@ decoders = []
 cxx = "1"
 cxx-qt = "0.10"
 cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
-hearth-controller = { workspace = true, features = ["listen"] }
-hearth-design = { workspace = true, features = ["qt"] }
-hearth-kit.workspace = true
+bathynomos-controller = { workspace = true, features = ["listen"] }
+bathynomos-design = { workspace = true, features = ["qt"] }
+bathynomos-kit.workspace = true
 serde.workspace = true
 tracing.workspace = true
 
@@ -27,7 +27,7 @@ jni = "0.22"
 
 [build-dependencies]
 cxx-qt-build = "0.10"
-hearth-qt-build.workspace = true
+bathynomos-qt-build.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

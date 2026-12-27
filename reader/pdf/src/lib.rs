@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use rustix::process::Signal;
 
 /// The name of the program.
-pub const PROGRAM: &str = "hearth-reader-pdf";
+pub const PROGRAM: &str = "bathynomos-reader-pdf";
 
 /// The status of the program for a file that is protected.
 pub const PROTECTED: u8 = 3;

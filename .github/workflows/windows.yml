@@ -45,7 +45,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  FILE: hearth-cinema-x86_64-setup.exe
+  FILE: bathynomos-cinema-x86_64-setup.exe
 
 jobs:
   package:

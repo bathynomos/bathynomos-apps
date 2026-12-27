@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use hearth_reader_core::gallery::{Asked, Gallery, Reply, Subject};
-use hearth_reader_core::shelf::ShelfId;
+use bathynomos_reader_core::gallery::{Asked, Gallery, Reply, Subject};
+use bathynomos_reader_core::shelf::ShelfId;
 
 use crate::picture::Grey;
 

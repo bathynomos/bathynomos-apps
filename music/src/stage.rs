@@ -10,15 +10,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hearth_controller::buttons::Button;
-use hearth_controller::{Hand, Heard};
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{Arrangement, Input};
-use hearth_kit::mounts::Access;
-use hearth_kit::network::MobileData;
-use hearth_kit::worker::Worker;
-use hearth_kit::{files, http};
-use hearth_kit_ui::keyboard::{self, Letters};
+use bathynomos_controller::buttons::Button;
+use bathynomos_controller::{Hand, Heard};
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{Arrangement, Input};
+use bathynomos_kit::mounts::Access;
+use bathynomos_kit::network::MobileData;
+use bathynomos_kit::worker::Worker;
+use bathynomos_kit::{files, http};
+use bathynomos_kit_ui::keyboard::{self, Letters};
 use jiff::Timestamp;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -158,7 +158,7 @@ pub struct Stage {
     /// Whether the downloads may use it. `None` where nothing is billed by the byte.
     mobile_data: Option<bool>,
     /// Where the covers of the server are kept, if they are.
-    kept_covers: Option<Arc<hearth_kit::covers::Covers>>,
+    kept_covers: Option<Arc<bathynomos_kit::covers::Covers>>,
     /// A drive was plugged in that the application may not read. The listener is
     /// asked once they see the home.
     has_closed_drive: bool,
@@ -263,7 +263,7 @@ impl Stage {
     }
 
     /// Keeps the covers of the server on the device. To call before it starts.
-    pub fn keep_covers(&mut self, kept: Arc<hearth_kit::covers::Covers>) {
+    pub fn keep_covers(&mut self, kept: Arc<bathynomos_kit::covers::Covers>) {
         self.kept_covers = Some(kept);
     }
 
@@ -763,7 +763,7 @@ impl Stage {
     fn keep_downloading(&self) {
         let underway = self.threads.as_ref().and_then(|it| it.downloads.underway());
         if underway.is_some() {
-            hearth_kit_ui::transfers::keep(self.mobile_data.unwrap_or_default());
+            bathynomos_kit_ui::transfers::keep(self.mobile_data.unwrap_or_default());
         }
     }
 
@@ -1054,8 +1054,8 @@ fn kept<T: DeserializeOwned>(file: &Path) -> Option<T> {
 
 #[cfg(test)]
 mod tests {
-    use hearth_controller::Change;
-    use hearth_controller::buttons::Device;
+    use bathynomos_controller::Change;
+    use bathynomos_controller::buttons::Device;
     use serde_json::json;
 
     use super::*;

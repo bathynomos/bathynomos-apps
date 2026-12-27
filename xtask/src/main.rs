@@ -86,10 +86,10 @@ fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Task::Translations(task) => {
             let run = match task {
-                Translations::Update => hearth_linguist::update,
-                Translations::Check => hearth_linguist::check,
+                Translations::Update => bathynomos_linguist::update,
+                Translations::Check => bathynomos_linguist::check,
             };
-            run(&root.join("kit-ui"), "hearth-kit-ui")?;
+            run(&root.join("kit-ui"), "bathynomos-kit-ui")?;
             let mut applications = Application::value_variants().iter();
             applications.try_for_each(|it| run(&it.directory(&root), it.name()))
         }

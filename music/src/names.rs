@@ -1,6 +1,6 @@
 //! What a name that is typed finds.
 
-use hearth_kit::words::{has_word, words_of};
+use bathynomos_kit::words::{has_word, words_of};
 
 use crate::library::{Artist, Library};
 

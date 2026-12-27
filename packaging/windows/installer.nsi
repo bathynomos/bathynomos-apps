@@ -4,11 +4,11 @@
 
 Target amd64-unicode
 SetCompressor /SOLID lzma
-Name "Hearth Cinema"
+Name "BathynomOS Cinema"
 OutFile "${FILE}"
 RequestExecutionLevel user
-Icon hearth-cinema.ico
-UninstallIcon hearth-cinema.ico
+Icon bathynomos-cinema.ico
+UninstallIcon bathynomos-cinema.ico
 AutoCloseWindow true
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
@@ -21,13 +21,13 @@ UninstPage instfiles
 LoadLanguageFile "${NSISDIR}\Contrib\Language files\English.nlf"
 LoadLanguageFile "${NSISDIR}\Contrib\Language files\French.nlf"
 
-!define PLACE "$LOCALAPPDATA\Programs\Hearth Cinema"
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\hearth-cinema"
+!define PLACE "$LOCALAPPDATA\Programs\BathynomOS Cinema"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\bathynomos-cinema"
 
 !include LogicLib.nsh
 !include FileFunc.nsh
 
-!define PROGRAM_FILE "$INSTDIR\hearth-cinema.exe"
+!define PROGRAM_FILE "$INSTDIR\bathynomos-cinema.exe"
 
 ; Deletes the file of the program, which cannot be while it runs.
 !macro DeleteProgram
@@ -45,11 +45,11 @@ LoadLanguageFile "${NSISDIR}\Contrib\Language files\French.nlf"
   ; It is nowhere else, whatever the command line or the place of the
   ; uninstaller tells: all that is there is deleted.
   StrCpy $INSTDIR "${PLACE}"
-  nsExec::Exec 'taskkill /im hearth-cinema.exe'
+  nsExec::Exec 'taskkill /im bathynomos-cinema.exe'
   Pop $0
   !insertmacro DeleteProgram
   ${If} ${FileExists} "${PROGRAM_FILE}"
-    nsExec::Exec 'taskkill /f /im hearth-cinema.exe'
+    nsExec::Exec 'taskkill /f /im bathynomos-cinema.exe'
     Pop $0
     !insertmacro DeleteProgram
   ${EndIf}
@@ -65,11 +65,11 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${PROGRAM}/*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Hearth Cinema.lnk" "$INSTDIR\hearth-cinema.exe"
+  CreateShortcut "$SMPROGRAMS\BathynomOS Cinema.lnk" "$INSTDIR\bathynomos-cinema.exe"
 
-  WriteRegStr HKCU "${KEY}" DisplayName "Hearth Cinema"
+  WriteRegStr HKCU "${KEY}" DisplayName "BathynomOS Cinema"
   WriteRegStr HKCU "${KEY}" DisplayVersion "${VERSION}"
-  WriteRegStr HKCU "${KEY}" DisplayIcon "$INSTDIR\hearth-cinema.exe"
+  WriteRegStr HKCU "${KEY}" DisplayIcon "$INSTDIR\bathynomos-cinema.exe"
   WriteRegStr HKCU "${KEY}" UninstallString '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${KEY}" QuietUninstallString '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${KEY}" NoModify 1
@@ -78,14 +78,14 @@ Section
   WriteRegDWORD HKCU "${KEY}" EstimatedSize $0
 
   ${IfNot} ${Silent}
-    Exec '"$INSTDIR\hearth-cinema.exe"'
+    Exec '"$INSTDIR\bathynomos-cinema.exe"'
   ${EndIf}
 SectionEnd
 
 Section Uninstall
   !insertmacro Remove
   ; The films copied from a server take much of the disk.
-  RMDir /r "$LOCALAPPDATA\hearth-cinema"
-  Delete "$SMPROGRAMS\Hearth Cinema.lnk"
+  RMDir /r "$LOCALAPPDATA\bathynomos-cinema"
+  Delete "$SMPROGRAMS\BathynomOS Cinema.lnk"
   DeleteRegKey HKCU "${KEY}"
 SectionEnd

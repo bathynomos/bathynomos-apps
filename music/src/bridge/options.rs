@@ -1,7 +1,7 @@
 //! How the view is told what can be done with what has the focus.
 
+use bathynomos_kit_ui::described::{Describe, Described};
 use cxx_qt::CxxQtType;
-use hearth_kit_ui::described::{Describe, Described};
 
 use super::music::cover_of;
 use super::music::ffi::Music;

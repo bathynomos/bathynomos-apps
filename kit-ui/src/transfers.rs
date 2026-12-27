@@ -5,7 +5,7 @@
 
 use std::sync::OnceLock;
 
-use hearth_kit::downloads::{Progress, Underway};
+use bathynomos_kit::downloads::{Progress, Underway};
 use jni::EnvUnowned;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JString};
@@ -47,7 +47,7 @@ fn describe(underway: &Underway) -> String {
 /// `Transfers.describe`.
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_Transfers_describe<'local>(
+extern "system" fn Java_io_github_bathynomos_kit_Transfers_describe<'local>(
     mut env: EnvUnowned<'local>,
     _: JClass<'local>,
 ) -> JString<'local> {
@@ -63,7 +63,7 @@ extern "system" fn Java_io_github_hearth_1console_kit_Transfers_describe<'local>
 /// `Transfers.cancel`.
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_Transfers_cancel<'local>(
+extern "system" fn Java_io_github_bathynomos_kit_Transfers_cancel<'local>(
     _: EnvUnowned<'local>,
     _: JClass<'local>,
 ) {

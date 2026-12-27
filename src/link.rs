@@ -5,13 +5,13 @@
 use std::fmt;
 use std::time::Duration;
 
-use hearth_controller::buttons::{Button, Buttons, Device};
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{
+use bathynomos_controller::buttons::{Button, Buttons, Device};
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{
     Arrangement, Button as Key, Charset, Input, Kind, Limit, Reply, Request, TextEntry,
 };
-use hearth_kit::jellyfin::{Error, Found, ListedAccount};
-use hearth_kit_ui::keyboard;
+use bathynomos_kit::jellyfin::{Error, Found, ListedAccount};
+use bathynomos_kit_ui::keyboard;
 
 use crate::BUTTONS;
 
@@ -387,7 +387,8 @@ impl Link {
             self.trouble = None;
         }
         match reply {
-            Reply::Nothing => None,
+            // A keyboard that fills its page has no other side.
+            Reply::Nothing | Reply::SideChanged => None,
             Reply::Boundary(direction) => Some(Wish::Nudge(direction)),
             Reply::Arranged(arrangement) => {
                 self.arrangement = arrangement;

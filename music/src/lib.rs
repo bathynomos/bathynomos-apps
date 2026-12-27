@@ -1,4 +1,4 @@
-//! hearth-music: the player's music, from a drive or a server at home, with a
+//! bathynomos-music: the player's music, from a drive or a server at home, with a
 //! controller.
 
 pub mod app;

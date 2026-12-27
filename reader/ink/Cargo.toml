@@ -1,5 +1,5 @@
 [package]
-name = "hearth-ink"
+name = "bathynomos-ink"
 description = "Draws the interface of an application on electronic ink, for a finger"
 version.workspace = true
 edition.workspace = true

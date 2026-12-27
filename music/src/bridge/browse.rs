@@ -5,10 +5,10 @@ use std::borrow::Cow;
 use std::pin::Pin;
 use std::time::Duration;
 
+use bathynomos_kit::shelf::Line;
+use bathynomos_kit_ui::described::{Describe, Described, number};
+use bathynomos_kit_ui::downloads::put_progress;
 use cxx_qt::CxxQtType;
-use hearth_kit::shelf::Line;
-use hearth_kit_ui::described::{Describe, Described, number};
-use hearth_kit_ui::downloads::put_progress;
 
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};

@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use hearth_kit::files;
-use hearth_kit::jellyfin::Account;
-use hearth_kit::network::MobileData;
+use bathynomos_kit::files;
+use bathynomos_kit::jellyfin::Account;
+use bathynomos_kit::network::MobileData;
 use tracing::warn;
 
-const APPLICATION: &str = "hearth-cinema";
+const APPLICATION: &str = "bathynomos-cinema";
 
 /// Where the files are.
 #[derive(Debug, Clone)]
@@ -27,7 +27,7 @@ impl Directories {
         })
     }
 
-    /// The file of the [`Account`](hearth_kit::jellyfin::Account).
+    /// The file of the [`Account`](bathynomos_kit::jellyfin::Account).
     pub fn account(&self) -> PathBuf {
         self.state.join("account.json")
     }

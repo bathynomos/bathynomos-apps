@@ -1,9 +1,9 @@
 //! The settings of a viewer: what each one is set to, and the list where they
 //! choose another value.
 
-use hearth_controller::buttons::Button;
-use hearth_kit::mounts::Access;
-use hearth_kit_ui::confirm::ConfirmButton;
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::mounts::Access;
+use bathynomos_kit_ui::confirm::ConfirmButton;
 
 use crate::language::{self, Language, Names};
 use crate::library::Library;

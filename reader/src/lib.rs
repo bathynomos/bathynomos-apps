@@ -1,4 +1,4 @@
-//! hearth-reader: comics, manga, webtoons and novels on a television, with a
+//! bathynomos-reader: comics, manga, webtoons and novels on a television, with a
 //! controller.
 
 pub mod app;
@@ -11,6 +11,6 @@ pub mod transfers;
 mod tests {
     #[test]
     fn the_servers_are_told_the_version_of_the_application() {
-        assert_eq!(hearth_reader_core::VERSION, env!("CARGO_PKG_VERSION"));
+        assert_eq!(bathynomos_reader_core::VERSION, env!("CARGO_PKG_VERSION"));
     }
 }

@@ -1,4 +1,4 @@
-//! What Hearth Reader does, whatever shows it: the books, where they come from, and
+//! What Reader does, whatever shows it: the books, where they come from, and
 //! what the reader does with them.
 
 pub mod archive;
@@ -24,5 +24,5 @@ pub mod spread;
 pub mod state;
 pub mod worker;
 
-/// That of Hearth Reader, which the servers are told.
+/// That of Reader, which the servers are told.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

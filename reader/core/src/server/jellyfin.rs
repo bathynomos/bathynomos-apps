@@ -8,8 +8,8 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use hearth_kit::http;
-use hearth_kit::jellyfin::{Account, Application, Server, Session};
+use bathynomos_kit::http;
+use bathynomos_kit::jellyfin::{Account, Application, Server, Session};
 use jiff::Timestamp;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;

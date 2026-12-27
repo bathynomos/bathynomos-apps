@@ -3,8 +3,8 @@
 use std::pin::Pin;
 use std::thread;
 
+use bathynomos_kit::jellyfin::Account;
 use cxx_qt::CxxQtType;
-use hearth_kit::jellyfin::Account;
 use tracing::warn;
 
 use super::BrowserRust;

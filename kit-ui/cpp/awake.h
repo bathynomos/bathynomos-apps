@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 // Keeps the screen on while something plays, or is read: for the system, a
 // controller is nobody at the computer.
@@ -30,4 +30,4 @@ private:
     std::optional<std::uint32_t> m_cookie;
 };
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

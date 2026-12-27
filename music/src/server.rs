@@ -7,8 +7,8 @@ pub mod subsonic;
 use std::collections::HashSet;
 use std::time::Duration;
 
-use hearth_kit::copying::{Halt, Part};
-use hearth_kit::http::{self, LARGEST_ANSWER};
+use bathynomos_kit::copying::{Halt, Part};
+use bathynomos_kit::http::{self, LARGEST_ANSWER};
 use jiff::Timestamp;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};

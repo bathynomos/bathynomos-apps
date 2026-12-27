@@ -1,0 +1,54 @@
+import QtQuick
+import BathynomOS.Design
+
+// The logo of a title, or its name when it has none.
+Item {
+    id: root
+
+    // As that of ItemPage.
+    required property var item
+    required property real logoWidth
+    required property real logoHeight
+    required property Metrics metrics
+    property bool narrow: false
+
+    readonly property bool ready: logo.status !== Image.Loading
+    readonly property bool hasLogo: logo.status === Image.Ready || logo.status === Image.Loading
+
+    implicitHeight: hasLogo ? logoHeight : name.height
+
+    Image {
+        id: logo
+
+        width: root.logoWidth
+        height: root.logoHeight
+        source: root.item.logo && width > 0 ? root.item.logo + Math.ceil(width * Screen.devicePixelRatio) : ""
+        fillMode: Image.PreserveAspectFit
+        horizontalAlignment: Image.AlignLeft
+        verticalAlignment: Image.AlignBottom
+        opacity: status === Image.Ready ? 1 : 0
+
+        // Only when the rest is already there.
+        Behavior on opacity {
+            enabled: logo.visible
+
+            NumberAnimation {
+                duration: Tokens.durationBase
+            }
+        }
+    }
+
+    UiText {
+        id: name
+
+        width: root.width
+        // Not for the time that the logo takes.
+        visible: !root.hasLogo
+        text: root.item.name ?? ""
+        wrapMode: Text.WordWrap
+        maximumLineCount: root.narrow ? 3 : 2
+        elide: Text.ElideRight
+        metrics: root.metrics
+        textStyle: root.narrow ? UiText.Title : UiText.Display
+    }
+}

@@ -66,7 +66,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/dependencies
           # The applications that play share theirs.
-          key: android-dependencies-${{ inputs.application == 'hearth-reader' && 'reading' || 'playing' }}-${{ env.KEPT }}-${{ hashFiles('packaging/sources.sh', 'packaging/*.patch', 'packaging/android/toolchain.sh', 'packaging/android/dependencies.sh') }}
+          key: android-dependencies-${{ inputs.application == 'bathynomos-reader' && 'reading' || 'playing' }}-${{ env.KEPT }}-${{ hashFiles('packaging/sources.sh', 'packaging/*.patch', 'packaging/android/toolchain.sh', 'packaging/android/dependencies.sh') }}
       - name: Build what the application needs
         if: steps.dependencies.outputs.cache-hit != 'true'
         run: |
@@ -161,8 +161,8 @@ jobs:
           timeout 300 adb shell am wait-for-broadcast-idle
       - run: |
           case $APPLICATION in
-            hearth-cinema) directory=. ;;
-            *) directory=${APPLICATION#hearth-} ;;
+            bathynomos-cinema) directory=. ;;
+            *) directory=${APPLICATION#bathynomos-} ;;
           esac
           "$directory/packaging/android/check-${{ matrix.on }}.sh" emulator.apk pictures
       - if: failure()

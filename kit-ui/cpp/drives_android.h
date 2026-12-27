@@ -2,7 +2,7 @@
 
 #include "rust/cxx.h"
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 // The methods of `Drives.java`, from any thread.
 rust::Vec<rust::String> drives();
@@ -10,4 +10,4 @@ bool canReadDrives();
 bool canAskForDrives();
 void askForDrives();
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

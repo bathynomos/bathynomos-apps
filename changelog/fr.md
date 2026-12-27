@@ -2,6 +2,13 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.3.0
+
+### Pour les trois
+
+- Hearth s’appelle maintenant BathynomOS, et ses applications Cinema, Reader et Music.
+- L’application ne remplace pas celle que vous aviez sous l’ancien nom. Installez-la, reconnectez-vous à votre serveur, puis supprimez l’ancienne.
+
 ## 0.2.6
 
 ### Pour les trois

@@ -1,6 +1,6 @@
-#include "hearth-kit-ui/awake.h"
+#include "bathynomos-kit-ui/awake.h"
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 Awake::Awake(const QString &application) : m_application(application) {}
 
@@ -17,4 +17,4 @@ void Awake::keep(bool playing, const QString &title)
     }
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit
