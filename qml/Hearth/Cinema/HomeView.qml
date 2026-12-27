@@ -31,12 +31,12 @@ Fading {
         Scene {
             ready: info.ready
 
-            TitleInfo {
+            ItemInfo {
                 id: info
 
                 anchors.bottom: parent.bottom
                 width: parent.width
-                title: root.title
+                item: TitleWords.item(root.title)
                 metrics: root.metrics
             }
         }
@@ -134,16 +134,16 @@ Fading {
                 width: parent.width - 2 * x
                 spacing: root.metrics.space4
 
-                TitleInfo {
+                ItemInfo {
                     width: parent.width
-                    title: root.title
+                    item: TitleWords.item(root.title)
                     metrics: root.metrics
                     brief: true
                 }
 
                 ActionPill {
                     // What has the focus says it to a controller.
-                    visible: Touch.used
+                    visible: Touch.used && top.feature.id !== undefined
                     width: Math.min(900 * root.metrics.unit, parent.width)
                     centered: true
                     icon: Icons.path("play")

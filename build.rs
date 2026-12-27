@@ -40,7 +40,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "qml/Hearth/Cinema/SeriesDownloadDialog.qml",
             "qml/Hearth/Cinema/OptionsDialog.qml",
             "qml/Hearth/Cinema/MarkingDialog.qml",
-            "qml/Hearth/Cinema/Backdrop.qml",
             "qml/Hearth/Cinema/HomeMenu.qml",
             "qml/Hearth/Cinema/Avatar.qml",
             "qml/Hearth/Cinema/SettingsView.qml",
@@ -56,15 +55,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             "qml/Hearth/Cinema/Rows.qml",
             "qml/Hearth/Cinema/PosterCard.qml",
             "qml/Hearth/Cinema/PosterGrid.qml",
+            "qml/Hearth/Cinema/DownloadsView.qml",
             "qml/Hearth/Cinema/Shade.qml",
             "qml/Hearth/Cinema/StartedCard.qml",
             "qml/Hearth/Cinema/ScrubPreview.qml",
             "qml/Hearth/Cinema/SearchPlace.qml",
             "qml/Hearth/Cinema/SkipSign.qml",
             "qml/Hearth/Cinema/OfferView.qml",
-            "qml/Hearth/Cinema/TitleAbout.qml",
-            "qml/Hearth/Cinema/TitleInfo.qml",
-            "qml/Hearth/Cinema/TitleName.qml",
             "qml/Hearth/Cinema/PlayerView.qml",
             "qml/Hearth/Cinema/Controls.qml",
             "qml/Hearth/Cinema/ActionButton.qml",
@@ -76,6 +73,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "qml/Hearth/Cinema/ThumbnailStrip.qml",
         ])
         .qml_file(QmlFile::from("qml/Hearth/Cinema/DownloadWords.qml").singleton(true))
+        .qml_file(QmlFile::from("qml/Hearth/Cinema/TitleWords.qml").singleton(true))
         .qml_file(QmlFile::from("qml/Hearth/Cinema/WatchWords.qml").singleton(true));
     let system = env::var("CARGO_CFG_TARGET_OS")?;
     // It also tells the linker where libmpv is, which `libmpv2-sys` does not.

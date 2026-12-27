@@ -4,11 +4,19 @@ What a player notices in each version, the newest first.
 
 ## 0.2.2
 
+### For all three
+
+- A series of comics and an album open on their cover in large, over its own colours, and a cover answers to the finger the same way everywhere.
+
 ### Hearth Cinema
 
 - A finger on the subtitles or audio button closes its list, and one on the other button opens the other list.
 - Two subtitles of one language are told apart: one that only translates the passages in another language shows by itself and says so, when the film tells its length, and the others are numbered.
 - The list of subtitles stays readable over a bright picture.
+
+### Hearth Reader and Hearth Music
+
+- Covers are kept on the device: they are there at once when you open the application again.
 
 ## 0.2.1
 
@@ -17,6 +25,10 @@ What a player notices in each version, the newest first.
 - On a phone or a tablet, pages follow the finger more smoothly.
 - On a phone or a tablet, a page slides in from the right, and slides out over the one you came from.
 - What is new shows before you update, and is there to read again without a network.
+
+### Hearth Cinema
+
+- A "Downloaded" page lists the films and series on the device, with their size and the room left. Without the server, the application opens on it.
 
 ## 0.2.0
 

@@ -64,6 +64,10 @@
         <source>Options</source>
         <translation>Options</translation>
     </message>
+    <message>
+        <source>Nothing is downloaded yet. Films and episodes can be downloaded from their page.</source>
+        <translation>Rien n&apos;est encore téléchargé. Les films et les épisodes se téléchargent depuis leur page.</translation>
+    </message>
 </context>
 <context>
     <name>Controls</name>
@@ -205,6 +209,37 @@
     </message>
 </context>
 <context>
+    <name>DownloadsView</name>
+    <message>
+        <source>%1. %2</source>
+        <extracomment>The number of an episode, and its name.</extracomment>
+        <translation>%1. %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s), %1</source>
+        <extracomment>The episodes of a series on the disk: how many, and their size.</extracomment>
+        <translation>
+            <numerusform>%n épisode, %1</numerusform>
+            <numerusform>%n épisodes, %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>S%1 E%2</source>
+        <extracomment>The season and the episode of a series.</extracomment>
+        <translation>S%1 E%2</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long a film or an episode lasts, in minutes.</extracomment>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 downloaded · %2 free</source>
+        <extracomment>What the downloads take on the disk, and what is left of it.</extracomment>
+        <translation>%1 téléchargés · %2 libres</translation>
+    </message>
+</context>
+<context>
     <name>DrivesDialog</name>
     <message>
         <source>Show the videos of this USB drive?</source>
@@ -268,13 +303,6 @@
 <context>
     <name>EpisodesView</name>
     <message numerus="yes">
-        <source>%n season(s)</source>
-        <translation>
-            <numerusform>%n saison</numerusform>
-            <numerusform>%n saisons</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%n episode(s)</source>
         <translation>
             <numerusform>%n épisode</numerusform>
@@ -325,6 +353,10 @@
     <message>
         <source>My list</source>
         <translation>Ma liste</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Téléchargés</translation>
     </message>
 </context>
 <context>
@@ -1002,43 +1034,10 @@ The time left until the end of the film, such as −9:41.</extracomment>
     </message>
 </context>
 <context>
-    <name>TitleAbout</name>
-    <message>
-        <source>With %1</source>
-        <extracomment>%1 is the names of the main actors.</extracomment>
-        <translation>Avec %1</translation>
-    </message>
-</context>
-<context>
-    <name>TitleInfo</name>
-    <message>
-        <source>%1 min</source>
-        <extracomment>How long a film lasts, in minutes.</extracomment>
-        <translation>%1 min</translation>
-    </message>
-    <message>
-        <source>%1h %2m</source>
-        <extracomment>How long a film lasts, in hours and minutes, such as 1h 5m.</extracomment>
-        <translation>%1 h %2 min</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n season(s)</source>
-        <translation>
-            <numerusform>%n saison</numerusform>
-            <numerusform>%n saisons</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>TitleView</name>
     <message>
         <source>Episodes</source>
         <translation>Épisodes</translation>
-    </message>
-    <message>
-        <source>%1 min left</source>
-        <extracomment>How much of the film is left to watch.</extracomment>
-        <translation>Reste %1 min</translation>
     </message>
     <message>
         <source>More like this</source>
@@ -1093,6 +1092,36 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>Restart</source>
         <extracomment>Plays the film, or the episode, again from its beginning.</extracomment>
         <translation>Depuis le début</translation>
+    </message>
+</context>
+<context>
+    <name>TitleWords</name>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long a film lasts, in minutes.</extracomment>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1h %2m</source>
+        <extracomment>How long a film lasts, in hours and minutes, such as 1h 5m.</extracomment>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n season(s)</source>
+        <translation>
+            <numerusform>%n saison</numerusform>
+            <numerusform>%n saisons</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>With %1</source>
+        <extracomment>%1 is the names of the main actors.</extracomment>
+        <translation>Avec %1</translation>
+    </message>
+    <message>
+        <source>%1 min left</source>
+        <extracomment>How much of the film is left to watch.</extracomment>
+        <translation>Reste %1 min</translation>
     </message>
 </context>
 <context>
