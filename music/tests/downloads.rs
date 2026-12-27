@@ -42,7 +42,7 @@ struct Shelf {
     is_hidden: bool,
     /// It lets nobody in.
     is_closed: bool,
-    /// It tells this size for the songs, whatever it has.
+    /// It tells this size for the song `one`, whatever it has.
     told_size: Option<u64>,
     /// What was asked: the covers by their names, and the songs with where from.
     asked: Vec<String>,
@@ -157,7 +157,7 @@ fn give_song(
         (
             shelf.song.clone(),
             shelf.version.clone(),
-            shelf.told_size,
+            shelf.told_size.filter(|_| id == "one"),
             cut_after,
             shelf.is_slow,
         )
@@ -498,7 +498,7 @@ fn each_listener_has_their_own_downloads() -> TestResult {
 }
 
 #[test]
-fn songs_without_room_are_copied_once_another_is_removed() -> TestResult {
+fn a_song_without_room_leaves_the_others_and_is_copied_once_one_is_removed() -> TestResult {
     let directory = tempfile::tempdir()?;
     let shelf = shelf(sound(7));
     lock(&shelf).told_size = Some(1 << 60);
@@ -508,9 +508,7 @@ fn songs_without_room_are_copied_once_another_is_removed() -> TestResult {
     downloads.add(ids.map(song).into());
     let copies = downloads.copies();
     wait(|| copies.progress(ids) == Some(Progress::NoRoom));
-    // The others are not tried.
-    assert_eq!(progress(&downloads, "two"), Some(Progress::NoRoom));
-    assert_eq!(lock(&shelf).asked, ["cover-one", "one from 0"]);
+    assert!(is_done(&downloads, "two"));
     lock(&shelf).told_size = None;
     remove(&downloads, &["other"]);
     wait(|| copies.progress(ids) == Some(Progress::Done));

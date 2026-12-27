@@ -44,7 +44,9 @@ impl<C: Content> Copier<C> {
                 }
                 Job::Copy(owner, about) => {
                     let halt = self.copy(&owner, (*about).clone()).err();
-                    self.settle(&about, halt, &mut rests);
+                    let home = C::home(&owner).filter(|_| matches!(halt, Some(Halt::NoRoom)));
+                    let is_full = home.is_some_and(|home| copying::is_full(&home));
+                    self.settle(&about, halt, is_full, &mut rests);
                 }
             }
             self.0.report();
@@ -142,7 +144,7 @@ impl<C: Content> Copier<C> {
             }
         });
         // There may be enough now.
-        self.0.state().lacks_room = false;
+        self.0.state().try_for_room();
         forgotten.and(self.tidy(owner))
     }
 
@@ -157,8 +159,8 @@ impl<C: Content> Copier<C> {
         C::tidy(owner, left)
     }
 
-    /// Follows the end of a copy, whole or not.
-    fn settle(&self, about: &About<C::What>, halt: Option<Halt>, rests: &mut Rests) {
+    /// Follows the end of a copy, whole or not, on a disk that `is_full` or not.
+    fn settle(&self, about: &About<C::What>, halt: Option<Halt>, is_full: bool, rests: &mut Rests) {
         let mut state = self.0.state();
         state.current = None;
         let Some(download) = state.same(about) else {
@@ -168,6 +170,8 @@ impl<C: Content> Copier<C> {
         match halt {
             None => download.stage = Stage::Done,
             Some(Halt::Gone) => download.stage = Stage::Gone,
+            // The others may be smaller.
+            Some(Halt::NoRoom) => download.stage = Stage::NoRoom,
             _ => {}
         }
         let is_over = download.stage != Stage::Pending;
@@ -186,9 +190,9 @@ impl<C: Content> Copier<C> {
         match halt {
             None | Some(Halt::Stopped) => {}
             Some(Halt::NoRoom) => {
-                state.lacks_room = true;
-                // The others may be smaller.
-                state.put_last(id);
+                if is_full {
+                    state.give_up_for_room();
+                }
             }
             Some(Halt::Gone) => warn!("what is to be copied is gone"),
             Some(Halt::Refused) => {

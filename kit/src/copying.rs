@@ -22,6 +22,8 @@ const STEP: u64 = 4 << 20;
 const BUFFER: usize = 256 << 10;
 /// What the disk keeps free for all the rest, in bytes.
 const RESERVE: u64 = 1 << 30;
+/// With less than this over it, not one more file is tried.
+const LITTLE: u64 = 64 << 20;
 /// After a failure, twice as long each time.
 const SHORTEST_REST: Duration = Duration::from_secs(5);
 const LONGEST_REST: Duration = Duration::from_secs(5 * 60);
@@ -243,6 +245,11 @@ fn write(copying: &mut impl Copying, file: &mut File, part: Part, had: u64) -> R
 /// What the disk of this directory has left, in bytes.
 pub fn free_space(directory: &Path) -> io::Result<u64> {
     fs4::available_space(directory)
+}
+
+/// Whether the disk of this directory has too little left for any file.
+pub fn is_full(directory: &Path) -> bool {
+    free_space(directory).is_ok_and(|free| free < RESERVE + LITTLE)
 }
 
 /// How long the server is left alone after each failure.

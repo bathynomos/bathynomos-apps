@@ -10,6 +10,7 @@ mod copier;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
+use std::mem;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -104,6 +105,8 @@ pub enum Progress {
 enum Stage {
     Pending,
     Done,
+    /// Until some room may have been made.
+    NoRoom,
     Gone,
 }
 
@@ -174,8 +177,6 @@ pub struct State<C: Content> {
     /// The network is billed by what goes through it.
     is_metered: bool,
     allows_metered: bool,
-    /// Nothing is copied until some room is made.
-    lacks_room: bool,
     /// The server does not let this account in: nothing is copied until another takes
     /// its place.
     is_refused: bool,
@@ -199,7 +200,6 @@ impl<C: Content> Default for State<C> {
             is_held: false,
             is_metered: false,
             allows_metered: false,
-            lacks_room: false,
             is_refused: false,
             rest_until: None,
             edition: 0,
@@ -330,7 +330,6 @@ impl<C: Content> Downloads<C> {
             }
             state.downloads.clear();
             state.waiting.clear();
-            state.lacks_room = false;
             state.is_refused = false;
             state.is_cancelled = false;
             state.is_reading = owner.is_some();
@@ -367,7 +366,7 @@ impl<C: Content> Downloads<C> {
                 state.downloads.insert(id, download);
             }
             // Its owner may have made some room, or know that the server is back.
-            state.lacks_room = false;
+            state.try_for_room();
             state.rest_until = None;
             state.chores.push_back(Chore::Note(owner, added));
         });
@@ -384,12 +383,12 @@ impl<C: Content> Downloads<C> {
         });
     }
 
-    /// Gives up all those that wait to be whole.
+    /// Gives up all those that are not whole, but for what the server has no more.
     pub fn cancel(&self) {
         let pending = {
             let mut state = self.copies.0.state();
             state.is_cancelled = state.is_reading;
-            state.waiting.iter().cloned().collect()
+            state.unfinished().map(ToOwned::to_owned).collect()
         };
         self.remove(pending);
     }
@@ -483,19 +482,20 @@ impl<C: Content> State<C> {
         ids: impl IntoIterator<Item = &'a str>,
     ) -> Option<Progress> {
         let (mut count, mut here) = (0.0, 0.0);
-        let (mut is_whole, mut is_pending) = (true, false);
+        let (mut is_whole, mut is_pending, mut lacks_room) = (true, false, false);
         for id in ids {
             let download = self.downloads.get(id)?;
             count += 1.0;
             here += self.part_of(download);
             is_whole &= download.stage == Stage::Done;
             is_pending |= download.stage == Stage::Pending;
+            lacks_room |= download.stage == Stage::NoRoom;
         }
         Some(match () {
             () if count == 0.0 => return None,
             () if is_whole => Progress::Done,
+            () if !is_pending && lacks_room => Progress::NoRoom,
             () if !is_pending => Progress::Gone,
-            () if self.lacks_room => Progress::NoRoom,
             () if self.is_refused => Progress::Refused,
             () if self.is_waiting_for_wifi() => Progress::WaitingForWifi,
             () if here == 0.0 => Progress::Waiting,
@@ -507,7 +507,7 @@ impl<C: Content> State<C> {
     pub fn underway(&self, name: impl FnOnce(&C::What) -> &str) -> Option<Underway> {
         let next = self.waiting.front().and_then(|id| self.downloads.get(id));
         let is_over = next.is_none() && !self.is_reading;
-        if is_over || self.lacks_room || self.is_refused {
+        if is_over || self.is_refused {
             return None;
         }
         Some(Underway {
@@ -526,7 +526,7 @@ impl<C: Content> State<C> {
         match download.stage {
             Stage::Done => Progress::Done,
             Stage::Gone => Progress::Gone,
-            Stage::Pending if self.lacks_room => Progress::NoRoom,
+            Stage::NoRoom => Progress::NoRoom,
             Stage::Pending if self.is_refused => Progress::Refused,
             Stage::Pending if self.is_waiting_for_wifi() => Progress::WaitingForWifi,
             Stage::Pending if self.is_current(download) => {
@@ -559,7 +559,7 @@ impl<C: Content> State<C> {
 
     /// Whether the server is not to be asked for anything to copy.
     fn is_stopped(&self) -> bool {
-        self.is_held || self.lacks_room || self.is_refused || self.is_waiting_for_wifi()
+        self.is_held || self.is_refused || self.is_waiting_for_wifi()
     }
 
     /// The one that a copy is for: it may have been asked for again since.
@@ -572,6 +572,34 @@ impl<C: Content> State<C> {
         self.chores
             .iter()
             .any(|chore| matches!(chore, Chore::Remove(of, all) if of == owner && all.contains(id)))
+    }
+
+    fn unfinished(&self) -> impl Iterator<Item = &str> {
+        let all = self.downloads.iter();
+        let unfinished = all.filter(|(_, it)| matches!(it.stage, Stage::Pending | Stage::NoRoom));
+        unfinished.map(|(id, _)| &**id)
+    }
+
+    /// Has those that lacked room tried again, after the others.
+    fn try_for_room(&mut self) {
+        let mut tried = Vec::new();
+        for (id, download) in &mut self.downloads {
+            if download.stage == Stage::NoRoom {
+                download.stage = Stage::Pending;
+                tried.push((download.turn(), id.clone()));
+            }
+        }
+        tried.sort();
+        self.waiting.extend(tried.into_iter().map(|(_, id)| id));
+    }
+
+    /// No other is tried: each would ask the server for nothing.
+    fn give_up_for_room(&mut self) {
+        for id in mem::take(&mut self.waiting) {
+            if let Some(download) = self.downloads.get_mut(&id) {
+                download.stage = Stage::NoRoom;
+            }
+        }
     }
 
     fn put_last(&mut self, id: &str) {
