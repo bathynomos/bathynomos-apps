@@ -14,14 +14,6 @@ Item {
     height: 88 * metrics.unit
     visible: Touch.used
 
-    Rectangle {
-        anchors.centerIn: parent
-        width: 72 * root.metrics.unit
-        height: width
-        radius: width / 2
-        color: tap.pressed ? Tokens.strokeStrong : "transparent"
-    }
-
     PathShape {
         anchors.centerIn: parent
         path: KitIcons.path("dots-three")
@@ -36,5 +28,11 @@ Item {
         // Not the row under it.
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.chosen()
+    }
+
+    Veil {
+        shown: tap.felt
+        anchors.margins: 8 * root.metrics.unit
+        radius: width / 2
     }
 }

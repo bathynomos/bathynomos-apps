@@ -45,7 +45,14 @@ Item {
             }
 
             Tap {
+                id: tap
+
                 onTapped: root.tapped(cell.index)
+            }
+
+            Veil {
+                shown: tap.felt
+                radius: cell.radius
             }
 
             UiText {

@@ -24,6 +24,8 @@ Item {
     implicitHeight: metrics.upright ? card.height + (synopsis.visible ? synopsis.height + metrics.space3 : 0) + metrics.space6 : 250 * metrics.unit
 
     Tap {
+        id: tap
+
         onTapped: root.chosen()
         onLongPressed: root.held()
     }
@@ -43,6 +45,7 @@ Item {
         height: (root.metrics.upright ? 162 : 220) * root.metrics.unit
         episode: root.episode
         focused: root.focused
+        touched: tap.felt
         metrics: root.metrics
     }
 
@@ -149,9 +152,12 @@ Item {
         visible: root.episode.downloadable === true
         download: root.download
         focused: root.aimsAtDownload && !Touch.used
+        touched: downloadTap.felt
         metrics: root.metrics
 
         Tap {
+            id: downloadTap
+
             margin: root.metrics.touchReach(button.height)
             gesturePolicy: TapHandler.WithinBounds
             onTapped: root.downloadChosen()

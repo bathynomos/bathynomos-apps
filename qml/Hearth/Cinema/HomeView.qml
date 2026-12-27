@@ -137,7 +137,7 @@ Fading {
                             PosterCard {
                                 title: card.title
                                 focused: card.focused
-                                pressed: tap.pressed
+                                touched: tap.felt
                                 metrics: root.metrics
                             }
                         }
@@ -149,7 +149,7 @@ Fading {
                                 title: card.title
                                 started: root.browser.edition > 0 ? root.browser.startedAt(card.index) : ({})
                                 focused: card.focused
-                                pressed: tap.pressed
+                                touched: tap.felt
                                 metrics: root.metrics
                             }
                         }

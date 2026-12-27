@@ -67,25 +67,43 @@ Item {
             spacing: root.metrics.space3
 
             PillButton {
+                id: readOn
+
                 visible: root.hasNext
                 metrics: root.metrics
                 focused: !root.covered && !Touch.used
                 text: qsTr("Read on")
 
                 Tap {
+                    id: readOnTap
+
                     gesturePolicy: TapHandler.ReleaseWithinBounds
                     onTapped: root.reader.choose(0, 0)
+                }
+
+                Veil {
+                    shown: readOnTap.felt
+                    radius: readOn.radius
                 }
             }
 
             PillButton {
+                id: closing
+
                 metrics: root.metrics
                 focused: !root.hasNext && !root.covered && !Touch.used
                 text: qsTr("Close the book")
 
                 Tap {
+                    id: closeTap
+
                     gesturePolicy: TapHandler.ReleaseWithinBounds
                     onTapped: root.reader.choose(0, 1)
+                }
+
+                Veil {
+                    shown: closeTap.felt
+                    radius: closing.radius
                 }
             }
         }

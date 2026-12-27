@@ -26,8 +26,15 @@ RowFrame {
     textHeight: names.height
 
     Tap {
+        id: tap
+
         onTapped: root.chosen()
         onLongPressed: root.asked()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     CardPicture {

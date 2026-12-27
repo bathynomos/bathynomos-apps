@@ -6,6 +6,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ### Pour les trois
 
+- Les couvertures ne s’assombrissent plus sous un doigt qui fait défiler. Un voile clair montre ce sur quoi vous appuyez, boutons compris.
 - Sur Android, il n’arrive plus que l’application reste sur un écran noir quand vous l’ouvrez ou quand vous y revenez.
 
 ### Hearth Cinema

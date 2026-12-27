@@ -26,7 +26,14 @@ Rectangle {
     color: focused ? Tokens.focusFill : "transparent"
 
     Tap {
+        id: tap
+
         onTapped: root.tapped()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     function capitalized(text: string): string {

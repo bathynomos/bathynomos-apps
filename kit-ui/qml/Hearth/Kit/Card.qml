@@ -7,16 +7,22 @@ CardPicture {
     id: root
 
     required property bool focused
-    // A finger is on it.
-    property bool pressed: false
+    // It shows that a finger presses it.
+    property bool touched: false
 
     readonly property bool lit: focused && !Touch.used
 
-    opacity: pressed ? 0.7 : 1
     transform: Lift {
         target: root
         focused: root.lit
         focusScale: Tokens.tileFocusScale
+    }
+
+    // Over what is written on it too.
+    Veil {
+        z: 1
+        shown: root.touched
+        radius: 0
     }
 
     // Outside of what the corners cut.

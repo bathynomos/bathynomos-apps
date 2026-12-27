@@ -131,6 +131,8 @@ Item {
 
     // The keyboard of the system may be closed.
     PillButton {
+        id: done
+
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: words.bottom
         anchors.topMargin: root.metrics.space5
@@ -140,8 +142,15 @@ Item {
         text: KeyWords.word(TextEntryView.DoneKey, false)
 
         Tap {
+            id: doneTap
+
             margin: root.metrics.space3 / 2
             onTapped: root.accepted()
+        }
+
+        Veil {
+            shown: doneTap.felt && !done.held
+            radius: done.radius
         }
     }
 
@@ -156,7 +165,14 @@ Item {
         text: qsTr("Cancel")
 
         Tap {
+            id: cancelTap
+
             onTapped: root.cancelled()
+        }
+
+        Veil {
+            shown: cancelTap.felt
+            radius: cancel.radius
         }
     }
 

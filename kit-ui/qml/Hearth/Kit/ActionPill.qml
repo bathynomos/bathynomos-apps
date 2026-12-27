@@ -44,9 +44,17 @@ Rectangle {
     }
 
     Tap {
+        id: tap
+
         margin: root.metrics.touchReach(root.height)
         gesturePolicy: root.overFilm ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold
         onTapped: root.tapped()
+    }
+
+    Veil {
+        shown: tap.felt
+        overWhite: root.lit
+        radius: root.radius
     }
 
     component Label: UiText {

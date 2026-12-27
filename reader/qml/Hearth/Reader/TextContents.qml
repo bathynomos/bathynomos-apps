@@ -79,7 +79,14 @@ Appearing {
             selected: current
 
             Tap {
+                id: tap
+
                 onTapped: root.reader.choose(0, row.index)
+            }
+
+            Veil {
+                shown: tap.felt
+                radius: row.radius
             }
 
             UiText {

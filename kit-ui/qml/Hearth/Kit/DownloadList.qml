@@ -50,6 +50,8 @@ FocusList {
         height: card.height + root.metrics.space5
 
         Tap {
+            id: lineTap
+
             onTapped: root.lineChosen(line.index)
         }
 
@@ -62,6 +64,7 @@ FocusList {
             height: width * root.pictureShape
             address: line.told.picture ?? ""
             focused: line.aimed && !root.onAction
+            touched: lineTap.felt
             metrics: root.metrics
         }
 
@@ -132,9 +135,16 @@ FocusList {
             }
 
             Tap {
+                id: actionTap
+
                 margin: root.metrics.touchReach(action.height)
                 gesturePolicy: TapHandler.WithinBounds
                 onTapped: root.actionChosen(line.index)
+            }
+
+            Veil {
+                shown: actionTap.felt
+                radius: action.radius
             }
         }
     }

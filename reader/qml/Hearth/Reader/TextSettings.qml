@@ -149,11 +149,9 @@ Appearing {
         height: Math.max(implicitHeight, root.metrics.leastTouch)
         metrics: root.metrics
         focused: !Touch.used && root.view.over === "text" && root.view.control === place
-        onTapped: {
-            // Its letters are what one touches there.
-            if (place !== 0)
-                root.reader.choose(0, place);
-        }
+        // Its letters are what one touches in the first one.
+        touchable: place !== 0
+        onTapped: root.reader.choose(0, place)
     }
 
     // Makes the text smaller, or larger.
@@ -174,8 +172,15 @@ Appearing {
         }
 
         Tap {
+            id: tap
+
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: root.reader.choose(letter.row, 0)
+        }
+
+        Veil {
+            shown: tap.felt
+            radius: root.metrics.radiusMedium
         }
     }
 }

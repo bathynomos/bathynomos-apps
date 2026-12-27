@@ -18,8 +18,15 @@ Rectangle {
     color: Tokens.bgElevated
 
     Tap {
+        id: tap
+
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.music.goToPlayer()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     CardPicture {

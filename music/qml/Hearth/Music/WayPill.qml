@@ -26,8 +26,15 @@ Rectangle {
     }
 
     Tap {
+        id: tap
+
         margin: Math.max(0, (root.metrics.touchTarget - root.height) / 2)
         onTapped: root.chosen()
+    }
+
+    Veil {
+        shown: tap.felt
+        radius: root.radius
     }
 
     Row {

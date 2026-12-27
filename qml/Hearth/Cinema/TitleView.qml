@@ -172,7 +172,7 @@ ItemPage {
                     height: cards.height
                     title: root.browser.edition > 0 ? root.browser.alikeAt(index) : ({})
                     focused: root.inAlike && root.browser.alike === index
-                    pressed: tap.pressed
+                    touched: tap.felt
                     metrics: root.metrics
 
                     Tap {

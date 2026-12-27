@@ -134,10 +134,19 @@ Item {
             height: modelData === "" ? root.metrics.titleLine : text.height + root.metrics.space6
 
             Tap {
+                id: tap
+
                 onTapped: {
                     look.stop();
                     root.music.touch(Touching.Line, line.index, 0);
                 }
+            }
+
+            Veil {
+                anchors.fill: text
+                anchors.margins: -root.metrics.space3
+                shown: tap.felt && root.music.timed && line.modelData !== ""
+                radius: root.metrics.radiusMedium
             }
 
             // Nobody sings for a while.

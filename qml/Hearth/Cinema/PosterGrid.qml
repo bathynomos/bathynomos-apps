@@ -31,7 +31,7 @@ PageGrid {
         height: Math.round(root.coverShape * width)
         title: root.browser.edition > 0 ? root.browser.gridAt(index) : ({})
         focused: root.focused && index === root.browser.gridPlace
-        pressed: tap.pressed
+        touched: tap.felt
         metrics: root.metrics
 
         Tap {
