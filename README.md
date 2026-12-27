@@ -17,7 +17,7 @@ Hearth Cinema plays what you already have: the videos on a USB drive, and the li
 It is made for [Hearth](https://github.com/hearth-console/hearth), a console system for the PC, and also runs on its own on Linux, Windows and Android.
 
 > [!IMPORTANT]
-> Hearth Cinema is young, and has not been tried on a real television yet. [Download the latest version](https://github.com/hearth-console/hearth-apps/releases/latest) for Linux, Windows or Android.
+> Hearth Cinema is young, and has not been tried on a real television yet. [Download the latest version](https://github.com/bathynomos/hearth-apps/releases/latest) for Linux, Windows or Android.
 
 [Hearth Reader](reader/README.md), for comics and novels, is made here too.
 

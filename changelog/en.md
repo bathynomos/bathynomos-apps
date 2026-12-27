@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.2.6
+
+### For all three
+
+- The application finds its updates at an address that no longer changes, whatever the project is called.
+
 ## 0.2.5
 
 ### For all three
