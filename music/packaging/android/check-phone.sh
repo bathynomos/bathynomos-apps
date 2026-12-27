@@ -14,6 +14,11 @@ here=$(dirname "$0")
 source "$here/../../../packaging/android/emulator.sh"
 source "$here/songs.sh"
 
+# rings: whether a call has reached the phone, which may take long.
+rings() {
+  [[ $(adb shell dumpsys telephony.registry) == *mCallState=1* ]]
+}
+
 # Where every application can read what adb writes.
 songs=/data/local/tmp/songs
 
@@ -55,6 +60,7 @@ waits sings || fail 'the headphones do not go on with the music'
 asks next
 waits shows_song 'Song 2' || fail 'the headphones do not go to the next song'
 adb emu gsm call 5550100
+waits rings || fail 'the phone does not ring'
 waits is_silent || fail 'the music goes on over a call'
 adb emu gsm cancel 5550100
 waits sings || fail 'the music does not come back after a call'
@@ -62,6 +68,7 @@ waits sings || fail 'the music does not come back after a call'
 adb root
 adb wait-for-device
 adb emu gsm call 5550100
+waits rings || fail 'the phone does not ring'
 waits is_silent || fail 'the music goes on over another call'
 adb shell am broadcast -a android.media.AUDIO_BECOMING_NOISY
 adb emu gsm cancel 5550100

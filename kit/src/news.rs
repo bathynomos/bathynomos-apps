@@ -1,10 +1,10 @@
 //! What a player notices in the versions of an application, as `changelog/`
 //! tells it in each language: a section for each version, the newest first,
-//! with a part for each application by its name, and parts for them all.
+//! with parts for the applications that they name, and parts for them all.
 
 use crate::releases::Version;
 
-/// How the name of an application starts, and no other heading does.
+/// How the name of an application starts, and no other word of a heading does.
 const NAME: &str = "Hearth ";
 
 /// What is new for `application` in the versions that `wanted` accepts, one
@@ -18,7 +18,7 @@ pub fn read(changelog: &str, application: &str, wanted: impl Fn(Version) -> bool
             is_wanted = version.parse().is_ok_and(&wanted);
             is_its_own = false;
         } else if let Some(name) = line.strip_prefix("### ") {
-            is_its_own = name == application || !name.starts_with(NAME);
+            is_its_own = name.contains(application) || !name.contains(NAME);
         } else if let Some(sentence) = line.strip_prefix("- ")
             && is_wanted
             && is_its_own
@@ -53,6 +53,10 @@ They come out together.
 
 - Songs.
 
+### Hearth Reader and Hearth Music
+
+- Covers.
+
 ### For all
 
 - Smoother.
@@ -74,7 +78,7 @@ They come out together.
         );
         assert_eq!(
             read(SOME, "Hearth Music", |it| it > first),
-            ["Songs.", "Smoother."]
+            ["Songs.", "Covers.", "Smoother."]
         );
         assert_eq!(read(SOME, "Hearth Cinema", |it| it == first), ["Series."]);
         assert!(read("not a changelog", "Hearth Cinema", |_| true).is_empty());
