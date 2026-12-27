@@ -63,6 +63,7 @@ public class HearthActivity extends QtActivity {
             Runtime.getRuntime().exit(0);
         }
         isAgain = true;
+        Surfaces.watch(this);
     }
 
     /**

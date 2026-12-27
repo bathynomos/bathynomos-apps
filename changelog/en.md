@@ -4,6 +4,10 @@ What a player notices in each version, the newest first.
 
 ## 0.2.5
 
+### For all three
+
+- On Android, the application no longer sometimes stays on a black screen when it opens or when you come back to it.
+
 ### Hearth Cinema
 
 - On Android, the sound no longer stays off at times when it should come back after a pause, such as after a phone call.

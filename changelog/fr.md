@@ -4,6 +4,10 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ## 0.2.5
 
+### Pour les trois
+
+- Sur Android, il n’arrive plus que l’application reste sur un écran noir quand vous l’ouvrez ou quand vous y revenez.
+
 ### Hearth Cinema
 
 - Sur Android, il n’arrive plus que le son reste coupé quand il devrait revenir après une pause, par exemple après un appel.
