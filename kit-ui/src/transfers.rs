@@ -5,27 +5,10 @@
 
 use std::sync::OnceLock;
 
+use hearth_kit::downloads::{Progress, Underway};
 use jni::EnvUnowned;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JString};
-
-/// The next to be whole.
-pub struct Underway {
-    /// Empty while nothing is known of it.
-    pub name: String,
-    pub stage: Stage,
-    /// How many are not whole, this one included.
-    pub left: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Stage {
-    /// The part that is here, from 0 to 1.
-    Copying(f64),
-    Waiting,
-    /// For a network that its owner lets it use.
-    WaitingForWifi,
-}
 
 /// What copies, of an application.
 pub trait Transfers: Send + Sync {
@@ -49,15 +32,16 @@ pub fn keep(allows_metered: bool) {
     crate::android::ffi::keep_transferring(allows_metered);
 }
 
-/// As `Transfers.build` reads it: the name comes last, whatever it holds.
+/// As `Transfers.notification` reads it: the name comes last, whatever it holds.
 fn describe(underway: &Underway) -> String {
-    let (stage, part) = match underway.stage {
-        Stage::Copying(part) => (0, part),
-        Stage::Waiting => (1, 0.0),
-        Stage::WaitingForWifi => (2, 0.0),
+    let (stage, part) = match underway.progress {
+        Progress::Copying(part) => (0, part),
+        Progress::WaitingForWifi => (2, 0.0),
+        _ => (1, 0.0),
     };
+    let name = underway.name.as_deref().unwrap_or_default();
     let percent = (part * 100.0).clamp(0.0, 100.0).floor();
-    format!("{stage}\t{percent}\t{}\t{}", underway.left, underway.name)
+    format!("{stage}\t{percent}\t{}\t{}", underway.left, name)
 }
 
 /// `Transfers.describe`.

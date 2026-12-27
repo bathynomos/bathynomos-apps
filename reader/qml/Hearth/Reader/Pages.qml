@@ -29,6 +29,8 @@ Navigation {
         if (inSettings && reader.settings.focus === 1)
             return reader.settings.pairs ? qsTr("Turn off") : qsTr("Turn on");
         const onLetters = !inMenu && reader.root === Reading.Search && !reader.search.onFound;
+        if (!inMenu && reader.root === Reading.Downloads)
+            return Words.onDownload(reader, false);
         return inMenu || inSettings || onLetters ? qsTr("Choose") : qsTr("Open");
     }
 
@@ -37,6 +39,7 @@ Navigation {
             grid: grid,
             series: series,
             servers: servers,
+            downloads: downloads,
             asking: asking,
             pages: book
         })
@@ -75,6 +78,26 @@ Navigation {
             covered: root.covered || root.inMenu
             footHeight: root.footHeight
             hintsRoom: root.metrics.upright && hints.visible ? hints.height : 0
+        }
+    }
+
+    MenuPage {
+        showing: root.reader.root === Reading.Downloads ? "downloads" : ""
+        content: Item {
+            readonly property alias scroller: all
+
+            DownloadsView {
+                id: all
+
+                anchors.fill: parent
+                anchors.topMargin: (root.metrics.upright ? 150 : 130) * root.metrics.unit
+                anchors.bottomMargin: root.footHeight + (hints.visible ? hints.height : 0)
+                clip: true
+                reader: root.reader
+                metrics: root.metrics
+                inSeries: false
+                focused: !root.covered && !root.inMenu
+            }
         }
     }
 
@@ -143,6 +166,48 @@ Navigation {
             reader: root.reader
             metrics: root.metrics
             covered: root.covered
+        }
+    }
+
+    Component {
+        id: downloads
+
+        Item {
+            readonly property alias scroller: books
+            property string name
+
+            DownloadsView {
+                id: books
+
+                anchors.fill: parent
+                anchors.topMargin: 130 * root.metrics.unit
+                anchors.bottomMargin: hintsOver.visible ? hintsOver.height : 0
+                clip: true
+                reader: root.reader
+                metrics: root.metrics
+                inSeries: true
+                focused: !root.covered
+            }
+
+            Hints {
+                id: hintsOver
+
+                reader: root.reader
+                metrics: root.metrics
+                hints: [
+                    {
+                        button: HintBar.Back,
+                        label: qsTr("Back")
+                    },
+                    {
+                        button: HintBar.Accept,
+                        label: Words.onDownload(root.reader, true)
+                    }
+                ]
+            }
+
+            // Kept while the page leaves.
+            Component.onCompleted: name = root.reader.downloads.series
         }
     }
 

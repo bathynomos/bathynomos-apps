@@ -4,10 +4,7 @@ use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
-pub const ABOUT: &str = "about.json";
 pub const SONG: &str = "song";
-/// The song, until it is whole.
-pub const PART: &str = "song.part";
 pub const WORDS: &str = "words.json";
 
 /// The directory of a listener. No name of the server is used there, as it could lead
@@ -19,6 +16,10 @@ pub struct Place(PathBuf);
 impl Place {
     pub fn new(directory: &Path, listener: &str) -> Self {
         Self(directory.join(safe(listener.as_bytes())))
+    }
+
+    pub fn home(&self) -> PathBuf {
+        self.0.clone()
     }
 
     /// Has a directory for each song.
@@ -36,11 +37,6 @@ impl Place {
 
     pub fn cover(&self, file: &str) -> PathBuf {
         self.covers().join(file)
-    }
-
-    /// The songs that were asked for, in their order.
-    pub fn asked(&self) -> PathBuf {
-        self.0.join("asked.json")
     }
 
     pub fn playlists(&self) -> PathBuf {

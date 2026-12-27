@@ -2,6 +2,7 @@
 
 mod comic;
 mod dialog;
+mod downloads;
 mod grid;
 mod home;
 pub mod keyboard;
@@ -94,6 +95,7 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) -> bool {
             match page {
                 Page::Home | Page::Reading => home::draw(paint, scene),
                 Page::Grid | Page::Search => grid::draw(paint, scene),
+                Page::Downloads => downloads::draw(paint, scene),
                 Page::Series => series::draw(paint, scene),
                 Page::Asking => keyboard::draw(paint, scene),
                 Page::Settings => settings::draw(paint, scene),

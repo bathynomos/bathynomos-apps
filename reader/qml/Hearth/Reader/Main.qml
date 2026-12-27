@@ -249,11 +249,14 @@ Item {
         }
 
         Removal {
-            readonly property var book: root.reader.edition, root.reader.bookAt(root.reader.series.focus)
+            // Kept while the dialog fades out.
+            property var book: ({})
 
             about: Reading.RemovingBook
             //: %1 is a book: "Volume 3".
             title: qsTr("Remove the download of “%1”?").arg(Words.shortly(book.name))
+            onShownChanged: if (shown)
+                book = root.reader.bookWithFocus()
         }
 
         Question {

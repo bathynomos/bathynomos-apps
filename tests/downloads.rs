@@ -410,7 +410,8 @@ fn what_was_asked_just_before_the_end_is_done() -> TestResult {
     downloads.add(title("one", Kind::Film), "one".to_owned(), None);
     drop(downloads);
     assert!(!directory.path().join("sam/film").exists());
-    assert!(directory.path().join("sam/one/about.json").exists());
+    let asked = fs::read_to_string(directory.path().join("sam/asked.json"))?;
+    assert!(asked.contains("\"one\"") && !asked.contains("\"film\""));
     Ok(())
 }
 

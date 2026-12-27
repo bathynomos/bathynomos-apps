@@ -68,6 +68,12 @@ Menu {
                 icon: "list-bullets",
                 name: qsTr("Playlists"),
                 shown: root.music.browse.playlists > 0
+            },
+            {
+                page: Browse.Downloads,
+                icon: "download-simple",
+                name: qsTr("Downloaded"),
+                shown: root.music.browse.downloads === true
             }
         ]
 

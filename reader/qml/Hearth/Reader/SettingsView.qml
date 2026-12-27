@@ -43,6 +43,16 @@ SettingsPage {
                 //: Whether the application may read the USB drives.
                 qsTr("Not allowed")
             });
+        if (view.mobileData >= 0)
+            lines.push({
+                //: Whether the downloads may use it.
+                label: qsTr("Downloads on mobile data"),
+                value: view.usesMobileData ?
+                //: Whether the downloads may use mobile data.
+                qsTr("Allowed", "downloads") :
+                //: Whether the downloads may use mobile data.
+                qsTr("Not allowed", "downloads")
+            });
         if (view.updates >= 0)
             lines.push({
                 //: The newer versions of the application.

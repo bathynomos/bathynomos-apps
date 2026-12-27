@@ -266,7 +266,7 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                 confirm_button,
                 access_to_drives(),
                 updates::are_offered(),
-                cfg!(target_os = "android").then(|| kept_in.allows_mobile_data()),
+                cfg!(target_os = "android").then(|| kept_in.mobile_data().is_allowed()),
             );
             let account = kept_in.read_account();
             let window = Window::browse(player, account, kept_in, settings, remembered, letters)?;

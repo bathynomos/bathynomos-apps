@@ -88,6 +88,14 @@ QtObject {
         return book.page ? qsTr("Page %1 of %2").arg(number(book.page)).arg(number(book.pages)) : "";
     }
 
+    // What the button that accepts does among the downloads.
+    function onDownload(reader: var, inSeries: bool): string {
+        if (reader.downloads.onAction)
+            return qsTr("Choose");
+        const line = (reader.edition, reader.downloadAt(inSeries, reader.downloads.place));
+        return line.state === "done" ? toRead(line.book) : qsTr("Open");
+    }
+
     function onDrives(): string {
         //: Comics of a drive that is plugged in.
         return qsTr("On the USB drive");

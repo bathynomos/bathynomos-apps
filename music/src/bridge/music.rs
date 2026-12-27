@@ -17,6 +17,7 @@ use hearth_kit_ui::described::{Describe, Described, number};
 use hearth_kit_ui::touch;
 
 use crate::covers::Covers;
+use crate::downloads::Downloads;
 use crate::held::Act;
 use crate::linking::Linking;
 use crate::lyrics::Lyrics;
@@ -146,6 +147,7 @@ pub mod ffi {
         Albums,
         Artists,
         Playlists,
+        Downloads,
         Search,
         Settings,
     }
@@ -167,6 +169,7 @@ pub mod ffi {
         Artist,
         Album,
         Playlist,
+        Kept,
     }
 
     /// What has the focus on the page of an album or of a playlist.
@@ -180,25 +183,13 @@ pub mod ffi {
         Song,
     }
 
-    /// How far a download is.
-    #[qenum]
-    #[namespace = "hearth::Browse"]
-    enum Progress {
-        Absent,
-        Waiting,
-        Copying,
-        Done,
-        NoRoom,
-        Refused,
-        Gone,
-    }
-
     /// What the settings have, from the top to the bottom.
     #[qenum]
     #[namespace = "hearth::Browse"]
     enum Setting {
         Server,
         Drives,
+        MobileData,
         Updates,
     }
 
@@ -235,6 +226,8 @@ pub mod ffi {
         Letter,
         Hit,
         Choice,
+        Kept,
+        KeptAction,
         Button,
         Setting,
         Control,
@@ -263,6 +256,10 @@ pub mod ffi {
         #[qproperty(QMap_QString_QVariant, options, READ = options, NOTIFY = changed)]
         /// Changes when `rowAt()` and those after it no longer answer the same.
         #[qproperty(i32, edition, READ = edition, NOTIFY = edition_changed)]
+        /// Changes when `keptAt()` and those with it no longer answer the same.
+        #[qproperty(i32, kept_edition, cxx_name = "keptEdition", READ = kept_edition, NOTIFY = changed)]
+        #[qproperty(i32, kept_place, cxx_name = "keptPlace", READ = kept_place, NOTIFY = changed)]
+        #[qproperty(bool, kept_on_action, cxx_name = "keptOnAction", READ = kept_on_action, NOTIFY = changed)]
         #[qproperty(Face, face, READ = face, NOTIFY = changed)]
         #[qproperty(Focus, focus, READ = focus, NOTIFY = changed)]
         /// The one that plays: its `title`, `artist` and `album`, where it is in the
@@ -329,6 +326,12 @@ pub mod ffi {
         fn looked_for(self: &Music) -> QMap_QString_QVariant;
         fn options(self: &Music) -> QMap_QString_QVariant;
         fn edition(self: &Music) -> i32;
+        #[cxx_name = "keptEdition"]
+        fn kept_edition(self: &Music) -> i32;
+        #[cxx_name = "keptPlace"]
+        fn kept_place(self: &Music) -> i32;
+        #[cxx_name = "keptOnAction"]
+        fn kept_on_action(self: &Music) -> bool;
         fn face(self: &Music) -> Face;
         fn focus(self: &Music) -> Focus;
         fn song(self: &Music) -> QMap_QString_QVariant;
@@ -373,6 +376,19 @@ pub mod ffi {
         #[cxx_name = "upcomingAt"]
         fn upcoming_at(self: &Music, index: i32) -> QMap_QString_QVariant;
 
+        /// What was downloaded: see `src/bridge/browse.rs`.
+        #[qinvokable]
+        #[cxx_name = "keptCount"]
+        fn kept_count(self: &Music, is_open: bool) -> i32;
+        #[qinvokable]
+        #[cxx_name = "keptAt"]
+        fn kept_at(self: &Music, is_open: bool, place: i32) -> QMap_QString_QVariant;
+        #[qinvokable]
+        #[cxx_name = "keptSize"]
+        fn kept_size(self: &Music) -> f64;
+        #[qinvokable]
+        #[cxx_name = "freeSpace"]
+        fn free_space(self: &Music) -> f64;
         /// A row of the home: its `about`, and its `count`.
         #[qinvokable]
         #[cxx_name = "rowAt"]
@@ -758,14 +774,14 @@ impl Music {
         mut self: Pin<&mut Self>,
         place: Place,
         kept_in: PathBuf,
-        downloaded_in: PathBuf,
+        downloads: Arc<Downloads>,
         language: &str,
     ) -> anyhow::Result<Arc<Covers>> {
         let music = self.qt_thread();
         self.as_mut().rust_mut().stage.start(
             place,
             kept_in,
-            downloaded_in,
+            downloads,
             language,
             Arc::new(move |news| {
                 // The window may have closed.

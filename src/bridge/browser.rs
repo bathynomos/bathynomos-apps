@@ -109,18 +109,6 @@ pub mod ffi {
         SeasonDownload,
     }
 
-    /// Of a copy to the console.
-    #[qenum]
-    #[namespace = "hearth::Browse"]
-    enum Download {
-        Waiting,
-        WaitingForWifi,
-        Copying,
-        Downloaded,
-        NoRoom,
-        Gone,
-    }
-
     /// Whether the server gave the episodes of the series whose page is shown.
     #[qenum]
     #[namespace = "hearth::Browse"]

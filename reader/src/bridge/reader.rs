@@ -13,13 +13,18 @@ use hearth_controller::{Change, Heard};
 use hearth_design::bridge::ffi::{ButtonLabels, Direction as DesignDirection};
 use hearth_design::navigation::Direction;
 use hearth_design::text_entry::{HardwareKey, Input, TextEntryView, TouchPhase, char_index};
+use hearth_kit_ui::described::number;
 use hearth_kit_ui::keyboard::retype;
 use hearth_kit_ui::touch;
 
 use crate::bridge::view;
 use crate::table::{Outcome, Table};
+#[cfg(target_os = "android")]
+use crate::transfers;
 use hearth_reader_core::gallery::{Gallery, Limits};
 use hearth_reader_core::reading::{Paged, Reading};
+#[cfg(target_os = "android")]
+use hearth_reader_core::state::News;
 use hearth_reader_core::state::{Dialog, Page, Sign, State, Unreadable};
 
 #[cxx_qt::bridge(namespace = "hearth::reader")]
@@ -65,6 +70,7 @@ pub mod ffi {
         Home,
         Library,
         Search,
+        Downloads,
         Settings,
     }
 
@@ -136,6 +142,7 @@ pub mod ffi {
         #[qproperty(QMap_QString_QVariant, featured, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, library, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, search, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, downloads, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, grid, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, series, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, reading, READ, NOTIFY)]
@@ -183,6 +190,17 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "gridCardAt"]
         fn grid_card_at(self: &Reader, place: i32, index: i32) -> QMap_QString_QVariant;
+        /// The downloads, or those of the series that is open among them.
+        #[qinvokable]
+        #[cxx_name = "downloadCount"]
+        fn download_count(self: &Reader, is_open: bool) -> i32;
+        #[qinvokable]
+        #[cxx_name = "downloadAt"]
+        fn download_at(self: &Reader, is_open: bool, place: i32) -> QMap_QString_QVariant;
+        /// The book that has the focus.
+        #[qinvokable]
+        #[cxx_name = "bookWithFocus"]
+        fn book_with_focus(self: &Reader) -> QMap_QString_QVariant;
         #[qinvokable]
         #[cxx_name = "bookAt"]
         fn book_at(self: &Reader, index: i32) -> QMap_QString_QVariant;
@@ -242,7 +260,8 @@ pub mod ffi {
         fn tick(self: Pin<&mut Reader>);
 
         /// A finger touched a card or a button. On the page of a series, the row 0
-        /// is that of the buttons.
+        /// is that of the buttons, and among the downloads the row 1 is that of what
+        /// their lines offer.
         #[qinvokable]
         fn choose(self: Pin<&mut Reader>, row: i32, column: i32);
         /// A finger touched an entry of the menu.
@@ -354,6 +373,7 @@ pub struct ReaderRust {
     featured: Object,
     library: Object,
     search: Object,
+    downloads: Object,
     grid: Object,
     series: Object,
     reading: Object,
@@ -394,6 +414,7 @@ impl Reader {
         match self.state().root() {
             Page::Grid => ffi::Page::Library,
             Page::Search => ffi::Page::Search,
+            Page::Downloads => ffi::Page::Downloads,
             Page::Settings => ffi::Page::Settings,
             _ => ffi::Page::Home,
         }
@@ -464,6 +485,18 @@ impl Reader {
         view::grid_card(self.state(), index(place), index(card))
     }
 
+    pub fn download_count(&self, is_open: bool) -> i32 {
+        number(view::download_lines(self.state(), is_open).len())
+    }
+
+    pub fn download_at(&self, is_open: bool, place: i32) -> Object {
+        view::download(self.state(), is_open, index(place))
+    }
+
+    pub fn book_with_focus(&self) -> Object {
+        view::book_with_focus(self.state())
+    }
+
     pub fn book_at(&self, book: i32) -> Object {
         view::series_book(self.state(), index(book))
     }
@@ -495,7 +528,13 @@ impl Reader {
             Limits::default(),
             Arc::new(move |news| {
                 let taken = reader.queue(move |mut reader| {
+                    #[cfg(target_os = "android")]
+                    let is_of_copies = matches!(news, News::Copies(..) | News::Copying(..));
                     reader.as_mut().rust_mut().table.session.learn(news);
+                    #[cfg(target_os = "android")]
+                    if is_of_copies {
+                        transfers::keep_going(reader.table.session.library());
+                    }
                     reader.show();
                 });
                 taken.is_ok()
@@ -776,6 +815,7 @@ impl Reader {
             featured: view::featured => Self::featured_changed,
             library: view::library => Self::library_changed,
             search: view::search => Self::search_changed,
+            downloads: view::downloads => Self::downloads_changed,
             grid: view::grid => Self::grid_changed,
             series: view::series_page => Self::series_changed,
             reading: view::reading => Self::reading_changed,
@@ -855,6 +895,7 @@ pub fn new(table: Table) -> UniquePtr<Reader> {
             featured: Object::default(),
             library: Object::default(),
             search: Object::default(),
+            downloads: Object::default(),
             grid: Object::default(),
             series: Object::default(),
             reading: Object::default(),

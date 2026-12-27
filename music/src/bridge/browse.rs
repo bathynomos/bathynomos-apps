@@ -1,16 +1,18 @@
 //! How the view is told what there is to play. The places of the albums and of the
 //! artists are those of the records.
 
+use std::borrow::Cow;
 use std::pin::Pin;
 use std::time::Duration;
 
 use cxx_qt::CxxQtType;
+use hearth_kit::shelf::Line;
 use hearth_kit_ui::described::{Describe, Described, number};
+use hearth_kit_ui::downloads::put_progress;
 
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};
 use crate::browsing::{About, Action, Browsing, Leaf, Of, Section, Setting, Spot};
-use crate::downloads::Progress;
 use crate::library::Album;
 use crate::track::Track;
 
@@ -20,6 +22,7 @@ fn section(section: Section) -> ffi::Section {
         Section::Albums => ffi::Section::Albums,
         Section::Artists => ffi::Section::Artists,
         Section::Playlists => ffi::Section::Playlists,
+        Section::Downloads => ffi::Section::Downloads,
         Section::Search => ffi::Section::Search,
         Section::Settings => ffi::Section::Settings,
     }
@@ -29,6 +32,7 @@ fn setting(setting: Setting) -> ffi::Setting {
     match setting {
         Setting::Server => ffi::Setting::Server,
         Setting::Drives => ffi::Setting::Drives,
+        Setting::MobileData => ffi::Setting::MobileData,
         Setting::Updates => ffi::Setting::Updates,
     }
 }
@@ -94,11 +98,14 @@ impl Music {
             .number("albums", records.albums().len())
             .number("artists", records.artists().len())
             .number("playlists", records.playlists().len())
+            .with("downloads", &!browsing.kept().shelf().is_empty())
             .number("focus", browsing.grid_focus())
             .number("depth", browsing.depth())
             .with("hasOptions", &browsing.has_options())
             .with("setting", &setting(browsing.setting()).repr)
             .with("offersDrives", &stage.may_read_drives().is_some())
+            .with("offersMobileData", &stage.mobile_data().is_some())
+            .with("usesMobileData", &stage.mobile_data().unwrap_or_default())
             .with("offersUpdates", &stage.offers_updates())
             .with("mayReadDrives", &(stage.may_read_drives() == Some(true)));
         match browsing.leaf() {
@@ -107,6 +114,9 @@ impl Music {
                 .with("leaf", &ffi::Leaf::Artist.repr)
                 .number("artist", artist)
                 .number("card", focus),
+            Some(Leaf::Kept) => told
+                .with("leaf", &ffi::Leaf::Kept.repr)
+                .text("kept", browsing.kept().open_album().unwrap_or_default()),
             Some(Leaf::Songs { of, focus }) => {
                 let (spot, song) = match Spot::from(focus) {
                     Spot::Action(Action::Listen) => (ffi::Spot::Listen, None),
@@ -123,21 +133,15 @@ impl Music {
                         .with("leaf", &ffi::Leaf::Playlist.repr)
                         .number("playlist", playlist),
                 };
-                let (state, progress) = match browsing.progress_of(of) {
-                    None => (ffi::Progress::Absent, 0.0),
-                    Some(Progress::Waiting) => (ffi::Progress::Waiting, 0.0),
-                    Some(Progress::Copying(progress)) => (ffi::Progress::Copying, progress),
-                    Some(Progress::Done) => (ffi::Progress::Done, 1.0),
-                    Some(Progress::NoRoom) => (ffi::Progress::NoRoom, 0.0),
-                    Some(Progress::Refused) => (ffi::Progress::Refused, 0.0),
-                    Some(Progress::Gone) => (ffi::Progress::Gone, 0.0),
-                };
-                told.with("spot", &spot.repr)
+                let mut told = told
+                    .with("spot", &spot.repr)
                     .with("song", &index_or_none(song))
                     .number("place", focus.place())
-                    .with("downloadable", &browsing.has_download(of))
-                    .with("state", &state.repr)
-                    .with("progress", &progress)
+                    .with("downloadable", &browsing.has_download(of));
+                if let Some(progress) = browsing.progress_of(of) {
+                    put_progress(&mut told, progress);
+                }
+                told
             }
         }
     }
@@ -286,6 +290,85 @@ impl Music {
                 &playing.is_some_and(|it| it.song().id == song.id),
             )
             .with("downloaded", &self.browsing().is_downloaded(&song.id))
+    }
+
+    /// How many lines the downloads have, or those of the album that is open if this
+    /// `is_open`.
+    pub fn kept_count(&self, is_open: bool) -> i32 {
+        number(self.kept_lines(is_open).len())
+    }
+
+    fn kept_lines(&self, is_open: bool) -> Cow<'_, [Line]> {
+        let shelf = self.browsing().kept().shelf();
+        match shelf.open_set() {
+            Some(set) if is_open => shelf.lines_of(Some(set)),
+            None if is_open => Cow::default(),
+            _ => shelf.lines_of(None),
+        }
+    }
+
+    /// A line of those: its `name`, its `artist` and its `picture`; and for an album how
+    /// many songs it has (`count`) and their `size`, or for a song its `number` in the
+    /// album that is open, and what `DownloadWords` tells.
+    pub fn kept_at(&self, is_open: bool, place: i32) -> Described {
+        let browsing = self.browsing();
+        let lines = self.kept_lines(is_open);
+        let line = usize::try_from(place).ok().and_then(|it| lines.get(it));
+        let Some(line) = line else {
+            return Described::default();
+        };
+        let songs = browsing.kept().of(line);
+        let Some(first) = songs.first() else {
+            return Described::default();
+        };
+        let picture = browsing.records().face_of_song(&first.song).map(cover_of);
+        let told = Described::default().text_if("picture", picture.as_deref());
+        if let Line::Set(_) = line {
+            let artist = first.song.album_artist.as_ref();
+            let size: u64 = songs.iter().filter_map(|it| it.size).sum();
+            return told
+                .text("name", first.song.album.as_deref().unwrap_or_default())
+                .text_if(
+                    "artist",
+                    artist.or(first.song.artist.as_ref()).map(|it| &**it),
+                )
+                .number("count", songs.len())
+                .with("size", &(size as f64));
+        }
+        let track = first.song.track.filter(|_| is_open);
+        let mut told = told
+            .text("name", &first.song.title)
+            .text_if("artist", first.song.artist.as_deref())
+            .text_if("number", track.map(|it| it.to_string()).as_deref());
+        if let Some(size) = first.size {
+            told.put("size", &(size as f64));
+        }
+        put_progress(&mut told, first.progress);
+        told
+    }
+
+    /// The line that has the focus.
+    pub fn kept_place(&self) -> i32 {
+        number(self.browsing().kept().shelf().place())
+    }
+
+    /// The focus is on what it offers.
+    pub fn kept_on_action(&self) -> bool {
+        self.browsing().kept().shelf().on_action()
+    }
+
+    pub fn kept_edition(&self) -> i32 {
+        self.rust().stage.kept_edition()
+    }
+
+    /// What the downloads take, in bytes.
+    pub fn kept_size(&self) -> f64 {
+        let songs = self.browsing().kept().songs().iter();
+        songs.filter_map(|it| it.size).sum::<u64>() as f64
+    }
+
+    pub fn free_space(&self) -> f64 {
+        self.rust().stage.free_space() as f64
     }
 
     pub fn set_columns(self: Pin<&mut Self>, columns: i32) {

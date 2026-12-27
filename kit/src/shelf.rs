@@ -1,6 +1,9 @@
 //! What was downloaded, as one list: a film or a book alone is a line, and so are
 //! all those of one set, which open as a list of their own.
 
+use std::borrow::Cow;
+use std::collections::HashMap;
+
 /// A copy, as the list needs to know it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -31,6 +34,10 @@ pub enum Chosen {
 #[derive(Debug, Default)]
 pub struct Shelf {
     entries: Vec<Entry>,
+    /// All of them. Those that came last are first.
+    all: Vec<Line>,
+    /// Those of the open set.
+    members: Vec<Line>,
     /// The set whose list is open.
     open: Option<String>,
     place: usize,
@@ -45,9 +52,13 @@ impl Shelf {
     pub fn show(&mut self, entries: Vec<Entry>) {
         let focused = self.key(self.place);
         self.entries = entries;
-        if self.open.as_ref().is_some_and(|set| !self.has(set)) {
-            self.open = None;
-            self.place = self.under;
+        self.all = lines(&self.entries);
+        if let Some(set) = &self.open {
+            self.members = self.lines_of(Some(set)).into_owned();
+            if self.members.is_empty() {
+                self.open = None;
+                self.place = self.under;
+            }
         }
         let count = self.lines().len();
         let kept = (0..count).find(|&place| self.key(place) == focused);
@@ -74,29 +85,26 @@ impl Shelf {
         self.open.as_deref()
     }
 
-    /// Those that are listed now. The ones that came last are first.
-    pub fn lines(&self) -> Vec<Line> {
-        self.lines_of(self.open_set())
+    /// Those that are listed now.
+    pub fn lines(&self) -> &[Line] {
+        if self.open.is_some() {
+            &self.members
+        } else {
+            &self.all
+        }
     }
 
     /// Those of a set, or with no set all of them, whichever is listed now.
-    pub fn lines_of(&self, set: Option<&str>) -> Vec<Line> {
-        if let Some(open) = set {
-            return self.members(open).into_iter().map(Line::One).collect();
-        }
-        let mut lines = Vec::new();
-        let mut listed: Vec<&str> = Vec::new();
-        for (place, entry) in self.entries.iter().enumerate().rev() {
-            match &entry.set {
-                None => lines.push(Line::One(place)),
-                Some(set) if !listed.contains(&set.as_str()) => {
-                    listed.push(set);
-                    lines.push(Line::Set(self.members(set)));
-                }
-                Some(_) => {}
-            }
-        }
-        lines
+    pub fn lines_of(&self, set: Option<&str>) -> Cow<'_, [Line]> {
+        let Some(set) = set else {
+            return Cow::Borrowed(&self.all);
+        };
+        let members = self.all.iter().find_map(|line| match line {
+            Line::Set(members) if self.set_of(members) == Some(set) => Some(members),
+            _ => None,
+        });
+        let members = members.into_iter().flatten();
+        members.map(|&member| Line::One(member)).collect()
     }
 
     pub fn place(&self) -> usize {
@@ -130,8 +138,7 @@ impl Shelf {
 
     /// The focus on the line at this place. Tells whether there is one.
     pub fn point(&mut self, place: usize, on_action: bool) -> bool {
-        let lines = self.lines();
-        let is_there = match lines.get(place) {
+        let is_there = match self.lines().get(place) {
             Some(Line::One(_)) => true,
             Some(Line::Set(_)) => !on_action,
             None => false,
@@ -147,7 +154,9 @@ impl Shelf {
             &Line::One(entry) if self.on_action => Some(Chosen::Discard(entry)),
             &Line::One(entry) => Some(Chosen::Open(entry)),
             Line::Set(members) => {
-                self.open = self.entries[*members.first()?].set.clone();
+                let set = self.set_of(members)?.to_owned();
+                self.members = members.iter().map(|&it| Line::One(it)).collect();
+                self.open = Some(set);
                 (self.under, self.place) = (self.place, 0);
                 None
             }
@@ -168,38 +177,45 @@ impl Shelf {
     }
 
     fn go(&mut self, place: usize) {
-        let lines = self.lines();
-        let Some(line) = lines.get(place) else {
+        let Some(line) = self.lines().get(place) else {
             return;
         };
-        self.place = place;
         self.on_action &= matches!(line, Line::One(_));
+        self.place = place;
     }
 
-    fn has(&self, set: &str) -> bool {
-        self.entries.iter().any(|it| it.set.as_deref() == Some(set))
-    }
-
-    fn members(&self, set: &str) -> Vec<usize> {
-        let entries = self.entries.iter().enumerate();
-        let mut members: Vec<usize> = entries
-            .filter(|(_, it)| it.set.as_deref() == Some(set))
-            .map(|(place, _)| place)
-            .collect();
-        members.sort_by_key(|&it| self.entries[it].order);
-        members
+    fn set_of(&self, members: &[usize]) -> Option<&str> {
+        self.entries[*members.first()?].set.as_deref()
     }
 
     /// What tells the line at this place from the others.
     fn key(&self, place: usize) -> Option<(bool, String)> {
         match self.lines().get(place)? {
             &Line::One(entry) => Some((false, self.entries[entry].id.clone())),
-            Line::Set(members) => {
-                let set = self.entries[*members.first()?].set.clone()?;
-                Some((true, set))
-            }
+            Line::Set(members) => Some((true, self.set_of(members)?.to_owned())),
         }
     }
+}
+
+/// What there is to list of these: each alone, or as one line with those of its set.
+fn lines(entries: &[Entry]) -> Vec<Line> {
+    let mut sets: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (place, entry) in entries.iter().enumerate() {
+        if let Some(set) = &entry.set {
+            sets.entry(set).or_default().push(place);
+        }
+    }
+    let last = entries.iter().enumerate().rev();
+    let lines = last.filter_map(|(place, entry)| {
+        let Some(set) = &entry.set else {
+            return Some(Line::One(place));
+        };
+        // The line of a set is where the last of it is.
+        let mut members = sets.remove(set.as_str())?;
+        members.sort_by_key(|&it| entries[it].order);
+        Some(Line::Set(members))
+    });
+    lines.collect()
 }
 
 #[cfg(test)]

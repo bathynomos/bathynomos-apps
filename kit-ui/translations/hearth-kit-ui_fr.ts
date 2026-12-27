@@ -72,6 +72,52 @@
     </message>
 </context>
 <context>
+    <name>DownloadList</name>
+    <message>
+        <source>%1 downloaded · %2 free</source>
+        <extracomment>What the downloads take on the disk, and what is left of it.</extracomment>
+        <translation>%1 téléchargés · %2 libres</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadWords</name>
+    <message>
+        <source>%1%</source>
+        <extracomment>How much is downloaded.</extracomment>
+        <translation>%1&#xa0;%</translation>
+    </message>
+    <message>
+        <source>Not enough space</source>
+        <extracomment>Said of a download.</extracomment>
+        <translation>Pas assez d’espace</translation>
+    </message>
+    <message>
+        <source>Waiting for Wi-Fi</source>
+        <extracomment>Said of a download that does not use mobile data.</extracomment>
+        <translation>En attente du Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Not allowed by your server</source>
+        <extracomment>Said of a download that the server does not let this account have.</extracomment>
+        <translation>Refusé par votre serveur</translation>
+    </message>
+    <message>
+        <source>No longer available</source>
+        <extracomment>Said of a download that the server has no more.</extracomment>
+        <translation>Plus disponible</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <extracomment>Said of a download that has not started.</extracomment>
+        <translation>En attente</translation>
+    </message>
+    <message>
+        <source>Not downloaded</source>
+        <extracomment>Said of a download that cannot be had.</extracomment>
+        <translation>Non téléchargé</translation>
+    </message>
+</context>
+<context>
     <name>KeyWords</name>
     <message>
         <source>abc</source>

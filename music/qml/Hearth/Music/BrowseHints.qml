@@ -11,6 +11,12 @@ Hints {
 
     // What the element that has the focus among what there is to play does.
     function choose(): string {
+        if (!onMenu && music.browse.section === Browse.Downloads && (music.browse.leaf === Browse.Nothing || music.browse.leaf === Browse.Kept)) {
+            if (music.keptOnAction)
+                return qsTr("Choose");
+            const line = music.keptEdition >= 0 ? music.keptAt(music.browse.leaf === Browse.Kept, music.keptPlace) : {};
+            return line.count !== undefined ? qsTr("Open") : line.state === "done" ? qsTr("Listen") : "";
+        }
         if (onMenu || music.browse.section === Browse.Home && music.browse.pages === 0 || music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Settings)
             return qsTr("Choose");
         if (music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Search) {
@@ -25,10 +31,10 @@ Hints {
         case Browse.Shuffle:
             return qsTr("Shuffle");
         case Browse.Download:
-            if (music.browse.state === Browse.Absent)
+            if (music.browse.state === undefined)
                 return qsTr("Download");
             //: Removes the download.
-            return music.browse.state === Browse.Done ? qsTr("Remove") : qsTr("Cancel");
+            return music.browse.state === "done" ? qsTr("Remove") : qsTr("Cancel");
         case Browse.More:
             return qsTr("More");
         default:
@@ -57,6 +63,7 @@ Hints {
             return [out];
         //: What can be done with an album or a song.
         const options = browse.hasOptions ? [hint(HintBar.Menu, qsTr("Options"))] : [];
-        return [out, ...options, hint(HintBar.Accept, choose())];
+        const chosen = choose();
+        return [out, ...options, ...(chosen !== "" ? [hint(HintBar.Accept, chosen)] : [])];
     }
 }

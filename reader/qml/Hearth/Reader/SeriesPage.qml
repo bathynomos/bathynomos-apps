@@ -41,7 +41,7 @@ ItemPage {
             facts: [view.authors, view.genres].map(names => (names ?? []).join(", ")).filter(Boolean).join(" · "),
             summary: view.summary,
             covers: view.cover ? [view.cover] : [],
-            trouble: view.lacksRoom === true ? qsTr("Not enough space") : Words.trouble(view.trouble ?? "", view.server)
+            trouble: view.lacksRoom === true ? qsTr("Not enough space") : view.awaitsWifi === true ? qsTr("Waiting for Wi-Fi") : Words.trouble(view.trouble ?? "", view.server)
         })
     waiting: view.waiting === true
     icon: "books"

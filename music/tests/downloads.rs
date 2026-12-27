@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use hearth_controller::buttons::Button;
 use hearth_music::browsing::{About, Action, Of, Section, Spot, Target};
-use hearth_music::downloads::{Copies, Downloads, Progress};
+use hearth_music::downloads::{self, Copies, Downloads, Progress};
 use hearth_music::library::Song;
 use hearth_music::options::{Choice, Deed};
 use hearth_music::records::{Listing, Records};
@@ -42,7 +42,7 @@ struct Shelf {
     is_hidden: bool,
     /// It lets nobody in.
     is_closed: bool,
-    /// It tells this size for the songs, whatever it has.
+    /// It tells this size for the song `one`, whatever it has.
     told_size: Option<u64>,
     /// What was asked: the covers by their names, and the songs with where from.
     asked: Vec<String>,
@@ -157,7 +157,7 @@ fn give_song(
         (
             shelf.song.clone(),
             shelf.version.clone(),
-            shelf.told_size,
+            shelf.told_size.filter(|_| id == "one"),
             cut_after,
             shelf.is_slow,
         )
@@ -498,7 +498,7 @@ fn each_listener_has_their_own_downloads() -> TestResult {
 }
 
 #[test]
-fn songs_without_room_are_copied_once_another_is_removed() -> TestResult {
+fn a_song_without_room_leaves_the_others_and_is_copied_once_one_is_removed() -> TestResult {
     let directory = tempfile::tempdir()?;
     let shelf = shelf(sound(7));
     lock(&shelf).told_size = Some(1 << 60);
@@ -508,9 +508,7 @@ fn songs_without_room_are_copied_once_another_is_removed() -> TestResult {
     downloads.add(ids.map(song).into());
     let copies = downloads.copies();
     wait(|| copies.progress(ids) == Some(Progress::NoRoom));
-    // The others are not tried.
-    assert_eq!(progress(&downloads, "two"), Some(Progress::NoRoom));
-    assert_eq!(lock(&shelf).asked, ["cover-one", "one from 0"]);
+    assert!(is_done(&downloads, "two"));
     lock(&shelf).told_size = None;
     remove(&downloads, &["other"]);
     wait(|| copies.progress(ids) == Some(Progress::Done));
@@ -667,7 +665,8 @@ fn at_the_album(
     directory: &Path,
     account: &Account,
 ) -> Result<(Stage, Receiver<News>), Box<dyn std::error::Error>> {
-    let (kept_in, downloaded_in) = (directory.join("kept"), directory.join("downloads"));
+    let kept_in = directory.join("kept");
+    let downloads = downloads::open(&kept_in, directory.join("downloads"))?;
     fs::create_dir_all(&kept_in)?;
     fs::write(kept_in.join("server.json"), serde_json::to_vec(account)?)?;
     let (tell, news) = mpsc::channel();
@@ -679,7 +678,7 @@ fn at_the_album(
     };
     let mut stage = Stage::default();
     let nowhere = Place::Directories(Vec::new());
-    stage.start(nowhere, kept_in, downloaded_in, "en", Arc::new(tell))?;
+    stage.start(nowhere, kept_in, downloads, "en", Arc::new(tell))?;
     until(&mut stage, &news, |stage| !stage.awaits_server())?;
     touch(&mut stage, Target::Entry(Section::Albums));
     touch(&mut stage, Target::Cell(0));

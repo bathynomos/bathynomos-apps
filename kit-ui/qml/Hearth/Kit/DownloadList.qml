@@ -12,16 +12,29 @@ FocusList {
     required property WindowMetrics metrics
     // Changes when what `describe` tells does.
     required property int edition
-    // The line at a place: its `name`, what is told `about` it, the address of its
-    // `picture`, the `icon` of its action, empty for none, and how far its copy
-    // is, from 0 to 1, or -1.
+    // The line at a place: its `name`, the address of its `picture`, its `size` in bytes,
+    // how many copies it opens on (`count`) or else its `state` and `progress`, as
+    // `DownloadWords` has them.
     required property var describe
+    // What is said of a line before that, one after the other.
+    required property var details
     // The focus is in the list, on the action of its line or on the line itself.
     required property bool focused
     required property bool onAction
 
-    // The pictures are those of covers, which stand, or else of scenes.
-    required property bool covers
+    required property real pictureWidth
+    // How high the pictures are for their width.
+    required property real pictureShape
+
+    // What the copies take on the disk and what is left of it, in bytes, under a list
+    // of all of them.
+    property real taken: 0
+    property real free: 0
+
+    function about(copy: var): string {
+        const last = copy.count === undefined ? DownloadWords.progress(copy) : copy.size > 0 ? DownloadWords.size(copy.size) : "";
+        return [...details(copy), last].filter(Boolean).join(" · ");
+    }
 
     signal lineChosen(int place)
     signal actionChosen(int place)
@@ -45,12 +58,8 @@ FocusList {
 
             x: root.metrics.lineX
             anchors.verticalCenter: parent.verticalCenter
-            width: {
-                if (root.covers)
-                    return (root.metrics.upright ? 176 : 180) * root.metrics.unit;
-                return (root.metrics.upright ? 256 : 320) * root.metrics.unit;
-            }
-            height: root.covers ? width * 3 / 2 : width * 9 / 16
+            width: root.pictureWidth
+            height: width * root.pictureShape
             address: line.told.picture ?? ""
             focused: line.aimed && !root.onAction
             metrics: root.metrics
@@ -77,7 +86,7 @@ FocusList {
             UiText {
                 width: parent.width
                 visible: text !== ""
-                text: line.told.about ?? ""
+                text: root.about(line.told)
                 color: Tokens.textSecondary
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -96,7 +105,7 @@ FocusList {
             anchors.right: parent.right
             anchors.rightMargin: root.metrics.lineX
             anchors.verticalCenter: parent.verticalCenter
-            visible: (line.told.icon ?? "") !== ""
+            visible: line.told.state !== undefined
             width: 72 * root.metrics.unit
             height: width
             radius: width / 2
@@ -106,9 +115,10 @@ FocusList {
                 focused: action.lit
             }
 
-            Icon {
+            PathShape {
                 anchors.centerIn: parent
-                name: line.told.icon ?? ""
+                path: DownloadWords.icon(line.told.state)
+                drawingSize: Icons.viewBoxSize
                 size: 34 * root.metrics.unit
                 color: action.lit ? Tokens.textOnFocus : Tokens.textPrimary
             }
@@ -127,5 +137,15 @@ FocusList {
                 onTapped: root.actionChosen(line.index)
             }
         }
+    }
+
+    footer: UiText {
+        x: root.metrics.lineX
+        visible: root.taken > 0
+        //: What the downloads take on the disk, and what is left of it.
+        text: qsTr("%1 downloaded · %2 free").arg(DownloadWords.size(root.taken)).arg(DownloadWords.size(root.free))
+        color: Tokens.textSecondary
+        metrics: root.metrics
+        textStyle: UiText.Caption
     }
 }

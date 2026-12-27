@@ -15,6 +15,7 @@ use hearth_controller::{Hand, Heard};
 use hearth_design::navigation::Direction;
 use hearth_design::text_entry::{Arrangement, Input};
 use hearth_kit::mounts::Access;
+use hearth_kit::network::MobileData;
 use hearth_kit::worker::Worker;
 use hearth_kit::{files, http};
 use hearth_kit_ui::keyboard::{self, Letters};
@@ -23,11 +24,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{error, info, warn};
 
-use crate::browsing::{self, Browsing, Leaf};
+use crate::browsing::{self, Browsing, Leaf, Section};
 use crate::covers::Covers;
 use crate::downloads::{Downloads, Progress};
 use crate::hearing::{self, Hearing};
 use crate::held::{Act, Held};
+use crate::library::Song;
 use crate::linking::{Linking, Number, Trouble, Wish};
 use crate::lyrics::Lyrics;
 use crate::options::Deed;
@@ -43,10 +45,9 @@ use crate::sources::{Kept, Place, Sources, Told};
 use crate::teller::Teller;
 use crate::track::Track;
 
-/// The files that are kept: a song of each album that was played, who the listener
-/// is on their server, and where they put the letters of the keyboard.
+/// The files that are kept: a song of each album that was played, and where the
+/// listener put the letters of the keyboard.
 const PLAYED: &str = "played.json";
-const ACCOUNT: &str = "server.json";
 const LETTERS: &str = "letters.json";
 /// The songs of the drives in the list of the listener.
 const LIST: &str = "list.json";
@@ -103,7 +104,7 @@ pub type Tell = Arc<dyn Fn(News) + Send + Sync>;
 struct Threads {
     player: Player,
     sources: Sources,
-    downloads: Downloads,
+    downloads: Arc<Downloads>,
     reader: Worker,
     /// Writes the files that are kept.
     keeper: Worker,
@@ -129,6 +130,8 @@ pub struct Stage {
     edition: i32,
     /// The last edition of the downloads that is shown.
     copied: u64,
+    /// Changes with how far the downloads are.
+    kept_edition: i32,
     held: Held,
     threads: Option<Threads>,
     /// What there is on the drives is read.
@@ -152,6 +155,8 @@ pub struct Stage {
     access: Option<Access>,
     /// Opens the page of the updates of the application.
     show_updates: Option<fn()>,
+    /// Whether the downloads may use it. `None` where nothing is billed by the byte.
+    mobile_data: Option<bool>,
     /// Where the covers of the server are kept, if they are.
     kept_covers: Option<Arc<hearth_kit::covers::Covers>>,
     /// A drive was plugged in that the application may not read. The listener is
@@ -163,21 +168,21 @@ pub struct Stage {
 }
 
 impl Stage {
-    /// Starts the threads, which end with this. What lasts is kept in a directory, and
-    /// the songs of the server in another.
+    /// Starts the threads, which end with this. What lasts is kept in a directory.
     /// `language` tells where the letters of the keyboard are at first.
     pub fn start(
         &mut self,
         place: Place,
         kept_in: PathBuf,
-        downloaded_in: PathBuf,
+        downloads: Arc<Downloads>,
         language: &str,
         tell: Tell,
     ) -> anyhow::Result<Arc<Covers>> {
         self.browsing = Browsing::new(kept(&kept_in.join(PLAYED)).unwrap_or_default());
         self.browsing.offer_drives(self.may_read_drives().is_some());
         self.browsing.offer_updates(self.offers_updates());
-        self.account = kept(&kept_in.join(ACCOUNT));
+        self.browsing.offer_mobile_data(self.mobile_data.is_some());
+        self.account = kept(&kept_in.join(account::KEPT));
         self.awaits_server = self.account.is_some();
         self.letters = Some(Letters::open(kept_in.join(LETTERS), language));
         self.list = kept(&kept_in.join(LIST)).unwrap_or_default();
@@ -193,7 +198,7 @@ impl Stage {
         let teller = Teller::open(kept_in.join(OWED))?;
         let listed = teller.listed();
         let reports = Arc::clone(&tell);
-        let downloads = Downloads::new(downloaded_in, move || reports(News::Downloads))?;
+        downloads.watch(move || reports(News::Downloads));
         downloads.be(self.account.as_ref());
         self.browsing.follow(downloads.copies().clone());
         let reports = Arc::clone(&tell);
@@ -235,6 +240,26 @@ impl Stage {
     /// The settings lead to the updates of the application, which `show` opens.
     pub fn offer_updates(&mut self, show: fn()) {
         self.show_updates = Some(show);
+    }
+
+    /// The settings tell whether the downloads may use mobile data. To call before
+    /// [`Self::start`].
+    pub fn offer_mobile_data(&mut self, is_allowed: bool) {
+        self.mobile_data = Some(is_allowed);
+    }
+
+    pub fn kept_edition(&self) -> i32 {
+        self.kept_edition
+    }
+
+    /// What the disk has left for the downloads, in bytes.
+    pub fn free_space(&self) -> u64 {
+        let threads = self.threads.as_ref();
+        threads.map_or(0, |it| it.downloads.copies().free_space())
+    }
+
+    pub fn mobile_data(&self) -> Option<bool> {
+        self.mobile_data
     }
 
     /// Keeps the covers of the server on the device. To call before it starts.
@@ -372,7 +397,11 @@ impl Stage {
                     }
                 }
             }
-            News::Downloads => self.follow_downloads(),
+            News::Downloads => {
+                self.follow_downloads();
+                #[cfg(target_os = "android")]
+                self.keep_downloading();
+            }
             News::Found(number, found) => {
                 if let Some(linking) = &mut self.linking {
                     linking.learn_found(number, found);
@@ -649,6 +678,7 @@ impl Stage {
                         self.question = Some((Question::SignOut, false));
                     }
                     browsing::Sign::Drives => self.ask_for_drives(),
+                    browsing::Sign::MobileData => self.toggle_mobile_data(),
                     browsing::Sign::Updates => {
                         if let Some(show) = self.show_updates {
                             show();
@@ -672,49 +702,69 @@ impl Stage {
                     Notice::Unlisted
                 });
             }
-            if let Some((deed, tracks)) = self.browsing.take_asked() {
-                self.download(deed, &tracks);
+            if let Some((deed, songs)) = self.browsing.take_asked() {
+                self.download(deed, songs);
             }
         }
         self.obey();
     }
 
-    /// Copies the songs that the server has among these, or undoes that.
-    fn download(&mut self, deed: Deed, tracks: &[Track]) {
+    /// Copies these songs of the server, or undoes that.
+    fn download(&mut self, deed: Deed, songs: Vec<Song>) {
         let Some(threads) = &self.threads else {
             return;
         };
         let copies = threads.downloads.copies();
-        let theirs = tracks.iter().filter(|track| track.server().is_some());
-        let theirs = theirs.map(Track::song);
         let notice = match deed {
             Deed::Start => {
-                threads.downloads.add(theirs.cloned().collect());
+                threads.downloads.add(songs);
                 Notice::DownloadStarted
             }
             Deed::Cancel => {
+                let songs = songs.into_iter();
                 let pending =
-                    theirs.filter(|song| copies.progress([&*song.id]) != Some(Progress::Done));
-                let pending = pending.map(|song| song.id.clone()).collect();
+                    songs.filter(|song| copies.progress([&*song.id]) != Some(Progress::Done));
+                let pending = pending.map(|song| song.id).collect();
                 threads.downloads.remove(pending);
                 Notice::DownloadCancelled
             }
             Deed::Remove => {
-                let asked = theirs.filter(|song| copies.progress([&*song.id]).is_some());
-                self.to_remove = asked.map(|song| song.id.clone()).collect();
+                let songs = songs.into_iter();
+                let asked = songs.filter(|song| copies.progress([&*song.id]).is_some());
+                self.to_remove = asked.map(|song| song.id).collect();
                 self.question = Some((Question::Removal, false));
                 return;
             }
         };
-        // The button of the page tells it.
-        let is_seen = matches!(
-            self.browsing.leaf(),
-            Some(Leaf::Songs { focus, .. }) if focus.held().is_none()
-        );
+        // The page tells it.
+        let is_seen = match self.browsing.leaf() {
+            Some(Leaf::Songs { focus, .. }) => focus.held().is_none(),
+            Some(Leaf::Kept) => true,
+            _ => self.browsing.section() == Section::Downloads,
+        };
         if !is_seen {
             self.notice = Some(notice);
         }
         self.follow_downloads();
+    }
+
+    fn toggle_mobile_data(&mut self) {
+        let (Some(is_allowed), Some(threads)) = (&mut self.mobile_data, &self.threads) else {
+            return;
+        };
+        *is_allowed = !*is_allowed;
+        MobileData::new(&threads.kept_in).allow(*is_allowed);
+        threads.downloads.allow_metered(*is_allowed);
+    }
+
+    /// Tells Android that there is something to copy. It is told again each time, as
+    /// it may have refused, or stopped what it had started.
+    #[cfg(target_os = "android")]
+    fn keep_downloading(&self) {
+        let underway = self.threads.as_ref().and_then(|it| it.downloads.underway());
+        if underway.is_some() {
+            hearth_kit_ui::transfers::keep(self.mobile_data.unwrap_or_default());
+        }
     }
 
     /// Shows how far the downloads are.
@@ -723,6 +773,8 @@ impl Stage {
             return;
         };
         let copies = threads.downloads.copies();
+        self.browsing.show_kept(copies.all());
+        self.kept_edition += 1;
         let edition = copies.edition();
         if self.copied != edition {
             self.copied = edition;
@@ -884,11 +936,12 @@ impl Stage {
             threads.follow(self.account.clone());
             // Two servers can call two covers the same.
             threads.covers.forget();
-            threads.keep(ACCOUNT, self.account.clone());
+            threads.keep(account::KEPT, self.account.clone());
             if let Some(before) = before {
                 threads.teller.leave(before);
             }
         }
+        self.follow_downloads();
     }
 
     /// Gives the threads what there is to do.

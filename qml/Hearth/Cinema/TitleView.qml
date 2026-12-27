@@ -22,7 +22,7 @@ ItemPage {
     readonly property var download: browser.edition > 0 && browser.downloadsEdition >= 0 ? browser.titleDownload() : ({})
 
     // Its words are too long for a round button.
-    readonly property bool downloadTrouble: [Browse.NoRoom, Browse.Gone].includes(download.state)
+    readonly property bool downloadTrouble: DownloadWords.stuck(download.state)
 
     readonly property bool watched: browser.edition > 0 && title.id !== undefined && browser.isWatched(title.id)
 
@@ -36,7 +36,7 @@ ItemPage {
     function labelOf(action: int, main: bool): string {
         switch (action) {
         case Browse.Download:
-            if (download.state === Browse.Downloaded)
+            if (download.state === "done")
                 return qsTr("Downloaded");
             if (downloadTrouble)
                 return qsTr("Cancel");
@@ -68,7 +68,7 @@ ItemPage {
         switch (action) {
         case Browse.Download:
             // The name under it tells the state, rather than what it does.
-            return download.state === Browse.Downloaded ? Icons.path("check") : DownloadWords.icon(download.state);
+            return download.state === "done" ? Icons.path("check") : DownloadWords.icon(download.state);
         case Browse.ListEpisodes:
             return KitIcons.path("cards-three");
         case Browse.List:

@@ -144,11 +144,11 @@ impl Shelves {
         Some(self.linked().server(id)?.owner.clone())
     }
 
-    /// Stops the copy of a book that is not wanted any more.
-    pub fn stop_unwanted(&self, id: ShelfId) {
+    /// Stops the copy of a book that is not to go on.
+    pub fn stop_idle(&self, id: ShelfId) {
         if let Some((from, copies)) = self.copied(id)
             && let Some(book) = copies.under_way()
-            && !copies.wants(&book)
+            && !copies.may_copy(&book)
         {
             from.close(&book);
         }

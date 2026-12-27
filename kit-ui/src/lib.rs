@@ -6,6 +6,7 @@
 pub mod android;
 pub mod confirm;
 pub mod described;
+pub mod downloads;
 mod fling;
 mod icons;
 pub mod keyboard;

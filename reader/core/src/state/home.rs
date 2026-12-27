@@ -24,6 +24,8 @@ pub enum Top {
     Home,
     /// All that a shelf has, or a library of a server.
     Category(ShelfId, Option<Category>),
+    /// What was downloaded.
+    Downloads,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -260,6 +262,9 @@ impl Home {
                 .flat_map(|it| &it.latest);
             let filled = latest.filter(|(_, part)| part.more || !part.series.is_empty());
             tops.extend(filled.map(|(category, _)| Top::Category(*shelf, category.clone())));
+        }
+        if self.copied.values().any(|it| !it.books.is_empty()) {
+            tops.push(Top::Downloads);
         }
         let before = std::mem::replace(&mut self.tops, tops);
         let same = before.get(self.top);

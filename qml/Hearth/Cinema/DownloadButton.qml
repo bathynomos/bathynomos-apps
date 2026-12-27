@@ -12,8 +12,8 @@ Rectangle {
     required property bool focused
     required property Metrics metrics
 
-    readonly property bool pending: download.state !== undefined && download.state !== Browse.Downloaded
-    readonly property bool stuck: download.state === Browse.NoRoom || download.state === Browse.Gone
+    readonly property bool pending: download.state !== undefined && download.state !== "done"
+    readonly property bool stuck: DownloadWords.stuck(download.state)
 
     implicitWidth: 72 * metrics.unit
     implicitHeight: implicitWidth

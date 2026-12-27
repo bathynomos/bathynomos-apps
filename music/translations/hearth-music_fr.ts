@@ -123,6 +123,14 @@
     </message>
 </context>
 <context>
+    <name>DownloadsView</name>
+    <message>
+        <source>%1. %2</source>
+        <extracomment>The number of a song in its album, and its title.</extracomment>
+        <translation>%1. %2</translation>
+    </message>
+</context>
+<context>
     <name>Hints</name>
     <message>
         <source>Pause</source>
@@ -150,6 +158,10 @@
     <message>
         <source>Playlists</source>
         <translation>Playlists</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Téléchargés</translation>
     </message>
 </context>
 <context>
@@ -490,6 +502,23 @@
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Mises à jour</translation>
     </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>Télécharger hors Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Oui</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Non</translation>
+    </message>
 </context>
 <context>
     <name>SongsPage</name>
@@ -512,33 +541,8 @@
         <translation>Télécharger</translation>
     </message>
     <message>
-        <source>Waiting</source>
-        <extracomment>Said of a download that has not started.</extracomment>
-        <translation>En attente</translation>
-    </message>
-    <message>
-        <source>%1%</source>
-        <extracomment>How much of an album is downloaded.</extracomment>
-        <translation>%1&#xa0;%</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
-    </message>
-    <message>
-        <source>Not enough space</source>
-        <extracomment>Said of a download.</extracomment>
-        <translation>Pas assez d’espace</translation>
-    </message>
-    <message>
-        <source>No longer available</source>
-        <extracomment>Said of a download that the server has no more.</extracomment>
-        <translation>Plus disponible</translation>
-    </message>
-    <message>
-        <source>Not allowed by your server</source>
-        <extracomment>Said of a download that the server does not let the listener have.</extracomment>
-        <translation>Refusé par votre serveur</translation>
     </message>
 </context>
 <context>

@@ -3,6 +3,7 @@
 
 use std::io;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -14,8 +15,8 @@ use crate::novel;
 use crate::shelf::{Cover, Error, Pages, Result, Shelf};
 
 /// Told now and then while a book is copied, and each time that one is there, on
-/// the thread that copies; false once nobody listens.
-type Tell = Box<dyn Fn(&Copies, Step) -> bool + Send>;
+/// the thread that copies.
+type Tell = Box<dyn Fn(&Copies, Step) + Send>;
 
 /// Often enough to be seen to go on, and no more: the view draws it each time.
 const TELL_EVERY: Duration = Duration::from_millis(500);
@@ -27,13 +28,16 @@ pub enum Step {
 }
 
 /// The thread ends with it, after the page that it copies.
-pub struct Copier(Sender<()>);
+pub struct Copier {
+    more: Sender<()>,
+    is_over: Arc<AtomicBool>,
+}
 
 /// Why a book is not copied to its end.
 enum Stop {
-    /// The reader does not want it any more.
+    /// The reader does not want it any more, or not over this network.
     Unwanted,
-    /// Nobody listens.
+    /// The copier is no longer there.
     Closed,
     /// The device has no more room.
     Full,
@@ -54,6 +58,7 @@ struct Work {
     server: Arc<dyn Shelf>,
     copies: Arc<Copies>,
     tell: Tell,
+    is_over: Arc<AtomicBool>,
     /// A book that was put off: what is there of its file is kept until it is
     /// copied. One is, for the room that it takes.
     begun: Option<String>,
@@ -61,27 +66,39 @@ struct Work {
 
 impl Copier {
     pub fn start(server: Arc<dyn Shelf>, copies: Arc<Copies>, tell: Tell) -> io::Result<Self> {
+        let is_over = Arc::new(AtomicBool::new(false));
         let mut work = Work {
             server,
             copies,
             tell,
+            is_over: Arc::clone(&is_over),
             begun: None,
         };
         let (more, asked) = mpsc::channel();
         thread::Builder::new()
             .name("copier".to_owned())
             .spawn(move || crate::retry::until_done(&asked, || work.copy_all()))?;
-        Ok(Self(more))
+        Ok(Self { more, is_over })
     }
 
     /// There are other books to copy.
     pub fn wake(&self) {
         // The thread lasts as long as this.
-        let _ = self.0.send(());
+        let _ = self.more.send(());
+    }
+}
+
+impl Drop for Copier {
+    fn drop(&mut self) {
+        self.is_over.store(true, Ordering::Relaxed);
     }
 }
 
 impl Work {
+    fn is_over(&self) -> bool {
+        self.is_over.load(Ordering::Relaxed)
+    }
+
     /// False when something is left for later.
     fn copy_all(&mut self) -> bool {
         // The server that does not give two books in a row gives none.
@@ -136,7 +153,8 @@ impl Work {
                 return false;
             }
             has_failed = is_later;
-            if !(self.tell)(&copies, Step::Book) {
+            (self.tell)(&copies, Step::Book);
+            if self.is_over() {
                 return true;
             }
         }
@@ -149,15 +167,13 @@ impl Work {
         next: &Next,
     ) -> std::result::Result<(), Stop> {
         let Next { series, book, .. } = next;
-        // Held first: one that is not wanted from now on is closed.
+        // Held first: one that is not to be copied from now on is closed.
         server.hold(book);
         if !copies.reach(book, 0) {
             return Err(Stop::Unwanted);
         }
         if next.is_novel {
-            if !(self.tell)(copies, Step::UnderWay) {
-                return Err(Stop::Closed);
-            }
+            (self.tell)(copies, Step::UnderWay);
             // What is not a novel would be kept for good.
             novel::open(server.novel(book)?)?;
             copies.put_novel(book, &mut *server.novel(book)?)?;
@@ -172,11 +188,12 @@ impl Work {
             if !copies.reach(book, index) {
                 return Err(Stop::Unwanted);
             }
+            if self.is_over() {
+                return Err(Stop::Closed);
+            }
             if told.is_none_or(|told| told.elapsed() > TELL_EVERY) {
                 told = Some(Instant::now());
-                if !(self.tell)(copies, Step::UnderWay) {
-                    return Err(Stop::Closed);
-                }
+                (self.tell)(copies, Step::UnderWay);
             }
             if !copies.has_page(book, index) {
                 let page = checked(server.page(book, index)?)?;

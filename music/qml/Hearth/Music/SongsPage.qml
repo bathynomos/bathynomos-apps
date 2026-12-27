@@ -35,7 +35,7 @@ ItemPage {
                 touched: Touching.Download,
                 icon: Icons.path(downloadIcon()),
                 label: downloadLabel(),
-                progress: [Browse.Waiting, Browse.Copying].includes(browse.state) ? browse.progress : undefined
+                progress: DownloadWords.going(browse.state) ? browse.progress ?? 0 : undefined
             },
             {
                 spot: Browse.More,
@@ -51,9 +51,9 @@ ItemPage {
     // The name under it tells the state, rather than what it does.
     function downloadIcon(): string {
         switch (browse.state) {
-        case Browse.Absent:
+        case undefined:
             return "download-simple";
-        case Browse.Done:
+        case "done":
             return "check";
         default:
             return "x";
@@ -61,38 +61,17 @@ ItemPage {
     }
 
     function downloadLabel(): string {
-        switch (browse.state) {
-        case Browse.Absent:
+        if (browse.state === undefined)
             //: Copies songs from the server, to listen to them without it.
             return qsTr("Download");
-        case Browse.Waiting:
-            //: Said of a download that has not started.
-            return qsTr("Waiting");
-        case Browse.Copying:
-            //: How much of an album is downloaded.
-            return qsTr("%1%").arg(Math.floor(browse.progress * 100));
-        case Browse.Done:
+        if (browse.state === "done")
             return downloaded;
-        default:
-            return qsTr("Cancel");
-        }
+        return DownloadWords.going(browse.state) ? DownloadWords.progress(browse) : qsTr("Cancel");
     }
 
     // What is in the way of a download.
     function trouble(): string {
-        switch (browse.state) {
-        case Browse.NoRoom:
-            //: Said of a download.
-            return qsTr("Not enough space");
-        case Browse.Refused:
-            //: Said of a download that the server does not let the listener have.
-            return qsTr("Not allowed by your server");
-        case Browse.Gone:
-            //: Said of a download that the server has no more.
-            return qsTr("No longer available");
-        default:
-            return "";
-        }
+        return DownloadWords.stuck(browse.state) ? DownloadWords.progress(browse) : "";
     }
 
     icon: "music-notes"

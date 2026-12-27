@@ -3,12 +3,13 @@
 use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
+use hearth_kit_ui::downloads::put_progress;
 #[cfg(target_os = "android")]
 use hearth_kit_ui::transfers;
 use tracing::warn;
 
 use super::{BrowserRust, Describe, Described};
-use crate::bridge::browser::ffi::{Browser, Download as ViewDownload};
+use crate::bridge::browser::ffi::Browser;
 use crate::downloads::{self, Local, Progress};
 use crate::library::{EpisodeVideo, Started};
 
@@ -81,47 +82,30 @@ impl BrowserRust {
         };
         let done = progress.iter().filter(|it| **it == Progress::Done).count();
         let is_going = |it: &Progress| matches!(it, Progress::Waiting | Progress::Copying(_));
-        let state = if done == progress.len() {
-            ViewDownload::Downloaded
-        } else if progress.contains(&Progress::WaitingForWifi) {
-            ViewDownload::WaitingForWifi
-        } else if !progress.iter().any(is_going) {
-            if progress.contains(&Progress::NoRoom) {
-                ViewDownload::NoRoom
-            } else {
-                ViewDownload::Gone
-            }
-        } else {
+        let all = if done == progress.len() {
+            Progress::Done
+        } else if progress.iter().any(is_going) {
             let under_way = progress.iter().find_map(|it| match it {
                 Progress::Copying(part) => Some(*part),
                 _ => None,
             });
             if done == 0 && under_way.is_none() {
-                ViewDownload::Waiting
+                Progress::Waiting
             } else {
                 let part = done as f64 + under_way.unwrap_or_default();
-                described.put("progress", &(part / progress.len() as f64));
-                ViewDownload::Copying
+                Progress::Copying(part / progress.len() as f64)
             }
+        } else {
+            let stopped = [
+                Progress::WaitingForWifi,
+                Progress::NoRoom,
+                Progress::Refused,
+            ];
+            let stopped = stopped.into_iter().find(|it| progress.contains(it));
+            stopped.unwrap_or(Progress::Gone)
         };
-        described.put("state", &state.repr);
+        put_progress(&mut described, all);
         described
-    }
-
-    /// Tells how far a copy is.
-    pub(super) fn put_state(&self, described: &mut Described, progress: Progress) {
-        let state = match progress {
-            Progress::Waiting => ViewDownload::Waiting,
-            Progress::WaitingForWifi => ViewDownload::WaitingForWifi,
-            Progress::Copying(part) => {
-                described.put("progress", &part);
-                ViewDownload::Copying
-            }
-            Progress::Done => ViewDownload::Downloaded,
-            Progress::NoRoom => ViewDownload::NoRoom,
-            Progress::Gone => ViewDownload::Gone,
-        };
-        described.put("state", &state.repr);
     }
 
     fn describe_download(&self, video: &str) -> Described {
@@ -132,7 +116,7 @@ impl BrowserRust {
         let Some(progress) = downloads.progress(video) else {
             return described;
         };
-        self.put_state(&mut described, progress);
+        put_progress(&mut described, progress);
         if let Some(size) = downloads.size(video) {
             described.put("size", &(size as f64));
         }
@@ -190,12 +174,12 @@ impl Browser {
         let state = self.rust();
         let underway = state.downloads.as_ref().and_then(|it| it.underway());
         if underway.is_some() {
-            transfers::keep(state.kept_in.allows_mobile_data());
+            transfers::keep(state.kept_in.mobile_data().is_allowed());
         }
     }
 
     pub(super) fn allow_mobile_data(self: Pin<&mut Self>, is_allowed: bool) {
-        self.rust().kept_in.keep_mobile_data(is_allowed);
+        self.rust().kept_in.mobile_data().allow(is_allowed);
         if let Some(downloads) = &self.rust().downloads {
             downloads.allow_metered(is_allowed);
         }

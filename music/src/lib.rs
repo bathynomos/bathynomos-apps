@@ -9,6 +9,7 @@ pub mod downloads;
 pub mod drive;
 pub mod hearing;
 pub mod held;
+pub mod kept;
 pub mod library;
 pub mod linking;
 pub mod lyrics;
@@ -27,3 +28,5 @@ pub mod stage;
 pub mod tags;
 pub mod teller;
 pub mod track;
+#[cfg(target_os = "android")]
+pub mod transfers;

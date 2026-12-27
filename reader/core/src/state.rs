@@ -1,6 +1,7 @@
 //! Which page of the application is open, what has the focus on it, and what
 //! the reader asks for, without Qt, files or servers.
 
+mod downloads;
 mod home;
 mod search;
 mod typing;
@@ -28,6 +29,7 @@ use crate::shelf::{
     ShelfId, Size, Spot,
 };
 
+pub use downloads::Downloads;
 pub use home::{About, Featured, Home, Notice, Row, Top};
 use home::{Led, notice};
 pub use search::Search;
@@ -43,6 +45,8 @@ pub enum Page {
     Grid,
     /// The letters of a search, and what is found.
     Search,
+    /// What was downloaded, or over it the books of one series.
+    Downloads,
     Series,
     Reading,
     /// The reader types.
@@ -119,6 +123,8 @@ pub enum Order {
     Rename(ShelfId, Option<String>),
     /// Keep these books of a series on this device.
     Copy(Details, Vec<shelf::Key>),
+    /// Whether the copies may use mobile data.
+    AllowMobileData(bool),
     /// Remove these books of a series from it.
     Uncopy(shelf::Key, Vec<shelf::Key>),
     /// Remove all those of this series, whether they are there yet or not.
@@ -402,13 +408,15 @@ pub enum Setting {
     Pairs,
     /// Whether the application may read them.
     Drives,
+    /// Whether the downloads may use it.
+    MobileData,
     /// Those of the application.
     Updates,
 }
 
 /// Whether it is still to come.
 fn is_awaited(copy: Copy) -> bool {
-    matches!(copy, Copy::Waiting | Copy::Part(..))
+    matches!(copy, Copy::Waiting | Copy::WaitingForWifi | Copy::Part(..))
 }
 
 #[derive(Debug)]
@@ -425,6 +433,7 @@ pub struct State {
     /// Those that are open, the one that is seen last.
     grids: Vec<Grid>,
     search: Search,
+    downloads: Downloads,
     asks_for_words: bool,
     series: Option<SeriesPage>,
     /// The book that is read: one of these at most is there.
@@ -437,6 +446,8 @@ pub struct State {
     asking: Option<Asking>,
     /// `None` where every application may read the drives.
     access: Option<Access>,
+    /// Whether the downloads may use it. `None` where nothing is billed by the byte.
+    mobile_data: Option<bool>,
     /// Shows the updates, where the application updates itself.
     show_updates: Option<fn()>,
     /// A drive was plugged in that the application may not read, and the reader
@@ -471,6 +482,7 @@ impl State {
             home: Home::default(),
             grids: Vec::new(),
             search: Search::default(),
+            downloads: Downloads::default(),
             asks_for_words: false,
             series: None,
             reading: None,
@@ -479,6 +491,7 @@ impl State {
             request: 0,
             asking: None,
             access: None,
+            mobile_data: None,
             show_updates: None,
             has_closed_drive: false,
             setting: 0,
@@ -518,7 +531,8 @@ impl State {
         tops.iter().position(|top| match (self.root(), top) {
             (Page::Home, Top::Home)
             | (Page::Settings, Top::Settings)
-            | (Page::Search, Top::Search) => true,
+            | (Page::Search, Top::Search)
+            | (Page::Downloads, Top::Downloads) => true,
             (Page::Grid, Top::Category(shelf, category)) => self
                 .library()
                 .is_some_and(|grid| grid.is_of(*shelf, category.as_ref())),
@@ -784,6 +798,7 @@ impl State {
                 if self.is_server(shelf) {
                     self.change_books();
                     self.home.copied.insert(shelf, copied);
+                    self.arrange_downloads();
                     self.home.arrange(&self.shelves());
                 }
             }
@@ -1036,6 +1051,7 @@ impl State {
     fn forget_server(&mut self, shelf: ShelfId) {
         self.servers.retain(|(id, _)| *id != shelf);
         self.home.forget(shelf);
+        self.arrange_downloads();
     }
 
     // What the reader does.
@@ -1067,6 +1083,7 @@ impl State {
             Page::Home => self.press_home(button),
             Page::Grid => self.press_grid(button),
             Page::Search => self.press_search(button),
+            Page::Downloads => self.press_downloads(button),
             Page::Series => self.press_series(button, repeats),
             Page::Reading => {
                 if let Some(reading) = self.paged_mut() {
@@ -1183,6 +1200,12 @@ impl State {
                 }
             }
             Page::Search => self.choose_in_search(row, column),
+            Page::Downloads => {
+                if self.downloads.point(column, row > 0) {
+                    self.is_in_menu = false;
+                    self.press(Button::Confirm);
+                }
+            }
             Page::Series => {
                 if let Some(page) = &mut self.series {
                     let books = page.details.as_ref().map_or(0, |it| it.books.len());
@@ -1233,6 +1256,9 @@ impl State {
         self.signs.push(Sign::Start);
         match self.root() {
             Page::Home => self.home.go_to_start(),
+            Page::Downloads => {
+                self.downloads.point(0, false);
+            }
             _ => {
                 if let Some(grid) = self.grids.first_mut() {
                     grid.focus = 0;
@@ -1407,6 +1433,21 @@ impl State {
         self.opening = Some((request, book));
     }
 
+    /// Opens a book over its series, which tells the books beside it, and which way it
+    /// is read.
+    fn open_in_series(&mut self, book: Book) {
+        self.open_series_of(&book);
+        self.open(book);
+    }
+
+    fn open_series_of(&mut self, book: &Book) {
+        self.open_series(Series {
+            key: book.series.clone(),
+            title: book.series_title.clone(),
+            unread: None,
+        });
+    }
+
     fn open_series(&mut self, series: Series) {
         self.series = Some(SeriesPage {
             series,
@@ -1438,6 +1479,7 @@ impl State {
             Some(Page::Grid) => {
                 self.grids.pop();
             }
+            Some(Page::Downloads) => self.downloads.close_series(),
             Some(Page::Series) => self.series = None,
             Some(Page::Asking) => self.asking = None,
             _ => {}
@@ -1448,6 +1490,7 @@ impl State {
     fn open_page_of_menu(&mut self, page: Page) {
         self.pages = vec![page];
         self.grids.clear();
+        self.downloads.close_series();
         self.is_in_menu = false;
     }
 
@@ -1532,6 +1575,7 @@ impl State {
         }
         match self.home.tops[self.home.top].clone() {
             Top::Category(shelf, category) => self.open_category(shelf, category),
+            Top::Downloads => self.open_page_of_menu(Page::Downloads),
             Top::Search if self.asks_for_words => self.ask_text(Question::Search),
             Top::Search => self.open_search(),
             Top::Home => {
@@ -1551,13 +1595,7 @@ impl State {
         match &self.home.rows.all()[row] {
             Row::Started(books) => {
                 let book = books[column].clone();
-                // The books beside it, and which way it is read.
-                self.open_series(Series {
-                    key: book.series.clone(),
-                    title: book.series_title.clone(),
-                    unread: None,
-                });
-                self.open(book);
+                self.open_in_series(book);
             }
             Row::Copies(series) => {
                 let series = series[column].clone();
@@ -1708,9 +1746,12 @@ impl State {
         }
     }
 
-    fn book_with_focus(&self) -> Option<shelf::Key> {
-        let book = self.series.as_ref()?.book()?;
-        Some(book.key.clone())
+    /// The book that has the focus, on the page of its series or among the downloads.
+    pub fn book_with_focus(&self) -> Option<&Book> {
+        match self.page() {
+            Page::Downloads => self.downloads.book(),
+            _ => self.series.as_ref()?.book(),
+        }
     }
 
     /// How far a book is copied to this device, if it is to be.
@@ -1761,7 +1802,7 @@ impl State {
     fn toggle_copies(&mut self) {
         match self.copies() {
             Copies::Missing => self.copy_books(self.to_copy()),
-            Copies::Pending => self.uncopy(self.copied(is_awaited)),
+            Copies::Pending => self.uncopy_here(self.copied(is_awaited)),
             Copies::Whole => self.ask(Dialog::Removal { of_series: true }),
         }
     }
@@ -1770,7 +1811,7 @@ impl State {
         match self.copy(&book) {
             None => self.copy_books(vec![book]),
             Some(Copy::Whole) => self.ask(Dialog::Removal { of_series: false }),
-            Some(_) => self.uncopy(vec![book]),
+            Some(_) => self.uncopy_here(vec![book]),
         }
     }
 
@@ -1811,15 +1852,26 @@ impl State {
         copied.is_some_and(|copied| copied.lacks_room) && books.any(is_awaited)
     }
 
-    fn uncopy(&mut self, books: Vec<shelf::Key>) {
+    /// Whether books of the series that is open wait for another network.
+    pub fn awaits_wifi(&self) -> bool {
+        !self.copied(|copy| copy == Copy::WaitingForWifi).is_empty()
+    }
+
+    /// Does as [`Self::uncopy`], for books of the series that is open.
+    fn uncopy_here(&mut self, books: Vec<shelf::Key>) {
         if let Some(page) = &self.series {
-            let series = page.series.key.clone();
-            if let Some(copied) = self.home.copied.get_mut(&series.shelf) {
-                copied.states.retain(|book, _| !books.contains(book));
-            }
-            self.orders.push(Order::Uncopy(series, books));
-            self.change_books();
+            self.uncopy(page.series.key.clone(), books);
         }
+    }
+
+    /// Removes the copies of these books of a series, or gives them up.
+    fn uncopy(&mut self, series: shelf::Key, books: Vec<shelf::Key>) {
+        if let Some(copied) = self.home.copied.get_mut(&series.shelf) {
+            copied.states.retain(|book, _| !books.contains(book));
+        }
+        self.orders.push(Order::Uncopy(series, books));
+        self.change_books();
+        self.arrange_downloads();
     }
 
     /// Marks a book as read, or takes the mark off.
@@ -1863,6 +1915,11 @@ impl State {
                     self.pages.push(Page::Servers);
                 }
                 Setting::Drives => self.ask_for_drives(),
+                Setting::MobileData => {
+                    let is_allowed = !self.mobile_data.unwrap_or_default();
+                    self.mobile_data = Some(is_allowed);
+                    self.orders.push(Order::AllowMobileData(is_allowed));
+                }
                 Setting::Updates => {
                     if let Some(show) = self.show_updates {
                         show();
@@ -1897,6 +1954,7 @@ impl State {
             (Setting::Servers, true),
             (Setting::Pairs, true),
             (Setting::Drives, has_drives),
+            (Setting::MobileData, self.mobile_data.is_some()),
             (Setting::Updates, self.show_updates.is_some()),
         ]
         .into_iter()
@@ -1907,6 +1965,15 @@ impl State {
     /// The application updates itself, and `show` opens what tells of it.
     pub fn offer_updates(&mut self, show: fn()) {
         self.show_updates = Some(show);
+    }
+
+    /// The settings tell whether the downloads may use mobile data.
+    pub fn offer_mobile_data(&mut self, is_allowed: bool) {
+        self.mobile_data = Some(is_allowed);
+    }
+
+    pub fn uses_mobile_data(&self) -> bool {
+        self.mobile_data.unwrap_or_default()
     }
 
     /// The system only lets the application read the drives as this tells.
@@ -1972,7 +2039,7 @@ impl State {
     /// The copy of a book that failed can be removed, or tried again.
     fn answers(&self, dialog: Dialog) -> usize {
         let is_failed = || {
-            let copy = self.book_with_focus().and_then(|book| self.copy(&book));
+            let copy = self.book_with_focus().and_then(|book| self.copy(&book.key));
             copy == Some(Copy::Failed)
         };
         match dialog {
@@ -2017,11 +2084,16 @@ impl State {
                     Dialog::Places if focus > 0 => self.open_divided(focus == 1),
                     Dialog::Removal { of_series: true } if focus == 1 => self.uncopy_series(),
                     Dialog::Removal { of_series: false } if focus == 1 => {
-                        self.uncopy(self.book_with_focus().into_iter().collect());
+                        let book = self.book_with_focus();
+                        let book = book.map(|it| (it.series.clone(), it.key.clone()));
+                        if let Some((series, book)) = book {
+                            self.uncopy(series, vec![book]);
+                        }
                     }
                     Dialog::Book { .. } => {
                         let index = self.series.as_ref().and_then(|page| page.focus.held());
-                        match (index, self.book_with_focus(), focus) {
+                        let book = self.book_with_focus().map(|book| book.key.clone());
+                        match (index, book, focus) {
                             (Some(index), _, 0) => self.toggle_read(index),
                             (_, Some(book), 1) => self.toggle_copy(book),
                             (_, Some(book), 2) => self.copy_books(vec![book]),

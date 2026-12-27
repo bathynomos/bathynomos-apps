@@ -3,6 +3,7 @@ use hearth_kit::item;
 use serde_json::json;
 
 use super::*;
+use crate::copies::Downloaded;
 use crate::naming::{Kind, Name};
 use crate::shelf::Key as Id;
 
@@ -357,6 +358,8 @@ fn the_updates_come_last_among_the_settings() {
     state.limit_drives(access);
     let settings = state.settings();
     assert_eq!(&settings[2..], [Setting::Drives, Setting::Updates]);
+    state.offer_mobile_data(false);
+    assert_eq!(state.settings()[3], Setting::MobileData);
 }
 
 #[test]
@@ -735,6 +738,74 @@ fn what_is_on_this_device_is_there_when_the_server_is_not() -> TestResult {
     bring(&mut state, SERVER, Err(shelf::Error::Server(gone)));
     rows.push(Row::Notice(SERVER, Notice::Unreachable));
     assert_eq!(state.home.rows.all(), rows);
+    Ok(())
+}
+
+#[test]
+fn the_downloads_of_a_series_are_opened_removed_and_given_up() -> TestResult {
+    let mut state = State::new(vec![(SERVER, linked()?)], PREFERENCES);
+    let key = |number: usize| id(SERVER, &format!("Asterix {number}"));
+    let learn = |state: &mut State, copies: &[(usize, Copy)]| {
+        let books = copies.iter().map(|(number, _)| Downloaded {
+            book: Book {
+                key: key(*number),
+                series: id(SERVER, "Asterix"),
+                ..book(*number)
+            },
+            size: None,
+        });
+        let states = copies.iter().map(|(number, copy)| (key(*number), *copy));
+        let copied = Copied {
+            books: books.collect(),
+            states: states.collect(),
+            ..Copied::default()
+        };
+        state.learn(News::Copies(SERVER, copied));
+    };
+    learn(&mut state, &[(1, Copy::Whole), (2, Copy::Waiting)]);
+    let entry = state.home.tops.iter().position(|it| *it == Top::Downloads);
+    let entry = entry.ok_or("the menu has no downloads")?;
+    state.choose_top(entry);
+    assert_eq!(
+        (state.root(), state.section()),
+        (Page::Downloads, Some(entry))
+    );
+    press(&mut state, &[Button::Confirm]);
+    assert_eq!((state.page(), state.above()), (Page::Downloads, 1));
+    state.take_orders();
+
+    // What is not there yet is given up at once.
+    press(&mut state, &[Button::Down, Button::Right, Button::Confirm]);
+    let uncopy = |number| Order::Uncopy(id(SERVER, "Asterix"), vec![key(number)]);
+    assert_eq!(state.take_orders(), [uncopy(2)]);
+
+    // Its series tells more of one that could not be had.
+    learn(&mut state, &[(1, Copy::Whole), (2, Copy::Failed)]);
+    press(&mut state, &[Button::Down, Button::Confirm]);
+    assert!(!state.is_opening());
+    assert_eq!((state.page(), state.above()), (Page::Series, 2));
+    press(&mut state, &[Button::Back, Button::Up]);
+    state.take_orders();
+
+    // The book is read over its series, and the reader comes back to the list.
+    press(&mut state, &[Button::Left, Button::Confirm]);
+    assert!(state.is_opening());
+    assert_eq!((state.page(), state.above()), (Page::Series, 2));
+    press(&mut state, &[Button::Back, Button::Back]);
+    assert_eq!((state.page(), state.above()), (Page::Downloads, 1));
+    state.take_orders();
+
+    // What is asked goes away with its book.
+    press(&mut state, &[Button::Right, Button::Confirm]);
+    assert!(state.dialog().is_some());
+    learn(&mut state, &[(3, Copy::Whole)]);
+    assert_eq!(state.dialog(), None);
+    state.choose(1, 0);
+    press(&mut state, &[Button::Right, Button::Confirm]);
+    assert_eq!(state.take_orders(), [uncopy(3)]);
+    assert_eq!((state.page(), state.above()), (Page::Home, 0));
+    learn(&mut state, &[]);
+    assert!(!state.home.tops.contains(&Top::Downloads));
     Ok(())
 }
 

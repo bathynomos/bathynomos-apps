@@ -2,26 +2,18 @@
 
 use std::sync::Arc;
 
-use hearth_kit_ui::transfers::{self, Stage, Transfers, Underway};
+use hearth_kit::downloads::Underway;
+use hearth_kit_ui::transfers::{self, Transfers};
 use tracing::error;
 
 use crate::directories::Directories;
-use crate::downloads::{self, Downloads, Progress};
+use crate::downloads::{self, Downloads};
 
 struct Films(Arc<Downloads>);
 
 impl Transfers for Films {
     fn underway(&self) -> Option<Underway> {
-        let underway = self.0.underway()?;
-        Some(Underway {
-            name: underway.name,
-            stage: match underway.progress {
-                Progress::Copying(part) => Stage::Copying(part),
-                Progress::WaitingForWifi => Stage::WaitingForWifi,
-                _ => Stage::Waiting,
-            },
-            left: underway.left,
-        })
+        self.0.underway()
     }
 
     fn cancel(&self) {

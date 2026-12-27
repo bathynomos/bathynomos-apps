@@ -38,6 +38,8 @@ Navigation {
             return "artist";
         case Browse.Album:
             return "album";
+        case Browse.Kept:
+            return "kept";
         default:
             return "playlist";
         }
@@ -47,7 +49,8 @@ Navigation {
     kinds: ({
             artist: artist,
             album: album,
-            playlist: playlist
+            playlist: playlist,
+            kept: kept
         })
     onBackChosen: music.goBack()
 
@@ -92,6 +95,22 @@ Navigation {
             footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
+        }
+    }
+
+    Section {
+        page: Browse.Downloads
+        content: Item {
+            DownloadsView {
+                anchors.fill: parent
+                anchors.topMargin: (root.metrics.upright ? 150 : 130) * root.metrics.unit
+                anchors.bottomMargin: root.footOver(menu.footHeight)
+                clip: true
+                music: root.music
+                metrics: root.metrics
+                inAlbum: false
+                focused: root.browse.inMenu !== true
+            }
         }
     }
 
@@ -166,6 +185,31 @@ Navigation {
             footHeight: root.footOver(0)
             music: root.music
             metrics: root.metrics
+        }
+    }
+
+    Component {
+        id: kept
+
+        Item {
+            readonly property alias scroller: songs
+            property string name
+
+            DownloadsView {
+                id: songs
+
+                anchors.fill: parent
+                anchors.topMargin: 130 * root.metrics.unit
+                anchors.bottomMargin: root.footOver(0)
+                clip: true
+                music: root.music
+                metrics: root.metrics
+                inAlbum: true
+                focused: true
+            }
+
+            // Kept while the page leaves.
+            Component.onCompleted: name = root.browse.kept
         }
     }
 

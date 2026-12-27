@@ -8,6 +8,7 @@ pub mod copies;
 pub mod drive;
 pub mod files;
 pub mod gallery;
+pub mod library;
 pub mod marks;
 pub mod naming;
 pub mod novel;

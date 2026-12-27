@@ -13,11 +13,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use hearth_design::text_entry::Arrangement;
+use hearth_kit::downloads::{Progress as Going, Underway};
 use hearth_kit::notes::Notes;
 use hearth_reader_core::copier::{Copier, Step};
 use hearth_reader_core::copies::{Copies, Copy, Store};
 use hearth_reader_core::drive::Drives;
 use hearth_reader_core::gallery::{Asked as Picture, Limits, Reply, Subject};
+use hearth_reader_core::library::Library;
 use hearth_reader_core::marks::{Choice, Marks, Owed};
 use hearth_reader_core::naming::Name;
 use hearth_reader_core::novel::text::Text;
@@ -495,7 +497,11 @@ fn a_copied_book_is_read_without_its_server() -> TestResult {
     let copier = Copier::start(
         from,
         kept,
-        Box::new(move |_, step| step == Step::UnderWay || tells.send(()).is_ok()),
+        Box::new(move |_, step| {
+            if step == Step::Book {
+                let _ = tells.send(());
+            }
+        }),
     )?;
     let within = Duration::from_secs(10);
     let is_cut = |asked: Asked| asked[0].contains("/book-1/pages/2");
@@ -630,7 +636,11 @@ fn the_password_of_a_catalogue_only_goes_where_it_is() -> TestResult {
 fn copy_until(shelves: &Shelves, copies: &Copies, is_done: impl Fn(&Copies) -> bool) -> TestResult {
     let (tells, told) = mpsc::channel();
     let (from, kept) = shelves.copied(copies.shelf()).ok_or("no server")?;
-    let _copier = Copier::start(from, kept, Box::new(move |_, _| tells.send(()).is_ok()))?;
+    let _copier = Copier::start(
+        from,
+        kept,
+        Box::new(move |_, _| tells.send(()).unwrap_or_default()),
+    )?;
     while !is_done(copies) {
         told.recv_timeout(Duration::from_secs(10))?;
     }
@@ -1225,7 +1235,8 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
             text: Text::default(),
         };
         let store = Store::new(file("books"));
-        Ok(Session::open(kept, store, None, drives, preferences)?)
+        let library = Library::open(&kept, store, None, drives)?;
+        Ok(Session::open(kept, library, preferences)?)
     };
     assert_eq!(open()?.state.server_names(), ["Komga"]);
     assert!(!file("account.json").exists());
@@ -1280,5 +1291,57 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     fs::remove_file(file("servers.damaged"))?;
     open()?;
     assert!(!copy.exists());
+    Ok(())
+}
+
+/// Nothing is copied over a network that is billed, unless the reader allows it, nor
+/// what was given up.
+#[test]
+fn the_copies_leave_a_billed_network_alone() -> TestResult {
+    let (server, asked) = serve(blake)?;
+    let state = tempfile::tempdir()?;
+    let account = serde_json::to_value(sign_in(server)?)?;
+    fs::write(state.path().join("account.json"), account.to_string())?;
+    let kept = Kept::new(state.path().to_owned());
+    let open = || -> Result<Arc<Library>, Box<dyn std::error::Error>> {
+        let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
+        let store = Store::new(state.path().join("books"));
+        Ok(Library::open(&kept, store, None, drives)?)
+    };
+    let library = open()?;
+    library.meet_network(true);
+    let id = library.shelves().servers()[0];
+    let shelf = library.shelves().of(id)?;
+    let copies = library.shelves().copies(id).ok_or("no copies")?;
+    let details = shelf.details("blake")?;
+    let books: Vec<Key> = details.books.iter().map(|book| book.key.clone()).collect();
+    let (tells, told) = mpsc::channel();
+    library.watch(move |_, _| tells.send(()).unwrap_or_default());
+    copies.want(&details, &books)?;
+    for _ in asked.try_iter() {}
+    library.wake(id);
+    let waiting = Underway {
+        name: Some("Blake".to_owned()),
+        progress: Going::WaitingForWifi,
+        left: 2,
+    };
+    assert_eq!(library.underway(), Some(waiting));
+    assert_eq!(copies.states()[&books[0]], Copy::WaitingForWifi);
+    assert!(asked.recv_timeout(Duration::from_millis(200)).is_err());
+
+    copies.drop_books("blake", &books[1..])?;
+    library.allow_mobile_data(true);
+    let within = Duration::from_secs(10);
+    while copies.states()[&books[0]] != Copy::Whole {
+        told.recv_timeout(within)?;
+    }
+    assert_eq!(library.underway(), None);
+
+    library.allow_mobile_data(false);
+    copies.want(&details, &books)?;
+    library.cancel();
+    assert_eq!(library.underway(), None);
+    assert_eq!(copies.states().len(), 1);
+    assert!(copies.states().contains_key(&books[0]));
     Ok(())
 }
