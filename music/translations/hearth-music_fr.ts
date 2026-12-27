@@ -21,39 +21,14 @@
     </message>
 </context>
 <context>
-    <name>AskingPage</name>
-    <message>
-        <source>What is the address of your server?</source>
-        <translation>Quelle est l’adresse de votre serveur&#xa0;?</translation>
-    </message>
-    <message>
-        <source>What is the name of your account?</source>
-        <translation>Quel est le nom de votre compte&#xa0;?</translation>
-    </message>
-    <message>
-        <source>What is the password?</source>
-        <translation>Quel est le mot de passe&#xa0;?</translation>
-    </message>
+    <name>AskingView</name>
     <message>
         <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
         <translation>Navidrome, Jellyfin ou un autre serveur de musique, par exemple 192.168.1.5 ou music.example.org</translation>
     </message>
     <message>
-        <source>The one you use on %1.</source>
-        <extracomment>%1 is the kind of the server: &quot;Navidrome&quot;.</extracomment>
-        <translation>Celui que vous utilisez sur %1.</translation>
-    </message>
-    <message>
-        <source>Nothing answers at this address.</source>
-        <translation>Rien ne répond à cette adresse.</translation>
-    </message>
-    <message>
-        <source>The name or the password is wrong.</source>
-        <translation>Le nom ou le mot de passe est incorrect.</translation>
-    </message>
-    <message>
-        <source>Connecting…</source>
-        <translation>Connexion…</translation>
+        <source>There is no music server at this address.</source>
+        <translation>Il n’y a pas de serveur de musique à cette adresse.</translation>
     </message>
     <message>
         <source>Back</source>
@@ -316,7 +291,7 @@
     </message>
 </context>
 <context>
-    <name>OptionsPanel</name>
+    <name>OptionsView</name>
     <message>
         <source>Play next</source>
         <extracomment>Plays an album or a song after the one that plays.</extracomment>
@@ -325,22 +300,6 @@
     <message>
         <source>Add to the queue</source>
         <translation>Ajouter à la file d’attente</translation>
-    </message>
-    <message>
-        <source>See the album</source>
-        <translation>Voir l’album</translation>
-    </message>
-    <message>
-        <source>See the artist</source>
-        <translation>Voir l’artiste</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>Retour</translation>
-    </message>
-    <message>
-        <source>Choose</source>
-        <translation>Choisir</translation>
     </message>
     <message>
         <source>Add to my list</source>
@@ -362,6 +321,14 @@
     <message>
         <source>Remove the download</source>
         <translation>Supprimer le téléchargement</translation>
+    </message>
+    <message>
+        <source>See the album</source>
+        <translation>Voir l’album</translation>
+    </message>
+    <message>
+        <source>See the artist</source>
+        <translation>Voir l’artiste</translation>
     </message>
 </context>
 <context>
@@ -448,10 +415,20 @@
     </message>
 </context>
 <context>
-    <name>SearchPage</name>
+    <name>SearchView</name>
+    <message>
+        <source>Artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Artiste, album ou titre</translation>
+    </message>
     <message>
         <source>Recently played</source>
         <translation>Écoutés récemment</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>Téléchargés</translation>
     </message>
     <message>
         <source>Artists</source>
@@ -469,23 +446,9 @@
         <source>Recently added</source>
         <translation>Ajoutés récemment</translation>
     </message>
-    <message>
-        <source>Nothing matches.</source>
-        <translation>Rien ne correspond.</translation>
-    </message>
-    <message>
-        <source>Artist, album or song</source>
-        <extracomment>What can be looked for.</extracomment>
-        <translation>Artiste, album ou titre</translation>
-    </message>
-    <message>
-        <source>Downloaded</source>
-        <extracomment>Albums that were copied from the server.</extracomment>
-        <translation>Téléchargés</translation>
-    </message>
 </context>
 <context>
-    <name>SettingsPage</name>
+    <name>SettingsView</name>
     <message>
         <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
         <translation>Navidrome, Jellyfin ou un autre serveur de musique, sur un ordinateur chez vous ou ailleurs.</translation>
@@ -494,10 +457,6 @@
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Connecté en tant que %1, à %2.</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Paramètres</translation>
     </message>
     <message>
         <source>Music server</source>

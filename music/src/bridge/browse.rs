@@ -9,7 +9,7 @@ use hearth_kit_ui::described::{Describe, Described, number};
 
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};
-use crate::browsing::{About, Action, Browsing, Entry, Leaf, Of, Section, Setting, Spot};
+use crate::browsing::{About, Action, Browsing, Leaf, Of, Section, Setting, Spot};
 use crate::downloads::Progress;
 use crate::library::Album;
 use crate::track::Track;
@@ -21,6 +21,7 @@ fn section(section: Section) -> ffi::Section {
         Section::Artists => ffi::Section::Artists,
         Section::Playlists => ffi::Section::Playlists,
         Section::Search => ffi::Section::Search,
+        Section::Settings => ffi::Section::Settings,
     }
 }
 
@@ -64,8 +65,8 @@ impl Music {
     }
 
     /// The page of the menu (`section`) and how many there are beside the search
-    /// (`pages`); whether the focus is in the menu (`inMenu`), on the entry of a page
-    /// (`entry`, or -1) or on that of the settings (`onSettings`); how many `rows` the
+    /// and the settings (`pages`); whether the focus is in the menu (`inMenu`), and on
+    /// which entry of it (`entry`, or -1); how many `rows` the
     /// home has, the `row` that has the focus, and the album that it tells about
     /// (`featured`); how many `albums`, `artists` and `playlists` there are, and the one
     /// of the grid that has the focus (`focus`); whether what has the focus has options
@@ -79,16 +80,13 @@ impl Music {
     /// may read them (`mayReadDrives`).
     pub fn browse(&self) -> Described {
         let browsing = self.browsing();
-        let entry = match browsing.entry() {
-            Some(Entry::Page(page)) => section(page).repr,
-            Some(Entry::Settings) | None => -1,
-        };
+        let stage = &self.rust().stage;
+        let entry = browsing.entry().map_or(-1, |page| section(page).repr);
         let records = browsing.records();
         let told = Described::default()
             .with("section", &section(browsing.section()).repr)
             .with("inMenu", &browsing.entry().is_some())
             .with("entry", &entry)
-            .with("onSettings", &(browsing.entry() == Some(Entry::Settings)))
             .number("pages", browsing.pages().len().saturating_sub(1))
             .number("rows", browsing.rows().all().len())
             .number("row", browsing.rows().row())
@@ -98,17 +96,13 @@ impl Music {
             .number("playlists", records.playlists().len())
             .number("focus", browsing.grid_focus())
             .number("depth", browsing.depth())
-            .with("hasOptions", &browsing.has_options());
+            .with("hasOptions", &browsing.has_options())
+            .with("setting", &setting(browsing.setting()).repr)
+            .with("offersDrives", &stage.may_read_drives().is_some())
+            .with("offersUpdates", &stage.offers_updates())
+            .with("mayReadDrives", &(stage.may_read_drives() == Some(true)));
         match browsing.leaf() {
             None => told.with("leaf", &ffi::Leaf::Nothing.repr),
-            Some(Leaf::Settings) => {
-                let stage = &self.rust().stage;
-                told.with("leaf", &ffi::Leaf::Settings.repr)
-                    .with("setting", &setting(browsing.setting()).repr)
-                    .with("offersDrives", &stage.may_read_drives().is_some())
-                    .with("offersUpdates", &stage.offers_updates())
-                    .with("mayReadDrives", &(stage.may_read_drives() == Some(true)))
-            }
             Some(Leaf::Artist { artist, focus }) => told
                 .with("leaf", &ffi::Leaf::Artist.repr)
                 .number("artist", artist)

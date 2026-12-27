@@ -84,18 +84,18 @@ impl Browser {
     /// The place that has the focus in the options, or -1 while they are closed.
     pub fn options(&self) -> i32 {
         let options = self.rust().browse.options();
-        options.map_or(-1, |options| number(options.place()))
+        options.map_or(-1, |options| number(options.choices.focus()))
     }
 
     pub fn has_options(&self) -> bool {
         self.rust().browse.has_options()
     }
 
-    /// What the options offer, of `Choice`, below the entry that closes them.
+    /// What the options offer, of `Choice`.
     pub fn option_choices(&self) -> QList<i32> {
         let mut choices = QList::default();
         if let Some(options) = self.rust().browse.options() {
-            for choice in options.choices() {
+            for choice in options.choices.all() {
                 let choice = match choice {
                     Choice::Mark(true) => ViewChoice::MarkWatched,
                     Choice::Mark(false) => ViewChoice::MarkUnwatched,
@@ -107,20 +107,23 @@ impl Browser {
         choices
     }
 
-    /// The `name` of what the options are of, or the `season` of one.
+    /// The title that the options are of, as [`BrowserRust::describe`] does, with the
+    /// `episodeName` of an episode; for a season, with `ofSeason`, and its number
+    /// (`season`) when it has one.
     pub fn option_about(&self) -> Described {
         let mut described = Described::default();
         let state = self.rust();
-        let Some(object) = state.browse.options().map(|options| options.object()) else {
+        let Some(object) = state.browse.options().map(|options| &options.object) else {
             return described;
         };
         let library = state.browse.library();
-        let title = library.title(object.title()).map(|it| &it.name);
+        if let Some(title) = library.title(object.title()) {
+            described = state.describe(title);
+        }
         match object {
-            Object::Title(_) => {
-                described.put_text_if("name", title.map(String::as_str));
-            }
+            Object::Title(_) => {}
             Object::Season { season, .. } => {
+                described.put("ofSeason", &true);
                 if let Some(season) = season {
                     described.put("season", season);
                 }
@@ -133,8 +136,7 @@ impl Browser {
                     started.and_then(|it| it.episode.as_ref())
                 });
                 let name = episode.map(name_of_episode);
-                let name = name.as_ref().or(title).map(String::as_str);
-                described.put_text_if("name", name);
+                described.put_text_if("episodeName", name.as_deref());
             }
         }
         described

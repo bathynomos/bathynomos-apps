@@ -5,75 +5,27 @@ import Hearth.Design
 import Hearth.Kit
 import Hearth.Cinema
 
-// The keys on the left, with some genres or people below them, and what is found
-// on the right. In an upright window, the keys are at the bottom, under the
-// thumb. A finger uses the keyboard of the system where it has one, and what it
-// types is over the ideas.
-Item {
+// The search, with some genres or people below the letters.
+SearchPage {
     id: root
 
     required property Browser browser
-    required property WindowMetrics metrics
-    // What the menu takes at the bottom.
-    required property real footHeight
 
-    // The most of it: under the first touch, the keys do not follow the hints
-    // that go away.
-    property real foot: 0
-    onFootHeightChanged: foot = Math.max(foot, footHeight)
-    Component.onCompleted: {
-        foot = footHeight;
-        // What was found stays in sight on the way back from a title.
-        if (text === "")
-            field.item?.open();
-    }
+    // The menu has the focus.
+    readonly property bool away: browser.menu >= 0 || Touch.used
 
-    // The menu does not have the focus.
-    readonly property bool focused: browser.menu < 0 && !Touch.used
-    readonly property string text: browser.edition > 0 ? browser.searchText() : ""
-
+    text: browser.edition > 0 ? browser.searchText() : ""
+    typing: !away && browser.searchPart === Browse.Keys
+    key: browser.key
+    placeholder: qsTr("Film, series or actor")
+    held: browser.depth > 0
+    nothing: text !== "" && results.count === 0
+    offered: qsTr("Recently added")
+    onRetyped: text => browser.searchFor(text)
+    onTapped: key => browser.touch(Browse.SearchKey, 0, key)
     onTextChanged: Qt.callLater(results.reset)
 
-    Column {
-        id: typing
-
-        x: root.metrics.marginX
-        y: root.metrics.upright && !Touch.typesOnSystem ? root.height - root.foot - height - spacing : 140 * root.metrics.unit
-        width: root.metrics.upright ? root.width - 2 * x : 504 * root.metrics.unit
-        spacing: 16 * root.metrics.unit
-
-        // What it takes over what is found.
-        readonly property real below: root.metrics.upright && Touch.typesOnSystem ? height + spacing : 0
-
-        Loader {
-            id: field
-
-            width: parent.width
-            active: Touch.typesOnSystem
-            visible: active
-            sourceComponent: SystemField {
-                metrics: root.metrics
-                text: root.text
-                title: placeholder
-                placeholder: qsTr("Film, series or actor")
-                inputMethodHints: Qt.ImhNoAutoUppercase
-                enterKey: Qt.EnterKeySearch
-                // Under the page of a title.
-                held: root.browser.depth > 0
-                onEdited: text => root.browser.searchFor(text)
-                onAccepted: Qt.inputMethod.hide()
-            }
-        }
-
-        LetterPad {
-            visible: !Touch.typesOnSystem
-            width: parent.width
-            metrics: root.metrics
-            focused: root.focused && root.browser.searchPart === Browse.Keys
-            key: root.browser.key
-            onTapped: key => root.browser.touch(Browse.SearchKey, 0, key)
-        }
-
+    below: [
         // Side by side in an upright window, where the room is for what is found.
         FocusList {
             id: ideas
@@ -84,7 +36,7 @@ Item {
             readonly property real wordX: 24 * root.metrics.unit
 
             // From one side of an upright window to the other, its words on the margins.
-            x: root.metrics.upright ? -typing.x : 0
+            x: root.metrics.upright ? -root.metrics.marginX : 0
             width: root.metrics.upright ? root.width : parent.width
             leftMargin: root.metrics.upright ? root.metrics.marginX - wordX : 0
             rightMargin: leftMargin
@@ -100,9 +52,9 @@ Item {
 
                 required property int index
 
-                readonly property bool focused: root.focused && root.browser.searchPart === Browse.Ideas && index === root.browser.idea
+                readonly property bool focused: !root.away && root.browser.searchPart === Browse.Ideas && index === root.browser.idea
 
-                width: Math.min(Math.ceil(name.implicitWidth), typing.width - 2 * name.x) + 2 * name.x
+                width: Math.min(Math.ceil(name.implicitWidth), root.lettersWidth - 2 * name.x) + 2 * name.x
                 height: ideas.lineHeight
                 radius: height / 2
                 color: focused ? Tokens.focusFill : "transparent"
@@ -124,61 +76,16 @@ Item {
                 }
             }
         }
-    }
+    ]
 
-    Row {
-        id: heading
+    PosterGrid {
+        id: results
 
-        x: found.x + root.metrics.marginX
-        y: typing.below + (root.metrics.upright ? 154 : 140) * root.metrics.unit
-        height: 46 * root.metrics.unit
-        spacing: 4 * root.metrics.unit
-        visible: !Touch.typesOnSystem || root.text === ""
-
-        UiText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.text || qsTr("Recently added")
-            metrics: root.metrics
-            textStyle: UiText.Heading
-        }
-
-        // Where the next letter goes.
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.text !== ""
-            width: 4 * root.metrics.unit
-            height: parent.height
-            color: Tokens.textPrimary
-        }
-    }
-
-    UiText {
-        anchors.left: heading.left
-        anchors.top: found.top
-        anchors.topMargin: results.headHeight
-        visible: root.text !== "" && results.count === 0
-        text: qsTr("Nothing matches.")
-        color: Tokens.textSecondary
+        headHeight: root.metrics.space5
+        page: Browse.Search
+        browser: root.browser
         metrics: root.metrics
-    }
-
-    Item {
-        id: found
-
-        x: root.metrics.upright ? 0 : 664 * root.metrics.unit - root.metrics.marginX
-        width: root.width - x
-        anchors.top: heading.visible ? heading.bottom : heading.top
-        anchors.bottom: root.metrics.upright && !Touch.typesOnSystem ? typing.top : parent.bottom
-
-        PosterGrid {
-            id: results
-
-            headHeight: root.metrics.space5
-            anchors.bottomMargin: Touch.typesOnSystem ? root.footHeight : 0
-            page: Browse.Search
-            browser: root.browser
-            metrics: root.metrics
-            focused: root.focused && root.browser.searchPart === Browse.Found
-        }
+        focused: !root.away && root.browser.searchPart === Browse.Found
+        anchors.bottomMargin: 0
     }
 }

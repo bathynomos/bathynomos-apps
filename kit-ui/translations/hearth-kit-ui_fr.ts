@@ -2,6 +2,76 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr" sourcelanguage="en">
 <context>
+    <name>AskingPage</name>
+    <message>
+        <source>What is the address of your server?</source>
+        <translation>Quelle est l’adresse de votre serveur&#xa0;?</translation>
+    </message>
+    <message>
+        <source>What is the name of your account?</source>
+        <translation>Quel est le nom de votre compte&#xa0;?</translation>
+    </message>
+    <message>
+        <source>What is the name of their account?</source>
+        <translation>Quel est le nom de son compte&#xa0;?</translation>
+    </message>
+    <message>
+        <source>What is the password of %1?</source>
+        <extracomment>%1 is the name of an account.</extracomment>
+        <translation>Quel est le mot de passe de %1&#xa0;?</translation>
+    </message>
+    <message>
+        <source>What is the password?</source>
+        <translation>Quel est le mot de passe&#xa0;?</translation>
+    </message>
+    <message>
+        <source>What do you want to call this server?</source>
+        <translation>Comment voulez-vous appeler ce serveur&#xa0;?</translation>
+    </message>
+    <message>
+        <source>On %1, it is an email address.</source>
+        <extracomment>%1 is the kind of the server: &quot;Komga&quot;.</extracomment>
+        <translation>Sur %1, c’est une adresse e-mail.</translation>
+    </message>
+    <message>
+        <source>The one you use on %1.</source>
+        <extracomment>%1 is the kind of the server: &quot;Kavita&quot;.</extracomment>
+        <translation>Celui que vous utilisez sur %1.</translation>
+    </message>
+    <message>
+        <source>Nothing answers at this address.</source>
+        <translation>Rien ne répond à cette adresse.</translation>
+    </message>
+    <message>
+        <source>The certificate of this server cannot be trusted.</source>
+        <translation>Le certificat de ce serveur n’est pas fiable.</translation>
+    </message>
+    <message>
+        <source>The server is starting. Try again in a moment.</source>
+        <translation>Le serveur démarre encore. Réessayez dans un instant.</translation>
+    </message>
+    <message>
+        <source>This server is too old. Its owner can update it.</source>
+        <translation>Ce serveur est trop ancien. Son propriétaire peut le mettre à jour.</translation>
+    </message>
+    <message>
+        <source>The name or the password is wrong.</source>
+        <translation>Le nom ou le mot de passe est incorrect.</translation>
+    </message>
+    <message>
+        <source>The server doesn&apos;t let applications in with this account.</source>
+        <translation>Le serveur ne laisse pas les applications se connecter avec ce compte.</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the server. Try again.</source>
+        <translation>Le serveur a rencontré un problème. Réessayez.</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>Connexion…</translation>
+    </message>
+</context>
+<context>
     <name>KeyWords</name>
     <message>
         <source>abc</source>
@@ -79,6 +149,17 @@
     </message>
 </context>
 <context>
+    <name>OptionsPanel</name>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Choisir</translation>
+    </message>
+</context>
+<context>
     <name>QuestionDialog</name>
     <message>
         <source>Choose</source>
@@ -91,6 +172,13 @@
         <source>Quit</source>
         <extracomment>Closes the application.</extracomment>
         <translation>Quitter</translation>
+    </message>
+</context>
+<context>
+    <name>SearchPage</name>
+    <message>
+        <source>Nothing matches.</source>
+        <translation>Rien ne correspond.</translation>
     </message>
 </context>
 <context>
@@ -127,6 +215,13 @@
         <source>%1, at %2</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>%1, sur %2</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>Settings</source>
+        <translation>Paramètres</translation>
     </message>
 </context>
 <context>

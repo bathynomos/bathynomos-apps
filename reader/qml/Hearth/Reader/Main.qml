@@ -60,6 +60,17 @@ Item {
     onRoomXChanged: Qt.callLater(resize)
     onRoomYChanged: Qt.callLater(resize)
 
+    // Whether the key is for the text of the search.
+    function search(event: var): bool {
+        if (reader.root !== Reading.Search || reader.above !== "" || reader.over !== Reading.NothingOver)
+            return false;
+        const text = LetterKeys.after(reader.search.text, event.key, event.text);
+        if (text === reader.search.text)
+            return false;
+        reader.lookFor(text);
+        return true;
+    }
+
     focus: true
     Keys.onPressed: event => {
         if (Updates.open) {
@@ -72,6 +83,8 @@ Item {
                 reader.typeKey(event.key, event.text, true);
             return;
         }
+        if (search(event))
+            return;
         const pressed = button(event.key);
         if (pressed >= 0 && !event.isAutoRepeat)
             reader.press(pressed);
@@ -187,6 +200,12 @@ Item {
             qsTr("Remove")]
     }
 
+    OptionsView {
+        anchors.fill: parent
+        reader: root.reader
+        metrics: root.metrics
+    }
+
     Item {
         anchors.fill: parent
         anchors.leftMargin: SafeArea.left
@@ -210,21 +229,6 @@ Item {
                 qsTr("Allow")]
         }
 
-        Question {
-            // Kept while the dialog fades out.
-            property var server: ({})
-
-            about: Reading.OfServer
-            onShownChanged: if (shown)
-                server = root.reader.servers.chosen
-            stacked: true
-            title: server.name ?? ""
-            details: server.site ?? ""
-            answers: [qsTr("Close"),
-                //: Gives a server another name.
-                qsTr("Rename"), server.standing === "refused" ? qsTr("Sign in again") : qsTr("Change account"), qsTr("Sign out")]
-        }
-
         ServerLeft {
             about: Reading.SigningOut
             //: %1 is the name of a server.
@@ -237,34 +241,6 @@ Item {
             //: %1 is the name of a server.
             title: qsTr("Change the account of “%1”?").arg(server.name ?? "")
             answers: [qsTr("Cancel"), qsTr("Change account")]
-        }
-
-        Question {
-            readonly property var book: root.reader.edition, root.reader.bookAt(root.reader.series.focus)
-
-            about: Reading.OfBook
-            stacked: true
-            title: Words.shortly(book.name)
-            details: ""
-            answers: {
-                const mark = book.finished ? qsTr("Mark as unread") : qsTr("Mark as read");
-                if (root.reader.series.copies === undefined)
-                    return [qsTr("Close"), mark];
-                switch (book.copy) {
-                case undefined:
-                    return [qsTr("Close"), mark,
-                        //: Copies a book from its server.
-                        qsTr("Download")];
-                case "whole":
-                    return [qsTr("Close"), mark, qsTr("Remove the download")];
-                case "failed":
-                    return [qsTr("Close"), mark, qsTr("Cancel the download"),
-                        //: After the download of a book failed.
-                        qsTr("Try again")];
-                default:
-                    return [qsTr("Close"), mark, qsTr("Cancel the download")];
-                }
-            }
         }
 
         Removal {

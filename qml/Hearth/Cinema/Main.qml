@@ -59,6 +59,17 @@ Item {
         return true;
     }
 
+    // Whether the key is for the text of the search.
+    function search(event: var): bool {
+        if (!browser || browser.page !== Browse.Search || browser.depth > 0)
+            return false;
+        const text = LetterKeys.after(browser.searchText(), event.key, event.text);
+        if (text === browser.searchText())
+            return false;
+        browser.searchFor(text);
+        return true;
+    }
+
     focus: true
     Keys.onPressed: event => {
         if (Updates.open) {
@@ -67,6 +78,8 @@ Item {
             return;
         }
         if (type(event, true))
+            return;
+        if (search(event))
             return;
         const pressed = button(event.key);
         if (pressed >= 0 && !event.isAutoRepeat)

@@ -169,7 +169,8 @@ Item {
         OtherPage {
             page: Browse.Search
             content: SearchView {
-                footHeight: root.footHeight
+                footHeight: root.footHeight - hintsRoom
+                hintsRoom: root.metrics.upright ? hints.room : 0
                 browser: root.browser
                 metrics: root.metrics
             }
@@ -430,7 +431,13 @@ Item {
         confirmsRight: root.confirmsRight
     }
 
-    OptionsDialog {
+    OptionsView {
+        // Its scrim is over the bars of the system too.
+        anchors.fill: parent
+        anchors.leftMargin: -SafeArea.left
+        anchors.topMargin: -SafeArea.top
+        anchors.rightMargin: -SafeArea.right
+        anchors.bottomMargin: -SafeArea.bottom
         browser: root.browser
         metrics: root.metrics
         buttonLabels: root.buttonLabels

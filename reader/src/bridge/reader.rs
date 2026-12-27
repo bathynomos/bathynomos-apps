@@ -64,6 +64,7 @@ pub mod ffi {
     enum Page {
         Home,
         Library,
+        Search,
         Settings,
     }
 
@@ -134,6 +135,7 @@ pub mod ffi {
         #[qproperty(QMap_QString_QVariant, home, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, featured, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, library, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, search, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, grid, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, series, READ, NOTIFY)]
         #[qproperty(QMap_QString_QVariant, reading, READ, NOTIFY)]
@@ -219,6 +221,13 @@ pub mod ffi {
         /// The keyboard of the system gives the whole text.
         #[qinvokable]
         fn retype(self: Pin<&mut Reader>, text: &QString);
+        /// The same, for the search.
+        #[qinvokable]
+        #[cxx_name = "lookFor"]
+        fn look_for(self: Pin<&mut Reader>, text: &QString);
+        /// Has the shelves searched for what was typed.
+        #[qinvokable]
+        fn look(self: Pin<&mut Reader>);
         #[qinvokable]
         #[cxx_name = "acceptTyping"]
         fn accept_typing(self: Pin<&mut Reader>);
@@ -344,6 +353,7 @@ pub struct ReaderRust {
     home: Object,
     featured: Object,
     library: Object,
+    search: Object,
     grid: Object,
     series: Object,
     reading: Object,
@@ -383,6 +393,7 @@ impl Reader {
     pub fn root(&self) -> ffi::Page {
         match self.state().root() {
             Page::Grid => ffi::Page::Library,
+            Page::Search => ffi::Page::Search,
             Page::Settings => ffi::Page::Settings,
             _ => ffi::Page::Home,
         }
@@ -669,6 +680,15 @@ impl Reader {
         self.as_mut().rust_mut().table.session.act(State::rest);
     }
 
+    pub fn look_for(self: Pin<&mut Self>, text: &QString) {
+        let text = text.to_string();
+        self.adapt(|state| state.look_for(&text));
+    }
+
+    pub fn look(self: Pin<&mut Self>) {
+        self.adapt(State::look);
+    }
+
     fn touch_pages(self: Pin<&mut Self>, act: impl FnOnce(&mut dyn Paged)) {
         self.adapt(|state| state.with_pages(act));
     }
@@ -755,6 +775,7 @@ impl Reader {
             home: view::home => Self::home_changed,
             featured: view::featured => Self::featured_changed,
             library: view::library => Self::library_changed,
+            search: view::search => Self::search_changed,
             grid: view::grid => Self::grid_changed,
             series: view::series_page => Self::series_changed,
             reading: view::reading => Self::reading_changed,
@@ -833,6 +854,7 @@ pub fn new(table: Table) -> UniquePtr<Reader> {
             home: Object::default(),
             featured: Object::default(),
             library: Object::default(),
+            search: Object::default(),
             grid: Object::default(),
             series: Object::default(),
             reading: Object::default(),

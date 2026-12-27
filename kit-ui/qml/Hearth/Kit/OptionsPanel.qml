@@ -3,78 +3,39 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Hearth.Design
 import Hearth.Kit
-import Hearth.Music
 
 // What can be done with what has the focus, in a panel from the left.
 Item {
     id: root
 
-    required property Music music
     required property WindowMetrics metrics
+    required property var buttonLabels
+    required property bool confirmsRight
+    // What they are of, undefined while they are closed: its `name`, what else there
+    // is to say of it (`details`), its `cover`, which may be `round`, and the `lines`, of an `icon` and a
+    // `label` each. One that `leads` opens another page.
+    required property var about
+    required property int focusIndex
+    // How high a cover is for its width.
+    property real coverShape: 1
+    // In place of a cover that is not there. Without it, the names take its room.
+    property Component noCover: null
 
-    readonly property bool shown: music.options.choices !== undefined
+    readonly property bool shown: about !== undefined
     // They are still seen as the panel leaves.
-    property var options: ({})
+    property var held: ({})
 
-    function icon(choice: string): string {
-        switch (choice) {
-        case "next":
-            return KitIcons.path("skip-forward");
-        case "queue":
-            return KitIcons.path("queue");
-        case "list":
-            return Icons.path("plus");
-        case "unlist":
-            return Icons.path("x");
-        case "download":
-            return Icons.path("download-simple");
-        case "cancel":
-            return Icons.path("x");
-        case "remove":
-            return Icons.path("trash");
-        case "album":
-            return Icons.path("disc");
-        default:
-            return Icons.path("user");
-        }
+    signal chosen(int index)
+    signal closed
+
+    function nudge(direction: int) {
+        push.play(direction);
     }
 
-    function label(choice: string): string {
-        switch (choice) {
-        case "next":
-            //: Plays an album or a song after the one that plays.
-            return qsTr("Play next");
-        case "queue":
-            return qsTr("Add to the queue");
-        case "list":
-            return qsTr("Add to my list");
-        case "unlist":
-            return qsTr("Remove from my list");
-        case "download":
-            //: Copies songs from the server, to listen to them without it.
-            return qsTr("Download");
-        case "cancel":
-            return qsTr("Cancel the download");
-        case "remove":
-            return qsTr("Remove the download");
-        case "album":
-            return qsTr("See the album");
-        default:
-            return qsTr("See the artist");
-        }
+    onAboutChanged: {
+        if (about !== undefined)
+            held = about;
     }
-
-    function title(): string {
-        switch (options.about) {
-        case "playlist":
-            return Words.playlist(options);
-        case "album":
-            return Words.title(options);
-        default:
-            return options.title ?? "";
-        }
-    }
-
     enabled: shown
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -88,19 +49,13 @@ Item {
         }
     }
 
-    Binding {
-        root.options: root.music.options
-        when: root.shown
-        restoreMode: Binding.RestoreNone
-    }
-
     Rectangle {
         anchors.fill: parent
         color: Tokens.scrim
 
         Tap {
             gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: root.music.goBack()
+            onTapped: root.closed()
         }
     }
 
@@ -133,51 +88,60 @@ Item {
             color: parent.color
         }
 
-        CardPicture {
-            id: cover
+        Row {
+            id: heading
 
             x: SafeArea.left + root.metrics.panelPaddingX + root.metrics.rowPadding
             y: SafeArea.top + root.metrics.panelPaddingY
-            width: 120 * root.metrics.unit
-            height: width
-            radius: root.options.about === "artist" ? width / 2 : root.metrics.radiusSmall
-            metrics: root.metrics
-            address: root.options.cover ?? ""
+            width: parent.width - x - root.metrics.panelPaddingX
+            spacing: root.metrics.space4
 
-            NoCover {
-                visible: cover.address === "" || cover.status === Image.Error
+            CardPicture {
+                id: cover
+
+                readonly property bool missing: address === "" || status === Image.Error
+
+                width: 120 * root.metrics.unit
+                height: Math.round(root.coverShape * width)
+                visible: !missing || root.noCover !== null
+                radius: root.held.round === true ? width / 2 : root.metrics.radiusSmall
+                metrics: root.metrics
+                address: root.held.cover ?? ""
+
+                Loader {
+                    anchors.fill: parent
+                    active: cover.missing
+                    sourceComponent: root.noCover
+                }
+            }
+
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - (cover.visible ? cover.width + heading.spacing : 0)
+
+                UiText {
+                    width: parent.width
+                    metrics: root.metrics
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    text: root.held.name ?? ""
+                }
+
+                UiText {
+                    width: parent.width
+                    visible: text !== ""
+                    metrics: root.metrics
+                    textStyle: UiText.Caption
+                    color: Tokens.textSecondary
+                    elide: Text.ElideRight
+                    text: root.held.details ?? ""
+                }
             }
         }
 
         Column {
-            anchors.left: cover.right
-            anchors.leftMargin: root.metrics.space4
-            anchors.right: parent.right
-            anchors.rightMargin: root.metrics.panelPaddingX
-            anchors.verticalCenter: cover.verticalCenter
-
-            UiText {
-                width: parent.width
-                metrics: root.metrics
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                text: root.title()
-            }
-
-            UiText {
-                width: parent.width
-                visible: text !== ""
-                metrics: root.metrics
-                textStyle: UiText.Caption
-                color: Tokens.textSecondary
-                elide: Text.ElideRight
-                text: root.options.about === "song" ? root.options.artist ?? "" : Words.songs(root.options.count ?? 0)
-            }
-        }
-
-        Column {
-            anchors.top: cover.bottom
+            anchors.top: heading.bottom
             anchors.topMargin: root.metrics.space5
             x: SafeArea.left + root.metrics.panelPaddingX
             width: parent.width - x - root.metrics.panelPaddingX
@@ -188,31 +152,31 @@ Item {
             }
 
             Repeater {
-                model: root.options.choices ?? []
+                model: root.held.lines?.length ?? 0
 
                 delegate: RowFrame {
                     id: row
 
                     required property int index
-                    required property string modelData
 
-                    readonly property bool leads: modelData === "album" || modelData === "artist"
+                    readonly property var line: root.held.lines[index] ?? {}
+                    readonly property bool leads: line.leads === true
 
                     width: parent.width
                     height: Math.max(implicitHeight, root.metrics.touchTarget)
                     metrics: root.metrics
                     leadingWidth: root.metrics.iconRow
-                    focused: root.shown && index === root.options.focus && !Touch.used
+                    focused: root.shown && index === root.focusIndex && !Touch.used
 
                     Tap {
                         gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: root.music.touch(Touching.Choice, row.index, 0)
+                        onTapped: root.chosen(row.index)
                     }
 
                     PathShape {
                         x: root.metrics.rowPadding
                         anchors.verticalCenter: parent.verticalCenter
-                        path: root.icon(row.modelData)
+                        path: row.line.icon ?? ""
                         drawingSize: Icons.viewBoxSize
                         size: root.metrics.iconRow
                         color: Tokens.textPrimary
@@ -226,7 +190,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         metrics: root.metrics
                         elide: Text.ElideRight
-                        text: root.label(row.modelData)
+                        text: row.line.label ?? ""
                     }
 
                     Icon {
@@ -249,8 +213,8 @@ Item {
             anchors.bottomMargin: root.metrics.marginBottom + SafeArea.bottom
             visible: !Touch.used
             metrics: root.metrics
-            buttonLabels: root.music.buttonLabels
-            confirmsRight: root.music.confirmsRight
+            buttonLabels: root.buttonLabels
+            confirmsRight: root.confirmsRight
             hints: [
                 {
                     button: HintBar.Back,
@@ -261,15 +225,6 @@ Item {
                     label: qsTr("Choose")
                 }
             ]
-        }
-    }
-
-    Connections {
-        target: root.music
-        enabled: root.shown
-
-        function onNudged(direction) {
-            push.play(direction);
         }
     }
 }

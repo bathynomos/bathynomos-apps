@@ -147,6 +147,7 @@ pub mod ffi {
         Artists,
         Playlists,
         Search,
+        Settings,
     }
 
     /// What the albums of a row of the home have in common.
@@ -163,7 +164,6 @@ pub mod ffi {
     #[namespace = "hearth::Browse"]
     enum Leaf {
         Nothing,
-        Settings,
         Artist,
         Album,
         Playlist,
@@ -224,7 +224,6 @@ pub mod ffi {
     #[qenum]
     #[namespace = "hearth::Touching"]
     enum Touched {
-        Settings,
         Page,
         Card,
         Cell,

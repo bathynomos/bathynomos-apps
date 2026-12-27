@@ -26,7 +26,7 @@ pub fn above(state: &State) -> QString {
         Page::Reading => "pages",
         Page::Asking => "asking",
         Page::Servers => "servers",
-        Page::Home | Page::Grid | Page::Settings => "grid",
+        Page::Home | Page::Grid | Page::Search | Page::Settings => "grid",
     };
     QString::from(&format!("{kind} {}", state.above()))
 }
@@ -148,6 +148,24 @@ pub fn home_card(state: &State, row: usize, column: usize) -> Described {
 /// The grid that is a page of the menu, as [`grid`] has it.
 pub fn library(state: &State) -> Described {
     described_grid(state, state.library(), 0)
+}
+
+/// What was typed in the search is the `text`, the letter that has the focus, or gets
+/// it back, the `key`; whether it is `onFound`; whether all that is found is
+/// `answered`: it is for this text. The rest is as [`grid`] has it.
+pub fn search(state: &State) -> Described {
+    let Some(search) = state.search() else {
+        return Described::default().number("count", 0);
+    };
+    let grid = state.grids().first();
+    let words = search.pad().text().trim();
+    let is_of_text =
+        grid.is_some_and(|it| !it.waiting && it.subject == Subject::Search(words.to_owned()));
+    described_grid(state, grid, 0)
+        .text("text", search.pad().text())
+        .number("key", search.pad().key())
+        .with("onFound", &search.is_on_found())
+        .with("answered", &(is_of_text && !words.is_empty()))
 }
 
 /// The `category`, but for the drives, and a `key` that is its own, or else the words

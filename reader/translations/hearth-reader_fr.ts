@@ -2,76 +2,22 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr" sourcelanguage="en">
 <context>
-    <name>AskingPage</name>
+    <name>AskingView</name>
     <message>
-        <source>Search for a series</source>
-        <translation>Rechercher une série</translation>
+        <source>Komga, Kavita, Jellyfin or an OPDS catalogue, such as 192.168.1.5 or comics.example.org</source>
+        <translation>Komga, Kavita, Jellyfin ou un catalogue OPDS, par exemple 192.168.1.5 ou comics.example.org</translation>
     </message>
     <message>
-        <source>The one you use on %1.</source>
-        <extracomment>%1 is the kind of the server: &quot;Kavita&quot;.</extracomment>
-        <translation>Celui que vous utilisez sur %1.</translation>
-    </message>
-    <message>
-        <source>Nothing answers at this address.</source>
-        <translation>Rien ne répond à cette adresse.</translation>
-    </message>
-    <message>
-        <source>The certificate of this server cannot be trusted.</source>
-        <translation>Le certificat de ce serveur n’est pas fiable.</translation>
-    </message>
-    <message>
-        <source>This server is too old. Its owner can update it.</source>
-        <translation>Ce serveur est trop ancien. Son propriétaire peut le mettre à jour.</translation>
-    </message>
-    <message>
-        <source>The name or the password is wrong.</source>
-        <translation>Le nom ou le mot de passe est incorrect.</translation>
-    </message>
-    <message>
-        <source>Something went wrong on the server. Try again.</source>
-        <translation>Le serveur a rencontré un problème. Réessayez.</translation>
-    </message>
-    <message>
-        <source>Connecting…</source>
-        <translation>Connexion…</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
+        <source>There is no server of comics or novels at this address.</source>
+        <translation>Il n’y a pas de serveur de BD ou de romans à cette adresse.</translation>
     </message>
     <message>
         <source>Back</source>
         <translation>Retour</translation>
     </message>
     <message>
-        <source>On %1, it is an email address.</source>
-        <extracomment>%1 is the kind of the server: &quot;Komga&quot;.</extracomment>
-        <translation>Sur %1, c’est une adresse e-mail.</translation>
-    </message>
-    <message>
-        <source>What is the address of your server?</source>
-        <translation>Quelle est l’adresse de votre serveur&#xa0;?</translation>
-    </message>
-    <message>
-        <source>What is the name of your account?</source>
-        <translation>Quel est le nom de votre compte&#xa0;?</translation>
-    </message>
-    <message>
-        <source>What is the password?</source>
-        <translation>Quel est le mot de passe&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Komga, Kavita, Jellyfin or an OPDS catalogue, such as 192.168.1.5 or comics.example.org</source>
-        <translation>Komga, Kavita, Jellyfin ou un catalogue OPDS, par exemple 192.168.1.5 ou comics.example.org</translation>
-    </message>
-    <message>
-        <source>What do you want to call this server?</source>
-        <translation>Comment voulez-vous appeler ce serveur&#xa0;?</translation>
-    </message>
-    <message>
-        <source>There is no server of comics or novels at this address.</source>
-        <translation>Il n’y a pas de serveur de BD ou de romans à cette adresse.</translation>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
     </message>
 </context>
 <context>
@@ -85,21 +31,12 @@
 <context>
     <name>GridPage</name>
     <message>
-        <source>“%1”</source>
-        <extracomment>The title of what a search found. %1 is what was typed.</extracomment>
-        <translation>«&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Retour</translation>
     </message>
     <message>
         <source>Open</source>
         <translation>Ouvrir</translation>
-    </message>
-    <message>
-        <source>Nothing matches.</source>
-        <translation>Rien ne correspond.</translation>
     </message>
     <message>
         <source>There is nothing to read here yet.</source>
@@ -199,27 +136,6 @@
         <source>Try again in a moment.</source>
         <translation>Réessayez dans un instant.</translation>
     </message>
-    <message>
-        <source>Mark as unread</source>
-        <translation>Marquer comme non lu</translation>
-    </message>
-    <message>
-        <source>Mark as read</source>
-        <translation>Marquer comme lu</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies a book from its server.</extracomment>
-        <translation>Télécharger</translation>
-    </message>
-    <message>
-        <source>Remove the download</source>
-        <translation>Supprimer le téléchargement</translation>
-    </message>
-    <message>
-        <source>Cancel the download</source>
-        <translation>Annuler le téléchargement</translation>
-    </message>
     <message numerus="yes">
         <source>Remove the download of %n book(s)?</source>
         <translation>
@@ -247,11 +163,6 @@
     <message>
         <source>The comic server isn&apos;t answering.</source>
         <translation>Le serveur de BD ne répond pas.</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <extracomment>After the download of a book failed.</extracomment>
-        <translation>Réessayer</translation>
     </message>
     <message>
         <source>Remove the download of “%1”?</source>
@@ -302,15 +213,6 @@
         <translation>%1, sur un autre appareil</translation>
     </message>
     <message>
-        <source>Rename</source>
-        <extracomment>Gives a server another name.</extracomment>
-        <translation>Renommer</translation>
-    </message>
-    <message>
-        <source>Sign in again</source>
-        <translation>Se reconnecter</translation>
-    </message>
-    <message>
         <source>Change account</source>
         <translation>Changer de compte</translation>
     </message>
@@ -350,6 +252,52 @@
     <message>
         <source>Plug in a USB drive with your comics, or link your Komga, Kavita, Jellyfin or OPDS server.</source>
         <translation>Branchez une clé USB avec vos BD, ou reliez votre serveur Komga, Kavita, Jellyfin ou OPDS.</translation>
+    </message>
+</context>
+<context>
+    <name>OptionsView</name>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Marquer comme non lu</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Marquer comme lu</translation>
+    </message>
+    <message>
+        <source>Cancel the download</source>
+        <translation>Annuler le téléchargement</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies a book from its server.</extracomment>
+        <translation>Télécharger</translation>
+    </message>
+    <message>
+        <source>Remove the download</source>
+        <translation>Supprimer le téléchargement</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <extracomment>After the download of a book failed.</extracomment>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <extracomment>Gives a server another name.</extracomment>
+        <translation>Renommer</translation>
+    </message>
+    <message>
+        <source>Sign in again</source>
+        <translation>Se reconnecter</translation>
+    </message>
+    <message>
+        <source>Change account</source>
+        <translation>Changer de compte</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Se déconnecter</translation>
     </message>
 </context>
 <context>
@@ -445,6 +393,18 @@
     </message>
 </context>
 <context>
+    <name>SearchView</name>
+    <message>
+        <source>Series</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Série</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Ajoutées récemment</translation>
+    </message>
+</context>
+<context>
     <name>SeriesPage</name>
     <message>
         <source>Back</source>
@@ -497,10 +457,15 @@
     </message>
 </context>
 <context>
-    <name>SettingsPage</name>
+    <name>SettingsView</name>
     <message>
-        <source>Settings</source>
-        <translation>Paramètres</translation>
+        <source>Servers</source>
+        <extracomment>Those that have the comics and the novels of the reader.</extracomment>
+        <translation>Serveurs</translation>
+    </message>
+    <message>
+        <source>Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere. Several can be linked.</source>
+        <translation>Komga, Kavita, Jellyfin ou OPDS, sur un ordinateur chez vous ou ailleurs. Vous pouvez en relier plusieurs.</translation>
     </message>
     <message>
         <source>Link</source>
@@ -537,15 +502,6 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Mises à jour</translation>
-    </message>
-    <message>
-        <source>Servers</source>
-        <extracomment>Those that have the comics and the novels of the reader.</extracomment>
-        <translation>Serveurs</translation>
-    </message>
-    <message>
-        <source>Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere. Several can be linked.</source>
-        <translation>Komga, Kavita, Jellyfin ou OPDS, sur un ordinateur chez vous ou ailleurs. Vous pouvez en relier plusieurs.</translation>
     </message>
 </context>
 <context>

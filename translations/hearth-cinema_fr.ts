@@ -528,10 +528,6 @@
         <translation>Connexion…</translation>
     </message>
     <message>
-        <source>What is the address of your server?</source>
-        <translation>Quelle est l’adresse de votre serveur&#xa0;?</translation>
-    </message>
-    <message>
         <source>Such as 192.168.1.5 or films.example.org</source>
         <extracomment>The address of a film server. Leave both examples as they are.</extracomment>
         <translation>Par exemple 192.168.1.5 ou films.example.org</translation>
@@ -539,19 +535,6 @@
     <message>
         <source>Looking for the server…</source>
         <translation>Recherche du serveur…</translation>
-    </message>
-    <message>
-        <source>What is the name of your account?</source>
-        <translation>Quel est le nom de votre compte&#xa0;?</translation>
-    </message>
-    <message>
-        <source>What is the password of %1?</source>
-        <extracomment>%1 is the name of an account.</extracomment>
-        <translation>Quel est le mot de passe de %1&#xa0;?</translation>
-    </message>
-    <message>
-        <source>What is the password?</source>
-        <translation>Quel est le mot de passe&#xa0;?</translation>
     </message>
     <message>
         <source>Type a password instead</source>
@@ -586,10 +569,6 @@
     <message>
         <source>This is your own account. The other person needs theirs.</source>
         <translation>C’est votre propre compte. L’autre personne doit utiliser le sien.</translation>
-    </message>
-    <message>
-        <source>What is the name of their account?</source>
-        <translation>Quel est le nom de son compte&#xa0;?</translation>
     </message>
     <message>
         <source>Looking for the accounts…</source>
@@ -666,13 +645,6 @@
         <source>Watch the credits</source>
         <extracomment>Goes on with this episode instead of the next one.</extracomment>
         <translation>Voir le générique</translation>
-    </message>
-</context>
-<context>
-    <name>OptionsDialog</name>
-    <message>
-        <source>Close</source>
-        <translation>Fermer</translation>
     </message>
 </context>
 <context>
@@ -791,10 +763,6 @@
     <message>
         <source>Recently added</source>
         <translation>Ajoutés récemment</translation>
-    </message>
-    <message>
-        <source>Nothing matches.</source>
-        <translation>Rien ne correspond.</translation>
     </message>
     <message>
         <source>Film, series or actor</source>

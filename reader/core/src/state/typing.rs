@@ -227,19 +227,14 @@ impl State {
         }
     }
 
-    fn search(&mut self, words: String) {
+    fn search_whole(&mut self, words: String) {
         self.pages.push(Page::Grid);
         let request = self.open_grid(Subject::Search(words.clone()));
         let shelves = self.shelves();
         if let Some(grid) = self.grids.last_mut() {
             grid.found = shelves.iter().map(|shelf| (*shelf, None)).collect();
         }
-        self.orders
-            .extend(shelves.into_iter().map(|shelf| Order::Search {
-                request,
-                shelf,
-                words: words.clone(),
-            }));
+        self.order_search(request, &shelves, &words);
     }
 
     fn rename(&mut self, server: ShelfId, name: &str) {
@@ -330,7 +325,7 @@ impl State {
             }
             Question::Search => {
                 self.go_back();
-                self.search(text);
+                self.search_whole(text);
             }
             Question::ServerName => {
                 let server = asking.way.linked;

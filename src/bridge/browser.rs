@@ -611,12 +611,11 @@ pub mod ffi {
         /// A finger stayed on this.
         #[qinvokable]
         fn hold(self: Pin<&mut Browser>, spot: Spot, line: i32, place: i32);
-        /// What the options say of their object, below the entry that closes
-        /// them: 1 for watched, 0 for not.
+        /// What the options offer, of `Choice`.
         #[qinvokable]
         #[cxx_name = "optionChoices"]
         fn option_choices(self: &Browser) -> QList_i32;
-        /// The `name` of what the options are of, or the `season` of one.
+        /// What the options are of: see `src/browser/marks.rs`.
         #[qinvokable]
         #[cxx_name = "optionAbout"]
         fn option_about(self: &Browser) -> QMap_QString_QVariant;

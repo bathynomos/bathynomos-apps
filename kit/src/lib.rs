@@ -4,6 +4,7 @@
 //! each.
 
 pub mod address;
+pub mod choices;
 pub mod copying;
 pub mod covers;
 pub mod files;
@@ -13,6 +14,7 @@ pub mod hearth;
 pub mod http;
 pub mod item;
 pub mod jellyfin;
+pub mod letter_pad;
 pub mod memo;
 #[cfg(any(target_os = "linux", target_os = "android", windows))]
 pub mod mounts;

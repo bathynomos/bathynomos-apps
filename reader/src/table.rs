@@ -103,7 +103,7 @@ impl Table {
                 | Button::Right
                 | Button::Previous
                 | Button::Next
-        );
+        ) || button == Button::Confirm && self.session.state.erases();
         if repeats {
             self.buttons.repeat(device);
         }
