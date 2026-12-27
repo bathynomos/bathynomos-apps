@@ -39,6 +39,8 @@ pub enum Setting {
     Server,
     /// Whether the application may read them.
     Drives,
+    /// Whether the downloads may use it.
+    MobileData,
     /// The newer versions of the application.
     Updates,
 }
@@ -54,6 +56,8 @@ pub enum Sign {
     Server,
     /// They chose the drives there.
     Drives,
+    /// They chose there whether the downloads may use mobile data.
+    MobileData,
     /// They chose the updates there.
     Updates,
     /// They want some music, as there is none.
@@ -201,6 +205,7 @@ pub struct Browsing {
     setting: Setting,
     /// The settings have the drives too.
     offers_drives: bool,
+    offers_mobile_data: bool,
     offers_updates: bool,
     /// What the listener chose to play.
     chosen: Option<Queue<Track>>,
@@ -240,6 +245,7 @@ impl Browsing {
             is_upright: false,
             setting: Setting::default(),
             offers_drives: false,
+            offers_mobile_data: false,
             offers_updates: false,
             chosen: None,
             added: None,
@@ -715,6 +721,11 @@ impl Browsing {
         self.offers_drives = offers_drives;
     }
 
+    /// Whether the settings tell if the downloads may use mobile data.
+    pub fn offer_mobile_data(&mut self, offers_mobile_data: bool) {
+        self.offers_mobile_data = offers_mobile_data;
+    }
+
     /// Whether the settings have the updates of the application.
     pub fn offer_updates(&mut self, offers_updates: bool) {
         self.offers_updates = offers_updates;
@@ -723,8 +734,9 @@ impl Browsing {
     /// What the settings have here, from the top to the bottom.
     fn settings(&self) -> impl Iterator<Item = Setting> {
         let drives = self.offers_drives.then_some(Setting::Drives);
+        let mobile_data = self.offers_mobile_data.then_some(Setting::MobileData);
         let updates = self.offers_updates.then_some(Setting::Updates);
-        [Some(Setting::Server), drives, updates]
+        [Some(Setting::Server), drives, mobile_data, updates]
             .into_iter()
             .flatten()
     }
@@ -864,6 +876,7 @@ impl Browsing {
             Button::Confirm => self.signs.push(match self.setting {
                 Setting::Server => Sign::Server,
                 Setting::Drives => Sign::Drives,
+                Setting::MobileData => Sign::MobileData,
                 Setting::Updates => Sign::Updates,
             }),
             Button::Up | Button::Down => {
@@ -1229,6 +1242,9 @@ mod tests {
         browsing.offer_updates(true);
         press(&mut browsing, &to_updates);
         assert_eq!(browsing.take_signs(), [Sign::Updates]);
+        browsing.offer_mobile_data(true);
+        press(&mut browsing, &[Button::Up, Button::Confirm]);
+        assert_eq!(browsing.take_signs(), [Sign::MobileData]);
 
         let mut browsing = Browsing::default();
         browsing.offer_updates(true);

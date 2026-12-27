@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use hearth_controller::buttons::Button;
 use hearth_music::browsing::{About, Action, Of, Section, Spot, Target};
-use hearth_music::downloads::{Copies, Downloads, Progress};
+use hearth_music::downloads::{self, Copies, Downloads, Progress};
 use hearth_music::library::Song;
 use hearth_music::options::{Choice, Deed};
 use hearth_music::records::{Listing, Records};
@@ -667,7 +667,8 @@ fn at_the_album(
     directory: &Path,
     account: &Account,
 ) -> Result<(Stage, Receiver<News>), Box<dyn std::error::Error>> {
-    let (kept_in, downloaded_in) = (directory.join("kept"), directory.join("downloads"));
+    let kept_in = directory.join("kept");
+    let downloads = downloads::open(&kept_in, directory.join("downloads"))?;
     fs::create_dir_all(&kept_in)?;
     fs::write(kept_in.join("server.json"), serde_json::to_vec(account)?)?;
     let (tell, news) = mpsc::channel();
@@ -679,7 +680,7 @@ fn at_the_album(
     };
     let mut stage = Stage::default();
     let nowhere = Place::Directories(Vec::new());
-    stage.start(nowhere, kept_in, downloaded_in, "en", Arc::new(tell))?;
+    stage.start(nowhere, kept_in, downloads, "en", Arc::new(tell))?;
     until(&mut stage, &news, |stage| !stage.awaits_server())?;
     touch(&mut stage, Target::Entry(Section::Albums));
     touch(&mut stage, Target::Cell(0));

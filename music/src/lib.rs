@@ -27,3 +27,5 @@ pub mod stage;
 pub mod tags;
 pub mod teller;
 pub mod track;
+#[cfg(target_os = "android")]
+pub mod transfers;

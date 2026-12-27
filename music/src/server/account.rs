@@ -81,6 +81,9 @@ impl fmt::Debug for Account {
     }
 }
 
+/// The file of who the listener is on their server.
+pub const KEPT: &str = "server.json";
+
 impl Account {
     pub fn address(&self) -> String {
         match &self.access {

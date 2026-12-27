@@ -1,0 +1,35 @@
+//! The downloads as Android shows them, and keeps them going.
+
+use std::sync::Arc;
+
+use hearth_kit::downloads::Underway;
+use hearth_kit::files;
+use hearth_kit_ui::transfers::{self, Transfers};
+use tracing::error;
+
+use crate::downloads::{self, Downloads};
+
+struct Songs(Arc<Downloads>);
+
+impl Transfers for Songs {
+    fn underway(&self) -> Option<Underway> {
+        self.0.underway()
+    }
+
+    fn cancel(&self) {
+        self.0.cancel();
+    }
+}
+
+/// Goes on with the downloads, in a process that may have no window.
+pub fn prepare() {
+    let (state, data) = (files::state("hearth-music"), files::data("hearth-music"));
+    let (Some(state), Some(data)) = (state, data) else {
+        error!("there is no home directory");
+        return;
+    };
+    match downloads::of_process(&state, data) {
+        Ok(downloads) => transfers::provide(Songs(downloads)),
+        Err(error) => error!(%error, "nothing can be downloaded"),
+    }
+}

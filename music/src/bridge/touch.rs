@@ -30,6 +30,7 @@ fn setting(setting: i32) -> Option<Setting> {
     match (ffi::Setting { repr: setting }) {
         ffi::Setting::Server => Some(Setting::Server),
         ffi::Setting::Drives => Some(Setting::Drives),
+        ffi::Setting::MobileData => Some(Setting::MobileData),
         ffi::Setting::Updates => Some(Setting::Updates),
         _ => None,
     }

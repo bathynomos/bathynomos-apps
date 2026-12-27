@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use hearth_kit::files;
 use hearth_kit::jellyfin::Account;
+use hearth_kit::network::MobileData;
 use tracing::warn;
 
 const APPLICATION: &str = "hearth-cinema";
@@ -39,24 +40,9 @@ impl Directories {
         })
     }
 
-    /// Whether the downloads may use mobile data.
-    pub fn allows_mobile_data(&self) -> bool {
-        let kept = files::read(&self.mobile_data());
-        let kept = kept.unwrap_or_else(|error| {
-            warn!(%error, "the downloads keep off mobile data");
-            None
-        });
-        kept.unwrap_or_default()
-    }
-
-    pub fn keep_mobile_data(&self, is_allowed: bool) {
-        if let Err(error) = files::keep(&self.mobile_data(), &is_allowed) {
-            warn!(%error, "the choice about mobile data is not kept");
-        }
-    }
-
-    fn mobile_data(&self) -> PathBuf {
-        self.state.join("mobile-data.json")
+    /// Whether the downloads may use it.
+    pub fn mobile_data(&self) -> MobileData {
+        MobileData::new(&self.state)
     }
 
     /// What was copied from the server.

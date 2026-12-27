@@ -17,6 +17,7 @@ use hearth_kit_ui::described::{Describe, Described, number};
 use hearth_kit_ui::touch;
 
 use crate::covers::Covers;
+use crate::downloads::Downloads;
 use crate::held::Act;
 use crate::linking::Linking;
 use crate::lyrics::Lyrics;
@@ -200,6 +201,7 @@ pub mod ffi {
     enum Setting {
         Server,
         Drives,
+        MobileData,
         Updates,
     }
 
@@ -759,14 +761,14 @@ impl Music {
         mut self: Pin<&mut Self>,
         place: Place,
         kept_in: PathBuf,
-        downloaded_in: PathBuf,
+        downloads: Arc<Downloads>,
         language: &str,
     ) -> anyhow::Result<Arc<Covers>> {
         let music = self.qt_thread();
         self.as_mut().rust_mut().stage.start(
             place,
             kept_in,
-            downloaded_in,
+            downloads,
             language,
             Arc::new(move |news| {
                 // The window may have closed.

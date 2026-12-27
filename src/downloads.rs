@@ -194,7 +194,7 @@ pub struct Downloads {
 /// follow what the system says of the network.
 pub fn open(kept_in: &Directories) -> io::Result<Arc<Downloads>> {
     let downloads = Downloads::new(kept_in.downloads(), || {})?;
-    downloads.allow_metered(kept_in.allows_mobile_data());
+    downloads.allow_metered(kept_in.mobile_data().is_allowed());
     downloads.films.follow_network();
     Ok(Arc::new(downloads))
 }

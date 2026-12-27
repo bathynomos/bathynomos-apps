@@ -490,6 +490,23 @@
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Mises à jour</translation>
     </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>Télécharger hors Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Oui</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Non</translation>
+    </message>
 </context>
 <context>
     <name>SongsPage</name>
@@ -539,6 +556,11 @@
         <source>Not allowed by your server</source>
         <extracomment>Said of a download that the server does not let the listener have.</extracomment>
         <translation>Refusé par votre serveur</translation>
+    </message>
+    <message>
+        <source>Waiting for Wi-Fi</source>
+        <extracomment>Said of a download that does not use mobile data.</extracomment>
+        <translation>En attente du Wi-Fi</translation>
     </message>
 </context>
 <context>

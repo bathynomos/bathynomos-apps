@@ -1,7 +1,6 @@
 //! The window (`cpp/window.h`), and the covers that it asks for.
 
 use std::path::PathBuf;
-#[cfg(target_os = "android")]
 use std::sync::Arc;
 
 use anyhow::Context;
@@ -12,6 +11,7 @@ use hearth_kit_ui::pictures::{self, Reply};
 
 use crate::bridge::music::{self, ffi::Music};
 use crate::covers;
+use crate::downloads::Downloads;
 use crate::sources::Place;
 use crate::stage::Stage;
 
@@ -64,17 +64,16 @@ impl Window {
         stage: Stage,
         place: Place,
         kept_in: PathBuf,
-        downloaded_in: PathBuf,
+        downloads: Arc<Downloads>,
         language: &str,
     ) -> anyhow::Result<Self> {
         const NO_VIEW: &str = "the view cannot be loaded";
         ffi::write_numbers_plainly();
         let mut music = music::new(stage);
-        let covers =
-            music
-                .as_mut()
-                .context(NO_VIEW)?
-                .start(place, kept_in, downloaded_in, language)?;
+        let covers = music
+            .as_mut()
+            .context(NO_VIEW)?
+            .start(place, kept_in, downloads, language)?;
         #[cfg(target_os = "android")]
         super::session::open(music.as_mut().context(NO_VIEW)?, Arc::clone(&covers));
         // SAFETY: `Self` drops the music after the window; on an error, the

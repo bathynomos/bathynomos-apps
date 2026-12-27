@@ -190,12 +190,12 @@ impl Browser {
         let state = self.rust();
         let underway = state.downloads.as_ref().and_then(|it| it.underway());
         if underway.is_some() {
-            transfers::keep(state.kept_in.allows_mobile_data());
+            transfers::keep(state.kept_in.mobile_data().is_allowed());
         }
     }
 
     pub(super) fn allow_mobile_data(self: Pin<&mut Self>, is_allowed: bool) {
-        self.rust().kept_in.keep_mobile_data(is_allowed);
+        self.rust().kept_in.mobile_data().allow(is_allowed);
         if let Some(downloads) = &self.rust().downloads {
             downloads.allow_metered(is_allowed);
         }

@@ -3,13 +3,16 @@
 mod place;
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+#[cfg(target_os = "android")]
+use std::sync::{Mutex, PoisonError};
 use std::{fs, io};
 
 use hearth_kit::copying::{Halt, Part};
 pub use hearth_kit::downloads::Progress;
-use hearth_kit::downloads::{self, Content, Going, State};
+use hearth_kit::downloads::{self, Content, Going, State, Underway};
+use hearth_kit::network::MobileData;
 use hearth_kit::{files, http};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
@@ -20,6 +23,8 @@ use crate::linking::Trouble;
 use crate::lyrics::Lyrics;
 use crate::records::Listing;
 use crate::server::account::Account;
+#[cfg(target_os = "android")]
+use crate::server::account::KEPT;
 use crate::server::{Error, Server};
 use place::{Place, safe};
 
@@ -250,13 +255,40 @@ impl Copies {
 
 pub struct Downloads {
     copies: Copies,
-    songs: downloads::Downloads<Songs>,
+    songs: Arc<downloads::Downloads<Songs>>,
+}
+
+/// Those of the application, which may use mobile data as its owner chose, and
+/// follow what the system says of the network. What it keeps is in `state`.
+pub fn open(state: &Path, directory: PathBuf) -> io::Result<Arc<Downloads>> {
+    let downloads = Downloads::new(directory, || {})?;
+    downloads.allow_metered(MobileData::new(state).is_allowed());
+    downloads.songs.follow_network();
+    Ok(Arc::new(downloads))
+}
+
+/// The same for the whole process, which on Android also copies without a window.
+#[cfg(target_os = "android")]
+pub fn of_process(state: &Path, directory: PathBuf) -> io::Result<Arc<Downloads>> {
+    static OPENED: Mutex<Option<Arc<Downloads>>> = Mutex::new(None);
+    let mut opened = OPENED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(downloads) = &*opened {
+        return Ok(Arc::clone(downloads));
+    }
+    let downloads = open(state, directory)?;
+    let account: Option<Account> = files::read(&state.join(KEPT)).unwrap_or_else(|error| {
+        warn!(%error, "the account is lost");
+        None
+    });
+    downloads.be(account.as_ref());
+    *opened = Some(Arc::clone(&downloads));
+    Ok(downloads)
 }
 
 impl Downloads {
     /// Calls `report`, from another thread, when what is told here has changed.
     pub fn new(directory: PathBuf, report: impl Fn() + Send + Sync + 'static) -> io::Result<Self> {
-        let songs = downloads::Downloads::new(report)?;
+        let songs = Arc::new(downloads::Downloads::new(report)?);
         let copies = Copies {
             directory,
             songs: songs.copies().clone(),
@@ -276,6 +308,28 @@ impl Downloads {
             place: self.copies.place_of(account),
             server: account.open(),
         }));
+    }
+
+    /// Calls `report` instead from now on.
+    pub fn watch(&self, report: impl Fn() + Send + Sync + 'static) {
+        self.songs.watch(report);
+    }
+
+    pub fn allow_metered(&self, is_allowed: bool) {
+        self.songs.allow_metered(is_allowed);
+    }
+
+    /// The name of the album that is copied, or of the song without one, until all
+    /// are whole.
+    pub fn underway(&self) -> Option<Underway> {
+        self.copies
+            .songs
+            .read(|state| state.underway(|it| it.song.album.as_deref().unwrap_or(&it.song.title)))
+    }
+
+    /// Gives up all those that wait to be whole.
+    pub fn cancel(&self) {
+        self.songs.cancel();
     }
 
     /// Copies these songs, in this order.

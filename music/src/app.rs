@@ -1,15 +1,17 @@
 //! The program: puts the parts together, and runs until the listener leaves.
 
-use hearth_kit::covers::{self, Covers};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 use anyhow::Context;
 use clap::Parser;
 use cxx_qt_lib::QGuiApplication;
+use hearth_kit::covers::{self, Covers};
 use hearth_kit::files;
 #[cfg(not(target_os = "android"))]
 use hearth_kit::hearth;
+#[cfg(target_os = "android")]
+use hearth_kit::network::MobileData;
 #[cfg(target_os = "android")]
 use hearth_kit_ui::android;
 use hearth_kit_ui::keyboard::BUTTONS;
@@ -20,6 +22,7 @@ use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 
 use crate::bridge::{self, window::Window};
+use crate::downloads;
 use crate::sources::Place;
 use crate::stage::Stage;
 
@@ -42,13 +45,7 @@ struct Cli {
 /// Runs with these arguments, the first being the name of the program. Tells
 /// whether nothing failed.
 pub fn main(arguments: impl IntoIterator<Item = OsString>) -> bool {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(log())
-        .with_ansi(false)
-        .init();
+    start_log();
     match run(Cli::parse_from(arguments)) {
         Ok(0) => true,
         Ok(code) => {
@@ -60,6 +57,25 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> bool {
             false
         }
     }
+}
+
+/// Writes what happens from now on, once for the whole process.
+fn start_log() {
+    let started = tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .with_writer(log())
+        .with_ansi(false)
+        .try_init();
+    // Android may have started it for the downloads already.
+    drop(started);
+}
+
+/// The same, where Android starts the application without its window.
+#[cfg(target_os = "android")]
+pub fn log_to_android() {
+    start_log();
 }
 
 /// Where to write what happens.
@@ -141,7 +157,13 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     if cli.play {
         stage.play_all();
     }
-    let window = Window::open(stage, place, kept_in, downloaded_in, language)?;
+    #[cfg(target_os = "android")]
+    stage.offer_mobile_data(MobileData::new(&kept_in).is_allowed());
+    #[cfg(target_os = "android")]
+    let downloads = downloads::of_process(&kept_in, downloaded_in)?;
+    #[cfg(not(target_os = "android"))]
+    let downloads = downloads::open(&kept_in, downloaded_in)?;
+    let window = Window::open(stage, place, kept_in, downloads, language)?;
     info!("the window is open");
     listen(&window)?;
     let app = app
