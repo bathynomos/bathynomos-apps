@@ -11,7 +11,7 @@ PageGrid {
     required property real footRoom
 
     footHeight: metrics.upright ? 0 : footRoom
-    overHeight: metrics.upright ? footRoom : 0
+    overHeight: metrics.upright ? footRoom + SafeArea.bottom : 0
     // Two fit across a phone.
     leastWidth: metrics.upright ? 300 * metrics.unit : metrics.libraryTile
     coverShape: 1

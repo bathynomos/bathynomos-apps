@@ -174,8 +174,7 @@ Item {
             id: results
 
             headHeight: root.metrics.space5
-            footHeight: Touch.typesOnSystem ? root.footHeight : 0
-            clip: true
+            anchors.bottomMargin: Touch.typesOnSystem ? root.footHeight : 0
             page: Browse.Search
             browser: root.browser
             metrics: root.metrics

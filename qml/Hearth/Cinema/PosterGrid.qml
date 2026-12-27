@@ -18,6 +18,8 @@ PageGrid {
     entries: browser.edition > 0 ? browser.gridCount() : 0
     place: browser.gridPlace
     captioned: false
+    // The hints are under it in an upright window.
+    clip: true
     onArranged: columns => browser.setColumns(page, columns)
 
     delegate: PosterCard {
