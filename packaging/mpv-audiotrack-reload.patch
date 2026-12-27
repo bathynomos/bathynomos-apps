@@ -3,8 +3,8 @@ Subject: [PATCH] ao_audiotrack: reload the output when the track is dead
 
 Android can break a track that plays again right after a flush: its next write
 fails with ERROR_DEAD_OBJECT. The track made in its place was never started, so
-nothing was heard until the output was opened again. Let the player open it
-again, as the other outputs do when their device is gone. The core may also stop
+nothing was heard until the next pause or seek. Let the player open the output
+again, as the others do when their device is gone. The core may also stop
 the track at any time from its own thread, which was not safe while this one
 replaced it.
 ---
