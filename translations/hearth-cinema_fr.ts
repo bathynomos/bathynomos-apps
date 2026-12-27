@@ -303,13 +303,6 @@
 <context>
     <name>EpisodesView</name>
     <message numerus="yes">
-        <source>%n season(s)</source>
-        <translation>
-            <numerusform>%n saison</numerusform>
-            <numerusform>%n saisons</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%n episode(s)</source>
         <translation>
             <numerusform>%n épisode</numerusform>
@@ -1041,43 +1034,10 @@ The time left until the end of the film, such as −9:41.</extracomment>
     </message>
 </context>
 <context>
-    <name>TitleAbout</name>
-    <message>
-        <source>With %1</source>
-        <extracomment>%1 is the names of the main actors.</extracomment>
-        <translation>Avec %1</translation>
-    </message>
-</context>
-<context>
-    <name>TitleInfo</name>
-    <message>
-        <source>%1 min</source>
-        <extracomment>How long a film lasts, in minutes.</extracomment>
-        <translation>%1 min</translation>
-    </message>
-    <message>
-        <source>%1h %2m</source>
-        <extracomment>How long a film lasts, in hours and minutes, such as 1h 5m.</extracomment>
-        <translation>%1 h %2 min</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n season(s)</source>
-        <translation>
-            <numerusform>%n saison</numerusform>
-            <numerusform>%n saisons</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>TitleView</name>
     <message>
         <source>Episodes</source>
         <translation>Épisodes</translation>
-    </message>
-    <message>
-        <source>%1 min left</source>
-        <extracomment>How much of the film is left to watch.</extracomment>
-        <translation>Reste %1 min</translation>
     </message>
     <message>
         <source>More like this</source>
@@ -1132,6 +1092,36 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>Restart</source>
         <extracomment>Plays the film, or the episode, again from its beginning.</extracomment>
         <translation>Depuis le début</translation>
+    </message>
+</context>
+<context>
+    <name>TitleWords</name>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long a film lasts, in minutes.</extracomment>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1h %2m</source>
+        <extracomment>How long a film lasts, in hours and minutes, such as 1h 5m.</extracomment>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n season(s)</source>
+        <translation>
+            <numerusform>%n saison</numerusform>
+            <numerusform>%n saisons</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>With %1</source>
+        <extracomment>%1 is the names of the main actors.</extracomment>
+        <translation>Avec %1</translation>
+    </message>
+    <message>
+        <source>%1 min left</source>
+        <extracomment>How much of the film is left to watch.</extracomment>
+        <translation>Reste %1 min</translation>
     </message>
 </context>
 <context>
@@ -1196,6 +1186,11 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>On</source>
         <extracomment>The voices are clearer.</extracomment>
         <translation>Activées</translation>
+    </message>
+    <message>
+        <source>foreign passages only</source>
+        <extracomment>After the language: subtitles that only translate what is said in a language other than that of the voices.</extracomment>
+        <translation>passages étrangers</translation>
     </message>
 </context>
 <context>

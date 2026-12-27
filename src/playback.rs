@@ -773,6 +773,10 @@ impl Playback {
                 return Vec::new();
             }
             (Touch::Film(_), View::Controls(_)) => return self.hide_controls(),
+            (Touch::Control(control), View::List(open)) => {
+                self.touch_beside_list(open, control, now);
+                return Vec::new();
+            }
             (Touch::Control(control), View::Controls(_))
                 if control == Control::Bar || self.controls().contains(&control) =>
             {
@@ -813,6 +817,21 @@ impl Playback {
             _ => return Vec::new(),
         };
         self.act(NOBODY, button, now)
+    }
+
+    /// A finger on the buttons while a list is open: the button of the list
+    /// closes it, and that of the other list opens it instead.
+    fn touch_beside_list(&mut self, open: OpenList, control: Control, now: Duration) {
+        let own = match open.list {
+            List::Subtitles | List::SecondSubtitles => List::Subtitles,
+            List::Voices => List::Voices,
+        };
+        match control {
+            Control::Tracks(list) if list != own && self.controls().contains(&control) => {
+                self.show_list(list, false, now);
+            }
+            _ => self.close_list(open.list, now),
+        }
     }
 
     /// Goes back or on, if this tap follows another of the same side. What the
@@ -1727,6 +1746,23 @@ mod tests {
     }
 
     #[test]
+    fn a_finger_on_a_button_closes_a_list_or_opens_the_other() {
+        let (mut viewer, _) = translated();
+        let subtitles = Touch::Control(Control::Tracks(List::Subtitles));
+        let voices = Touch::Control(Control::Tracks(List::Voices));
+        let open = |viewer: &Viewer| viewer.playback.open_list().map(|open| open.list);
+        viewer.touch(subtitles);
+        viewer.touch(voices);
+        assert_eq!(open(&viewer), Some(List::Voices));
+        assert_eq!(viewer.touch(voices), []);
+        assert_eq!(open(&viewer), None);
+        assert_eq!(viewer.playback.focus(), Some(Control::Tracks(List::Voices)));
+        viewer.touch(subtitles);
+        viewer.touch(Touch::Control(Control::Restart));
+        assert_eq!(open(&viewer), None);
+    }
+
+    #[test]
     fn a_finger_answers_what_is_offered() {
         let mut viewer = episode(860.0, Next::Alone);
         viewer.wait(1);
@@ -1848,6 +1884,8 @@ mod tests {
             is_forced: false,
             is_default: false,
             channels,
+            lines: None,
+            is_partial: false,
             is_drawn: false,
             file: None,
         }
