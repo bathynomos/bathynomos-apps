@@ -134,7 +134,7 @@ Item {
                     if (state === undefined)
                         return qsTr("Download the season");
                     //: Of the episodes of a season.
-                    return state === Browse.Downloaded ? qsTr("Remove the season") : qsTr("Cancel the downloads");
+                    return state === "done" ? qsTr("Remove the season") : qsTr("Cancel the downloads");
                 }
                 focused: !root.inSeasons && root.browser.aim === Browse.SeasonDownload
                 current: true

@@ -181,20 +181,6 @@ pub mod ffi {
         Song,
     }
 
-    /// How far a download is.
-    #[qenum]
-    #[namespace = "hearth::Browse"]
-    enum Progress {
-        Absent,
-        Waiting,
-        WaitingForWifi,
-        Copying,
-        Done,
-        NoRoom,
-        Refused,
-        Gone,
-    }
-
     /// What the settings have, from the top to the bottom.
     #[qenum]
     #[namespace = "hearth::Browse"]

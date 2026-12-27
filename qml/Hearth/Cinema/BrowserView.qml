@@ -70,7 +70,7 @@ Item {
         const copy = browser.edition + browser.downloadsEdition >= 0 ? browser.copyAt(browser.copiedSeries, browser.copyPlace) : {};
         if (copy.series !== undefined)
             return qsTr("Open");
-        return copy.state === Browse.Downloaded ? qsTr("Watch") : "";
+        return copy.state === "done" ? qsTr("Watch") : "";
     }
 
     FrameAnimation {

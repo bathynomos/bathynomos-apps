@@ -120,7 +120,7 @@ Item {
                     if (progress === "" || root.metrics.upright)
                         return progress;
                     //: Said of an episode, with its size on the disk.
-                    return (root.download.state === Browse.Downloaded ? qsTr("Downloaded, %1") :
+                    return (root.download.state === "done" ? qsTr("Downloaded, %1") :
                         //: Said of an episode, with how far it is or why it waits.
                         qsTr("Download: %1")).arg(progress);
                 }

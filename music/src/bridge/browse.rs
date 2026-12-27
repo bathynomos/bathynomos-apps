@@ -6,11 +6,11 @@ use std::time::Duration;
 
 use cxx_qt::CxxQtType;
 use hearth_kit_ui::described::{Describe, Described, number};
+use hearth_kit_ui::downloads::put_progress;
 
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};
 use crate::browsing::{About, Action, Browsing, Leaf, Of, Section, Setting, Spot};
-use crate::downloads::Progress;
 use crate::library::Album;
 use crate::track::Track;
 
@@ -126,22 +126,15 @@ impl Music {
                         .with("leaf", &ffi::Leaf::Playlist.repr)
                         .number("playlist", playlist),
                 };
-                let (state, progress) = match browsing.progress_of(of) {
-                    None => (ffi::Progress::Absent, 0.0),
-                    Some(Progress::Waiting) => (ffi::Progress::Waiting, 0.0),
-                    Some(Progress::WaitingForWifi) => (ffi::Progress::WaitingForWifi, 0.0),
-                    Some(Progress::Copying(progress)) => (ffi::Progress::Copying, progress),
-                    Some(Progress::Done) => (ffi::Progress::Done, 1.0),
-                    Some(Progress::NoRoom) => (ffi::Progress::NoRoom, 0.0),
-                    Some(Progress::Refused) => (ffi::Progress::Refused, 0.0),
-                    Some(Progress::Gone) => (ffi::Progress::Gone, 0.0),
-                };
-                told.with("spot", &spot.repr)
+                let mut told = told
+                    .with("spot", &spot.repr)
                     .with("song", &index_or_none(song))
                     .number("place", focus.place())
-                    .with("downloadable", &browsing.has_download(of))
-                    .with("state", &state.repr)
-                    .with("progress", &progress)
+                    .with("downloadable", &browsing.has_download(of));
+                if let Some(progress) = browsing.progress_of(of) {
+                    put_progress(&mut told, progress);
+                }
+                told
             }
         }
     }

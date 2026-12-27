@@ -1,5 +1,4 @@
 import QtQuick
-import Hearth.Design
 import Hearth.Kit
 import Hearth.Cinema
 
@@ -15,31 +14,23 @@ DownloadList {
     entries: edition >= 0 ? browser.copyCount(series) : 0
     place: 0
     edition: browser.edition + browser.downloadsEdition
-    covers: series === ""
+    // The posters stand, and the scenes of the episodes lie.
+    pictureWidth: (series === "" ? (metrics.upright ? 176 : 180) : metrics.upright ? 256 : 320) * metrics.unit
+    pictureShape: series === "" ? 3 / 2 : 9 / 16
     onAction: browser.copyOnAction
+    taken: series === "" && browser.downloadsEdition >= 0 ? browser.copiedSize() : 0
+    free: browser.downloadsEdition >= 0 ? browser.freeSpace() : 0
     describe: index => {
         const copy = browser.copyAt(series, index);
-        const icon = copy.series !== undefined ? "" : copy.state === Browse.Downloaded ? "trash" : "x";
-        return {
+        if (series !== "" && copy.number !== undefined)
             //: The number of an episode, and its name.
-            name: series !== "" && copy.number !== undefined ? qsTr("%1. %2").arg(copy.number).arg(copy.name) : copy.name,
-            about: about(copy),
-            picture: copy.picture,
-            icon: icon,
-            progress: copy.progress
-        };
+            copy.name = qsTr("%1. %2").arg(copy.number).arg(copy.name);
+        return copy;
     }
-    onLineChosen: line => browser.touch(Browse.CopyLine, 0, line)
-    onActionChosen: line => browser.touch(Browse.CopyAction, 0, line)
-
-    function size(bytes: real): string {
-        return Qt.locale().formattedDataSize(bytes, 1, Locale.DataSizeSIFormat);
-    }
-
-    function about(copy: var): string {
-        if (copy.series !== undefined)
-            //: The episodes of a series on the disk: how many, and their size.
-            return qsTr("%n episode(s), %1", "", copy.count).arg(size(copy.size));
+    details: copy => {
+        if (copy.count !== undefined)
+            //: The episodes of a series on the disk.
+            return [qsTr("%n episode(s)", "", copy.count)];
         const words = [];
         if (copy.season !== undefined)
             //: The season and the episode of a series.
@@ -47,9 +38,10 @@ DownloadList {
         if (copy.minutes !== undefined)
             //: How long a film or an episode lasts, in minutes.
             words.push(qsTr("%1 min").arg(copy.minutes));
-        words.push(DownloadWords.progress(copy));
-        return words.join(" · ");
+        return words;
     }
+    onLineChosen: line => browser.touch(Browse.CopyLine, 0, line)
+    onActionChosen: line => browser.touch(Browse.CopyAction, 0, line)
 
     // The list under an open series keeps the focus it had.
     Binding {
@@ -58,19 +50,5 @@ DownloadList {
         value: root.browser.copyPlace
         when: root.browser.copiedSeries === root.series
         restoreMode: Binding.RestoreNone
-    }
-
-    // What the downloads take, and what there is left for more.
-    footer: UiText {
-        x: root.metrics.lineX
-        visible: root.series === "" && root.entries > 0
-        text: {
-            const taken = root.browser.downloadsEdition >= 0 ? root.browser.copiedSize() : 0;
-            //: What the downloads take on the disk, and what is left of it.
-            return qsTr("%1 downloaded · %2 free").arg(root.size(taken)).arg(root.size(root.browser.freeSpace()));
-        }
-        color: Tokens.textSecondary
-        metrics: root.metrics
-        textStyle: UiText.Caption
     }
 }

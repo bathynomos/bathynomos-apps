@@ -25,10 +25,10 @@ Hints {
         case Browse.Shuffle:
             return qsTr("Shuffle");
         case Browse.Download:
-            if (music.browse.state === Browse.Absent)
+            if (music.browse.state === undefined)
                 return qsTr("Download");
             //: Removes the download.
-            return music.browse.state === Browse.Done ? qsTr("Remove") : qsTr("Cancel");
+            return music.browse.state === "done" ? qsTr("Remove") : qsTr("Cancel");
         case Browse.More:
             return qsTr("More");
         default:
