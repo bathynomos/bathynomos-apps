@@ -1184,6 +1184,11 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <extracomment>The voices are clearer.</extracomment>
         <translation>Activées</translation>
     </message>
+    <message>
+        <source>foreign passages only</source>
+        <extracomment>After the language: subtitles that only translate what is said in a language other than that of the voices.</extracomment>
+        <translation>passages étrangers</translation>
+    </message>
 </context>
 <context>
     <name>WatchWords</name>

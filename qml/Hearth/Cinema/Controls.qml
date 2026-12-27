@@ -81,7 +81,8 @@ Item {
             gradient: Gradient {
                 GradientStop {
                     position: 0.05
-                    color: "transparent"
+                    // A list can reach the top of a small screen.
+                    color: root.zapping ? "transparent" : Qt.rgba(0, 0, 0, 0.55)
                 }
                 GradientStop {
                     position: 0.35
