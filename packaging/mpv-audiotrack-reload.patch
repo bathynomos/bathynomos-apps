@@ -1,0 +1,44 @@
+From: The Hearth Authors
+Subject: [PATCH] ao_audiotrack: reload the output when the track is dead
+
+Android can break a track that plays again right after a flush: its next write
+fails with ERROR_DEAD_OBJECT. The track made in its place was never started, so
+nothing was heard until the output was opened again. Let the player open it
+again, as the other outputs do when their device is gone. The core may also stop
+the track at any time from its own thread, which was not safe while this one
+replaced it.
+---
+--- a/audio/out/ao_audiotrack.c
++++ b/audio/out/ao_audiotrack.c
+@@ -368,17 +368,6 @@
+     return 0;
+ }
+ 
+-static int AudioTrack_Recreate(struct ao *ao)
+-{
+-    struct priv *p = ao->priv;
+-    JNIEnv *env = MP_JNI_GET_ENV(ao);
+-
+-    MP_JNI_CALL_VOID(p->audiotrack, AudioTrack.release);
+-    MP_JNI_EXCEPTION_LOG(ao);
+-    MP_JNI_GLOBAL_FREEP(&p->audiotrack);
+-    return AudioTrack_New(ao);
+-}
+-
+ static uint32_t AudioTrack_getPlaybackHeadPosition(struct ao *ao)
+ {
+     struct priv *p = ao->priv;
+@@ -588,10 +577,9 @@
+             if (ret >= 0) {
+                 p->written_frames += ret / ao->sstride;
+             } else if (ret == AudioManager.ERROR_DEAD_OBJECT) {
+-                MP_WARN(ao, "AudioTrack.write failed with ERROR_DEAD_OBJECT. Recreating AudioTrack...\n");
+-                if (AudioTrack_Recreate(ao) < 0) {
+-                    MP_ERR(ao, "AudioTrack_Recreate failed\n");
+-                }
++                MP_WARN(ao, "AudioTrack.write failed with ERROR_DEAD_OBJECT. Reloading...\n");
++                ao_request_reload(ao);
++                break;
+             } else {
+                 MP_ERR(ao, "AudioTrack.write failed with %d\n", ret);
+             }

@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.2.5
+
+### Hearth Cinema et Hearth Music
+
+- Sur Android, il n’arrive plus que le son reste coupé quand il devrait revenir après une pause, par exemple après un appel.
+
 ## 0.2.4
 
 ### Pour les trois

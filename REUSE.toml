@@ -37,7 +37,7 @@ SPDX-FileCopyrightText = ["2026 The Hearth Authors", "2018 The Manrope Project A
 SPDX-License-Identifier = "GPL-3.0-or-later AND OFL-1.1"
 
 [[annotations]]
-path = "packaging/mpv-scaler-lut.patch"
+path = ["packaging/mpv-audiotrack-reload.patch", "packaging/mpv-scaler-lut.patch"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 The mpv developers"
 SPDX-License-Identifier = "LGPL-2.1-or-later"

@@ -117,6 +117,8 @@ if [ "$application" != hearth-reader ]; then
   with_meson libplacebo -Dopengl=enabled -Ddemos=false
 
   get mpv
+  # Without it, the sound sometimes stays off after a pause.
+  patch --directory "$work/mpv" --strip 1 < "$(dirname "$0")/../mpv-audiotrack-reload.patch"
   with_meson mpv -Dcplayer=false -Dlibmpv=true -Dlua=disabled -Dbuild-date=false \
     -Diconv=enabled -Duchardet=enabled -Dzlib=enabled \
     -Daudiotrack=enabled -Daaudio=disabled \
