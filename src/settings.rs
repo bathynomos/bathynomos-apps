@@ -281,13 +281,16 @@ impl Settings {
         }
     }
 
-    pub fn move_focus(&mut self, button: Button) {
+    /// Tells whether it did.
+    pub fn move_focus(&mut self, button: Button) -> bool {
         let (row, count) = self.rows();
+        let before = *row;
         match button {
             Button::Up => *row = row.saturating_sub(1),
             Button::Down => *row = (*row + 1).min(count - 1),
             _ => {}
         }
+        *row != before
     }
 
     fn set(&mut self, setting: Setting, value: Value) {

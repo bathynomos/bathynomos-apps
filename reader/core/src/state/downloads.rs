@@ -105,7 +105,7 @@ impl State {
         });
         self.downloads.shelf.show(entries.collect());
         self.downloads.books = books;
-        if self.pages.contains(&Page::Downloads) {
+        if self.root() == Page::Downloads {
             if self.page() == Page::Downloads
                 && self.downloads.book().map(|book| &book.key) != before.as_ref()
             {
@@ -118,36 +118,19 @@ impl State {
     fn leave_downloads_that_are_gone(&mut self) {
         let is_empty = self.downloads.shelf.is_empty();
         let is_series_open = self.downloads.shelf.open_set().is_some();
-        let mut place = 0;
-        self.pages.retain(|page| {
-            place += 1;
-            *page != Page::Downloads || place == 1 || is_series_open
-        });
+        self.over
+            .retain(|page| *page != Page::Downloads || is_series_open);
         if is_empty {
-            self.pages[0] = Page::Home;
             self.home.open_page();
         }
     }
 
     pub(super) fn press_downloads(&mut self, button: Button) {
         let shelf = &mut self.downloads.shelf;
-        let before = (shelf.place(), shelf.on_action());
         match button {
-            Button::Up => shelf.up(),
-            Button::Down => shelf.down(),
-            Button::Left => shelf.left(),
-            Button::Right => shelf.right(),
-            Button::Back => return self.leave_page(),
-            Button::Confirm => return self.choose_download(),
-            _ => {}
-        }
-        if before != (shelf.place(), shelf.on_action()) {
-            return;
-        }
-        match button {
-            Button::Up if self.above() == 0 => self.rise(),
-            Button::Down if self.above() == 0 && self.is_upright() => self.go_to_menu(),
-            _ => self.nudge(button),
+            Button::Confirm => self.choose_download(),
+            _ if shelf.press(button) => {}
+            _ => self.leave_page(button),
         }
     }
 
@@ -172,7 +155,7 @@ impl State {
                 }
             }
             None if self.above() == 0 && self.downloads.shelf.open_set().is_some() => {
-                self.pages.push(Page::Downloads);
+                self.over.push(Page::Downloads);
             }
             None => {}
         }

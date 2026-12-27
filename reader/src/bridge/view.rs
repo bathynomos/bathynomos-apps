@@ -39,11 +39,11 @@ pub fn above(state: &State) -> QString {
 /// which is `current`, or -1, and how many there are.
 pub fn menu(state: &State) -> Described {
     let entry = |top: Option<usize>| top.map_or(-1, number);
-    let focus = state.is_in_menu().then_some(state.home.top);
+    let focus = state.entry().and_then(|top| state.place_of(&top));
     Described::default()
         .with("focus", &entry(focus))
         .with("current", &entry(state.section()))
-        .number("count", state.home.tops.len())
+        .number("count", state.home.menu.entries().len())
 }
 
 /// The `row` that has the focus, or -1; the `place` of the one that has it or that it
@@ -63,7 +63,7 @@ pub fn home(state: &State) -> Described {
 /// What is at the top is a `kind`; the `name` of a category, which the drives do
 /// not have.
 pub fn home_top(state: &State, top: usize) -> Described {
-    let (kind, name) = match state.home.tops.get(top) {
+    let (kind, name) = match state.home.menu.entries().get(top) {
         Some(Top::Downloads) => ("downloads", None),
         Some(Top::Search) => ("search", None),
         Some(Top::Home) => ("home", None),

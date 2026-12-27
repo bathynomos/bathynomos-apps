@@ -195,11 +195,9 @@ impl Guide {
         programmes.find(|programme| programme.start <= time && time < programme.end)
     }
 
-    pub fn is_at_top(&self) -> bool {
-        self.channel == 0
-    }
-
-    pub fn move_focus(&mut self, button: Button) {
+    /// Tells whether it did.
+    pub fn move_focus(&mut self, button: Button) -> bool {
+        let before = (self.channel, self.at);
         match button {
             Button::Up => self.channel = self.channel.saturating_sub(1),
             Button::Down if self.channel + 1 < self.channels.len() => self.channel += 1,
@@ -220,6 +218,7 @@ impl Guide {
             _ => {}
         }
         self.follow();
+        (self.channel, self.at) != before
     }
 
     /// Gives the focus to a part of the line of a channel, if it is not over.

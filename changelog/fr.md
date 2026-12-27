@@ -10,6 +10,10 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Ce qui est téléchargé a sa page dans le menu de Hearth Reader et de Hearth Music aussi, par série et par album, avec la place prise. Un téléchargement s’y annule ou s’y supprime.
 - Un téléchargement qui ne trouve pas de place sur l’appareil ne retient plus les autres.
 
+### Hearth Cinema
+
+- Dans une fenêtre en hauteur, comme celle d’un téléphone, une manette atteint les pages du menu en descendant sous la dernière rangée.
+
 ## 0.2.3
 
 ### Pour les trois

@@ -13,6 +13,7 @@ use hearth_design::navigation::Direction;
 use hearth_design::text_entry::Arrangement;
 use hearth_kit::grid::{self, Step};
 use hearth_kit::item::{Focus, Layout};
+use hearth_kit::menu;
 use hearth_kit::mounts::Access;
 use hearth_kit::servers::{self, Linked};
 use jiff::Timestamp;
@@ -30,8 +31,8 @@ use crate::shelf::{
 };
 
 pub use downloads::Downloads;
+use home::notice;
 pub use home::{About, Featured, Home, Notice, Row, Top};
-use home::{Led, notice};
 pub use search::Search;
 pub use typing::{Asking, Question, Trouble};
 
@@ -255,12 +256,6 @@ pub struct Grid {
     pub left_at: Option<f64>,
 }
 
-impl Grid {
-    fn is_of(&self, shelf: ShelfId, category: Option<&Category>) -> bool {
-        matches!(&self.subject, Subject::Category(of, its) if (*of, its.as_ref()) == (shelf, category))
-    }
-}
-
 #[derive(Debug)]
 pub struct SeriesPage {
     /// What is known before the server answers.
@@ -421,11 +416,8 @@ fn is_awaited(copy: Copy) -> bool {
 
 #[derive(Debug)]
 pub struct State {
-    /// The page of the menu, and those that are open over it, the one that is seen
-    /// last. Never empty.
-    pages: Vec<Page>,
-    /// The focus is in the menu, and not in its page. The home has its own.
-    is_in_menu: bool,
+    /// Those that are open over the page of the menu, the one that is seen last.
+    over: Vec<Page>,
     /// In the order in which they were linked.
     servers: Vec<(ShelfId, Linked<Account>)>,
     preferences: Preferences,
@@ -475,8 +467,7 @@ pub struct State {
 impl State {
     pub fn new(servers: Vec<(ShelfId, Linked<Account>)>, preferences: Preferences) -> Self {
         let mut state = Self {
-            pages: vec![Page::Home],
-            is_in_menu: false,
+            over: Vec::new(),
             servers,
             preferences,
             home: Home::default(),
@@ -512,39 +503,46 @@ impl State {
     }
 
     pub fn page(&self) -> Page {
-        self.pages.last().copied().unwrap_or(Page::Home)
+        self.over.last().copied().unwrap_or(self.root())
     }
 
     /// The page of the menu, under all the others.
     pub fn root(&self) -> Page {
-        self.pages.first().copied().unwrap_or(Page::Home)
+        match self.home.menu.page() {
+            Top::Settings => Page::Settings,
+            Top::Search => Page::Search,
+            Top::Home => Page::Home,
+            Top::Category(..) => Page::Grid,
+            Top::Downloads => Page::Downloads,
+        }
     }
 
     /// How many pages are over that of the menu.
     pub fn above(&self) -> usize {
-        self.pages.len() - 1
+        self.over.len()
     }
 
     /// The entry of the menu whose page is open. That of a library may be gone.
     pub fn section(&self) -> Option<usize> {
-        let tops = &self.home.tops;
-        tops.iter().position(|top| match (self.root(), top) {
-            (Page::Home, Top::Home)
-            | (Page::Settings, Top::Settings)
-            | (Page::Search, Top::Search)
-            | (Page::Downloads, Top::Downloads) => true,
-            (Page::Grid, Top::Category(shelf, category)) => self
-                .library()
-                .is_some_and(|grid| grid.is_of(*shelf, category.as_ref())),
-            _ => false,
-        })
+        self.place_of(self.home.menu.page())
     }
 
-    /// Whether the focus is in the menu: a page with nothing in it leaves it there.
-    pub fn is_in_menu(&self) -> bool {
+    /// Where it is in the menu.
+    pub fn place_of(&self, entry: &Top) -> Option<usize> {
+        let mut entries = self.home.menu.entries().iter();
+        entries.position(|it| it == entry)
+    }
+
+    /// The entry of the menu that has the focus.
+    pub fn entry(&self) -> Option<Top> {
+        self.home.menu.focus(self.is_root_empty())
+    }
+
+    /// Whether the page of the menu has nothing yet that could have the focus.
+    fn is_root_empty(&self) -> bool {
         match self.root() {
-            Page::Home => self.home.row().is_none(),
-            _ => self.is_in_menu || self.library().is_some_and(|grid| grid.series.is_empty()),
+            Page::Home => self.home.rows.all().is_empty(),
+            _ => self.library().is_some_and(|grid| grid.series.is_empty()),
         }
     }
 
@@ -1029,7 +1027,7 @@ impl State {
         };
         self.link_books();
         if self.page() != Page::Reading {
-            self.pages.push(Page::Reading);
+            self.over.push(Page::Reading);
         }
     }
 
@@ -1076,7 +1074,7 @@ impl State {
             }
             return;
         }
-        if self.above() == 0 && self.is_in_menu() {
+        if self.above() == 0 && self.entry().is_some() {
             return self.press_menu(button);
         }
         match self.page() {
@@ -1118,6 +1116,7 @@ impl State {
 
     pub fn resize(&mut self, screen: (f64, f64), density: f64) {
         (self.screen, self.density) = (screen, density);
+        self.home.menu.is_upright = self.is_upright();
         // Even under a dialog, or while another book opens.
         if let Some(reading) = self.paged_mut() {
             reading.resize(screen, density);
@@ -1186,7 +1185,7 @@ impl State {
         match self.page() {
             Page::Home => {
                 if self.home.rows.point(row, column) {
-                    self.home.led = Led::Rows;
+                    self.home.go_to_rows();
                     self.press(Button::Confirm);
                 }
             }
@@ -1195,14 +1194,14 @@ impl State {
                     && column < grid.series.len()
                 {
                     grid.focus = column;
-                    self.is_in_menu = false;
+                    self.home.menu.enter();
                     self.press(Button::Confirm);
                 }
             }
             Page::Search => self.choose_in_search(row, column),
             Page::Downloads => {
                 if self.downloads.point(column, row > 0) {
-                    self.is_in_menu = false;
+                    self.home.menu.enter();
                     self.press(Button::Confirm);
                 }
             }
@@ -1224,7 +1223,7 @@ impl State {
             Page::Settings => {
                 if row < self.settings().len() {
                     self.setting = row;
-                    self.is_in_menu = false;
+                    self.home.menu.enter();
                     self.press(Button::Confirm);
                 }
             }
@@ -1243,15 +1242,18 @@ impl State {
     /// to its start.
     pub fn choose_top(&mut self, top: usize) {
         let is_covered = self.above() > 0 || self.dialog.is_some() || self.opening.is_some();
-        if is_covered || top >= self.home.tops.len() {
+        let Some(entry) = self.home.menu.entries().get(top).cloned() else {
+            return;
+        };
+        if is_covered {
             return;
         }
-        if self.section() != Some(top) {
-            self.home.go_to_top(top);
-            self.press_top();
+        if entry != *self.home.menu.page() {
+            self.home.menu.point(entry.clone());
+            self.open_top(entry);
             return self.ask_about_drive();
         }
-        self.is_in_menu = false;
+        self.home.menu.enter();
         self.setting = 0;
         self.signs.push(Sign::Start);
         match self.root() {
@@ -1288,8 +1290,7 @@ impl State {
 
     /// Goes from another page of the menu to the home screen.
     fn go_home(&mut self) {
-        self.open_page_of_menu(Page::Home);
-        self.home.open_page();
+        self.open_top(Top::Home);
         self.ask_about_drive();
     }
 
@@ -1399,13 +1400,13 @@ impl State {
             return;
         };
         (self.reading, self.novel) = (None, None);
-        self.pages.retain(|page| *page != Page::Reading);
+        self.over.retain(|page| *page != Page::Reading);
         // On what comes next, whatever was opened.
         if let Some(page) = &mut self.series {
             page.focus = Focus::new(Action::Read);
         }
         if self.page() == Page::Home {
-            self.home.led = Led::Rows;
+            self.home.go_to_rows();
             self.home.rows.point(0, 0);
         }
         let shelf = book.shelf;
@@ -1457,7 +1458,7 @@ impl State {
             focus: Focus::new(Action::Read),
         });
         self.load_details();
-        self.pages.push(Page::Series);
+        self.over.push(Page::Series);
     }
 
     fn nudge(&mut self, button: Button) {
@@ -1475,7 +1476,7 @@ impl State {
         if self.above() == 0 {
             return;
         }
-        match self.pages.pop() {
+        match self.over.pop() {
             Some(Page::Grid) => {
                 self.grids.pop();
             }
@@ -1487,108 +1488,62 @@ impl State {
     }
 
     /// Opens a page of the menu, in place of another.
-    fn open_page_of_menu(&mut self, page: Page) {
-        self.pages = vec![page];
+    fn open_page_of_menu(&mut self, page: Top) {
+        self.home.menu.open(page);
+        self.leave_what_was_open();
+    }
+
+    fn leave_what_was_open(&mut self) {
+        self.over.clear();
         self.grids.clear();
         self.downloads.close_series();
-        self.is_in_menu = false;
-    }
-
-    /// Goes from the menu to the page that is open. False when there is nothing.
-    fn enter_page(&mut self) -> bool {
-        self.is_in_menu = false;
-        match self.root() {
-            Page::Home => self.home.go_to_rows(),
-            _ => !self.is_in_menu(),
-        }
-    }
-
-    /// Goes from the page that is open to its entry of the menu.
-    fn go_to_menu(&mut self) {
-        self.home.go_to_entry(self.section());
-        self.is_in_menu = true;
-    }
-
-    /// Goes from the first line of the page that is open to the menu over it.
-    fn rise(&mut self) {
-        self.go_to_menu();
-        if self.is_upright() {
-            self.home.go_to_search();
-        }
     }
 
     fn press_menu(&mut self, button: Button) {
-        let upright = self.is_upright();
-        let home = &mut self.home;
-        let beside = home.beside(home.top, upright);
-        match button {
-            Button::Left if home.top > beside.start => {
-                home.go_to_top(home.top - 1);
-                self.is_in_menu = true;
+        match self.home.menu.press(button, self.is_root_empty()) {
+            menu::Step::Moved => self.home.is_led = true,
+            menu::Step::Choose(top) if top != Top::Home && top == *self.home.menu.page() => {
+                self.home.menu.enter();
             }
-            Button::Right if home.top + 1 < beside.end => {
-                home.go_to_top(home.top + 1);
-                self.is_in_menu = true;
+            menu::Step::Choose(top) => self.open_top(top),
+            menu::Step::Home => {
+                self.home.is_led = true;
+                self.leave_what_was_open();
             }
-            Button::Down if beside.start == 0 && self.enter_page() => {}
-            Button::Up if beside.start > 0 && self.enter_page() => {}
-            // Nothing is between the two ends of the menu yet.
-            Button::Down if beside.start == 0 && upright => self.go_to_menu(),
-            Button::Up if beside.start > 0 => self.rise(),
-            Button::Confirm => self.press_top(),
-            Button::Back if self.root() == Page::Home => self.ask(Dialog::Quit),
-            Button::Back => {
-                self.open_page_of_menu(Page::Home);
-                self.go_to_menu();
-            }
-            _ => self.nudge(button),
+            menu::Step::Leave => self.ask(Dialog::Quit),
+            menu::Step::Nowhere => self.nudge(button),
         }
     }
 
     fn press_home(&mut self, button: Button) {
-        if self.home.row().is_none() {
-            return;
-        }
-        self.home.led = Led::Rows;
+        self.home.is_led = true;
         if self.home.rows.press(button) {
             return;
         }
         match button {
-            Button::Up => self.rise(),
-            Button::Down if self.is_upright() => self.go_to_menu(),
             Button::Confirm => {
                 let row = self.home.rows.row();
                 self.open_card(row, self.home.rows.column(row));
             }
-            Button::Back => self.go_to_menu(),
-            _ => self.nudge(button),
+            _ => self.leave_page(button),
         }
     }
 
-    fn press_top(&mut self) {
-        if self.section() == Some(self.home.top) {
-            self.is_in_menu = false;
-            if self.root() == Page::Home {
-                self.home.open_page();
-            }
-            return;
-        }
-        match self.home.tops[self.home.top].clone() {
+    fn open_top(&mut self, top: Top) {
+        match top {
             Top::Category(shelf, category) => self.open_category(shelf, category),
-            Top::Downloads => self.open_page_of_menu(Page::Downloads),
             Top::Search if self.asks_for_words => self.ask_text(Question::Search),
             Top::Search => self.open_search(),
             Top::Home => {
-                self.open_page_of_menu(Page::Home);
+                self.leave_what_was_open();
                 self.home.open_page();
-                return;
             }
             Top::Settings => {
                 self.setting = 0;
-                self.open_page_of_menu(Page::Settings);
+                self.open_page_of_menu(top);
             }
+            Top::Downloads => self.open_page_of_menu(top),
         }
-        self.home.led = Led::Top;
     }
 
     fn open_card(&mut self, row: usize, column: usize) {
@@ -1640,12 +1595,10 @@ impl State {
     /// All the series of a category: a page of the menu, if it has it.
     fn open_category(&mut self, shelf: ShelfId, category: Option<Category>) {
         let top = Top::Category(shelf, category.clone());
-        let entry = self.home.tops.iter().position(|it| *it == top);
-        if self.above() == 0 && entry.is_some() {
-            self.open_page_of_menu(Page::Grid);
-            self.home.go_to_entry(entry);
+        if self.above() == 0 && self.home.menu.has(&top) {
+            self.open_page_of_menu(top);
         } else {
-            self.pages.push(Page::Grid);
+            self.over.push(Page::Grid);
         }
         let request = self.open_grid(Subject::Category(shelf, category.clone()));
         self.orders.push(Order::Part {
@@ -1675,8 +1628,6 @@ impl State {
 
     fn press_grid(&mut self, button: Button) {
         let columns = self.columns;
-        let is_upright = self.is_upright();
-        let is_in_library = self.above() == 0;
         let Some(grid) = self.grids.last_mut() else {
             return;
         };
@@ -1688,19 +1639,17 @@ impl State {
         }
         match walk(grid.focus, grid.series.len(), columns, button) {
             Some(focus) => grid.focus = focus,
-            None if button == Button::Back => self.leave_page(),
-            None if button == Button::Up && is_in_library => self.rise(),
-            None if button == Button::Down && is_upright && is_in_library => self.go_to_menu(),
-            None => self.nudge(button),
+            None => self.leave_page(button),
         }
     }
 
-    /// Goes from a page to the one before, or to the menu that it is of.
-    fn leave_page(&mut self) {
-        if self.above() == 0 {
-            self.go_to_menu();
-        } else {
+    /// Goes to what is past the first or the last line of a page, or to what was
+    /// before it.
+    fn leave_page(&mut self, button: Button) {
+        if self.above() > 0 && button == Button::Back {
             self.go_back();
+        } else if self.above() > 0 || !self.home.menu.leave_page(button) {
+            self.nudge(button);
         }
     }
 
@@ -1905,14 +1854,11 @@ impl State {
         match button {
             Button::Up if self.setting > 0 => self.setting -= 1,
             Button::Down if self.setting + 1 < self.settings().len() => self.setting += 1,
-            Button::Back => self.go_to_menu(),
-            Button::Up => self.rise(),
-            Button::Down if self.is_upright() => self.go_to_menu(),
             Button::Confirm => match self.settings()[self.setting] {
                 Setting::Servers if self.servers.is_empty() => self.ask_server(None),
                 Setting::Servers => {
                     self.server = 0;
-                    self.pages.push(Page::Servers);
+                    self.over.push(Page::Servers);
                 }
                 Setting::Drives => self.ask_for_drives(),
                 Setting::MobileData => {
@@ -1930,7 +1876,7 @@ impl State {
                     self.orders.push(Order::Keep(self.preferences));
                 }
             },
-            _ => self.nudge(button),
+            _ => self.leave_page(button),
         }
     }
 

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use hearth_controller::buttons::Button;
 use hearth_kit::letter_pad::LetterPad;
 
-use super::{Order, Page, State, Subject, walk};
+use super::{Order, Page, State, Subject, Top, walk};
 use crate::shelf::{Series, ShelfId};
 
 #[derive(Debug, Default)]
@@ -39,7 +39,7 @@ impl State {
     }
 
     pub(super) fn open_search(&mut self) {
-        self.open_page_of_menu(Page::Search);
+        self.open_page_of_menu(Top::Search);
         self.search = Search::default();
         self.open_grid(Subject::Search(String::new()));
         self.offer_latest();
@@ -150,7 +150,7 @@ impl State {
     /// Whether the button that confirms acts again while it is held.
     pub fn erases(&self) -> bool {
         self.page() == Page::Search
-            && !self.is_in_menu()
+            && self.entry().is_none()
             && !self.search.is_on_found
             && self.search.pad.repeats()
     }
@@ -166,13 +166,10 @@ impl State {
                 self.search.pad.press();
                 self.offer_latest();
             }
-            Button::Back => self.go_to_menu(),
             _ if self.search.pad.move_focus(button) => {}
             Button::Right if !is_upright && !is_empty => self.search.is_on_found = true,
             Button::Up if is_upright && !is_empty => self.search.is_on_found = true,
-            Button::Up => self.rise(),
-            Button::Down if is_upright => self.go_to_menu(),
-            _ => self.nudge(button),
+            _ => self.leave_page(button),
         }
     }
 
@@ -190,14 +187,12 @@ impl State {
                         self.open_series(series);
                     }
                 }
-                Button::Back => self.go_to_menu(),
                 Button::Left if !is_upright => self.search.is_on_found = false,
                 Button::Down if is_upright => {
                     self.search.is_on_found = false;
                     self.search.pad.go_to_first_line();
                 }
-                Button::Up => self.rise(),
-                _ => self.nudge(button),
+                _ => self.leave_page(button),
             },
         }
     }
@@ -216,7 +211,7 @@ impl State {
         };
         if is_there {
             self.search.is_on_found = row > 0;
-            self.is_in_menu = false;
+            self.home.menu.enter();
             self.press(Button::Confirm);
         }
     }

@@ -170,7 +170,7 @@ fn leaving_the_application_is_asked_twice() {
     let mut state = state();
     press(&mut state, &[Button::Back]);
     assert_eq!((state.home.row(), state.dialog()), (None, None));
-    assert_eq!(state.home.tops[state.home.top], Top::Home);
+    assert_eq!(state.entry(), Some(Top::Home));
     press(&mut state, &[Button::Back]);
     assert_eq!(state.dialog(), Some((Dialog::Quit, 0)));
     press(&mut state, &[Button::Confirm]);
@@ -197,11 +197,11 @@ fn the_menu_goes_back_to_the_row_that_was_left() {
 fn the_whole_menu_is_reached_before_the_rows_come() {
     let mut state = State::new(Vec::new(), PREFERENCES);
     state.resize((400.0, 900.0), 1.0);
-    assert_eq!(state.home.tops[state.home.top], Top::Home);
+    assert_eq!(state.entry(), Some(Top::Home));
     press(&mut state, &[Button::Up]);
-    assert_eq!(state.home.tops[state.home.top], Top::Search);
+    assert_eq!(state.entry(), Some(Top::Search));
     press(&mut state, &[Button::Down]);
-    assert_eq!(state.home.tops[state.home.top], Top::Home);
+    assert_eq!(state.entry(), Some(Top::Home));
 }
 
 #[test]
@@ -251,22 +251,22 @@ fn the_categories_are_under_the_rows_in_an_upright_window() {
     let mut state = state();
     let category = Top::Category(DRIVES, None);
     press(&mut state, &[Button::Up, Button::Right]);
-    assert_eq!(state.home.tops[state.home.top], category);
+    assert_eq!(state.entry(), Some(category.clone()));
 
     state.resize((400.0, 900.0), 1.0);
     press(&mut state, &[Button::Up]);
     assert_eq!(state.home.row(), Some(0));
     press(&mut state, &[Button::Up]);
-    assert_eq!(state.home.tops[state.home.top], Top::Search);
+    assert_eq!(state.entry(), Some(Top::Search));
     press(&mut state, &[Button::Right]);
-    assert_eq!(state.home.tops[state.home.top], Top::Search);
+    assert_eq!(state.entry(), Some(Top::Search));
     press(&mut state, &[Button::Down, Button::Down]);
     assert_eq!(state.home.row(), None);
-    assert_eq!(state.home.tops[state.home.top], Top::Home);
+    assert_eq!(state.entry(), Some(Top::Home));
     press(&mut state, &[Button::Left]);
-    assert_eq!(state.home.tops[state.home.top], Top::Home);
+    assert_eq!(state.entry(), Some(Top::Home));
     press(&mut state, &[Button::Right]);
-    assert_eq!(state.home.tops[state.home.top], category);
+    assert_eq!(state.entry(), Some(category.clone()));
     press(&mut state, &[Button::Confirm]);
     assert_eq!(state.page(), Page::Grid);
 }
@@ -313,7 +313,7 @@ fn a_category_that_goes_away_leaves_the_focus_in_the_menu() {
     press(&mut state, &[Button::Down, Button::Right]);
     bring(&mut state, DRIVES, Ok(HomeRows::default()));
     assert_eq!(state.home.row(), None);
-    assert_eq!(state.home.tops[state.home.top], Top::Home);
+    assert_eq!(state.entry(), Some(Top::Home));
     press(&mut state, &[Button::Up]);
     assert_eq!(state.home.row(), Some(0));
 }
@@ -763,7 +763,12 @@ fn the_downloads_of_a_series_are_opened_removed_and_given_up() -> TestResult {
         state.learn(News::Copies(SERVER, copied));
     };
     learn(&mut state, &[(1, Copy::Whole), (2, Copy::Waiting)]);
-    let entry = state.home.tops.iter().position(|it| *it == Top::Downloads);
+    let entry = state
+        .home
+        .menu
+        .entries()
+        .iter()
+        .position(|it| *it == Top::Downloads);
     let entry = entry.ok_or("the menu has no downloads")?;
     state.choose_top(entry);
     assert_eq!(
@@ -805,7 +810,7 @@ fn the_downloads_of_a_series_are_opened_removed_and_given_up() -> TestResult {
     assert_eq!(state.take_orders(), [uncopy(3)]);
     assert_eq!((state.page(), state.above()), (Page::Home, 0));
     learn(&mut state, &[]);
-    assert!(!state.home.tops.contains(&Top::Downloads));
+    assert!(!state.home.menu.entries().contains(&Top::Downloads));
     Ok(())
 }
 
@@ -862,6 +867,11 @@ fn libraries() -> std::result::Result<State, serde_json::Error> {
     Ok(state)
 }
 
+/// Where the entry that has the focus is in the menu.
+fn entry(state: &State) -> Option<usize> {
+    state.place_of(&state.entry()?)
+}
+
 fn fill_grid(state: &mut State, count: usize) {
     let series = (0..count).map(|it| series(SERVER, &it.to_string()));
     let part = Part {
@@ -874,13 +884,13 @@ fn fill_grid(state: &mut State, count: usize) {
 #[test]
 fn a_library_is_a_page_of_the_menu() -> TestResult {
     let mut state = libraries()?;
-    let seen = |state: &State| (state.above(), state.section(), state.home.top);
+    let seen = |state: &State| (state.above(), state.section(), entry(state));
     press(&mut state, &[Button::Up, Button::Right, Button::Confirm]);
-    assert_eq!(seen(&state), (0, Some(3), 3));
+    assert_eq!(seen(&state), (0, Some(3), Some(3)));
     // The focus waits in the menu for the series.
-    assert!(state.is_in_menu());
+    assert!(state.entry().is_some());
     fill_grid(&mut state, 3);
-    assert!(!state.is_in_menu());
+    assert!(state.entry().is_none());
 
     press(&mut state, &[Button::Down]);
     press(&mut state, &[Button::Confirm]);
@@ -891,9 +901,12 @@ fn a_library_is_a_page_of_the_menu() -> TestResult {
 
     // Another one takes its place, and the home then takes that of both.
     press(&mut state, &[Button::Back, Button::Right, Button::Confirm]);
-    assert_eq!(seen(&state), (0, Some(4), 4));
+    assert_eq!(seen(&state), (0, Some(4), Some(4)));
     press(&mut state, &[Button::Back]);
-    assert_eq!((state.page(), seen(&state)), (Page::Home, (0, Some(2), 2)));
+    assert_eq!(
+        (state.page(), seen(&state)),
+        (Page::Home, (0, Some(2), Some(2)))
+    );
     assert_eq!(state.dialog(), None);
     press(&mut state, &[Button::Back]);
     assert_eq!(state.dialog(), Some((Dialog::Quit, 0)));
@@ -933,7 +946,7 @@ fn the_focus_stays_in_the_menu_when_it_moves_there_before_the_series_come() -> T
     press(&mut state, &[Button::Up, Button::Right, Button::Confirm]);
     press(&mut state, &[Button::Right]);
     fill_grid(&mut state, 3);
-    assert_eq!((state.is_in_menu(), state.home.top), (true, 4));
+    assert_eq!(entry(&state), Some(4));
     Ok(())
 }
 
@@ -944,13 +957,13 @@ fn the_menu_is_at_both_ends_of_a_library_in_an_upright_window() -> TestResult {
     state.choose_top(3);
     fill_grid(&mut state, 1);
     press(&mut state, &[Button::Down]);
-    assert_eq!((state.is_in_menu(), state.home.top), (true, 3));
+    assert_eq!(entry(&state), Some(3));
     press(&mut state, &[Button::Up]);
-    assert!(!state.is_in_menu());
+    assert!(state.entry().is_none());
     press(&mut state, &[Button::Up]);
-    assert_eq!((state.is_in_menu(), state.home.top), (true, 1));
+    assert_eq!(entry(&state), Some(1));
     press(&mut state, &[Button::Down]);
-    assert!(!state.is_in_menu());
+    assert!(state.entry().is_none());
     Ok(())
 }
 
@@ -1722,9 +1735,9 @@ fn the_focus_goes_from_the_letters_to_what_is_found_and_to_the_menu() -> TestRes
     press(&mut state, &[Button::Back]);
     assert_eq!((state.page(), on_found(&state)), (Page::Search, Some(true)));
     press(&mut state, &[Button::Up]);
-    assert!(state.is_in_menu());
+    assert!(state.entry().is_some());
     press(&mut state, &[Button::Down]);
-    assert!(!state.is_in_menu());
+    assert!(state.entry().is_none());
     press(&mut state, &[Button::Left]);
     assert_eq!(on_found(&state), Some(false));
 
@@ -1732,11 +1745,17 @@ fn the_focus_goes_from_the_letters_to_what_is_found_and_to_the_menu() -> TestRes
     state.resize((400.0, 900.0), 1.0);
     state.set_columns(3);
     press(&mut state, &[Button::Up; 9]);
-    assert_eq!((on_found(&state), state.is_in_menu()), (Some(true), true));
+    assert_eq!(
+        (on_found(&state), state.entry().is_some()),
+        (Some(true), true)
+    );
     press(&mut state, &[Button::Down, Button::Down]);
-    assert_eq!((on_found(&state), state.is_in_menu()), (Some(false), false));
+    assert_eq!(
+        (on_found(&state), state.entry().is_some()),
+        (Some(false), false)
+    );
     press(&mut state, &[Button::Down; 9]);
-    assert!(state.is_in_menu());
+    assert!(state.entry().is_some());
     Ok(())
 }
 

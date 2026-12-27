@@ -1,8 +1,8 @@
 //! The home screen: what the shelves brought, by rows, and where the focus is.
 
 use std::collections::HashMap;
-use std::ops::Range;
 
+use hearth_kit::menu::{self, Menu};
 use hearth_kit::rows::{self, Rows};
 
 use super::{DRIVES, HomeRows, Request};
@@ -10,10 +10,6 @@ use crate::copies::Copied;
 use crate::naming;
 use crate::server;
 use crate::shelf::{self, Book, Category, Details, Key, Part, Series, ShelfId};
-
-/// Where they are among the entries of the menu.
-const SEARCH: usize = 1;
-const HOME: usize = 2;
 
 /// An entry of the menu, in their order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +22,14 @@ pub enum Top {
     Category(ShelfId, Option<Category>),
     /// What was downloaded.
     Downloads,
+}
+
+impl menu::Entry for Top {
+    const HOME: Self = Self::Home;
+
+    fn stays_on_top(&self) -> bool {
+        matches!(self, Self::Settings | Self::Search)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,16 +73,6 @@ impl rows::Row for Row {
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
-}
-
-/// Where the reader led the focus.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Led {
-    /// It is still on the first row.
-    #[default]
-    Nowhere,
-    Rows,
-    Top,
 }
 
 /// What a shelf told of a series.
@@ -139,9 +133,10 @@ pub struct Home {
     /// By series.
     pub(super) told: HashMap<Key, Told>,
     pub rows: Rows<Row>,
-    pub(super) led: Led,
-    pub tops: Vec<Top>,
-    pub top: usize,
+    /// The focus keeps its row as others come, and not the first place: there was
+    /// one when the page was opened, or the reader moved it since.
+    pub(super) is_led: bool,
+    pub menu: Menu<Top>,
     /// Changes with what the menu and the rows hold, and not with the focus.
     pub edition: i32,
 }
@@ -237,19 +232,16 @@ impl Home {
             let held = old.series().get(column).filter(|_| is_reached)?;
             new.series().iter().position(|it| it.key == held.key)
         });
-        if self.led == Led::Nowhere {
+        if !self.is_led {
             self.rows.go_to_start();
         }
     }
 
     /// The row that has the focus; `None` while the menu has it.
     pub fn row(&self) -> Option<usize> {
-        (self.led != Led::Top && !self.rows.all().is_empty()).then_some(self.rows.row())
-    }
-
-    /// Gives the focus to an entry of the menu.
-    pub(super) fn go_to_top(&mut self, top: usize) {
-        (self.led, self.top) = (Led::Top, top);
+        let is_empty = self.rows.all().is_empty();
+        let has_focus = *self.menu.page() == Top::Home && self.menu.focus(is_empty).is_none();
+        has_focus.then_some(self.rows.row())
     }
 
     fn arrange_top(&mut self, shelves: &[ShelfId]) {
@@ -266,45 +258,19 @@ impl Home {
         if self.copied.values().any(|it| !it.books.is_empty()) {
             tops.push(Top::Downloads);
         }
-        let before = std::mem::replace(&mut self.tops, tops);
-        let same = before.get(self.top);
-        let same = same.and_then(|top| self.tops.iter().position(|it| it == top));
-        self.top = same.unwrap_or(HOME);
+        self.menu.renew(tops);
     }
 
-    /// The entries of the menu that go left and right with this one. In an
-    /// upright window, the pages are at the bottom.
-    pub(super) fn beside(&self, top: usize, upright: bool) -> Range<usize> {
-        let count = self.tops.len();
-        let foot = if upright { HOME } else { count };
-        if top < foot { 0..foot } else { foot..count }
-    }
-
-    /// Goes to the entry of the page that is open, or to that of the home once it
-    /// is gone.
-    pub(super) fn go_to_entry(&mut self, entry: Option<usize>) {
-        self.go_to_top(entry.unwrap_or(HOME));
-    }
-
-    /// What is over the pages in an upright window.
-    pub(super) fn go_to_search(&mut self) {
-        self.go_to_top(SEARCH);
-    }
-
-    /// Goes from the menu to the row that had the focus. False when there is none.
-    pub(super) fn go_to_rows(&mut self) -> bool {
-        let is_filled = !self.rows.all().is_empty();
-        if is_filled {
-            self.led = Led::Rows;
-        }
-        is_filled
+    /// Gives the focus to the rows.
+    pub(super) fn go_to_rows(&mut self) {
+        self.menu.enter();
+        self.is_led = true;
     }
 
     /// Opens the page of the menu: goes to its rows, once they are there.
     pub(super) fn open_page(&mut self) {
-        if !self.go_to_rows() {
-            self.led = Led::Nowhere;
-        }
+        self.menu.open(Top::Home);
+        self.is_led = !self.rows.all().is_empty();
     }
 
     /// Goes to the first row, wherever the focus is.
