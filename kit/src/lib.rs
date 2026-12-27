@@ -17,6 +17,7 @@ pub mod item;
 pub mod jellyfin;
 pub mod letter_pad;
 pub mod memo;
+pub mod menu;
 #[cfg(any(target_os = "linux", target_os = "android", windows))]
 pub mod mounts;
 pub mod network;

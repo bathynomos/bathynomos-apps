@@ -77,10 +77,6 @@ impl Grid {
         is_there
     }
 
-    pub fn is_at_top(&self) -> bool {
-        self.place < self.columns
-    }
-
     pub fn is_at_bottom(&self) -> bool {
         self.place / self.columns == self.items.len().saturating_sub(1) / self.columns
     }
@@ -89,22 +85,25 @@ impl Grid {
         self.place.is_multiple_of(self.columns)
     }
 
-    pub fn move_focus(&mut self, button: Button) {
+    /// Tells whether it did.
+    pub fn move_focus(&mut self, button: Button) -> bool {
         let Some(last) = self.items.len().checked_sub(1) else {
-            return;
+            return false;
         };
+        let before = self.place;
         match button {
             Button::Left if !self.is_at_left() => self.place -= 1,
             Button::Right if self.place % self.columns + 1 < self.columns => {
                 self.place = (self.place + 1).min(last);
             }
-            Button::Up if !self.is_at_top() => self.place -= self.columns,
+            Button::Up if self.place >= self.columns => self.place -= self.columns,
             // The last line may be shorter.
             Button::Down if !self.is_at_bottom() => {
                 self.place = (self.place + self.columns).min(last);
             }
             _ => {}
         }
+        self.place != before
     }
 }
 

@@ -102,6 +102,8 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
+    use hearth_controller::buttons::Button;
+
     use super::*;
 
     fn download(id: &str, album: Option<&str>, track: u32, progress: Progress) -> Download {
@@ -129,16 +131,16 @@ mod tests {
         assert_eq!(kept.shelf().lines().len(), 2);
         let alone = Wish::Play(vec!["alone".to_owned()], 0);
         assert_eq!(kept.confirm(), Some(alone));
-        kept.shelf_mut().down();
+        kept.shelf_mut().press(Button::Down);
         assert_eq!(kept.confirm(), None);
         assert_eq!(kept.open_album(), Some("Tides"));
         // It is not whole.
         assert_eq!(kept.confirm(), None);
-        kept.shelf_mut().down();
-        kept.shelf_mut().down();
+        kept.shelf_mut().press(Button::Down);
+        kept.shelf_mut().press(Button::Down);
         let whole = vec!["two".to_owned(), "three".to_owned()];
         assert_eq!(kept.confirm(), Some(Wish::Play(whole, 1)));
-        kept.shelf_mut().right();
+        kept.shelf_mut().press(Button::Right);
         let discarded = kept.songs()[2].song.clone();
         let wish = Wish::Discard(Deed::Remove, Box::new(discarded));
         assert_eq!(kept.confirm(), Some(wish));

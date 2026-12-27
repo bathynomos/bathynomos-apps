@@ -1,5 +1,3 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import Hearth.Design
 import Hearth.Kit
@@ -15,64 +13,44 @@ Menu {
 
     readonly property var view: reader.menu
 
-    component Entry: MenuEntry {
-        required property int place
-
-        metrics: root.metrics
-        focused: !root.covered && !Touch.used && root.view.focus === place
-        current: root.view.current === place
-        onChosen: root.reader.chooseTop(place)
-    }
-    component SearchEntry: Entry {
-        place: 1
-        icon: "magnifying-glass"
-    }
-
-    start: Entry {
-        place: 0
-        disc: root.upright
-        width: height
-        reach: (root.upright ? 14 : 20) * root.metrics.unit
-        icon: "gear-six"
-    }
-
-    end: SearchEntry {
-        visible: root.upright
-        disc: true
-        reach: 14 * root.metrics.unit
-    }
-
-    SearchEntry {
-        visible: !root.upright
-    }
-
-    Entry {
-        place: 2
-        stacked: root.upright
-        width: root.upright ? Math.max(root.entryWidth, implicitWidth) : implicitWidth
-        icon: "house"
-        text: qsTr("Home")
-    }
-
-    Repeater {
-        // All but the settings, the search and the home before them.
-        model: root.view.count - 3
-
-        Entry {
-            required property int index
-
-            readonly property var category: root.reader.homeEdition, root.reader.homeTopAt(place)
-
-            place: index + 3
-            text: {
-                if (category.kind === "downloads")
-                    return qsTr("Downloaded");
+    function page(place: int): var {
+        const top = reader.homeTopAt(place);
+        switch (top.kind) {
+        case "home":
+            return {
+                place: place,
+                icon: "house",
+                name: qsTr("Home")
+            };
+        case "downloads":
+            return {
+                place: place,
+                icon: "download-simple",
+                name: qsTr("Downloaded")
+            };
+        case "drives":
+            return {
+                place: place,
+                icon: "usb",
                 //: All the comics of a drive that is plugged in.
-                return category.name ?? qsTr("USB drive");
-            }
-            icon: category.kind === "downloads" ? "download-simple" : category.kind === "drives" ? "usb" : "books"
-            stacked: root.upright
-            width: root.upright ? Math.max(root.entryWidth, implicitWidth) : implicitWidth
+                name: qsTr("USB drive")
+            };
+        default:
+            return {
+                place: place,
+                icon: "books",
+                name: top.name ?? ""
+            };
         }
     }
+
+    settings: 0
+    search: 1
+    focusedPlace: covered || Touch.used ? -1 : view.focus
+    openPlace: view.current
+    onChosen: place => reader.chooseTop(place)
+    // After the settings and the search.
+    pages: reader.homeEdition, Array.from({
+        length: view.count - 2
+    }, (_, index) => page(index + 2))
 }

@@ -6,6 +6,7 @@ use hearth_design::navigation::Direction;
 use hearth_kit::choices;
 use hearth_kit::grid::{self, Step};
 use hearth_kit::item::{Focus, Layout};
+use hearth_kit::menu::{self, Entry, Menu};
 use hearth_kit::rows::{self, Rows};
 
 use crate::downloads::{Copies, Download, Progress};
@@ -33,6 +34,14 @@ pub enum Section {
     Downloads,
     Search,
     Settings,
+}
+
+impl Entry for Section {
+    const HOME: Self = Self::Home;
+
+    fn stays_on_top(&self) -> bool {
+        matches!(self, Self::Settings | Self::Search)
+    }
 }
 
 /// What the settings have, from the top to the bottom.
@@ -195,9 +204,7 @@ pub struct Browsing {
     copies: Copies,
     /// The songs that were copied from the server, the last asked for first.
     downloaded: Vec<String>,
-    section: Section,
-    /// The entry of the menu that has the focus.
-    entry: Option<Section>,
+    menu: Menu<Section>,
     rows: Rows<Row>,
     /// Where the focus is in the grids of the pages.
     album: usize,
@@ -210,9 +217,6 @@ pub struct Browsing {
     options: Option<Options>,
     /// How many cards a line of a grid has.
     columns: usize,
-    /// The window is higher than it is wide: the pages of the menu are under what
-    /// they show, and the buttons of an album under its main one.
-    is_upright: bool,
     setting: Setting,
     /// The settings have the drives too.
     offers_drives: bool,
@@ -243,8 +247,7 @@ impl Browsing {
             played,
             copies: Copies::default(),
             downloaded: Vec::new(),
-            section: Section::Home,
-            entry: None,
+            menu: Menu::new(vec![Section::Settings, Section::Home]),
             rows: Rows::default(),
             album: 0,
             artist: 0,
@@ -254,7 +257,6 @@ impl Browsing {
             leaves: Vec::new(),
             options: None,
             columns: 1,
-            is_upright: false,
             setting: Setting::default(),
             offers_drives: false,
             offers_mobile_data: false,
@@ -272,11 +274,11 @@ impl Browsing {
     }
 
     pub fn section(&self) -> Section {
-        self.section
+        *self.menu.page()
     }
 
     pub fn entry(&self) -> Option<Section> {
-        self.entry
+        self.menu.focus(false)
     }
 
     /// Those of what there is to play; none without any music.
@@ -324,9 +326,9 @@ impl Browsing {
 
     /// Whether what has the focus acts again while A is held.
     pub fn repeats(&self) -> bool {
-        self.section == Section::Search
+        self.section() == Section::Search
             && self.leaves.is_empty()
-            && self.entry.is_none()
+            && self.entry().is_none()
             && self.search.repeats()
     }
 
@@ -342,7 +344,7 @@ impl Browsing {
 
     /// Where the focus is in the grid of the page of the menu, or gets back.
     pub fn grid_focus(&self) -> usize {
-        match self.section {
+        match self.section() {
             Section::Artists => self.artist,
             Section::Playlists => self.playlist,
             _ => self.album,
@@ -395,14 +397,14 @@ impl Browsing {
 
     /// The window is higher than it is wide.
     pub fn set_upright(&mut self, is_upright: bool) {
-        self.is_upright = is_upright;
+        self.menu.is_upright = is_upright;
         self.search.is_upright = is_upright;
     }
 
     /// The keyboard of the system typed the whole of what is looked for.
     pub fn look_for(&mut self, text: &str) {
-        if self.section == Section::Search && self.leaves.is_empty() && self.options.is_none() {
-            self.entry = None;
+        if self.section() == Section::Search && self.leaves.is_empty() && self.options.is_none() {
+            self.menu.enter();
             self.search.retype(text, &self.records);
         }
     }
@@ -482,11 +484,8 @@ impl Browsing {
 
     /// Goes home when the page of the menu is there no more.
     fn keep_to_entries(&mut self) {
-        let entries = self.entries();
-        if !entries.contains(&self.section) {
-            self.section = Section::Home;
-        }
-        self.entry = self.entry.filter(|entry| entries.contains(entry));
+        self.menu.renew(self.entries());
+        self.menu.leave_page_that_is_gone();
     }
 
     /// These are all the downloads, the last asked for at the end.
@@ -555,7 +554,7 @@ impl Browsing {
             actions,
             held: count_of(&self.records, of),
             columns: 1,
-            is_upright: self.is_upright,
+            is_upright: self.menu.is_upright,
         }
     }
 
@@ -636,14 +635,8 @@ impl Browsing {
             return matches!(target, Target::Choice(place) if options.choices.point(place));
         }
         match (target, self.leaf()) {
-            (Target::Entry(entry), None) => {
-                let is_there = self.entries().contains(&entry);
-                if is_there {
-                    self.entry = Some(entry);
-                }
-                return is_there;
-            }
-            (Target::Card { row, column }, None) if self.section == Section::Home => {
+            (Target::Entry(entry), None) => return self.menu.point(entry),
+            (Target::Card { row, column }, None) if self.section() == Section::Home => {
                 if !self.rows.point(row, column) {
                     return false;
                 }
@@ -656,7 +649,7 @@ impl Browsing {
                 self.turn(Leaf::Artist { artist, focus });
             }
             (Target::Cell(place), None) => {
-                let (focus, count) = match self.section {
+                let (focus, count) = match self.section() {
                     Section::Albums => (&mut self.album, self.records.albums().len()),
                     Section::Artists => (&mut self.artist, self.records.artists().len()),
                     Section::Playlists => (&mut self.playlist, self.records.playlists().len()),
@@ -683,30 +676,30 @@ impl Browsing {
                 }
                 self.turn(Leaf::Songs { of, focus });
             }
-            (Target::Key(key), None) if self.section == Section::Search => {
+            (Target::Key(key), None) if self.section() == Section::Search => {
                 if !self.search.point_at_key(key) {
                     return false;
                 }
             }
-            (Target::Found { row, column }, None) if self.section == Section::Search => {
+            (Target::Found { row, column }, None) if self.section() == Section::Search => {
                 if !self.search.point_at_found(row, column) {
                     return false;
                 }
             }
             (Target::Kept { place, on_action }, None | Some(Leaf::Kept))
-                if self.section == Section::Downloads =>
+                if self.section() == Section::Downloads =>
             {
                 if !self.kept.shelf_mut().point(place, on_action) {
                     return false;
                 }
             }
-            (Target::Button, None) if self.section == Section::Home => {}
-            (Target::Setting(setting), None) if self.section == Section::Settings => {
+            (Target::Button, None) if self.section() == Section::Home => {}
+            (Target::Setting(setting), None) if self.section() == Section::Settings => {
                 self.setting = setting;
             }
             _ => return false,
         }
-        self.entry = None;
+        self.menu.enter();
         true
     }
 
@@ -733,7 +726,7 @@ impl Browsing {
             self.open_options(button);
             return;
         }
-        match (self.leaf(), self.entry) {
+        match (self.leaf(), self.entry()) {
             (Some(Leaf::Artist { artist, focus }), _) => {
                 self.press_on_artist(artist, focus, button);
             }
@@ -741,14 +734,14 @@ impl Browsing {
                 self.press_on_songs(of, focus, button, repeats);
             }
             (Some(Leaf::Kept), _) => self.press_on_kept(button),
-            (None, Some(entry)) => self.press_in_menu(entry, button),
+            (None, Some(_)) => self.press_in_menu(button),
             (None, None) => self.press_on_page(button),
         }
     }
 
     /// Whether nothing is over the home.
     pub fn is_home_seen(&self) -> bool {
-        self.section == Section::Home && self.is_page_seen()
+        self.section() == Section::Home && self.is_page_seen()
     }
 
     /// Whether nothing is over the page of the menu.
@@ -758,7 +751,7 @@ impl Browsing {
 
     /// Whether nothing is over the settings.
     pub fn is_on_settings(&self) -> bool {
-        self.section == Section::Settings && self.is_page_seen()
+        self.section() == Section::Settings && self.is_page_seen()
     }
 
     /// The listener can be asked for the drives, among the settings.
@@ -795,8 +788,7 @@ impl Browsing {
     pub fn go_home(&mut self) {
         self.leaves.clear();
         self.options = None;
-        self.section = Section::Home;
-        self.entry = None;
+        self.menu.open(Section::Home);
         self.rows.go_to_start();
     }
 
@@ -809,7 +801,7 @@ impl Browsing {
 
     /// What has the focus, if it is some music.
     fn subject(&self) -> Option<On> {
-        match (self.leaf(), self.entry, self.section) {
+        match (self.leaf(), self.entry(), self.section()) {
             (Some(Leaf::Artist { artist, focus }), ..) => {
                 let albums = &self.records.artists().get(artist)?.albums;
                 albums.get(focus).copied().map(On::Album)
@@ -937,73 +929,35 @@ impl Browsing {
         }
     }
 
-    fn press_in_menu(&mut self, entry: Section, button: Button) {
-        match button {
-            Button::Left | Button::Right => {
-                match beside(&self.line_of(entry), &entry, button == Button::Right) {
-                    Some(entry) => self.entry = Some(entry),
-                    None => self.nudge(button),
-                }
-            }
-            Button::Down if !self.is_at_foot(entry) => self.entry = None,
-            Button::Up if self.is_at_foot(entry) => self.entry = None,
-            Button::Confirm => {
-                self.section = entry;
-                self.entry = None;
+    fn press_in_menu(&mut self, button: Button) {
+        match self.menu.press(button, false) {
+            menu::Step::Moved | menu::Step::Home => {}
+            menu::Step::Choose(section) => {
+                self.menu.open(section);
                 self.setting = Setting::default();
             }
-            Button::Back if self.section == Section::Home => self.signs.push(Sign::Leave),
-            Button::Back => {
-                self.section = Section::Home;
-                self.entry = Some(self.section);
-            }
-            _ => self.nudge(button),
+            menu::Step::Leave => self.signs.push(Sign::Leave),
+            menu::Step::Nowhere => self.nudge(button),
         }
-    }
-
-    /// The pages, but the search, are at the bottom of an upright window.
-    fn is_at_foot(&self, entry: Section) -> bool {
-        self.is_upright && !matches!(entry, Section::Settings | Section::Search)
-    }
-
-    /// The entries of the menu that go left and right with this one.
-    fn line_of(&self, entry: Section) -> Vec<Section> {
-        let is_at_foot = self.is_at_foot(entry);
-        let entries = self.entries().into_iter();
-        entries
-            .filter(|&it| self.is_at_foot(it) == is_at_foot)
-            .collect()
     }
 
     /// Leaves the page by its top or its bottom, for the part of the menu that is
     /// there.
     fn leave_page(&mut self, button: Button) {
-        let page = self.section;
-        let entry = match button {
-            Button::Up if self.is_at_foot(page) => Some(Section::Search),
-            Button::Up => Some(page),
-            Button::Down if self.is_at_foot(page) => Some(page),
-            Button::Down if self.is_upright => Some(Section::Home),
-            _ => None,
-        };
-        let entry = entry.filter(|entry| self.entries().contains(entry));
-        match entry {
-            Some(_) => self.entry = entry,
-            None => self.nudge(button),
+        if !self.menu.leave_page(button) {
+            self.nudge(button);
         }
     }
 
     fn press_on_page(&mut self, button: Button) {
-        match (button, self.section) {
+        match (button, self.section()) {
             (_, Section::Home) if self.pages().is_empty() => match button {
                 Button::Back => self.signs.push(Sign::Leave),
                 Button::Confirm => self.signs.push(Sign::Fill),
-                // There is nothing to look for.
-                Button::Up if self.is_upright => self.entry = Some(Section::Settings),
                 _ => self.leave_page(button),
             },
             (Button::Back, section) => {
-                self.entry = Some(section);
+                self.menu.leave_page(button);
                 if section == Section::Home {
                     self.rows.go_to_start();
                 }
@@ -1065,27 +1019,15 @@ impl Browsing {
     /// The list of all the downloads, or of those of an album over it.
     fn press_on_kept(&mut self, button: Button) {
         let shelf = self.kept.shelf_mut();
-        let before = (shelf.place(), shelf.on_action());
         match button {
-            Button::Up => shelf.up(),
-            Button::Down => shelf.down(),
-            Button::Left => shelf.left(),
-            Button::Right => shelf.right(),
             Button::Back => {
                 shelf.back();
                 self.leaves.pop();
-                return;
             }
-            Button::Confirm => return self.choose_kept(),
-            _ => {}
-        }
-        if before != (shelf.place(), shelf.on_action()) {
-            return;
-        }
-        if self.leaf().is_none() && matches!(button, Button::Up | Button::Down) {
-            self.leave_page(button);
-        } else {
-            self.nudge(button);
+            Button::Confirm => self.choose_kept(),
+            _ if shelf.press(button) => {}
+            _ if self.leaf().is_none() => self.leave_page(button),
+            _ => self.nudge(button),
         }
     }
 

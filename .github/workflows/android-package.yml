@@ -147,6 +147,9 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 600 bash -c \
             'until [ "$(adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do sleep 2; done'
+          # Until then the system still changes its own look, and starts again an
+          # application that opens meanwhile.
+          timeout 300 adb shell am wait-for-broadcast-idle
       - run: |
           case $APPLICATION in
             hearth-cinema) directory=. ;;

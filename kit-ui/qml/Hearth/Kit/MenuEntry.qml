@@ -2,7 +2,7 @@ import QtQuick
 import Hearth.Design
 import Hearth.Kit
 
-// An entry of the menu of the home: a name, an icon, or what is put in it.
+// An entry of the menu: a name, an icon, or what is put in it.
 Rectangle {
     id: root
 
@@ -35,7 +35,7 @@ Rectangle {
 
     signal chosen
 
-    implicitWidth: disc ? implicitHeight : text !== "" ? label.implicitWidth + 52 * metrics.unit : 86 * metrics.unit
+    implicitWidth: disc ? implicitHeight : text !== "" ? label.implicitWidth + (stacked ? 16 : 52) * metrics.unit : 86 * metrics.unit
     implicitHeight: (stacked ? 108 : disc ? 88 : 60) * metrics.unit
     radius: stacked ? metrics.radiusMedium : height / 2
     color: {

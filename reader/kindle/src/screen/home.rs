@@ -73,7 +73,7 @@ fn navigation(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
     let words = scene.words;
     let (side, gap, top) = (paint.px(SIDE), paint.px(12), paint.px(NAVIGATION));
     let mut right = paint.canvas.bounds().width - side;
-    let tops = || scene.state.home.tops.iter().enumerate();
+    let tops = || scene.state.home.menu.entries().iter().enumerate();
     for (column, one) in tops().rev() {
         let icon = match one {
             Top::Search => "magnifying-glass",

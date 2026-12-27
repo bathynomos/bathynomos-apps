@@ -4,6 +4,8 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use hearth_controller::buttons::Button;
+
 /// A copy, as the list needs to know it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -115,25 +117,20 @@ impl Shelf {
         self.on_action
     }
 
-    pub fn is_at_top(&self) -> bool {
-        self.place == 0
-    }
-
-    pub fn up(&mut self) {
-        self.go(self.place.saturating_sub(1));
-    }
-
-    pub fn down(&mut self) {
-        self.go(self.place + 1);
-    }
-
-    /// To what the line offers, which a set does not.
-    pub fn right(&mut self) {
-        self.on_action = matches!(self.lines().get(self.place), Some(Line::One(_)));
-    }
-
-    pub fn left(&mut self) {
-        self.on_action = false;
+    /// Moves the focus, and tells whether it did.
+    pub fn press(&mut self, button: Button) -> bool {
+        let before = (self.place, self.on_action);
+        match button {
+            Button::Up => self.go(self.place.saturating_sub(1)),
+            Button::Down => self.go(self.place + 1),
+            // To what the line offers, which a set does not.
+            Button::Right => {
+                self.on_action = matches!(self.lines().get(self.place), Some(Line::One(_)));
+            }
+            Button::Left => self.on_action = false,
+            _ => {}
+        }
+        before != (self.place, self.on_action)
     }
 
     /// The focus on the line at this place. Tells whether there is one.
@@ -244,8 +241,8 @@ mod tests {
     fn a_set_is_one_line_which_opens_in_its_order() {
         let mut shelf = shelf();
         assert_eq!(shelf.lines(), [Line::One(2), Line::Set(vec![1, 0])]);
-        shelf.down();
-        shelf.right();
+        shelf.press(Button::Down);
+        shelf.press(Button::Right);
         assert!(!shelf.on_action());
         assert_eq!(shelf.confirm(), None);
         assert_eq!(shelf.lines(), [Line::One(1), Line::One(0)]);
@@ -258,14 +255,14 @@ mod tests {
     #[test]
     fn a_line_offers_to_discard_its_copy() {
         let mut shelf = shelf();
-        shelf.right();
+        shelf.press(Button::Right);
         assert_eq!(shelf.confirm(), Some(Chosen::Discard(2)));
     }
 
     #[test]
     fn the_focus_stays_on_its_line_as_copies_come_and_go() {
         let mut shelf = shelf();
-        shelf.down();
+        shelf.press(Button::Down);
         shelf.show(vec![
             entry("a", Some("series"), 1),
             entry("film", None, 0),

@@ -10,6 +10,10 @@ What a player notices in each version, the newest first.
 - What was downloaded has a page of its own in the menu of Hearth Reader and Hearth Music too, by series and by album, with the space it takes. A download is given up or removed there.
 - One download that finds no room on the device does not hold back the others.
 
+### Hearth Cinema
+
+- In an upright window, such as that of a phone, a controller reaches the pages of the menu by going down past the last row.
+
 ## 0.2.3
 
 ### For all three

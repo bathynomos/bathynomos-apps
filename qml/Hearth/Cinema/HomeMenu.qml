@@ -1,7 +1,4 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
-import Hearth.Design
 import Hearth.Kit
 import Hearth.Cinema
 
@@ -11,97 +8,51 @@ Menu {
 
     required property Browser browser
 
-    // The entries are only made again when it changes.
-    readonly property bool hasTv: browser.hasTv
-    readonly property bool hasDownloads: browser.hasDownloads
-    readonly property var viewer: browser.edition > 0 ? browser.viewer() : ({})
-
-    component Entry: MenuEntry {
-        required property int page
-
-        metrics: root.metrics
-        focused: root.browser.menu === page
-        current: root.browser.page === page
-        onChosen: root.browser.touch(Browse.MenuEntry, 0, page)
+    settings: Browse.Settings
+    search: Browse.Search
+    focusedPlace: browser.menu
+    openPlace: browser.page
+    onChosen: place => browser.touch(Browse.MenuEntry, 0, place)
+    face: Avatar {
+        address: root.browser.edition > 0 ? root.browser.viewer().picture ?? "" : ""
     }
-    component SearchEntry: Entry {
-        page: Browse.Search
-        icon: "magnifying-glass"
-    }
-
-    start: Entry {
-        // Around the picture, which is on the margin.
-        readonly property real padding: 6 * root.metrics.unit
-
-        x: -padding
-        y: -padding
-        width: height
-        height: avatar.height + 2 * padding
-        reach: 14 * root.metrics.unit
-        page: Browse.Settings
-
-        Avatar {
-            id: avatar
-
-            anchors.centerIn: parent
-            width: (root.upright ? 88 : 60) * root.metrics.unit
-            address: root.viewer.picture ?? ""
+    pages: [
+        {
+            place: Browse.Home,
+            icon: "house",
+            name: qsTr("Home"),
+            shown: true
+        },
+        {
+            place: Browse.Films,
+            icon: "film-strip",
+            name: qsTr("Films"),
+            shown: true
+        },
+        {
+            place: Browse.Series,
+            icon: "monitor-play",
+            name: qsTr("Series"),
+            shown: true
+        },
+        {
+            place: Browse.Tv,
+            icon: "television",
+            //: The channels of the television.
+            name: qsTr("TV"),
+            shown: browser.hasTv
+        },
+        {
+            place: Browse.MyList,
+            icon: "bookmark-simple",
+            name: qsTr("My list"),
+            shown: true
+        },
+        {
+            place: Browse.Downloads,
+            icon: "download-simple",
+            name: qsTr("Downloaded"),
+            shown: browser.hasDownloads
         }
-    }
-
-    end: SearchEntry {
-        visible: root.upright
-        disc: true
-        reach: 14 * root.metrics.unit
-    }
-
-    SearchEntry {
-        visible: !root.upright
-    }
-
-    Repeater {
-        model: [
-            {
-                page: Browse.Home,
-                icon: "house",
-                name: qsTr("Home")
-            },
-            {
-                page: Browse.Films,
-                icon: "film-strip",
-                name: qsTr("Films")
-            },
-            {
-                page: Browse.Series,
-                icon: "monitor-play",
-                name: qsTr("Series")
-            },
-            {
-                page: Browse.Tv,
-                icon: "television",
-                //: The channels of the television.
-                name: qsTr("TV")
-            },
-            {
-                page: Browse.MyList,
-                icon: "bookmark-simple",
-                name: qsTr("My list")
-            },
-            {
-                page: Browse.Downloads,
-                icon: "download-simple",
-                name: qsTr("Downloaded")
-            }
-        ].filter(entry => (entry.page !== Browse.Tv || root.hasTv) && (entry.page !== Browse.Downloads || root.hasDownloads))
-
-        Entry {
-            required property var modelData
-
-            page: modelData.page
-            text: modelData.name
-            icon: modelData.icon
-            stacked: root.upright
-            width: root.upright ? root.entryWidth : implicitWidth
-        }
-    }
+    ].filter(page => page.shown)
 }

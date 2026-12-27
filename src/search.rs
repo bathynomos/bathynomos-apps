@@ -144,15 +144,6 @@ impl Search {
         self.leave_what_is_empty();
     }
 
-    /// Whether nothing on the page is above the focus.
-    pub fn is_at_top(&self) -> bool {
-        match self.part {
-            Part::Keys => self.pad.is_on_first_line() && (!self.upright || self.found.is_empty()),
-            Part::Ideas => false,
-            Part::Found => self.found.is_at_top(),
-        }
-    }
-
     /// Whether the key that has the focus acts again while it is held.
     pub fn repeats(&self) -> bool {
         self.part == Part::Keys && self.pad.repeats()
@@ -249,7 +240,9 @@ impl Search {
         }
     }
 
-    pub fn move_focus(&mut self, button: Button) {
+    /// Tells whether it did.
+    pub fn move_focus(&mut self, button: Button) -> bool {
+        let before = (self.part, self.key(), self.idea, self.found.place());
         match self.part {
             Part::Keys if self.pad.move_focus(button) => {}
             Part::Keys => match button {
@@ -280,9 +273,12 @@ impl Search {
             Part::Found if !self.upright && button == Button::Left && self.found.is_at_left() => {
                 self.part = self.left;
             }
-            Part::Found => self.found.move_focus(button),
+            Part::Found => {
+                self.found.move_focus(button);
+            }
         }
         self.leave_what_is_empty();
+        before != (self.part, self.key(), self.idea, self.found.place())
     }
 
     /// Gives the focus to what is at this place of a part.
@@ -544,9 +540,8 @@ mod tests {
     fn the_focus_goes_from_the_keys_to_what_is_found_and_back() {
         let films = films();
         let mut search = search(&films);
-        assert!(!search.is_at_top());
-        search.move_focus(Button::Up);
-        assert!(search.is_at_top());
+        assert!(search.move_focus(Button::Up));
+        assert!(!search.move_focus(Button::Up));
         search.move_focus(Button::Down);
         for _ in 0..COLUMNS_OF_KEYS {
             search.move_focus(Button::Right);
@@ -576,11 +571,10 @@ mod tests {
             search.move_focus(Button::Right);
         }
         assert_eq!(search.part(), Part::Keys);
-        search.move_focus(Button::Up);
-        assert!(!search.is_at_top());
-        search.move_focus(Button::Up);
+        assert!(search.move_focus(Button::Up));
+        assert!(search.move_focus(Button::Up));
         assert_eq!(search.part(), Part::Found);
-        assert!(search.is_at_top());
+        assert!(!search.move_focus(Button::Up));
         search.move_focus(Button::Left);
         assert_eq!(search.part(), Part::Found);
         assert!(search.leave_found());

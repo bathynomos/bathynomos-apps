@@ -8,6 +8,7 @@ use std::time::Duration;
 use hearth_controller::Change;
 use hearth_controller::buttons::{Button, Buttons, Device};
 use hearth_kit::choices::{Choices, Step};
+use hearth_kit::menu::{self, Menu};
 use hearth_kit::rows::Rows;
 use hearth_kit::shelf::{Chosen, Entry, Shelf};
 use hearth_kit_ui::confirm::ConfirmButton;
@@ -39,6 +40,14 @@ pub enum Page {
     /// What was copied to the console, only when there is something of it or the
     /// server does not answer.
     Downloads,
+}
+
+impl menu::Entry for Page {
+    const HOME: Self = Self::Home;
+
+    fn stays_on_top(&self) -> bool {
+        matches!(self, Self::Settings | Self::Search)
+    }
 }
 
 impl Page {
@@ -272,9 +281,7 @@ impl hearth_kit::rows::Row for Row {
 #[derive(Debug)]
 pub struct Browse {
     library: Library,
-    page: Page,
-    /// The entry of the menu that the viewer went to.
-    menu: Option<usize>,
+    menu: Menu<Page>,
     pages: [Rows<Row>; Page::ALL.len()],
     /// The pages of titles, each opened from the one before.
     opened: Vec<TitlePage>,
@@ -299,16 +306,13 @@ pub struct Browse {
     buttons: Buttons,
     /// When a finger is heard again after it opened or closed something.
     touched_from: Duration,
-    /// The window is higher than wide, and laid out for it.
-    upright: bool,
 }
 
 impl Default for Browse {
     fn default() -> Self {
-        Self {
+        let mut browse = Self {
             library: Library::default(),
-            page: Page::default(),
-            menu: None,
+            menu: Menu::default(),
             pages: Default::default(),
             opened: Vec::new(),
             removal: None,
@@ -327,8 +331,9 @@ impl Default for Browse {
             guide: Guide::default(),
             buttons: Buttons::default(),
             touched_from: Duration::ZERO,
-            upright: false,
-        }
+        };
+        browse.renew_menu();
+        browse
     }
 }
 
@@ -342,7 +347,7 @@ impl Browse {
 
     /// Forgets the viewer, for another one in the same window.
     pub fn start_over(&mut self) {
-        let upright = self.upright;
+        let upright = self.is_upright();
         let columns = [Page::Search, Page::MyList].map(|page| (page, self.columns_of(page)));
         *self = Self::new(self.settings.of_another());
         self.turn(upright);
@@ -369,6 +374,26 @@ impl Browse {
     pub fn show_copies(&mut self, copies: Vec<Entry>, is_offline: bool) {
         self.shelf.show(copies);
         self.is_offline = is_offline;
+        self.renew_menu();
+    }
+
+    /// The menu only has the television and the downloads when there are some, or
+    /// while their page is open.
+    fn renew_menu(&mut self) {
+        let has_downloads = !self.shelf.is_empty() || self.is_offline;
+        let page = self.page();
+        let is_shown = |entry: &Page| match entry {
+            Page::Tv => !self.guide.is_empty(),
+            Page::Downloads => has_downloads || page == Page::Downloads,
+            _ => true,
+        };
+        let entries = Page::ALL.into_iter().filter(is_shown).collect();
+        self.menu.renew(entries);
+    }
+
+    fn open_page(&mut self, page: Page) {
+        self.menu.open(page);
+        self.renew_menu();
     }
 
     pub fn shelf(&self) -> &Shelf {
@@ -384,19 +409,19 @@ impl Browse {
     /// The server does not answer: what can be watched is shown first, unless
     /// the viewer is already doing something. Only for what has a copy to watch.
     pub fn open_downloads(&mut self) {
-        let is_at_start = self.page == Page::Home && self.opened.is_empty() && !self.is_used;
+        let is_at_start = self.page() == Page::Home && self.opened.is_empty() && !self.is_used;
         if is_at_start && !self.shelf.is_empty() {
-            (self.page, self.menu) = (Page::Downloads, None);
+            self.open_page(Page::Downloads);
         }
     }
 
     pub fn is_upright(&self) -> bool {
-        self.upright
+        self.menu.is_upright
     }
 
     /// The window has turned.
     pub fn turn(&mut self, upright: bool) {
-        self.upright = upright;
+        self.menu.is_upright = upright;
         self.search.upright = upright;
         for page in &mut self.opened {
             page.turn(upright);
@@ -423,13 +448,8 @@ impl Browse {
         self.list.renew(listed(&library), &self.library, &library);
         self.guide
             .renew(library.channels.clone().unwrap_or_default());
-        if !self.is_shown(self.page) {
-            self.page = Page::default();
-            self.menu = None;
-        }
-        if self.menu().is_some_and(|page| !self.is_shown(page)) {
-            self.menu = None;
-        }
+        self.renew_menu();
+        self.menu.leave_page_that_is_gone();
         self.library = library;
     }
 
@@ -500,10 +520,10 @@ impl Browse {
         if let Some(page) = self.opened.last() {
             return page.focused(&self.library);
         }
-        if self.entry().is_some() || self.settings.values().is_some() {
+        if self.menu().is_some() || self.settings.values().is_some() {
             return None;
         }
-        let title = match self.page {
+        let title = match self.page() {
             Page::Settings | Page::Tv => None,
             Page::Search if !self.search.is_in_found() => None,
             Page::Search => self.search.found().title(&self.library),
@@ -531,7 +551,7 @@ impl Browse {
     /// Whether the focus is on a card of what is under way.
     fn is_on_started_card(&self) -> bool {
         let is_on_rows = !matches!(
-            self.page,
+            self.page(),
             Page::Settings | Page::Tv | Page::Search | Page::MyList
         );
         let row = self.rows().get(self.row());
@@ -612,33 +632,22 @@ impl Browse {
     }
 
     pub fn page(&self) -> Page {
-        self.page
+        *self.menu.page()
     }
 
+    /// The entry of the menu that has the focus.
     pub fn menu(&self) -> Option<Page> {
-        self.entry().map(|entry| Page::ALL[entry])
-    }
-
-    /// The entry of the menu that has the focus: a page without a title leaves
-    /// it there.
-    fn entry(&self) -> Option<usize> {
-        self.menu.or(self.is_empty().then_some(self.page as usize))
+        self.menu.focus(self.is_empty())
     }
 
     /// Whether the menu has this page.
     pub fn is_shown(&self, page: Page) -> bool {
-        match page {
-            Page::Tv => !self.guide.is_empty(),
-            Page::Downloads => {
-                !self.shelf.is_empty() || self.is_offline || self.page == Page::Downloads
-            }
-            _ => true,
-        }
+        self.menu.has(&page)
     }
 
     /// Whether the page has nothing that could have the focus.
     pub fn is_empty(&self) -> bool {
-        match self.page {
+        match self.page() {
             Page::Settings => false,
             Page::Downloads => self.shelf.is_empty(),
             Page::Search => self.library.titles.is_empty(),
@@ -654,7 +663,7 @@ impl Browse {
 
     /// The titles of a page that has no rows.
     pub fn grid(&self) -> Option<&Grid> {
-        self.grid_of(self.page)
+        self.grid_of(self.page())
     }
 
     fn grid_of(&self, page: Page) -> Option<&Grid> {
@@ -680,11 +689,11 @@ impl Browse {
     }
 
     fn shown(&self) -> &Rows<Row> {
-        &self.pages[self.page as usize]
+        &self.pages[self.page() as usize]
     }
 
     fn shown_mut(&mut self) -> &mut Rows<Row> {
-        &mut self.pages[self.page as usize]
+        &mut self.pages[self.page() as usize]
     }
 
     pub fn press(&mut self, device: Device, button: Button, now: Duration) -> Option<Wish> {
@@ -779,7 +788,7 @@ impl Browse {
             return None;
         }
         let title = self.feature()?.to_owned();
-        self.menu = None;
+        self.menu.enter();
         match self.library.next(&title) {
             Some(next) => Some(Wish::Play(next)),
             None => self.open(title),
@@ -795,17 +804,16 @@ impl Browse {
         if is_over {
             return self.act(FINGER, Button::Back, now);
         }
-        if self.page == Page::Home {
+        if self.page() == Page::Home {
             return Some(Wish::Leave);
         }
-        self.page = Page::Home;
-        self.menu = None;
+        self.open_page(Page::Home);
         None
     }
 
     /// Those of one set are listed over all the downloads.
     fn lists_copies_of_a_set(&self) -> bool {
-        self.page == Page::Downloads && self.shelf.open_set().is_some()
+        self.page() == Page::Downloads && self.shelf.open_set().is_some()
     }
 
     fn is_asked(&self) -> bool {
@@ -853,13 +861,9 @@ impl Browse {
             return matches!(spot, Spot::OfTitle(target) if page.point(target, &self.library));
         }
         if let Spot::Menu(page) = spot {
-            let is_there = self.is_shown(page);
-            if is_there {
-                self.menu = Some(page as usize);
-            }
-            return is_there;
+            return self.menu.point(page);
         }
-        let is_there = match (self.page, spot) {
+        let is_there = match (self.page(), spot) {
             (Page::Settings, Spot::Setting(place)) => self.settings.point(place),
             (Page::Search, Spot::Key(key)) => self.search.point(search::Part::Keys, key),
             (Page::Search, Spot::Idea(idea)) => self.search.point(search::Part::Ideas, idea),
@@ -869,22 +873,22 @@ impl Browse {
                 self.shelf.point(place, on_action)
             }
             (Page::Tv, Spot::Programme { channel, cell }) => {
-                self.menu = None;
+                self.menu.enter();
                 self.guide.point(channel, cell)
             }
             (_, Spot::Card { row, column }) => self.shown_mut().point(row, column),
             _ => false,
         };
         if is_there {
-            self.menu = None;
+            self.menu.enter();
         }
         is_there
     }
 
     /// The keyboard of the system gives the whole text of the search.
     pub fn search_for(&mut self, text: &str) {
-        if self.page == Page::Search && self.opened.is_empty() && !self.is_asked() {
-            self.menu = None;
+        if self.page() == Page::Search && self.opened.is_empty() && !self.is_asked() {
+            self.menu.enter();
             self.search.retype(text, &self.library);
         }
     }
@@ -914,12 +918,14 @@ impl Browse {
             if self.is_asked() {
                 continue;
             }
-            match self.opened.last_mut() {
-                Some(page) => page.move_focus(repeat.button, true, &self.library),
-                None if repeat.button == Button::Confirm => {
-                    self.search.confirm(&self.library);
-                }
-                None => self.move_focus(repeat.button),
+            if let Some(page) = self.opened.last_mut() {
+                page.move_focus(repeat.button, true, &self.library);
+            } else if repeat.button == Button::Confirm {
+                self.search.confirm(&self.library);
+            } else if self.menu().is_some() {
+                self.menu.press(repeat.button, self.is_empty());
+            } else {
+                self.move_focus(repeat.button);
             }
             repeated = true;
         }
@@ -1018,70 +1024,55 @@ impl Browse {
             }
             return None;
         }
-        match (button, self.entry()) {
-            (Button::Confirm, Some(entry)) => {
-                self.page = Page::ALL[entry];
-                self.menu = None;
-                (self.page == Page::Tv).then(|| {
-                    self.guide.go_to_now();
-                    Wish::Programmes
-                })
-            }
-            (Button::Confirm, None) => {
-                if self.page == Page::Search && self.search.repeats() {
+        if self.menu().is_some() {
+            return self.press_in_menu(device, button);
+        }
+        match button {
+            Button::Confirm => {
+                if self.page() == Page::Search && self.search.repeats() {
                     self.buttons.repeat(device);
                 }
-                self.confirm()
+                return self.confirm();
             }
-            (Button::Back, Some(_)) if self.page == Page::Home => {
-                self.quitting = Some(Question { is_agreed: false });
-                None
-            }
-            (Button::Back, Some(_)) => {
-                self.page = Page::Home;
-                self.menu = Some(Page::Home as usize);
-                None
-            }
-            (Button::Back, None) => {
+            Button::Back => {
                 let is_left = self.settings.back()
-                    || self.page == Page::Search && self.search.leave_found()
-                    || self.page == Page::Downloads && self.shelf.back();
+                    || self.page() == Page::Search && self.search.leave_found()
+                    || self.page() == Page::Downloads && self.shelf.back();
                 if !is_left {
-                    self.menu = Some(self.page as usize);
+                    self.menu.leave_page(button);
                 }
-                None
             }
-            (Button::Up, None) if self.is_at_top() => {
-                self.menu = Some(self.page as usize);
-                None
-            }
-            (Button::Down, Some(_)) => {
-                self.menu = None;
-                None
-            }
-            (direction, _) => {
-                self.move_focus(direction);
-                self.buttons.repeat(device);
-                None
+            _ if self.move_focus(button) => self.buttons.repeat(device),
+            _ if self.settings.values().is_some() || self.lists_copies_of_a_set() => {}
+            _ => {
+                self.menu.leave_page(button);
             }
         }
+        None
     }
 
-    /// Whether the menu is right above the focus.
-    fn is_at_top(&self) -> bool {
-        match self.page {
-            Page::Settings => self.settings.values().is_none() && self.settings.row() == 0,
-            Page::Search => self.search.is_at_top(),
-            Page::Tv => self.guide.is_at_top(),
-            Page::MyList => self.list.is_at_top(),
-            Page::Downloads => self.shelf.open_set().is_none() && self.shelf.is_at_top(),
-            _ => self.row() == 0,
+    fn press_in_menu(&mut self, device: Device, button: Button) -> Option<Wish> {
+        match self.menu.press(button, self.is_empty()) {
+            menu::Step::Choose(page) => {
+                self.open_page(page);
+                if page == Page::Tv {
+                    self.guide.go_to_now();
+                    return Some(Wish::Programmes);
+                }
+            }
+            menu::Step::Home => self.renew_menu(),
+            menu::Step::Leave => self.quitting = Some(Question { is_agreed: false }),
+            menu::Step::Moved if matches!(button, Button::Left | Button::Right) => {
+                self.buttons.repeat(device);
+            }
+            menu::Step::Moved | menu::Step::Nowhere => {}
         }
+        None
     }
 
     fn open(&mut self, title: String) -> Option<Wish> {
         let mut page = TitlePage::new(&self.library, title);
-        page.turn(self.upright);
+        page.turn(self.is_upright());
         self.opened.push(page);
         self.wanted()
     }
@@ -1099,7 +1090,7 @@ impl Browse {
     }
 
     fn confirm(&mut self) -> Option<Wish> {
-        if self.page == Page::Settings {
+        if self.page() == Page::Settings {
             return match self.settings.confirm(&self.library)? {
                 Done::Preferred => Some(Wish::Prefer),
                 Done::Confirms(button) => Some(Wish::ConfirmWith(button)),
@@ -1111,14 +1102,14 @@ impl Browse {
                 Done::LeftAccount => Some(Wish::Relink),
             };
         }
-        if self.page == Page::Search {
+        if self.page() == Page::Search {
             let title = self.search.confirm(&self.library)?;
             return self.open(title);
         }
-        if self.page == Page::Tv {
+        if self.page() == Page::Tv {
             return Some(Wish::Watch(self.guide.place()));
         }
-        if self.page == Page::Downloads {
+        if self.page() == Page::Downloads {
             let chosen = self.shelf.confirm()?;
             let id = |entry| self.shelf.entry(entry).id.clone();
             return Some(match chosen {
@@ -1126,7 +1117,7 @@ impl Browse {
                 Chosen::Discard(entry) => Wish::DiscardCopy(id(entry)),
             });
         }
-        if self.page == Page::MyList {
+        if self.page() == Page::MyList {
             let title = self.list.title(&self.library)?.to_owned();
             return self.open(title);
         }
@@ -1134,34 +1125,16 @@ impl Browse {
         self.open(title)
     }
 
-    fn move_focus(&mut self, button: Button) {
-        if let Some(entry) = self.entry() {
-            let mut shown = (0..Page::ALL.len()).filter(|&entry| self.is_shown(Page::ALL[entry]));
-            let next = match button {
-                Button::Left => shown.rfind(|&other| other < entry),
-                Button::Right => shown.find(|&other| other > entry),
-                _ => None,
-            };
-            self.menu = Some(next.unwrap_or(entry));
-            return;
+    /// Moves the focus in the page of the menu, and tells whether it did.
+    fn move_focus(&mut self, button: Button) -> bool {
+        match self.page() {
+            Page::Settings => self.settings.move_focus(button),
+            Page::Search => self.search.move_focus(button),
+            Page::Tv => self.guide.move_focus(button),
+            Page::MyList => self.list.move_focus(button),
+            Page::Downloads => self.shelf.press(button),
+            Page::Home | Page::Films | Page::Series => self.shown_mut().press(button),
         }
-        match self.page {
-            Page::Settings => return self.settings.move_focus(button),
-            Page::Search => return self.search.move_focus(button),
-            Page::Tv => return self.guide.move_focus(button),
-            Page::MyList => return self.list.move_focus(button),
-            Page::Downloads => {
-                return match button {
-                    Button::Up => self.shelf.up(),
-                    Button::Down => self.shelf.down(),
-                    Button::Left => self.shelf.left(),
-                    Button::Right => self.shelf.right(),
-                    _ => {}
-                };
-            }
-            _ => {}
-        }
-        self.shown_mut().press(button);
     }
 }
 
@@ -1636,7 +1609,7 @@ mod tests {
         library.channels = Some(Vec::new());
         viewer.browse.show(library, Timestamp::UNIX_EPOCH, 1);
         assert_eq!(viewer.browse.page(), Page::Home);
-        assert_eq!(viewer.browse.menu(), None);
+        assert_eq!(viewer.browse.menu(), Some(Page::Home));
     }
 
     #[test]
@@ -2068,7 +2041,7 @@ mod tests {
         viewer.browse.show_copies(copies(), true);
         viewer.browse.open_downloads();
 
-        assert_eq!(viewer.browse.page, Page::Downloads);
+        assert_eq!(viewer.browse.page(), Page::Downloads);
         assert_eq!(
             viewer.press(Button::Confirm),
             Some(Wish::OpenCopy("film".to_owned()))
@@ -2087,7 +2060,7 @@ mod tests {
         viewer.browse.show_copies(copies(), true);
         viewer.browse.open_downloads();
 
-        assert_eq!(viewer.browse.page, Page::Home);
+        assert_eq!(viewer.browse.page(), Page::Home);
     }
 
     #[test]
@@ -2101,7 +2074,7 @@ mod tests {
         assert_eq!(viewer.browse.shelf().open_set(), Some("series"));
         viewer.press(Button::Back);
         assert_eq!(viewer.browse.shelf().open_set(), None);
-        assert_eq!(viewer.browse.page, Page::Downloads);
+        assert_eq!(viewer.browse.page(), Page::Downloads);
     }
 
     #[test]
@@ -2128,7 +2101,24 @@ mod tests {
         viewer.touch_back();
 
         assert_eq!(viewer.browse.shelf().open_set(), None);
-        assert_eq!(viewer.browse.page, Page::Downloads);
+        assert_eq!(viewer.browse.page(), Page::Downloads);
+    }
+
+    #[test]
+    fn the_pages_are_under_the_last_row_of_an_upright_window() {
+        let mut viewer = Viewer::of(3);
+        viewer.browse.turn(true);
+        while viewer.browse.menu().is_none() {
+            viewer.press(Button::Down);
+        }
+        assert_eq!(viewer.browse.menu(), Some(Page::Home));
+
+        viewer.press(Button::Up);
+        assert_eq!(viewer.browse.menu(), None);
+        while viewer.browse.menu().is_none() {
+            viewer.press(Button::Up);
+        }
+        assert_eq!(viewer.browse.menu(), Some(Page::Search));
     }
 
     #[test]
@@ -2163,6 +2153,6 @@ mod tests {
 
         viewer.browse.open_downloads();
 
-        assert_eq!(viewer.browse.page, Page::Home);
+        assert_eq!(viewer.browse.page(), Page::Home);
     }
 }

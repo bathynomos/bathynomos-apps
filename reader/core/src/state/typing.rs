@@ -5,7 +5,7 @@ use hearth_design::text_entry::{
 };
 use hearth_kit::servers::{Account as _, Linked};
 
-use super::{Dialog, Order, Page, Request, Sign, State, Subject};
+use super::{Dialog, Order, Page, Request, Sign, State, Subject, Top};
 use crate::server::{self, Account, Found, Password};
 use crate::shelf::ShelfId;
 
@@ -145,7 +145,7 @@ impl State {
 
     fn order_link(&mut self, account: Account, before: Option<ShelfId>) {
         self.asking = None;
-        self.open_page_of_menu(Page::Home);
+        self.open_page_of_menu(Top::Home);
         self.orders.push(Order::Link { account, before });
     }
 
@@ -223,12 +223,12 @@ impl State {
             account: None,
         });
         if self.page() != Page::Asking {
-            self.pages.push(Page::Asking);
+            self.over.push(Page::Asking);
         }
     }
 
     fn search_whole(&mut self, words: String) {
-        self.pages.push(Page::Grid);
+        self.over.push(Page::Grid);
         let request = self.open_grid(Subject::Search(words.clone()));
         let shelves = self.shelves();
         if let Some(grid) = self.grids.last_mut() {

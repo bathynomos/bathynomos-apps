@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Hearth.Design
 import Hearth.Kit
@@ -9,11 +11,20 @@ Item {
     id: root
 
     required property Metrics metrics
-    // Made of MenuEntry, as the two others.
-    default property alias pages: pages.data
-    property alias start: start.data
-    // Before the time.
-    property alias end: end.data
+    // What tells each entry from the others is its `place`, a number of the application:
+    // that of the settings, that of the search, and for each page an object with also
+    // its `icon` and its `name`.
+    required property int settings
+    required property int search
+    required property var pages
+    // There is something to look for.
+    property bool searches: true
+    // The place of the entry that has the focus, or -1, and that of the open page.
+    required property int focusedPlace
+    required property int openPlace
+    // What the settings are behind, in place of their icon.
+    property Component face: null
+
     property bool upright: false
 
     // How far down the page is under it.
@@ -25,9 +36,24 @@ Item {
     readonly property real footHeight: upright ? 148 * metrics.unit : 0
     // How wide they are there together, and each of them.
     readonly property real uprightWidth: width - 2 * metrics.space3
-    readonly property real entryWidth: uprightWidth / Math.max(1, Array.from(pages.children).filter(entry => entry.visible && entry.stacked).length)
+    readonly property real entryWidth: uprightWidth / Math.max(1, pages.length)
 
-    readonly property Item focusedPage: Array.from(pages.children).find(entry => entry.focused === true) ?? null
+    readonly property Item focusedPage: Array.from(line.children).find(entry => entry.focused === true) ?? null
+
+    signal chosen(int place)
+
+    component Entry: MenuEntry {
+        required property int place
+
+        metrics: root.metrics
+        focused: root.focusedPlace === place
+        current: root.openPlace === place
+        onChosen: root.chosen(place)
+    }
+    component SearchEntry: Entry {
+        place: root.search
+        icon: "magnifying-glass"
+    }
 
     anchors.fill: parent
 
@@ -52,8 +78,25 @@ Item {
 
         x: root.metrics.marginX
         y: 34 * root.metrics.unit
-        width: childrenRect.width
+        width: height
         height: (root.upright ? 88 : 60) * root.metrics.unit
+
+        Entry {
+            place: root.settings
+            anchors.fill: parent
+            // Around the face, which is on the margin.
+            anchors.margins: root.face !== null ? -6 * root.metrics.unit : 0
+            disc: root.upright && root.face === null
+            icon: root.face === null ? "gear-six" : ""
+            reach: (root.upright || root.face !== null ? 14 : 20) * root.metrics.unit
+
+            Loader {
+                anchors.centerIn: parent
+                width: start.width
+                height: start.height
+                sourceComponent: root.face
+            }
+        }
     }
 
     Rectangle {
@@ -75,13 +118,13 @@ Item {
         id: middle
 
         readonly property real from: start.x + start.width + root.metrics.space3
-        readonly property real to: end.x - root.metrics.space3
+        readonly property real to: clock.x - root.metrics.space3
 
         x: root.upright ? root.metrics.space3 : Math.max(from, Math.min((root.width - width) / 2, to - width))
         y: root.upright ? root.height - root.footHeight + root.metrics.space3 : start.y
         width: root.upright ? root.uprightWidth : Math.min(contentWidth, to - from)
         height: root.upright ? root.footHeight : start.height
-        contentWidth: pages.width
+        contentWidth: line.width
         interactive: contentWidth > width
         clip: interactive
         boundsBehavior: Flickable.DragOverBounds
@@ -109,18 +152,42 @@ Item {
         }
 
         Row {
-            id: pages
+            id: line
 
             spacing: root.upright ? 0 : root.metrics.space1
+
+            SearchEntry {
+                visible: !root.upright && root.searches
+            }
+
+            Repeater {
+                // Not the pages themselves, which would make all of them again.
+                model: root.pages.length
+
+                Entry {
+                    required property int index
+
+                    readonly property var page: root.pages[index] ?? {}
+
+                    place: page.place ?? -1
+                    text: page.name ?? ""
+                    icon: page.icon ?? ""
+                    stacked: root.upright
+                    width: root.upright ? Math.max(root.entryWidth, implicitWidth) : implicitWidth
+                }
+            }
         }
     }
 
-    Row {
+    SearchEntry {
         id: end
 
-        anchors.right: root.upright ? parent.right : clock.left
-        anchors.rightMargin: root.upright ? root.metrics.marginX : root.metrics.space3
+        anchors.right: parent.right
+        anchors.rightMargin: root.metrics.marginX
         anchors.verticalCenter: start.verticalCenter
+        visible: root.upright && root.searches
+        disc: true
+        reach: 14 * root.metrics.unit
     }
 
     UiText {
