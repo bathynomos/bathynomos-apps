@@ -7,6 +7,7 @@ pub mod address;
 pub mod choices;
 pub mod copying;
 pub mod covers;
+pub mod downloads;
 pub mod files;
 pub mod fling;
 pub mod grid;

@@ -111,7 +111,7 @@ impl BrowserRust {
     /// Tells how far a copy is.
     pub(super) fn put_state(&self, described: &mut Described, progress: Progress) {
         let state = match progress {
-            Progress::Waiting => ViewDownload::Waiting,
+            Progress::Waiting | Progress::Refused => ViewDownload::Waiting,
             Progress::WaitingForWifi => ViewDownload::WaitingForWifi,
             Progress::Copying(part) => {
                 described.put("progress", &part);

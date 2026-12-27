@@ -126,6 +126,7 @@ impl Music {
                 let (state, progress) = match browsing.progress_of(of) {
                     None => (ffi::Progress::Absent, 0.0),
                     Some(Progress::Waiting) => (ffi::Progress::Waiting, 0.0),
+                    Some(Progress::WaitingForWifi) => (ffi::Progress::WaitingForWifi, 0.0),
                     Some(Progress::Copying(progress)) => (ffi::Progress::Copying, progress),
                     Some(Progress::Done) => (ffi::Progress::Done, 1.0),
                     Some(Progress::NoRoom) => (ffi::Progress::NoRoom, 0.0),

@@ -35,7 +35,7 @@ ItemPage {
                 touched: Touching.Download,
                 icon: Icons.path(downloadIcon()),
                 label: downloadLabel(),
-                progress: [Browse.Waiting, Browse.Copying].includes(browse.state) ? browse.progress : undefined
+                progress: [Browse.Waiting, Browse.WaitingForWifi, Browse.Copying].includes(browse.state) ? browse.progress : undefined
             },
             {
                 spot: Browse.More,
@@ -68,6 +68,9 @@ ItemPage {
         case Browse.Waiting:
             //: Said of a download that has not started.
             return qsTr("Waiting");
+        case Browse.WaitingForWifi:
+            //: Said of a download that does not use mobile data.
+            return qsTr("Waiting for Wi-Fi");
         case Browse.Copying:
             //: How much of an album is downloaded.
             return qsTr("%1%").arg(Math.floor(browse.progress * 100));

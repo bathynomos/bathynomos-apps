@@ -108,6 +108,8 @@ pub enum Halt {
     NoRoom,
     #[error("the server has the file no more")]
     Gone,
+    #[error("the server does not let this account copy")]
+    Refused,
     #[error(transparent)]
     Server(Error),
     #[error(transparent)]

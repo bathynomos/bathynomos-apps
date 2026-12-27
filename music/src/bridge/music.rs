@@ -186,6 +186,7 @@ pub mod ffi {
     enum Progress {
         Absent,
         Waiting,
+        WaitingForWifi,
         Copying,
         Done,
         NoRoom,
