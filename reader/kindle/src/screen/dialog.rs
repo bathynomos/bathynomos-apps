@@ -3,7 +3,6 @@
 use hearth_ink::canvas::{BLACK, Rect};
 use hearth_ink::text::Align;
 use hearth_reader_core::copies::Copy;
-use hearth_reader_core::shelf::Book;
 use hearth_reader_core::state::{Dialog, Notice, State, Unreadable};
 
 use super::Scene;
@@ -17,10 +16,6 @@ struct Question {
     detail: &'static str,
     /// The first of a question changes nothing.
     answers: Vec<String>,
-}
-
-fn book_with_focus(state: &State) -> Option<&Book> {
-    state.series()?.book()
 }
 
 fn question(state: &State, dialog: Dialog, words: &Words) -> Option<Question> {
@@ -64,14 +59,14 @@ fn question(state: &State, dialog: Dialog, words: &Words) -> Option<Question> {
         // Nothing closes the drive of a Kindle to the application.
         Dialog::Drives => return None,
         Dialog::Removal { of_series } => {
-            let title = match book_with_focus(state) {
+            let title = match state.book_with_focus() {
                 Some(book) if !of_series => words.remove_download_of(&words.volume(&book.name)),
                 _ => words.remove_downloads_of(state.whole_copies()),
             };
             ask(&title, words.to_read_away, &[words.cancel, words.remove])
         }
         Dialog::Book { on_server } => {
-            let book = book_with_focus(state)?;
+            let book = state.book_with_focus()?;
             let mark = if book.progress.finished {
                 words.mark_unread
             } else {

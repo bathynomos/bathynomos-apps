@@ -32,7 +32,7 @@ FocusList {
     property real free: 0
 
     function about(copy: var): string {
-        const last = copy.count !== undefined ? DownloadWords.size(copy.size) : DownloadWords.progress(copy);
+        const last = copy.count === undefined ? DownloadWords.progress(copy) : copy.size > 0 ? DownloadWords.size(copy.size) : "";
         return [...details(copy), last].filter(Boolean).join(" · ");
     }
 

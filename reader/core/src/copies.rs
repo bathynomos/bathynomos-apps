@@ -49,8 +49,20 @@ pub struct Copied {
     pub series: Vec<Series>,
     pub started: Vec<Book>,
     pub states: HashMap<Key, Copy>,
+    /// All those that are to be, in the order of their series.
+    pub books: Vec<Downloaded>,
+    /// What the device has left, in bytes.
+    pub free: u64,
     /// The device has no room for the rest.
     pub lacks_room: bool,
+}
+
+/// A book that was asked for, whole or not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Downloaded {
+    pub book: Book,
+    /// In bytes, once it is whole.
+    pub size: Option<u64>,
 }
 
 /// The copies that belong to one reader of one server.
@@ -102,6 +114,9 @@ struct KeptBook {
     #[serde(default)]
     mark: Option<Mark>,
     stage: Stage,
+    /// In bytes, once it is whole.
+    #[serde(default)]
+    size: Option<u64>,
 }
 
 /// A book to copy.
@@ -139,7 +154,7 @@ impl Store {
 
     pub fn open(&self, name: &str, shelf: ShelfId) -> io::Result<Copies> {
         let directory = self.own(name);
-        Ok(Copies {
+        let copies = Copies {
             shelf,
             kept: Mutex::new(Kept {
                 series: Notes::open(directory.join(NOTES))?,
@@ -150,7 +165,9 @@ impl Store {
                 is_closed: false,
             }),
             directory,
-        })
+        };
+        copies.measure();
+        Ok(copies)
     }
 
     /// Removes the copies of a reader.
@@ -253,6 +270,18 @@ impl Copies {
         self.kept().is_closed = true;
     }
 
+    /// Finds the size of the books that came before it was remembered.
+    fn measure(&self) {
+        let measured = self.change_books(|book| {
+            if book.stage == Stage::Whole && book.size.is_none() {
+                book.size = files::size(&self.place(&book.id)).ok();
+            }
+        });
+        if let Err(error) = measured {
+            warn!(%error, "the size of some copies is not known");
+        }
+    }
+
     // What the reader wants.
 
     /// Has these books of a series copied, beside those that are already.
@@ -280,6 +309,7 @@ impl Copies {
                 progress: book.progress,
                 mark: book.mark,
                 stage,
+                size: whole.and_then(|known| known.size),
             });
         }
         // Those that the server does not have any more are still there to read.
@@ -539,8 +569,10 @@ impl Copies {
 
     /// All the pages are there.
     pub fn finish(&self, series: &str, book: &str, pages: usize) -> Result<()> {
+        let size = files::size(&self.place(book))?;
         self.end(series, book, |it| {
             it.pages = pages;
+            it.size = Some(size);
             it.stage = Stage::Whole;
             Ok(())
         })
@@ -591,23 +623,37 @@ impl Copies {
 
     // What there is to read without the server.
 
+    fn book(&self, id: &str, series: &KeptSeries, book: &KeptBook) -> Book {
+        Book {
+            key: self.key(&book.id),
+            series: self.key(id),
+            series_title: series.title.clone(),
+            name: book.name.clone(),
+            is_novel: book.is_novel,
+            pages: book.pages,
+            progress: book.progress,
+            mark: book.mark,
+            left_here: None,
+        }
+    }
+
+    /// All the books that were asked for, those of a series in their order.
+    fn downloaded(&self) -> Vec<Downloaded> {
+        let all = self.kept().series.all();
+        let books = all.iter().flat_map(|(id, series)| {
+            series.books.iter().map(move |book| Downloaded {
+                book: self.book(id, series, book),
+                size: book.size,
+            })
+        });
+        books.collect()
+    }
+
     fn describe(&self, id: &str, series: &KeptSeries) -> Details {
         let key = self.key(id);
         let books = series.books.iter();
         let whole = books.filter(|book| book.stage == Stage::Whole);
-        let books: Vec<Book> = whole
-            .map(|book| Book {
-                key: self.key(&book.id),
-                series: key.clone(),
-                series_title: series.title.clone(),
-                name: book.name.clone(),
-                is_novel: book.is_novel,
-                pages: book.pages,
-                progress: book.progress,
-                mark: book.mark,
-                left_here: None,
-            })
-            .collect();
+        let books: Vec<Book> = whole.map(|book| self.book(id, series, book)).collect();
         let unread = books.iter().filter(|book| !book.progress.finished).count();
         Details {
             series: Series {
@@ -629,6 +675,8 @@ impl Copies {
             series: all.iter().map(|details| details.series.clone()).collect(),
             started: shelf::started(all),
             states: self.states(),
+            books: self.downloaded(),
+            free: files::room(&self.directory).unwrap_or_default(),
             lacks_room: self.lacks_room(),
         }
     }

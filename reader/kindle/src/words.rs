@@ -53,6 +53,7 @@ words! {
     see_all: "See all", "Tout voir";
     resume: "Continue reading", "Reprendre";
     downloaded: "Downloaded", "Téléchargées";
+    downloads: "Downloaded", "Téléchargés";
     on_kindle: "On the Kindle", "Sur la Kindle";
     search: "Search for a series", "Rechercher une série";
     settings: "Settings", "Paramètres";

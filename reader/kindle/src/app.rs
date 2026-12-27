@@ -72,6 +72,7 @@ pub enum Happening {
 enum Listed {
     Home,
     Grid(Subject),
+    Downloads(Option<String>),
     Series(Key),
     Reading,
     Contents,
@@ -89,6 +90,9 @@ impl Listed {
             Page::Grid => state
                 .grid()
                 .map_or(Self::Other, |it| Self::Grid(it.subject.clone())),
+            Page::Downloads => {
+                Self::Downloads(state.downloads().shelf().open_set().map(str::to_owned))
+            }
             Page::Series => state
                 .series()
                 .map_or(Self::Other, |it| Self::Series(it.series.key.clone())),

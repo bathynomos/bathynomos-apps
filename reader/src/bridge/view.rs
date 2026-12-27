@@ -3,8 +3,10 @@
 use cxx_qt_lib::QString;
 use hearth_kit::rows::Row as _;
 use hearth_kit::servers::Account as _;
+use hearth_kit::shelf::Line;
 use hearth_kit_ui::described::{Describe, Described, number};
-use hearth_reader_core::copies::Copy;
+use hearth_kit_ui::downloads::put_progress;
+use hearth_reader_core::copies::{Copy, Downloaded};
 use hearth_reader_core::gallery::{self, Subject as Shown};
 use hearth_reader_core::naming::{Kind as Named, Name};
 use hearth_reader_core::novel::reading::{Control as TextControl, Novel, Over};
@@ -24,6 +26,7 @@ pub fn above(state: &State) -> QString {
         _ if state.above() == 0 => return QString::default(),
         Page::Series => "series",
         Page::Reading => "pages",
+        Page::Downloads => "downloads",
         Page::Asking => "asking",
         Page::Servers => "servers",
         Page::Home | Page::Grid | Page::Search | Page::Settings => "grid",
@@ -60,6 +63,7 @@ pub fn home(state: &State) -> Described {
 /// not have.
 pub fn home_top(state: &State, top: usize) -> Described {
     let (kind, name) = match state.home.tops.get(top) {
+        Some(Top::Downloads) => ("downloads", None),
         Some(Top::Search) => ("search", None),
         Some(Top::Home) => ("home", None),
         Some(Top::Category(_, None)) => ("drives", None),
@@ -166,6 +170,65 @@ pub fn search(state: &State) -> Described {
         .number("key", search.pad().key())
         .with("onFound", &search.is_on_found())
         .with("answered", &(is_of_text && !words.is_empty()))
+}
+
+/// The `place` of the line of the downloads that has the focus, which may be `onAction`;
+/// the `series` that is open; and what they take on the device, and what is `free` there,
+/// in bytes.
+pub fn downloads(state: &State) -> Described {
+    let downloads = state.downloads();
+    let taken: u64 = downloads.books().iter().filter_map(|it| it.size).sum();
+    Described::default()
+        .number("place", downloads.shelf().place())
+        .with("onAction", &downloads.shelf().on_action())
+        .text_if("series", downloads.open_series())
+        .with("taken", &(taken as f64))
+        .with("free", &(state.free_space() as f64))
+}
+
+/// The lines of the downloads, or those of the series that is open among them if this
+/// `is_open`.
+pub fn download_lines(state: &State, is_open: bool) -> Vec<Line> {
+    let shelf = state.downloads().shelf();
+    match shelf.open_set() {
+        Some(set) if is_open => shelf.lines_of(Some(set)),
+        None if is_open => Vec::new(),
+        _ => shelf.lines_of(None),
+    }
+}
+
+/// A line of those: the `title` of a series, how many books it has (`count`) and their
+/// `size`; or a `book`, and what `DownloadWords` tells. Both have a `picture`.
+pub fn download(state: &State, is_open: bool, place: usize) -> Described {
+    let lines = download_lines(state, is_open);
+    let Some(line) = lines.get(place) else {
+        return Described::default();
+    };
+    let books = state.downloads().of(line);
+    let Some(Downloaded { book: first, size }) = books.first() else {
+        return Described::default();
+    };
+    let of = match line {
+        Line::Set(_) => Cover::Series(first.series.id.clone()),
+        Line::One(_) => Cover::Book(first.key.id.clone()),
+    };
+    let picture = gallery::address(&Shown::Cover(first.key.shelf, of));
+    let mut told = Described::default().text("picture", &picture);
+    if let Line::Set(_) = line {
+        let size: u64 = books.iter().filter_map(|it| it.size).sum();
+        return told
+            .text("title", &first.series_title)
+            .number("count", books.len())
+            .with("size", &(size as f64));
+    }
+    told.put("book", &book(first));
+    if let Some(size) = size {
+        told.put("size", &(*size as f64));
+    }
+    if let Some(progress) = state.progress(&first.key) {
+        put_progress(&mut told, progress);
+    }
+    told
 }
 
 /// The `category`, but for the drives, and a `key` that is its own, or else the words
@@ -292,6 +355,11 @@ pub fn series_book(state: &State, index: usize) -> Described {
         }
     })
     .unwrap_or_default()
+}
+
+/// The one that has the focus.
+pub fn book_with_focus(state: &State) -> Described {
+    state.book_with_focus().map(book).unwrap_or_default()
 }
 
 /// The pages: where the reader is, how they are shown, the controls over them,

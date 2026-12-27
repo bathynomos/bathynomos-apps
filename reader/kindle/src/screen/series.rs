@@ -2,12 +2,11 @@
 
 use hearth_ink::canvas::{BLACK, Rect};
 use hearth_ink::text::Align;
-use hearth_reader_core::copies::Copy;
 use hearth_reader_core::shelf::{Book, Cover};
 use hearth_reader_core::state::Copies;
 
 use super::Scene;
-use super::parts::{alone, cover_of, foot, head, label, pages, place_in, trouble};
+use super::parts::{alone, copied, cover_of, foot, head, label, pages, place_in, trouble};
 use crate::action::Action;
 use crate::paint::{BUTTON, FADED, Painter, Pill, SIDE, Size};
 
@@ -148,7 +147,6 @@ fn line(
     let place = Rect::new(side, top + paint.px(22), paint.px(120), paint.px(170));
     let seen = cover_of(scene, &book.key, Cover::Book(book.key.id.clone()), place);
     paint.cover(place, &seen);
-    let copy = scene.state.copy(&book.key);
     let mut told = Vec::new();
     if book.progress.finished {
         told.push(words.finished.to_owned());
@@ -157,16 +155,7 @@ fn line(
     } else if !book.is_novel && book.pages > 0 {
         told.push(words.pages(book.pages));
     }
-    match copy {
-        Some(Copy::Whole) => told.push(words.copied.to_owned()),
-        Some(Copy::Waiting) if scene.state.lacks_room() => told.push(words.no_room.to_owned()),
-        Some(Copy::Waiting | Copy::WaitingForWifi) => told.push(words.waiting.to_owned()),
-        Some(Copy::Part(there, pages)) => {
-            told.push(words.percent((100 * there / pages.max(1)).min(100) as u8));
-        }
-        Some(Copy::Failed) => told.push(words.copy_failed.to_owned()),
-        None => {}
-    }
+    told.extend(copied(scene.state, book, words));
     let options = label("···", false);
     let right = row.right() - paint.pill_width(options);
     let middle = top + (row.height - paint.px(BUTTON)) / 2;

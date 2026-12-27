@@ -42,6 +42,15 @@ pub fn room(directory: &Path) -> io::Result<u64> {
     Ok(there.f_bavail.saturating_mul(there.f_frsize))
 }
 
+/// What the files of this directory take, in bytes.
+pub fn size(directory: &Path) -> io::Result<u64> {
+    let mut size = 0;
+    for entry in directory.read_dir()? {
+        size += entry?.metadata()?.len();
+    }
+    Ok(size)
+}
+
 /// Fails when a file of this length would leave too little room there.
 pub fn make_sure_of_room(directory: &Path, length: u64) -> io::Result<()> {
     if room(directory)? < length.saturating_add(RESERVE) {

@@ -29,6 +29,16 @@
     </message>
 </context>
 <context>
+    <name>DownloadsView</name>
+    <message numerus="yes">
+        <source>%n book(s)</source>
+        <translation>
+            <numerusform>%n livre</numerusform>
+            <numerusform>%n livres</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>GridPage</name>
     <message>
         <source>Back</source>
@@ -53,6 +63,10 @@
     <message>
         <source>Home</source>
         <translation>Accueil</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Téléchargés</translation>
     </message>
 </context>
 <context>
@@ -331,6 +345,10 @@
         <source>Open</source>
         <translation>Ouvrir</translation>
     </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
 </context>
 <context>
     <name>PagesControls</name>
@@ -438,7 +456,7 @@
     </message>
     <message>
         <source>Downloaded</source>
-        <translation>Téléchargé</translation>
+        <translation>Téléchargés</translation>
     </message>
     <message>
         <source>Waiting for Wi-Fi</source>
@@ -741,6 +759,14 @@
         <source>The “%1” server asks you to sign in again.</source>
         <extracomment>%1 is the name of a server.</extracomment>
         <translation>Le serveur «&#xa0;%1&#xa0;» vous demande de vous reconnecter.</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Choisir</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
     </message>
 </context>
 </TS>

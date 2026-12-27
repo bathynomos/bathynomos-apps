@@ -2,11 +2,12 @@
 
 use hearth_ink::canvas::{BLACK, Rect, WHITE};
 use hearth_ink::text::Align;
+use hearth_kit::downloads::Progress;
 use hearth_reader_core::gallery::Subject;
 use hearth_reader_core::naming::Name;
 use hearth_reader_core::reading::Beside;
 use hearth_reader_core::shelf::{Book, Cover, Key, Series};
-use hearth_reader_core::state::Notice;
+use hearth_reader_core::state::{Notice, State};
 
 use super::{List, Scene};
 use crate::action::{Action, Side};
@@ -257,6 +258,18 @@ pub fn place_in(book: &Book, words: &Words) -> Option<String> {
     } else {
         words.place(book.progress.page + 1, book.pages)
     })
+}
+
+/// How far the copy of a book is, if there is one.
+pub fn copied(state: &State, book: &Book, words: &Words) -> Option<String> {
+    let told = match state.progress(&book.key)? {
+        Progress::Copying(part) => return Some(words.percent((100.0 * part).min(100.0) as u8)),
+        Progress::Done => words.copied,
+        Progress::NoRoom => words.no_room,
+        Progress::Waiting | Progress::WaitingForWifi => words.waiting,
+        Progress::Refused | Progress::Gone => words.copy_failed,
+    };
+    Some(told.to_owned())
 }
 
 /// A cover and what is under it.

@@ -64,9 +64,13 @@ Menu {
             readonly property var category: root.reader.homeEdition, root.reader.homeTopAt(place)
 
             place: index + 3
-            //: All the comics of a drive that is plugged in.
-            text: category.name ?? qsTr("USB drive")
-            icon: category.name === undefined ? "usb" : "books"
+            text: {
+                if (category.kind === "downloads")
+                    return qsTr("Downloaded");
+                //: All the comics of a drive that is plugged in.
+                return category.name ?? qsTr("USB drive");
+            }
+            icon: category.kind === "downloads" ? "download-simple" : category.kind === "drives" ? "usb" : "books"
             stacked: root.upright
             width: root.upright ? Math.max(root.entryWidth, implicitWidth) : implicitWidth
         }

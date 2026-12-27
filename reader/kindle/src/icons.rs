@@ -31,7 +31,13 @@ mod tests {
 
     #[test]
     fn the_icons_of_the_screens_have_a_path() {
-        for name in ["book-open", "gear-six", "magnifying-glass", "power"] {
+        for name in [
+            "book-open",
+            "download-simple",
+            "gear-six",
+            "magnifying-glass",
+            "power",
+        ] {
             assert!(path(name).starts_with('M'), "{name}");
         }
         assert_eq!(path("unknown"), "");
