@@ -4,6 +4,10 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ## 0.2.2
 
+### Pour les trois
+
+- Une série de BD et un album s’ouvrent sur leur couverture en grand, au-dessus de ses propres couleurs, et une couverture répond au doigt de la même façon partout.
+
 ### Hearth Reader et Hearth Music
 
 - Les couvertures sont gardées sur l’appareil : elles sont là tout de suite quand vous rouvrez l’application.

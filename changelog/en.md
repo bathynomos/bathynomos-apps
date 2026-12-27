@@ -4,6 +4,10 @@ What a player notices in each version, the newest first.
 
 ## 0.2.2
 
+### For all three
+
+- A series of comics and an album open on their cover in large, over its own colours, and a cover answers to the finger the same way everywhere.
+
 ### Hearth Reader and Hearth Music
 
 - Covers are kept on the device: they are there at once when you open the application again.
