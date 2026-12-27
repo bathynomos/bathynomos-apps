@@ -1,9 +1,9 @@
 #include "hearth-kit-ui/stage.h"
 
-#include <QtGui/QWindow>
+#include <QtQuick/QQuickWindow>
 
 namespace hearth::kit {
 
-void takeStage(QWindow &window, Scene) { window.showFullScreen(); }
+void takeStage(QQuickWindow &window, Scene) { window.showFullScreen(); }
 
 } // namespace hearth::kit

@@ -8,14 +8,14 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 
 /**
- * Tells Qt twice of each surface of its window, as the application opens and as it
- * comes back. Qt 6.8 asks Android for a surface, and only then notes that it did:
- * one that comes in between is ignored, and Qt waits for it without end, behind a
- * black screen.
+ * Tells Qt again of a surface that it missed. Qt 6.8 asks Android for a surface, as
+ * the application opens and as it comes back, and only then notes that it did: one
+ * that comes in between is ignored, and Qt waits for it without end, behind a black
+ * screen.
  */
 final class Surfaces implements ViewTreeObserver.OnGlobalLayoutListener {
-    /** Well after Qt has noted that it asked, in milliseconds. */
-    private static final long LATER = 1_000;
+    /** Well after Qt has noted that it asked, and has drawn, in milliseconds. */
+    private static final long LATER = 3_000;
 
     private final View window;
     private SurfaceView last;
@@ -56,7 +56,7 @@ final class Surfaces implements ViewTreeObserver.OnGlobalLayoutListener {
         return null;
     }
 
-    /** Tells the view of Qt of its first surface again. */
+    /** Tells the view of Qt of its first surface again, when nothing was drawn on it. */
     private static final class Again implements SurfaceHolder.Callback {
         private final SurfaceView view;
 
@@ -70,9 +70,10 @@ final class Surfaces implements ViewTreeObserver.OnGlobalLayoutListener {
         @Override
         public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
             holder.removeCallback(this);
+            final int pictures = countPictures();
             view.postDelayed(() -> {
                 // Qt hears of a later one by itself.
-                if (holder.getSurface().isValid()) {
+                if (countPictures() == pictures && holder.getSurface().isValid()) {
                     ((SurfaceHolder.Callback) view)
                             .surfaceChanged(holder, format, view.getWidth(), view.getHeight());
                 }
@@ -82,4 +83,7 @@ final class Surfaces implements ViewTreeObserver.OnGlobalLayoutListener {
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {}
     }
+
+    /** How many pictures Qt has shown: see {@code kit-ui/cpp/stage_android.cpp}. */
+    private static native int countPictures();
 }

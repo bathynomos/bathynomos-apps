@@ -4,9 +4,12 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
+#include <QtCore/QJniEnvironment>
 #include <QtCore/QJniObject>
 #include <QtCore/QObject>
-#include <QtGui/QWindow>
+#include <QtQuick/QQuickWindow>
+
+#include <atomic>
 
 namespace hearth::kit {
 
@@ -35,12 +38,28 @@ public:
   }
 };
 
+// How many pictures the window has shown.
+std::atomic<jint> pictures = 0;
+
+jint countPictures(JNIEnv *, jclass) { return pictures; }
+
+// Before the window asks for a surface: see `Surfaces.java`.
+void tellPictures(QQuickWindow &window) {
+  QObject::connect(
+      &window, &QQuickWindow::frameSwapped, &window, [] { ++pictures; },
+      Qt::DirectConnection);
+  QJniEnvironment().registerNativeMethods(
+      "io/github/hearth_console/kit/Surfaces",
+      {{"countPictures", "()I", reinterpret_cast<void *>(countPictures)}});
+}
+
 } // namespace
 
-void takeStage(QWindow &window, Scene scene) {
+void takeStage(QQuickWindow &window, Scene scene) {
   const bool isFirst = !window.isVisible();
   if (isFirst) {
     window.installEventFilter(new Keeper(&window));
+    tellPictures(window);
   }
   if (!isHandheld()) {
     window.showFullScreen();
