@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.2.5
+
+### For all three
+
+- Covers no longer darken under a finger that scrolls. A light veil shows what you press, buttons included.
+
 ## 0.2.4
 
 ### For all three
@@ -9,7 +15,6 @@ What a player notices in each version, the newest first.
 - On Android, Hearth Reader and Hearth Music go on with their downloads in the background, as Hearth Cinema does, with the progress in a notification. The downloads wait for Wi-Fi, unless the settings allow mobile data.
 - What was downloaded has a page of its own in the menu of Hearth Reader and Hearth Music too, by series and by album, with the space it takes. A download is given up or removed there.
 - One download that finds no room on the device does not hold back the others.
-- Covers no longer darken under a finger that scrolls. A light veil shows what you press, buttons included.
 
 ### Hearth Cinema
 
