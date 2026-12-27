@@ -47,6 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .qml_file("qml/Hearth/Kit/MenuEntry.qml")
         .qml_file("qml/Hearth/Kit/MenuPage.qml")
         .qml_file("qml/Hearth/Kit/Navigation.qml")
+        .qml_file("qml/Hearth/Kit/PageGrid.qml")
         .qml_file("qml/Hearth/Kit/PageTitle.qml")
         .qml_file("qml/Hearth/Kit/Passage.qml")
         .qml_file("qml/Hearth/Kit/ProgressLine.qml")

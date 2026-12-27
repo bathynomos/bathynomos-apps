@@ -32,6 +32,8 @@ Item {
     readonly property bool focused: browser.menu < 0 && !Touch.used
     readonly property string text: browser.edition > 0 ? browser.searchText() : ""
 
+    onTextChanged: Qt.callLater(results.reset)
+
     Column {
         id: typing
 
@@ -127,8 +129,7 @@ Item {
     Row {
         id: heading
 
-        anchors.left: results.left
-        anchors.leftMargin: results.leftMargin
+        x: found.x + root.metrics.marginX
         y: typing.below + (root.metrics.upright ? 154 : 140) * root.metrics.unit
         height: 46 * root.metrics.unit
         spacing: 4 * root.metrics.unit
@@ -153,25 +154,32 @@ Item {
 
     UiText {
         anchors.left: heading.left
-        anchors.top: results.top
+        anchors.top: found.top
+        anchors.topMargin: results.headHeight
         visible: root.text !== "" && results.count === 0
         text: qsTr("Nothing matches.")
         color: Tokens.textSecondary
         metrics: root.metrics
     }
 
-    PosterGrid {
-        id: results
+    Item {
+        id: found
 
-        x: (root.metrics.upright ? root.metrics.marginX : 664 * root.metrics.unit) - ringRoom
+        x: root.metrics.upright ? 0 : 664 * root.metrics.unit - root.metrics.marginX
+        width: root.width - x
         anchors.top: heading.visible ? heading.bottom : heading.top
-        anchors.topMargin: 14 * root.metrics.unit
         anchors.bottom: root.metrics.upright && !Touch.typesOnSystem ? typing.top : parent.bottom
-        anchors.bottomMargin: Touch.typesOnSystem ? root.footHeight : 0
-        room: root.width - root.metrics.marginX - x + ringRoom
-        page: Browse.Search
-        browser: root.browser
-        metrics: root.metrics
-        focused: root.focused && root.browser.searchPart === Browse.Found
+
+        PosterGrid {
+            id: results
+
+            headHeight: root.metrics.space5
+            footHeight: Touch.typesOnSystem ? root.footHeight : 0
+            clip: true
+            page: Browse.Search
+            browser: root.browser
+            metrics: root.metrics
+            focused: root.focused && root.browser.searchPart === Browse.Found
+        }
     }
 }

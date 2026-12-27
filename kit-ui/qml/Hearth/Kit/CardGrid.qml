@@ -28,7 +28,7 @@ GridView {
     // The cards are one under the other, and as high as this; 0 for cards in lines.
     property real lineHeight: 0
     // The least width of a card: three fit across a phone.
-    readonly property real leastWidth: {
+    property real leastWidth: {
         if (lineHeight > 0)
             return width;
         return metrics.upright ? 180 * metrics.unit : metrics.libraryTile;
@@ -38,7 +38,9 @@ GridView {
 
     // How high a cover is for its width.
     property real coverShape: 1.42
-    readonly property real usualHeight: Math.round(coverShape * cardWidth) + metrics.space3 + 2 * metrics.captionLine + metrics.space5
+    // There are words under the cards.
+    property bool captioned: true
+    readonly property real usualHeight: Math.round(coverShape * cardWidth) + (captioned ? metrics.space3 + 2 * metrics.captionLine + metrics.space5 : metrics.libraryGap)
     readonly property real usualFoot: metrics.space7 + metrics.space6 + SafeArea.bottom
 
     // How many cards a line has now.
@@ -57,7 +59,7 @@ GridView {
         id: cells
     }
     highlightRangeMode: away ? GridView.NoHighlightRange : GridView.ApplyRange
-    preferredHighlightBegin: metrics.space4
+    preferredHighlightBegin: topMargin
     preferredHighlightEnd: height - bottomMargin
     highlightMoveDuration: opened ? Tokens.durationSlow : 0
     boundsBehavior: Flickable.DragOverBounds
@@ -160,6 +162,12 @@ GridView {
         }
         forceLayout();
         opened = true;
+    }
+
+    // Other cards take the place of these.
+    function reset() {
+        opened = false;
+        open();
     }
 
     // A finger sends the grid back to its start.

@@ -61,13 +61,10 @@ Item {
         }
     }
 
-    CardGrid {
+    PageGrid {
         id: covers
 
-        anchors.fill: parent
-        // Under the menu, where there is no title.
-        anchors.topMargin: root.ofMenu ? 130 * root.metrics.unit : root.metrics.contentTop
-        anchors.bottomMargin: root.footHeight > 0 ? root.footHeight : -SafeArea.bottom
+        footHeight: root.footHeight
         metrics: root.metrics
         entries: root.view.count
         place: root.focusAt

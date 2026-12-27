@@ -176,18 +176,16 @@ Item {
         }
 
         OtherPage {
+            id: list
+
             page: Browse.MyList
-            content: Item {
-                PosterGrid {
-                    x: root.metrics.marginX - ringRoom
-                    y: root.listTop
-                    page: Browse.MyList
-                    room: parent.width - 2 * x
-                    height: parent.height - y - root.footHeight
-                    browser: root.browser
-                    metrics: root.metrics
-                    focused: !root.inMenu
-                }
+            content: PosterGrid {
+                headHeight: root.metrics.upright ? 150 * root.metrics.unit : root.listTop + root.metrics.space4
+                footHeight: root.footHeight
+                page: Browse.MyList
+                browser: root.browser
+                metrics: root.metrics
+                focused: !root.inMenu
             }
         }
 
@@ -234,6 +232,7 @@ Item {
                 anchors.rightMargin: SafeArea.right
                 anchors.bottomMargin: SafeArea.bottom
                 upright: root.metrics.upright
+                scrolled: list.scrolled
                 browser: root.browser
                 metrics: root.metrics
             }

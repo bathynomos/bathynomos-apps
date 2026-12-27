@@ -65,7 +65,7 @@ Navigation {
 
         page: Browse.Albums
         content: AlbumsPage {
-            footHeight: root.footOver(menu.footHeight)
+            footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
@@ -76,7 +76,7 @@ Navigation {
 
         page: Browse.Artists
         content: ArtistsPage {
-            footHeight: root.footOver(menu.footHeight)
+            footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
@@ -87,7 +87,7 @@ Navigation {
 
         page: Browse.Playlists
         content: PlaylistsPage {
-            footHeight: root.footOver(menu.footHeight)
+            footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
@@ -145,7 +145,7 @@ Navigation {
         id: artist
 
         AlbumsPage {
-            footHeight: root.footOver(0)
+            footRoom: root.footOver(0)
             music: root.music
             metrics: root.metrics
             artist: root.browse.artist ?? -1
