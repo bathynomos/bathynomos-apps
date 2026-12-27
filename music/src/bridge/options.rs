@@ -28,7 +28,7 @@ impl Music {
         let artist = song.and_then(|track| track.song().artist.as_deref());
         let cover = first.and_then(|track| browsing.records().face_of_song(track.song()));
         let cover = cover.map(cover_of);
-        let choices: Vec<_> = options.choices().iter().map(name).collect();
+        let choices: Vec<_> = options.choices.all().iter().map(name).collect();
         Described::default()
             .text("about", about)
             .text_if("title", options.title.as_deref())
@@ -36,7 +36,7 @@ impl Music {
             .text_if("cover", cover.as_deref())
             .number("count", options.tracks.len())
             .texts("choices", &choices)
-            .number("focus", options.focus())
+            .number("focus", options.choices.focus())
     }
 }
 

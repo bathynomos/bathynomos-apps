@@ -2,8 +2,8 @@
 //! names: the letters on the left, and what is found on the right.
 
 use hearth_controller::buttons::Button;
+use hearth_kit::letter_pad::LetterPad;
 use hearth_kit::words::words_of;
-use hearth_kit_ui::letter_pad::LetterPad;
 
 use crate::records::Records;
 
@@ -294,7 +294,7 @@ mod tests {
     use super::*;
     use crate::library::Song;
     use crate::track::test::track;
-    use hearth_kit_ui::letter_pad::Key;
+    use hearth_kit::letter_pad::Key;
 
     const ALL: [(&str, &str, &str); 5] = [
         ("Beyoncé", "Lemonade", "Hold Up"),

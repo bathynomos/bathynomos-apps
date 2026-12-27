@@ -502,10 +502,10 @@ fn a_mark_shows_before_the_server_answers() {
     let mut state = reading();
     close(&mut state);
     state.take_orders();
-    // Held by a finger, and then the second button of what is asked.
+    // Held by a finger, and then the first of what can be done.
     let mark = |state: &mut State| {
         state.choose_long(1);
-        state.choose(0, 1);
+        state.choose(0, 0);
     };
     mark(&mut state);
     let books = |state: &State| {
@@ -622,7 +622,7 @@ fn a_series_of_a_server_is_copied_to_this_device() -> TestResult {
 
     // One of them is not, after all.
     state.choose_long(1);
-    state.choose(0, 2);
+    state.choose(0, 1);
     let uncopy = Order::Uncopy(id(SERVER, "Asterix"), keys(&[2]));
     assert_eq!(state.take_orders(), [uncopy]);
     assert_eq!(state.copies(), Copies::Missing);
@@ -634,11 +634,11 @@ fn a_series_of_a_server_is_copied_to_this_device() -> TestResult {
     state.learn(News::Copies(SERVER, copied));
     assert_eq!(state.copies(), Copies::Missing);
     state.choose_long(2);
-    state.choose(0, 3);
+    state.choose(0, 2);
     let copy = Order::Copy(details.clone(), keys(&[3]));
     assert_eq!(state.take_orders(), [copy]);
     state.choose_long(2);
-    state.choose(0, 3);
+    state.choose(0, 2);
     assert!(state.take_orders().is_empty());
     press(&mut state, &[Button::Back]);
 
@@ -713,7 +713,7 @@ fn a_copy_that_is_whole_is_removed_once_it_is_agreed() -> TestResult {
 
     learn(&mut state, Copy::Whole);
     state.choose_long(0);
-    state.choose(0, 2);
+    state.choose(0, 1);
     assert!(state.take_orders().is_empty());
     state.choose(0, 1);
     assert_eq!(state.take_orders(), [uncopy(1)]);
@@ -843,12 +843,15 @@ fn a_finger_goes_from_a_library_to_any_page_of_the_menu() -> TestResult {
     assert_eq!((state.page(), state.above()), (Page::Settings, 0));
     assert!(state.library().is_none());
     state.choose_top(1);
-    assert_eq!((state.page(), state.above()), (Page::Asking, 1));
+    assert_eq!((state.page(), state.above()), (Page::Search, 0));
+    state.choose_top(4);
+    fill_grid(&mut state, 3);
+    state.choose(0, 0);
     // What is over the menu hides it.
     state.choose_top(2);
-    assert_eq!(state.page(), Page::Asking);
-    state.type_in(0, Input::Cancel);
+    assert_eq!(state.page(), Page::Series);
     state.choose_back();
+    state.choose_top(2);
     assert_eq!((state.page(), state.above()), (Page::Home, 0));
     Ok(())
 }
@@ -1116,6 +1119,7 @@ fn the_focus_comes_back_to_what_was_chosen_at_the_top() {
     };
     // Before the rows come.
     let mut state = State::new(Vec::new(), PREFERENCES);
+    state.ask_for_whole_words();
     press(&mut state, &[Button::Left, Button::Confirm]);
     assert_eq!(state.page(), Page::Asking);
     bring(&mut state, DRIVES, rows());
@@ -1123,6 +1127,7 @@ fn the_focus_comes_back_to_what_was_chosen_at_the_top() {
 
     // By a finger, after the rows were used.
     let mut state = State::new(Vec::new(), PREFERENCES);
+    state.ask_for_whole_words();
     bring(&mut state, DRIVES, rows());
     press(&mut state, &[Button::Right]);
     state.choose_top(0);
@@ -1520,15 +1525,10 @@ fn libraries_of_the_same_name_tell_where_they_are() -> TestResult {
 fn a_search_shows_what_each_shelf_finds_as_it_comes() -> TestResult {
     let mut state = two_servers()?;
     state.choose_top(1);
-    type_text(&mut state, "aster");
+    state.look_for("aster");
+    state.look();
     let request = state.request;
-    let order = |shelf| Order::Search {
-        request,
-        shelf,
-        words: "aster".to_owned(),
-    };
-    assert_eq!(state.take_orders(), [SERVER, OTHER, DRIVES].map(order));
-    assert_eq!((state.page(), state.above()), (Page::Grid, 1));
+    assert_eq!(state.take_orders(), search(request, "aster"));
 
     let titles = |state: &State| -> Vec<ShelfId> {
         let found = state.grid().map_or(&[][..], |grid| &grid.series);
@@ -1553,6 +1553,164 @@ fn a_search_shows_what_each_shelf_finds_as_it_comes() -> TestResult {
 }
 
 #[test]
+fn a_search_for_whole_words_opens_what_it_finds() -> TestResult {
+    let mut state = two_servers()?;
+    state.ask_for_whole_words();
+    state.choose_top(1);
+    type_text(&mut state, "aster");
+    assert_eq!(state.take_orders(), search(state.request, "aster"));
+    assert_eq!((state.page(), state.above()), (Page::Grid, 1));
+    Ok(())
+}
+
+/// What the shelves of [`two_servers`] are asked.
+fn search(request: Request, words: &str) -> [Order; 3] {
+    [SERVER, OTHER, DRIVES].map(|shelf| Order::Search {
+        request,
+        shelf,
+        words: words.to_owned(),
+    })
+}
+
+#[test]
+fn the_shelves_are_searched_once_nothing_is_typed_any_more() -> TestResult {
+    let mut state = two_servers()?;
+    state.choose_top(1);
+    state.look();
+    // The first letter, then its neighbour.
+    press(
+        &mut state,
+        &[Button::Confirm, Button::Right, Button::Confirm],
+    );
+    assert_eq!(state.take_orders(), []);
+    state.look();
+    assert_eq!(state.take_orders(), search(state.request, "ab"));
+    // A space changes nothing.
+    state.look_for("ab ");
+    state.look();
+    assert_eq!(state.take_orders(), []);
+    Ok(())
+}
+
+#[test]
+fn what_came_last_is_there_before_anything_is_typed() -> TestResult {
+    let mut state = two_servers()?;
+    let latest = |shelf: ShelfId, name: &str| {
+        Ok(HomeRows {
+            started: Vec::new(),
+            latest: vec![row(None, vec![series(shelf, name)], false)],
+        })
+    };
+    bring(&mut state, SERVER, latest(SERVER, "Tintin"));
+    bring(&mut state, OTHER, Ok(HomeRows::default()));
+    state.choose_top(1);
+    let shelves = |state: &State| -> Vec<ShelfId> {
+        let found = state.grid().map_or(&[][..], |grid| &grid.series);
+        found.iter().map(|series| series.key.shelf).collect()
+    };
+    assert_eq!(shelves(&state), [SERVER]);
+    bring(&mut state, OTHER, latest(OTHER, "Asterix"));
+    assert_eq!(shelves(&state), [SERVER, OTHER]);
+
+    // What is found for words that are gone does not come back.
+    state.look_for("lucky");
+    state.look();
+    let request = state.request;
+    for shelf in [SERVER, OTHER] {
+        state.learn(News::Search(request, shelf, Vec::new(), None));
+        assert_eq!(shelves(&state), [SERVER, OTHER]);
+    }
+    state.learn(News::Search(request, DRIVES, Vec::new(), None));
+    assert!(shelves(&state).is_empty());
+    state.look_for("");
+    state.learn(News::Search(request, SERVER, Vec::new(), None));
+    assert_eq!(shelves(&state), [SERVER, OTHER]);
+    Ok(())
+}
+
+#[test]
+fn the_focus_goes_from_the_letters_to_what_is_found_and_to_the_menu() -> TestResult {
+    let mut state = two_servers()?;
+    state.choose_top(1);
+    let on_found = |state: &State| state.search().map(Search::is_on_found);
+    state.look_for("aster");
+    state.look();
+    let request = state.request;
+    // Nothing is found yet.
+    for shelf in [SERVER, OTHER, DRIVES] {
+        state.learn(News::Search(request, shelf, Vec::new(), None));
+    }
+    press(&mut state, &[Button::Right; 9]);
+    assert_eq!(on_found(&state), Some(false));
+    let found = vec![series(SERVER, "Asterix")];
+    state.learn(News::Search(request, SERVER, found, None));
+    press(&mut state, &[Button::Right; 9]);
+    assert_eq!(on_found(&state), Some(true));
+    press(&mut state, &[Button::Confirm]);
+    assert_eq!((state.page(), state.above()), (Page::Series, 1));
+    press(&mut state, &[Button::Back]);
+    assert_eq!((state.page(), on_found(&state)), (Page::Search, Some(true)));
+    press(&mut state, &[Button::Up]);
+    assert!(state.is_in_menu());
+    press(&mut state, &[Button::Down]);
+    assert!(!state.is_in_menu());
+    press(&mut state, &[Button::Left]);
+    assert_eq!(on_found(&state), Some(false));
+
+    // Over the letters in an upright window, whose menu is at the bottom.
+    state.resize((400.0, 900.0), 1.0);
+    state.set_columns(3);
+    press(&mut state, &[Button::Up; 9]);
+    assert_eq!((on_found(&state), state.is_in_menu()), (Some(true), true));
+    press(&mut state, &[Button::Down, Button::Down]);
+    assert_eq!((on_found(&state), state.is_in_menu()), (Some(false), false));
+    press(&mut state, &[Button::Down; 9]);
+    assert!(state.is_in_menu());
+    Ok(())
+}
+
+#[test]
+fn a_search_is_made_again_when_a_drive_comes_or_goes() -> TestResult {
+    let mut state = two_servers()?;
+    state.choose_top(1);
+    state.look_for("aster");
+    state.look();
+    for shelf in [SERVER, OTHER, DRIVES] {
+        let found = vec![series(shelf, "Asterix")];
+        state.learn(News::Search(state.request, shelf, found, None));
+    }
+    state.set_columns(3);
+    press(&mut state, &[Button::Right; 7]);
+    let focus = |state: &State| state.grid().map(|grid| grid.focus);
+    let before = focus(&state);
+    state.take_orders();
+    state.learn(News::Drives { is_plugged: false });
+    let request = state.request;
+    let orders = state.take_orders();
+    assert!(orders.ends_with(&search(request, "aster")));
+    // What was found stays in the meantime.
+    let count = |state: &State| state.grid().map(|grid| grid.series.len());
+    assert_eq!(count(&state), Some(3));
+    state.learn(News::Search(request, DRIVES, Vec::new(), None));
+    assert_eq!(count(&state), Some(2));
+    assert_eq!((focus(&state), before), (Some(1), Some(1)));
+    Ok(())
+}
+
+#[test]
+fn only_the_letter_that_erases_acts_again_while_it_is_held() -> TestResult {
+    let mut state = two_servers()?;
+    state.choose_top(1);
+    assert!(!state.erases());
+    press(&mut state, &[Button::Right; 3]);
+    press(&mut state, &[Button::Up]);
+    assert!(state.erases());
+    press(&mut state, &[Button::Back]);
+    assert!(!state.erases());
+    Ok(())
+}
+
+#[test]
 fn each_server_is_named_and_left_by_itself() -> TestResult {
     let mut state = two_servers()?;
     state.choose_top(0);
@@ -1560,7 +1718,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     assert_eq!(state.page(), Page::Servers);
     press(&mut state, &[Button::Down, Button::Confirm]);
     assert_eq!(state.dialog(), Some((Dialog::Server(OTHER), 0)));
-    state.choose(0, 1);
+    state.choose(0, 0);
     assert_eq!(question(&state), Some(Question::ServerName));
     type_text(&mut state, " 2");
     let named = Some("Kavita 2".to_owned());
@@ -1569,7 +1727,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
 
     // Another account takes its place, and keeps its name.
     state.choose(1, 0);
-    state.choose(0, 2);
+    state.choose(0, 1);
     assert_eq!(question(&state), Some(Question::Address));
     let found = Found {
         kind: server::Kind::Komga,
@@ -1607,7 +1765,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     state.choose(0, 0);
     state.take_orders();
     state.choose(0, 0);
-    state.choose(0, 3);
+    state.choose(0, 2);
     state.choose(0, 1);
     assert_eq!(state.take_orders(), [Order::SignOut(SERVER)]);
     assert_eq!(state.server_names(), ["Kavita 2"]);

@@ -7,6 +7,9 @@ What a player notices in each version, the newest first.
 ### For all three
 
 - The home and the pages of covers are laid out and move the same way everywhere, and the name of the next row shows under the one you are on.
+- The search is the same page everywhere: the letters on one side, and what is found on the other as you type.
+- The settings are laid out the same way everywhere, and Hearth Music has them among the pages of its menu.
+- What can be done with a title, an episode, a book or a server opens in the same panel, on the left.
 
 ## 0.2.2
 

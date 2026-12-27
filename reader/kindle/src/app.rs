@@ -96,7 +96,7 @@ impl Listed {
                 _ => Self::Reading,
             },
             Page::Servers => Self::Servers,
-            Page::Asking | Page::Settings => Self::Other,
+            Page::Search | Page::Asking | Page::Settings => Self::Other,
         }
     }
 }
@@ -174,7 +174,9 @@ pub fn open(kept: &Path, locale: &str) -> anyhow::Result<Session> {
         text,
     };
     let session = Session::open(kept, store, covers, drives, preferences);
-    session.context("cannot read what was kept")
+    let mut session = session.context("cannot read what was kept")?;
+    session.state.ask_for_whole_words();
+    Ok(session)
 }
 
 /// The time that the reader reads on a clock.
@@ -571,8 +573,7 @@ impl<D: Device> App<D> {
                     novel.set_text(text);
                 });
             }),
-            // The first answer changes nothing.
-            Action::Dismiss => self.act(|state| state.choose(0, 0)),
+            Action::Dismiss => self.act(State::dismiss),
             Action::LastPage => self.act(|state| state.with_pages(|pages| pages.come_back())),
             Action::CancelTyping => self.type_in(Input::Cancel),
             Action::ListNext => self.go_through_list(true),

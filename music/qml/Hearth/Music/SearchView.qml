@@ -5,22 +5,28 @@ import Hearth.Design
 import Hearth.Kit
 import Hearth.Music
 
-// The letters on the left, and what is found on the right: the artists and the
-// albums side by side, and the songs one under the other. In an upright window, the
-// letters are at the bottom, under the thumb. A finger uses the keyboard of the
-// system where it has one.
-Item {
+// The search, which finds the artists and the albums side by side, and the songs one
+// under the other.
+SearchPage {
     id: root
 
     required property Music music
-    required property WindowMetrics metrics
 
-    required property real footHeight
     readonly property Flickable scroller: results
 
     readonly property var search: music.search
-    readonly property bool focused: !music.browse.inMenu && !Touch.used
-    readonly property real head: (metrics.upright ? 150 : 140) * metrics.unit
+    // The menu has the focus.
+    readonly property bool away: music.browse.inMenu || Touch.used
+
+    text: search.text
+    typing: !away && !search.found
+    key: search.key
+    //: What can be looked for.
+    placeholder: qsTr("Artist, album or song")
+    held: music.browse.leaf !== Browse.Nothing || music.onPlayer || music.typing
+    nothing: text !== "" && results.count === 0
+    onRetyped: text => music.lookFor(text)
+    onTapped: key => music.touch(Touching.Letter, key, 0)
 
     function heading(about: int): string {
         switch (about) {
@@ -40,80 +46,6 @@ Item {
         }
     }
 
-    Loader {
-        id: field
-
-        x: root.metrics.marginX
-        y: root.head
-        width: root.metrics.upright ? root.width - 2 * x : 504 * root.metrics.unit
-        active: Touch.typesOnSystem
-        sourceComponent: SystemField {
-            metrics: root.metrics
-            text: root.search.text
-            // Under another page.
-            held: root.music.browse.leaf !== Browse.Nothing || root.music.onPlayer || root.music.typing
-            title: placeholder
-            //: What can be looked for.
-            placeholder: qsTr("Artist, album or song")
-            inputMethodHints: Qt.ImhNoAutoUppercase
-            enterKey: Qt.EnterKeySearch
-            onEdited: text => root.music.lookFor(text)
-            onAccepted: Qt.inputMethod.hide()
-            Component.onCompleted: {
-                // What was found stays in sight on the way back.
-                if (text === "")
-                    open();
-            }
-        }
-    }
-
-    LetterPad {
-        id: pad
-
-        x: root.metrics.marginX
-        y: root.metrics.upright ? root.height - root.footHeight - height - root.metrics.space3 : root.head
-        width: field.width
-        visible: !Touch.typesOnSystem
-        metrics: root.metrics
-        focused: root.focused && !root.search.found
-        key: root.search.key
-        onTapped: key => root.music.touch(Touching.Letter, key, 0)
-    }
-
-    Row {
-        id: typed
-
-        x: results.x + root.metrics.marginX
-        y: root.head
-        height: 46 * root.metrics.unit
-        spacing: 4 * root.metrics.unit
-        visible: root.search.text !== "" && !Touch.typesOnSystem
-
-        UiText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.search.text
-            metrics: root.metrics
-            textStyle: UiText.Heading
-        }
-
-        // Where the next letter goes.
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 4 * root.metrics.unit
-            height: parent.height
-            color: Tokens.textPrimary
-        }
-    }
-
-    UiText {
-        x: typed.x
-        y: results.y + root.metrics.space3
-        visible: root.search.text !== "" && results.count === 0
-        text: qsTr("Nothing matches.")
-        color: Tokens.textSecondary
-        metrics: root.metrics
-    }
-
     FocusList {
         id: results
 
@@ -121,14 +53,13 @@ Item {
         readonly property real cardsHeight: cardWidth + root.metrics.space3 + 2 * root.metrics.captionLine + root.metrics.space4
         readonly property real headingHeight: 66 * root.metrics.unit
 
-        x: root.metrics.upright ? 0 : 664 * root.metrics.unit - root.metrics.marginX
-        width: parent.width - x
-        y: {
-            if (Touch.typesOnSystem && root.metrics.upright)
-                return field.y + field.height + root.metrics.space3;
-            return typed.visible ? typed.y + typed.height + root.metrics.space2 : root.head - root.metrics.space3;
+        anchors.fill: parent
+        anchors.topMargin: {
+            if (root.headed)
+                return root.metrics.space2;
+            // Its first heading starts as high as the letters beside it.
+            return Touch.typesOnSystem && root.metrics.upright ? 0 : -root.metrics.space3;
         }
-        height: (root.metrics.upright && pad.visible ? pad.y - root.metrics.space3 : parent.height - root.footHeight) - y
         clip: true
         entries: root.search.rows
         place: root.search.row
@@ -141,7 +72,7 @@ Item {
             required property int index
 
             readonly property var row: root.music.edition, root.search, root.music.foundAt(index)
-            readonly property bool current: root.focused && root.search.found && index === root.search.row
+            readonly property bool current: !root.away && root.search.found && index === root.search.row
 
             width: results.width
 

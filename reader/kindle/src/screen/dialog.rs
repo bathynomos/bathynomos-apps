@@ -15,7 +15,7 @@ use crate::words::Words;
 struct Question {
     title: String,
     detail: &'static str,
-    /// The first changes nothing.
+    /// The first of a question changes nothing.
     answers: Vec<String>,
 }
 
@@ -39,7 +39,6 @@ fn question(state: &State, dialog: Dialog, words: &Words) -> Option<Question> {
             &state.server_name(server)?,
             "",
             &[
-                words.close,
                 words.rename,
                 match state.trouble(server) {
                     Some(Notice::SignInAgain) => words.reconnect,
@@ -78,7 +77,7 @@ fn question(state: &State, dialog: Dialog, words: &Words) -> Option<Question> {
             } else {
                 words.mark_read
             };
-            let mut answers = vec![words.close, mark];
+            let mut answers = vec![mark];
             if on_server {
                 match state.copy(&book.key) {
                     None => answers.push(words.download),
@@ -134,11 +133,21 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
     );
     let titles = paint.count_lines(&question.title, Size::Heading, inside, 3) * title;
     let details = paint.count_lines(question.detail, Size::Body, inside, 6) * body;
-    let is_list = question.answers.len() > 2 || matches!(dialog, Dialog::Book { .. });
+    let is_list = dialog.is_options() || question.answers.len() > 2;
+    // What closes it is the last under the finger.
+    let answers = question.answers.iter().enumerate();
+    let mut lines: Vec<(&str, Action)> = answers
+        .map(|(at, answer)| (&**answer, Action::Choose(0, at)))
+        .collect();
+    if dialog.is_options() {
+        lines.push((scene.words.close, Action::Dismiss));
+    } else {
+        lines.rotate_left(1);
+    }
     let button = paint.px(BUTTON);
     let gap = paint.px(18);
     let answers = if is_list {
-        (button + gap) * question.answers.len() as i32 - gap
+        (button + gap) * lines.len() as i32 - gap
     } else {
         button
     };
@@ -159,20 +168,12 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
     paint.text(question.detail, Size::Body, FADED, row);
     row.y += details + paint.px(40);
     if is_list {
-        // What closes it is the last under the finger, and the first of the state.
-        let order = (1..question.answers.len()).chain([0]);
-        for at in order {
+        for (answer, action) in &lines {
             let rect = Rect::new(row.x, row.y, inside, button);
             paint.frame(rect, false);
             let line = Rect::new(rect.x, rect.y + (button - body) / 2, inside, body);
-            paint.line(
-                &question.answers[at],
-                Size::Body,
-                BLACK,
-                line,
-                Align::Middle,
-            );
-            paint.answer(rect, Action::Choose(0, at));
+            paint.line(answer, Size::Body, BLACK, line, Align::Middle);
+            paint.answer(rect, *action);
             row.y += button + gap;
         }
         return;

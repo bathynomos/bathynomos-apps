@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "qml/Hearth/Cinema/PlacesDialog.qml",
             "qml/Hearth/Cinema/DrivesDialog.qml",
             "qml/Hearth/Cinema/SeriesDownloadDialog.qml",
-            "qml/Hearth/Cinema/OptionsDialog.qml",
+            "qml/Hearth/Cinema/OptionsView.qml",
             "qml/Hearth/Cinema/MarkingDialog.qml",
             "qml/Hearth/Cinema/HomeMenu.qml",
             "qml/Hearth/Cinema/Avatar.qml",

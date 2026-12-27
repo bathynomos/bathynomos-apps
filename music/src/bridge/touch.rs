@@ -9,7 +9,7 @@ use hearth_design::text_entry::{Input, TouchPhase, char_index};
 use hearth_kit_ui::keyboard::retype;
 
 use super::music::ffi::{self, Music};
-use crate::browsing::{self, Action, Entry, Section, Setting, Spot};
+use crate::browsing::{self, Action, Section, Setting, Spot};
 use crate::playing::{self, Control, Face};
 use crate::stage::Target;
 
@@ -21,6 +21,7 @@ fn page(section: i32) -> Option<Section> {
         ffi::Section::Artists => Some(Section::Artists),
         ffi::Section::Playlists => Some(Section::Playlists),
         ffi::Section::Search => Some(Section::Search),
+        ffi::Section::Settings => Some(Section::Settings),
         _ => None,
     }
 }
@@ -57,8 +58,7 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
     let place = usize::try_from(at);
     let column = usize::try_from(column);
     Some(match touched {
-        ffi::Touched::Settings => Target::Browsing(Browsed::Entry(Entry::Settings)),
-        ffi::Touched::Page => Target::Browsing(Browsed::Entry(Entry::Page(page(at)?))),
+        ffi::Touched::Page => Target::Browsing(Browsed::Entry(page(at)?)),
         ffi::Touched::Card => Target::Browsing(Browsed::Card {
             row: place.ok()?,
             column: column.ok()?,

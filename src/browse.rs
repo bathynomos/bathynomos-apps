@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use hearth_controller::Change;
 use hearth_controller::buttons::{Button, Buttons, Device};
+use hearth_kit::choices::{Choices, Step};
 use hearth_kit::rows::Rows;
 use hearth_kit::shelf::{Chosen, Entry, Shelf};
 use hearth_kit_ui::confirm::ConfirmButton;
@@ -194,25 +195,8 @@ pub enum Choice {
 /// The menu of what has the focus, while it is open.
 #[derive(Debug)]
 pub struct Options {
-    object: Object,
-    /// Below the entry that closes it.
-    choices: Vec<Choice>,
-    /// 0 closes it.
-    place: usize,
-}
-
-impl Options {
-    pub fn object(&self) -> &Object {
-        &self.object
-    }
-
-    pub fn choices(&self) -> &[Choice] {
-        &self.choices
-    }
-
-    pub fn place(&self) -> usize {
-        self.place
-    }
+    pub object: Object,
+    pub choices: Choices<Choice>,
 }
 
 /// The viewer is asked whether all the episodes of a series, or of one of its
@@ -566,12 +550,10 @@ impl Browse {
             (Choice::SetAside, can_set_aside),
         ]
         .into_iter()
-        .filter_map(|(choice, offered)| offered.then_some(choice))
-        .collect();
+        .filter_map(|(choice, offered)| offered.then_some(choice));
         self.options = Some(Options {
             object,
-            choices,
-            place: 0,
+            choices: Choices::new(choices),
         });
     }
 
@@ -847,11 +829,7 @@ impl Browse {
                 return is_there;
             }
             if let Some(options) = self.options.as_mut().filter(|_| self.drives.is_none()) {
-                let is_there = answer <= options.choices.len();
-                if is_there {
-                    options.place = answer;
-                }
-                return is_there;
+                return options.choices.point(answer);
             }
             let drives = self.drives.as_mut().map(|it| &mut it.question);
             let question = drives
@@ -980,26 +958,16 @@ impl Browse {
             return is_agreed.then_some(Wish::CopySeries(series));
         }
         if let Some(options) = &mut self.options {
-            match button {
-                Button::Up => options.place = options.place.saturating_sub(1),
-                Button::Down => {
-                    options.place = (options.place + 1).min(options.choices.len());
-                }
-                Button::Back | Button::Menu => self.options = None,
-                Button::Confirm => {
-                    let Options {
-                        object,
-                        choices,
-                        place,
-                    } = self.options.take()?;
-                    return match *choices.get(place.checked_sub(1)?)? {
-                        Choice::Mark(is_watched) => self.mark(object, is_watched),
-                        Choice::SetAside => Some(Wish::SetAside(object.title().to_owned())),
-                    };
-                }
-                _ => {}
-            }
-            return None;
+            let choice = match options.choices.press(button) {
+                Step::Done | Step::Nowhere => return None,
+                Step::Choose(choice) => Some(choice),
+                Step::Leave => None,
+            };
+            let Options { object, .. } = self.options.take()?;
+            return match choice? {
+                Choice::Mark(is_watched) => self.mark(object, is_watched),
+                Choice::SetAside => Some(Wish::SetAside(object.title().to_owned())),
+            };
         }
         if let Some(places) = &mut self.places {
             let answer = places.press(button)?;
@@ -1222,7 +1190,7 @@ mod tests {
     use crate::library::{Episode, EpisodeVideo, Pictures, Title, Watched};
     use crate::title_page::{Aim, Part};
     use crate::tv::Channel;
-    use hearth_kit_ui::letter_pad::LetterPad;
+    use hearth_kit::letter_pad::LetterPad;
 
     const PAD: Device = Device::Controller(0);
 
@@ -1985,13 +1953,11 @@ mod tests {
         viewer.press(Button::Down);
         assert!(viewer.browse.has_options());
         viewer.press(Button::Menu);
-        let choices = |viewer: &Viewer| viewer.browse.options().map(|it| it.choices().to_vec());
+        let choices = |viewer: &Viewer| viewer.browse.options().map(|it| it.choices.all().to_vec());
         assert!(choices(&viewer).is_some_and(|it| !it.is_empty()));
-        // The first entry closes them.
-        assert_eq!(viewer.press(Button::Confirm), None);
+        assert_eq!(viewer.press(Button::Back), None);
         assert_eq!(choices(&viewer), None);
         viewer.press(Button::Menu);
-        viewer.press(Button::Down);
         let wish = viewer.press(Button::Confirm);
         assert!(matches!(wish, Some(Wish::Mark { .. })), "{wish:?}");
     }
@@ -2002,9 +1968,9 @@ mod tests {
         // What is under way is on the first row.
         viewer.press(Button::Menu);
         let options = viewer.browse.options();
-        let last = options.and_then(|it| it.choices().last().copied());
+        let last = options.and_then(|it| it.choices.all().last().copied());
         assert_eq!(last, Some(Choice::SetAside));
-        for _ in 0..3 {
+        for _ in 0..2 {
             viewer.press(Button::Down);
         }
         let wish = viewer.press(Button::Confirm);

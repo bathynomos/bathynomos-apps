@@ -48,6 +48,17 @@ Item {
     onUprightChanged: music.setUpright(upright)
     Component.onCompleted: music.setUpright(upright)
 
+    // Whether the key is for the text of the search.
+    function search(event: var): bool {
+        if (music.browse.section !== Browse.Search || music.browse.leaf !== Browse.Nothing || music.onPlayer || covered)
+            return false;
+        const text = LetterKeys.after(music.search.text, event.key, event.text);
+        if (text === music.search.text)
+            return false;
+        music.lookFor(text);
+        return true;
+    }
+
     focus: true
     Keys.onPressed: event => {
         if (Updates.open) {
@@ -60,6 +71,8 @@ Item {
                 music.typeKey(event.key, event.text, true);
             return;
         }
+        if (search(event))
+            return;
         const pressed = button(event.key);
         if (pressed >= 0 && !event.isAutoRepeat)
             music.press(pressed);
@@ -205,7 +218,7 @@ Item {
     Component {
         id: asking
 
-        AskingPage {
+        AskingView {
             music: root.music
             metrics: root.metrics
         }
@@ -229,7 +242,7 @@ Item {
         anchors.bottomMargin: SafeArea.bottom
     }
 
-    OptionsPanel {
+    OptionsView {
         id: options
 
         anchors.fill: parent

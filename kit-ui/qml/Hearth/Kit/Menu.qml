@@ -15,8 +15,6 @@ Item {
     // Before the time.
     property alias end: end.data
     property bool upright: false
-    // Without any, nothing is at the bottom.
-    property bool hasPages: true
 
     // How far down the page is under it.
     property real scrolled: 0
@@ -24,7 +22,7 @@ Item {
     // Where the page starts under what is at the top.
     readonly property real headHeight: start.y + start.height
     // What the pages take at the bottom of an upright window.
-    readonly property real footHeight: upright && hasPages ? 148 * metrics.unit : 0
+    readonly property real footHeight: upright ? 148 * metrics.unit : 0
     // How wide they are there together, and each of them.
     readonly property real uprightWidth: width - 2 * metrics.space3
     readonly property real entryWidth: uprightWidth / Math.max(1, Array.from(pages.children).filter(entry => entry.visible && entry.stacked).length)

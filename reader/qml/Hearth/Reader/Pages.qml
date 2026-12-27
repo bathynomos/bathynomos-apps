@@ -28,7 +28,8 @@ Navigation {
         const inSettings = !inMenu && reader.root === Reading.Settings;
         if (inSettings && reader.settings.focus === 1)
             return reader.settings.pairs ? qsTr("Turn off") : qsTr("Turn on");
-        return inMenu || inSettings ? qsTr("Choose") : qsTr("Open");
+        const onLetters = !inMenu && reader.root === Reading.Search && !reader.search.onFound;
+        return inMenu || inSettings || onLetters ? qsTr("Choose") : qsTr("Open");
     }
 
     above: reader.above
@@ -67,8 +68,20 @@ Navigation {
     }
 
     MenuPage {
+        showing: root.reader.root === Reading.Search ? "search" : ""
+        content: SearchView {
+            reader: root.reader
+            metrics: root.metrics
+            covered: root.covered || root.inMenu
+            footHeight: root.footHeight
+            hintsRoom: root.metrics.upright && hints.visible ? hints.height : 0
+        }
+    }
+
+    MenuPage {
         showing: root.reader.root === Reading.Settings ? "settings" : ""
-        content: SettingsPage {
+        content: SettingsView {
+            footHeight: root.footHeight + (hints.visible ? hints.height : 0)
             reader: root.reader
             metrics: root.metrics
             covered: root.covered || root.inMenu
@@ -82,14 +95,24 @@ Navigation {
         metrics: root.metrics
         covered: root.covered
         upright: root.metrics.upright
-        scrolled: home.shown ? home.scrolled : library.scrolled
+        scrolled: {
+            if (home.shown)
+                return home.scrolled;
+            // The covers of a search never go under the menu.
+            return root.reader.root === Reading.Library ? library.scrolled : 0;
+        }
     }
 
     Hints {
+        id: hints
+
         reader: root.reader
         metrics: root.metrics
         anchors.bottomMargin: root.footHeight
-        note: root.reader.root === Reading.Library ? Words.trouble(root.reader.library.trouble ?? "", root.reader.library.server) : ""
+        note: {
+            const page = root.reader.root === Reading.Search ? root.reader.search : root.reader.library;
+            return Words.trouble(page.trouble ?? "", page.server);
+        }
         hints: [
             {
                 button: HintBar.Back,
@@ -136,7 +159,7 @@ Navigation {
     Component {
         id: asking
 
-        AskingPage {
+        AskingView {
             reader: root.reader
             metrics: root.metrics
             covered: root.covered

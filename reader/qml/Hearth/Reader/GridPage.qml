@@ -3,7 +3,7 @@ import Hearth.Design
 import Hearth.Kit
 import Hearth.Reader
 
-// All the series of a library, or those that a search found.
+// All the series of a library.
 Item {
     id: root
 
@@ -17,17 +17,9 @@ Item {
     property bool ofMenu: false
     property real footHeight: 0
 
-    // Which grid it is, and what has the focus: the cards follow these alone.
-    readonly property int place: view.place ?? 0
-    readonly property int focusAt: view.focus ?? 0
     readonly property bool ready: view.count > 0 || !view.waiting
     readonly property Flickable scroller: covers
-    readonly property string name: {
-        if (view.search !== undefined)
-            //: The title of what a search found. %1 is what was typed.
-            return qsTr("“%1”").arg(view.search);
-        return view.category ?? Words.onDrives();
-    }
+    readonly property string name: view.category ?? Words.onDrives()
 
     Waiting {
         anchors.centerIn: parent
@@ -46,8 +38,6 @@ Item {
         text: {
             if (root.view.trouble !== undefined)
                 return Words.trouble(root.view.trouble, root.view.server);
-            if (root.view.search !== undefined)
-                return qsTr("Nothing matches.");
             return qsTr("There is nothing to read here yet.");
         }
     }
@@ -61,37 +51,14 @@ Item {
         }
     }
 
-    PageGrid {
+    SeriesGrid {
         id: covers
 
         footHeight: root.footHeight
+        reader: root.reader
         metrics: root.metrics
-        entries: root.view.count
-        place: root.focusAt
-        leftAt: root.view.leftAt ?? NaN
-        onArranged: columns => root.reader.setColumns(columns)
-
-        delegate: Item {
-            id: cell
-
-            required property int index
-
-            width: GridView.view.cellWidth
-            height: GridView.view.cellHeight
-
-            CoverCard {
-                width: cell.GridView.view.cardWidth
-                metrics: root.metrics
-                card: root.reader.edition, root.reader.gridCardAt(root.place, cell.index)
-                focused: root.focused && !Touch.used && cell.index === root.focusAt
-                title: card.title ?? ""
-                subtitle: card.server ?? ""
-                onChosen: {
-                    root.reader.leaveAt(cell.y - covers.contentY);
-                    root.reader.choose(0, cell.index);
-                }
-            }
-        }
+        focused: root.focused
+        view: root.view
     }
 
     Hints {

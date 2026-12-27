@@ -439,14 +439,19 @@ impl Stage {
         self.follow(&[Act::Press(button)]);
     }
 
-    /// The gesture of the system goes back. False from the home, where there is
-    /// nothing to go back to.
+    /// The gesture of the system goes back: the other pages of the menu lead to the
+    /// home. False from there, where there is nothing to go back to.
     pub fn go_back(&mut self) -> bool {
-        let goes_back = !self.is_home_seen();
-        if goes_back {
+        if self.is_home_seen() {
+            return false;
+        }
+        if self.is_browsed() && self.browsing.is_page_seen() {
+            self.browsing.go_home();
+            self.obey();
+        } else {
             self.press(Button::Back);
         }
-        goes_back
+        true
     }
 
     /// Shows what plays, if it is not seen already.
@@ -458,7 +463,7 @@ impl Stage {
 
     /// A finger asks to quit, among the settings.
     pub fn ask_to_quit(&mut self) {
-        if self.question.is_none() && self.browsing.leaf() == Some(browsing::Leaf::Settings) {
+        if self.question.is_none() && self.browsing.is_on_settings() {
             self.question = Some((Question::Quit, false));
         }
     }
@@ -819,10 +824,12 @@ impl Stage {
 
     /// Whether nothing is over the home.
     fn is_home_seen(&self) -> bool {
-        !self.is_on_player
-            && self.question.is_none()
-            && self.linking.is_none()
-            && self.browsing.is_home_seen()
+        self.is_browsed() && self.browsing.is_home_seen()
+    }
+
+    /// Whether nothing is over what there is to play.
+    fn is_browsed(&self) -> bool {
+        !self.is_on_player && self.question.is_none() && self.linking.is_none()
     }
 
     fn is_to_sign_in(&self) -> bool {
@@ -999,7 +1006,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::browsing::{Leaf, Setting};
+    use crate::browsing::Setting;
     use crate::downloads::Copies;
     use crate::library::{Clue, Song};
     use crate::records::{Records, Shelf};
@@ -1101,12 +1108,12 @@ mod tests {
         assert!(stage.linking().is_some());
         press(&mut stage, Button::Back);
         assert!(stage.linking().is_none());
-        for button in [Button::Up, Button::Confirm, Button::Confirm] {
+        for button in [Button::Up, Button::Left, Button::Confirm, Button::Confirm] {
             press(&mut stage, button);
         }
         assert!(stage.linking().is_some());
         press(&mut stage, Button::Back);
-        assert_eq!(stage.browsing.leaf(), Some(Leaf::Settings));
+        assert!(stage.browsing.is_on_settings());
     }
 
     fn account() -> serde_json::Result<Account> {
@@ -1128,7 +1135,13 @@ mod tests {
         stage.learn(records(Records::default()));
         stage.play(Queue::new(vec![song], 0));
         stage.learn(News::Player(Report::Started(1)));
-        for button in [Button::Back, Button::Up, Button::Confirm, Button::Confirm] {
+        for button in [
+            Button::Back,
+            Button::Up,
+            Button::Left,
+            Button::Confirm,
+            Button::Confirm,
+        ] {
             press(&mut stage, button);
         }
         assert_eq!(stage.question(), Some((Question::SignOut, false)));
@@ -1224,9 +1237,12 @@ mod tests {
         // Not over the settings.
         let mut stage = closed_drives();
         press(&mut stage, Button::Up);
+        press(&mut stage, Button::Left);
         press(&mut stage, Button::Confirm);
         stage.learn(drives(true));
         assert_eq!(stage.question(), None);
+        // The menu, then the home.
+        press(&mut stage, Button::Back);
         press(&mut stage, Button::Back);
         assert_eq!(stage.question(), Some((Question::Drives, false)));
         // Only once.
@@ -1242,6 +1258,22 @@ mod tests {
         });
         stage.learn(drives(true));
         assert_eq!(stage.question(), None);
+    }
+
+    #[test]
+    fn the_gesture_of_the_system_leads_from_the_settings_to_the_home() {
+        let mut stage = Stage::default();
+        let settings = Target::Browsing(browsing::Target::Entry(browsing::Section::Settings));
+        stage.touch(settings, Button::Confirm);
+        assert!(stage.browsing.is_on_settings());
+        assert!(stage.go_back());
+        assert!(!stage.go_back());
+
+        // The menu leads there too, without any music.
+        stage.touch(settings, Button::Confirm);
+        let home = Target::Browsing(browsing::Target::Entry(browsing::Section::Home));
+        stage.touch(home, Button::Confirm);
+        assert!(!stage.go_back());
     }
 
     #[test]
@@ -1307,9 +1339,9 @@ mod tests {
     #[test]
     fn a_question_is_answered_by_touch_before_all_else() {
         let mut stage = Stage::default();
-        let settings = Target::Browsing(browsing::Target::Entry(browsing::Entry::Settings));
+        let settings = Target::Browsing(browsing::Target::Entry(browsing::Section::Settings));
         stage.touch(settings, Button::Confirm);
-        assert_eq!(stage.browsing.leaf(), Some(Leaf::Settings));
+        assert!(stage.browsing.is_on_settings());
         stage.ask_to_quit();
         let server = Target::Browsing(browsing::Target::Setting(Setting::Server));
         stage.touch(server, Button::Confirm);
@@ -1317,6 +1349,6 @@ mod tests {
         stage.touch(Target::Answer(0), Button::Confirm);
         assert!(stage.question().is_none());
         stage.touch(Target::Answer(0), Button::Confirm);
-        assert_eq!(stage.browsing.leaf(), Some(Leaf::Settings));
+        assert!(stage.browsing.is_on_settings());
     }
 }

@@ -2,6 +2,7 @@
 //! the reader asks for, without Qt, files or servers.
 
 mod home;
+mod search;
 mod typing;
 
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ use crate::shelf::{
 
 pub use home::{About, Featured, Home, Notice, Row, Top};
 use home::{Led, notice};
+pub use search::Search;
 pub use typing::{Asking, Question, Trouble};
 
 /// The shelf of the drives, which is always there.
@@ -37,8 +39,10 @@ pub const DRIVES: ShelfId = 0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Home,
-    /// All the series of a library, or those that a search found.
+    /// All the series of a library, or those that a search for whole words found.
     Grid,
+    /// The letters of a search, and what is found.
+    Search,
     Series,
     Reading,
     /// The reader types.
@@ -282,7 +286,12 @@ impl Grid {
         }
         self.waiting = self.found.iter().any(|(_, found)| found.is_none());
         let found = self.found.iter().filter_map(|(_, found)| found.as_ref());
-        self.series = found.flatten().cloned().collect();
+        let series: Vec<_> = found.flatten().cloned().collect();
+        // What was found for other words stays until something else is.
+        if series.is_empty() && self.waiting {
+            return;
+        }
+        self.series = series;
         let same = self
             .series
             .iter()
@@ -316,7 +325,8 @@ impl SeriesPage {
     }
 }
 
-/// A question that a dialog asks. Its first button changes nothing.
+/// A question that a dialog asks, whose first button changes nothing, or the
+/// options of a book or of a server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialog {
     Quit,
@@ -365,6 +375,11 @@ pub enum Unreadable {
 }
 
 impl Dialog {
+    /// Whether it lists what can be done, and does not ask anything.
+    pub fn is_options(self) -> bool {
+        matches!(self, Self::Book { .. } | Self::Server(_))
+    }
+
     /// Whether it is about the book that has the focus.
     fn is_about_book(self) -> bool {
         matches!(self, Self::Book { .. } | Self::Removal { of_series: false })
@@ -374,7 +389,8 @@ impl Dialog {
     /// one under the other when they are choices, and not an answer.
     fn ways(self) -> (Button, Button) {
         match self {
-            Self::Book { .. } | Self::Server(_) | Self::Places => (Button::Up, Button::Down),
+            _ if self.is_options() => (Button::Up, Button::Down),
+            Self::Places => (Button::Up, Button::Down),
             _ => (Button::Left, Button::Right),
         }
     }
@@ -408,6 +424,8 @@ pub struct State {
     pub home: Home,
     /// Those that are open, the one that is seen last.
     grids: Vec<Grid>,
+    search: Search,
+    asks_for_words: bool,
     series: Option<SeriesPage>,
     /// The book that is read: one of these at most is there.
     reading: Option<Reading>,
@@ -452,6 +470,8 @@ impl State {
             preferences,
             home: Home::default(),
             grids: Vec::new(),
+            search: Search::default(),
+            asks_for_words: false,
             series: None,
             reading: None,
             novel: None,
@@ -496,7 +516,9 @@ impl State {
     pub fn section(&self) -> Option<usize> {
         let tops = &self.home.tops;
         tops.iter().position(|top| match (self.root(), top) {
-            (Page::Home, Top::Home) | (Page::Settings, Top::Settings) => true,
+            (Page::Home, Top::Home)
+            | (Page::Settings, Top::Settings)
+            | (Page::Search, Top::Search) => true,
             (Page::Grid, Top::Category(shelf, category)) => self
                 .library()
                 .is_some_and(|grid| grid.is_of(*shelf, category.as_ref())),
@@ -704,6 +726,7 @@ impl State {
                 self.ask_about_drive();
                 self.load_row(DRIVES);
                 self.load_drives();
+                self.search_again();
                 // Its drive may be there again.
                 if let Some(novel) = &mut self.novel
                     && novel.book.key.shelf == DRIVES
@@ -719,6 +742,7 @@ impl State {
                     grid.learn_found(shelf, found);
                     let trouble = failure.as_ref().map(|error| (shelf, notice(error)));
                     grid.trouble = grid.trouble.or(trouble);
+                    self.leave_what_is_empty();
                     self.change_books();
                 }
             }
@@ -834,6 +858,7 @@ impl State {
             }
         }
         self.home.arrange(&self.shelves());
+        self.offer_latest();
     }
 
     fn learn_part(&mut self, request: Request, part: usize, result: shelf::Result<Part>) {
@@ -1041,6 +1066,7 @@ impl State {
         match self.page() {
             Page::Home => self.press_home(button),
             Page::Grid => self.press_grid(button),
+            Page::Search => self.press_search(button),
             Page::Series => self.press_series(button, repeats),
             Page::Reading => {
                 if let Some(reading) = self.paged_mut() {
@@ -1156,6 +1182,7 @@ impl State {
                     self.press(Button::Confirm);
                 }
             }
+            Page::Search => self.choose_in_search(row, column),
             Page::Series => {
                 if let Some(page) = &mut self.series {
                     let books = page.details.as_ref().map_or(0, |it| it.books.len());
@@ -1256,6 +1283,11 @@ impl State {
             _ if self.above() == 0 && self.dialog.is_none() => self.go_home(),
             _ => self.press(Button::Back),
         }
+    }
+
+    /// A finger touched what is around the question, or what closes it.
+    pub fn dismiss(&mut self) {
+        self.dialog = None;
     }
 
     /// A finger was left on a book: what can be done with it is shown.
@@ -1500,7 +1532,8 @@ impl State {
         }
         match self.home.tops[self.home.top].clone() {
             Top::Category(shelf, category) => self.open_category(shelf, category),
-            Top::Search => self.ask_text(Question::Search),
+            Top::Search if self.asks_for_words => self.ask_text(Question::Search),
+            Top::Search => self.open_search(),
             Top::Home => {
                 self.open_page_of_menu(Page::Home);
                 self.home.open_page();
@@ -1563,6 +1596,7 @@ impl State {
                 self.load_server_again(server);
             }
         }
+        self.search_again();
     }
 
     /// All the series of a category: a page of the menu, if it has it.
@@ -1947,9 +1981,9 @@ impl State {
             | Dialog::Replace(_)
             | Dialog::Drives
             | Dialog::Removal { .. } => 2,
-            Dialog::Book { on_server: true } => 3 + usize::from(is_failed()),
-            Dialog::Book { on_server: false } => 2,
-            Dialog::Server(_) => 4,
+            Dialog::Book { on_server: true } => 2 + usize::from(is_failed()),
+            Dialog::Book { on_server: false } => 1,
+            Dialog::Server(_) => 3,
             Dialog::Places => 3,
             Dialog::Unreadable(_) => 1,
         }
@@ -1963,15 +1997,15 @@ impl State {
                 self.dialog = Some((dialog, focus + 1));
             }
             Button::Back => self.dialog = None,
+            Button::Menu if dialog.is_options() => self.dialog = None,
             Button::Confirm => {
                 self.dialog = None;
                 match dialog {
                     Dialog::Quit if focus == 1 => self.has_left = true,
                     Dialog::Server(server) => match focus {
-                        1 => self.ask_name(server),
-                        2 => self.ask_server(Some(server)),
-                        3 => self.ask(Dialog::SignOut(server)),
-                        _ => {}
+                        0 => self.ask_name(server),
+                        1 => self.ask_server(Some(server)),
+                        _ => self.ask(Dialog::SignOut(server)),
                     },
                     Dialog::SignOut(server) if focus == 1 => {
                         self.forget_server(server);
@@ -1988,9 +2022,9 @@ impl State {
                     Dialog::Book { .. } => {
                         let index = self.series.as_ref().and_then(|page| page.focus.held());
                         match (index, self.book_with_focus(), focus) {
-                            (Some(index), _, 1) => self.toggle_read(index),
-                            (_, Some(book), 2) => self.toggle_copy(book),
-                            (_, Some(book), 3) => self.copy_books(vec![book]),
+                            (Some(index), _, 0) => self.toggle_read(index),
+                            (_, Some(book), 1) => self.toggle_copy(book),
+                            (_, Some(book), 2) => self.copy_books(vec![book]),
                             _ => {}
                         }
                     }

@@ -11,7 +11,8 @@ Menu {
 
     required property Music music
 
-    hasPages: music.browse.pages > 0
+    // There is something to look for.
+    readonly property bool searches: music.browse.pages > 0
 
     component SearchEntry: MenuEntry {
         metrics: root.metrics
@@ -26,19 +27,20 @@ Menu {
         metrics: root.metrics
         disc: root.upright
         icon: "gear-six"
-        focused: root.music.browse.onSettings === true
+        focused: root.music.browse.entry === Browse.Settings
+        current: root.music.browse.section === Browse.Settings
         reach: (root.upright ? 14 : 20) * root.metrics.unit
-        onChosen: root.music.touch(Touching.Settings, 0, 0)
+        onChosen: root.music.touch(Touching.Page, Browse.Settings, 0)
     }
 
     end: SearchEntry {
-        visible: root.upright && root.hasPages
+        visible: root.upright && root.searches
         disc: true
         reach: 14 * root.metrics.unit
     }
 
     SearchEntry {
-        visible: !root.upright && root.hasPages
+        visible: !root.upright && root.searches
     }
 
     Repeater {
@@ -47,7 +49,7 @@ Menu {
                 page: Browse.Home,
                 icon: "house",
                 name: qsTr("Home"),
-                shown: root.music.browse.albums > 0
+                shown: true
             },
             {
                 page: Browse.Albums,

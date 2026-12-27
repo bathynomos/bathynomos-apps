@@ -17,20 +17,23 @@ Navigation {
     readonly property bool onMenu: browse.leaf === Browse.Nothing
     // What the menu takes at the bottom of the page that is seen.
     readonly property real menuHeight: onMenu ? menu.footHeight : 0
+    // There is nothing on the home.
+    readonly property bool empty: browse.pages === 0 && browse.section === Browse.Home
     // All that can bring some music has answered.
     readonly property bool settled: music.ready && !music.awaitingServer
+
+    // What the hints take at the bottom of an upright window.
+    readonly property real hintsRoom: metrics.upright && !Touch.used ? 100 * metrics.unit : 0
 
     // What a page leaves at its bottom, over what the menu takes there.
     function footOver(menuHeight: real): real {
         if (!metrics.upright)
             return 110 * metrics.unit;
-        return menuHeight + barHeight + (Touch.used ? 0 : 100 * metrics.unit) + metrics.space5;
+        return menuHeight + barHeight + hintsRoom + metrics.space5;
     }
 
     function kind(): string {
         switch (browse.leaf) {
-        case Browse.Settings:
-            return "settings";
         case Browse.Artist:
             return "artist";
         case Browse.Album:
@@ -42,7 +45,6 @@ Navigation {
 
     above: onMenu ? "" : `${kind()} ${browse.depth}`
     kinds: ({
-            settings: settings,
             artist: artist,
             album: album,
             playlist: playlist
@@ -95,7 +97,18 @@ Navigation {
 
     Section {
         page: Browse.Search
-        content: SearchPage {
+        content: SearchView {
+            footHeight: root.footOver(menu.footHeight) - hintsRoom
+            hintsRoom: root.hintsRoom
+            music: root.music
+            metrics: root.metrics
+        }
+    }
+
+    Section {
+        page: Browse.Settings
+        always: true
+        content: SettingsView {
             footHeight: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
@@ -105,13 +118,13 @@ Navigation {
     Waiting {
         anchors.centerIn: parent
         metrics: root.metrics
-        expected: root.browse.pages === 0 && !root.settled
+        expected: root.empty && !root.settled
     }
 
     NoMusic {
         anchors.centerIn: parent
         width: parent.width - 2 * root.metrics.marginX
-        visible: root.browse.pages === 0 && root.settled
+        visible: root.empty && root.settled
         music: root.music
         metrics: root.metrics
     }
@@ -129,16 +142,10 @@ Navigation {
         // A Browse.Section.
         required property int page
 
-        showing: root.browse.pages > 0 && root.browse.section === page ? "open" : ""
-    }
+        // Whether it is there without any music.
+        property bool always: false
 
-    Component {
-        id: settings
-
-        SettingsPage {
-            music: root.music
-            metrics: root.metrics
-        }
+        showing: (always || root.browse.pages > 0) && root.browse.section === page ? "open" : ""
     }
 
     Component {

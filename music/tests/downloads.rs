@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use hearth_controller::buttons::Button;
-use hearth_music::browsing::{About, Action, Entry, Of, Section, Spot, Target};
+use hearth_music::browsing::{About, Action, Of, Section, Spot, Target};
 use hearth_music::downloads::{Copies, Downloads, Progress};
 use hearth_music::library::Song;
 use hearth_music::options::{Choice, Deed};
@@ -681,7 +681,7 @@ fn at_the_album(
     let nowhere = Place::Directories(Vec::new());
     stage.start(nowhere, kept_in, downloaded_in, "en", Arc::new(tell))?;
     until(&mut stage, &news, |stage| !stage.awaits_server())?;
-    touch(&mut stage, Target::Entry(Entry::Page(Section::Albums)));
+    touch(&mut stage, Target::Entry(Section::Albums));
     touch(&mut stage, Target::Cell(0));
     Ok((stage, news))
 }
@@ -704,7 +704,7 @@ fn touch(stage: &mut Stage, target: Target) {
 /// Among the options that are open.
 fn choose(stage: &mut Stage, deed: Deed) -> TestResult {
     let options = stage.browsing.options().ok_or("no options")?;
-    let mut choices = options.choices().iter();
+    let mut choices = options.choices.all().iter();
     let place = choices.position(|choice| *choice == Choice::Download(deed));
     touch(stage, Target::Choice(place.ok_or("no such option")?));
     Ok(())
@@ -713,7 +713,7 @@ fn choose(stage: &mut Stage, deed: Deed) -> TestResult {
 /// Those that the options that are open have.
 fn deeds(stage: &Stage) -> Vec<Deed> {
     let options = stage.browsing.options();
-    let choices = options.map_or(&[][..], |options| options.choices());
+    let choices = options.map_or(&[][..], |options| options.choices.all());
     let deeds = choices.iter().filter_map(|choice| match choice {
         Choice::Download(deed) => Some(*deed),
         _ => None,

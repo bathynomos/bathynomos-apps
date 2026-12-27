@@ -11,7 +11,7 @@ Hints {
 
     // What the element that has the focus among what there is to play does.
     function choose(): string {
-        if (onMenu || music.browse.pages === 0 || music.browse.leaf === Browse.Settings)
+        if (onMenu || music.browse.section === Browse.Home && music.browse.pages === 0 || music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Settings)
             return qsTr("Choose");
         if (music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Search) {
             if (!music.search.found)
@@ -51,7 +51,7 @@ Hints {
 
     hints: {
         const browse = music.browse;
-        const waits = browse.pages === 0 && !onMenu && (music.awaitingServer || !music.ready);
+        const waits = browse.pages === 0 && browse.section === Browse.Home && !onMenu && (music.awaitingServer || !music.ready);
         const out = hint(HintBar.Back, leave());
         if (waits)
             return [out];

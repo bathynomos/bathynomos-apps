@@ -1,8 +1,6 @@
 //! What can be done with what has the focus, beside opening it.
 
-use std::mem;
-
-use hearth_controller::buttons::Button;
+use hearth_kit::choices::Choices;
 
 use crate::downloads::Progress;
 use crate::track::Track;
@@ -54,17 +52,7 @@ pub struct Options {
     pub title: Option<String>,
     /// Those that it has, one at least.
     pub tracks: Vec<Track>,
-    /// One at least.
-    choices: Vec<Choice>,
-    focus: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    Done,
-    Nowhere,
-    Choose(Choice),
-    Leave,
+    pub choices: Choices<Choice>,
 }
 
 impl Options {
@@ -80,53 +68,8 @@ impl Options {
             about,
             title,
             tracks,
-            choices: choices.collect(),
-            focus: 0,
+            choices: Choices::new(choices),
         }
-    }
-
-    pub fn choices(&self) -> &[Choice] {
-        &self.choices
-    }
-
-    /// Puts the focus on the one at this place. False when there is none.
-    pub fn point(&mut self, place: usize) -> bool {
-        let is_there = place < self.choices.len();
-        if is_there {
-            self.focus = place;
-        }
-        is_there
-    }
-
-    /// The one that has the focus.
-    pub fn choice(&self) -> Option<Choice> {
-        self.choices.get(self.focus).copied()
-    }
-
-    /// The one that does the opposite takes its place once it is gone.
-    pub fn focus_on(&mut self, choice: Option<Choice>) {
-        let kind = |choice: &Choice| mem::discriminant(choice);
-        let same = self.choices.iter().position(|it| Some(*it) == choice);
-        let opposite = || {
-            let mut kinds = self.choices.iter().map(kind);
-            kinds.position(|it| Some(it) == choice.as_ref().map(kind))
-        };
-        self.focus = same.or_else(opposite).unwrap_or_default();
-    }
-
-    pub fn focus(&self) -> usize {
-        self.focus
-    }
-
-    pub fn press(&mut self, button: Button) -> Step {
-        match button {
-            Button::Up if self.focus > 0 => self.focus -= 1,
-            Button::Down if self.focus + 1 < self.choices.len() => self.focus += 1,
-            Button::Confirm => return self.choice().map_or(Step::Nowhere, Step::Choose),
-            Button::Back | Button::Menu => return Step::Leave,
-            _ => return Step::Nowhere,
-        }
-        Step::Done
     }
 }
 
@@ -139,8 +82,8 @@ mod tests {
         let focus = |held, deeds: &[Deed]| {
             let deeds = deeds.iter().copied().map(Choice::Download);
             let mut options = Options::new(Subject::Album, None, Vec::new(), deeds);
-            options.focus_on(Some(Choice::Download(held)));
-            options.choice()
+            options.choices.hold(Some(Choice::Download(held)));
+            options.choices.held()
         };
         let removal = Some(Choice::Download(Deed::Remove));
         let start = Some(Choice::Download(Deed::Start));

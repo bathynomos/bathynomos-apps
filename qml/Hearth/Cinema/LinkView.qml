@@ -232,7 +232,7 @@ Fading {
         }
     }
 
-    component Typing: TypingView {
+    component Typing: AskingPage {
         id: typing
 
         entry: root.linker.entry
@@ -241,7 +241,6 @@ Fading {
         buttonLabels: root.buttonLabels
         metrics: root.metrics
         trouble: root.trouble()
-        help: ""
         pending: qsTr("Signing in…")
         onRetyped: text => root.linker.retype(text)
         onAccepted: root.linker.acceptTyping()
@@ -262,11 +261,10 @@ Fading {
         id: address
 
         Typing {
-            title: qsTr("What is the address of your server?")
+            question: "address"
             //: The address of a film server. Leave both examples as they are.
-            help: qsTr("Such as 192.168.1.5 or films.example.org")
+            examples: qsTr("Such as 192.168.1.5 or films.example.org")
             pending: qsTr("Looking for the server…")
-            hints: Qt.ImhUrlCharactersOnly
         }
     }
 
@@ -274,7 +272,7 @@ Fading {
         id: name
 
         Typing {
-            title: root.linker.invitation ? qsTr("What is the name of their account?") : qsTr("What is the name of your account?")
+            question: root.linker.invitation ? "their-name" : "name"
         }
     }
 
@@ -282,8 +280,8 @@ Fading {
         id: password
 
         Typing {
-            //: %1 is the name of an account.
-            title: root.linker.whose ? qsTr("What is the password of %1?").arg(root.linker.whose) : qsTr("What is the password?")
+            question: "password"
+            whose: root.linker.whose
         }
     }
 

@@ -7,6 +7,9 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 ### Pour les trois
 
 - L’accueil et les pages de couvertures ont partout la même disposition et les mêmes déplacements, et le nom de la rangée suivante s’affiche sous celle où vous êtes.
+- La recherche est la même page partout : les lettres d’un côté, et ce qui est trouvé de l’autre à mesure que vous tapez.
+- Les paramètres ont partout la même disposition, et Hearth Music les a parmi les pages de son menu.
+- Ce qu’on peut faire d’un titre, d’un épisode, d’un livre ou d’un serveur s’ouvre dans un même panneau, à gauche.
 
 ## 0.2.2
 
