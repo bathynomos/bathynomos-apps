@@ -54,4 +54,5 @@ jobs:
     uses: ./.github/workflows/android-package.yml
     with:
       application: hearth-cinema
+      for: ${{ github.event_name == 'pull_request' && '["arm", "emulator"]' || '["devices", "emulator"]' }}
     secrets: inherit

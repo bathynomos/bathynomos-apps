@@ -65,7 +65,8 @@ waits is_silent || fail 'the music goes on over a call'
 adb emu gsm cancel 5550100
 waits sings || fail 'the music does not come back after a call'
 # The headphones are unplugged during a call.
-adb root
+# It closes the connection at times before it answers.
+waits adb root
 adb wait-for-device
 adb emu gsm call 5550100
 waits rings || fail 'the phone does not ring'
