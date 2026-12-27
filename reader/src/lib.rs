@@ -4,6 +4,8 @@
 pub mod app;
 pub mod bridge;
 pub mod table;
+#[cfg(target_os = "android")]
+pub mod transfers;
 
 #[cfg(test)]
 mod tests {

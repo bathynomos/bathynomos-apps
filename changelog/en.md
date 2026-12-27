@@ -10,7 +10,7 @@ What a player notices in each version, the newest first.
 - The search is the same page everywhere: the letters on one side, and what is found on the other as you type.
 - The settings are laid out the same way everywhere, and Hearth Music has them among the pages of its menu.
 - What can be done with a title, an episode, a book or a server opens in the same panel, on the left.
-- On Android, Hearth Music downloads in the background, with its progress in a notification. The downloads wait for Wi-Fi, unless the settings allow mobile data.
+- On Android, Hearth Reader and Hearth Music go on with their downloads in the background, as Hearth Cinema does, with the progress in a notification. The downloads wait for Wi-Fi, unless the settings allow mobile data.
 
 ## 0.2.2
 

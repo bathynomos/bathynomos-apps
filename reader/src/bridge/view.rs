@@ -224,7 +224,7 @@ pub fn grid_card(state: &State, place: usize, index: usize) -> Described {
 /// The series that is open: what tells about it, the `count` of its books, the
 /// one that has the `focus`, -1 for the `button`s, and the `next` one to read;
 /// whether it can have copies on this device, how far these `copies` are if so, how
-/// many are `whole`, and whether it `lacksRoom` for them.
+/// many are `whole`, and whether it `lacksRoom` for them or `awaitsWifi`.
 pub fn series_page(state: &State) -> Described {
     let Some(page) = state.series() else {
         return Described::default()
@@ -240,6 +240,7 @@ pub fn series_page(state: &State) -> Described {
         .text_if("copies", page.has_copies().then(|| copies(state.copies())))
         .number("whole", state.whole_copies())
         .with("lacksRoom", &state.lacks_room())
+        .with("awaitsWifi", &state.awaits_wifi())
         .with(
             "waiting",
             &(page.details.is_none() && page.trouble.is_none()),
@@ -282,7 +283,7 @@ pub fn series_book(state: &State, index: usize) -> Described {
         let described = book(one);
         match state.copy(&one.key) {
             None => described,
-            Some(Copy::Waiting) => described.text("copy", "waiting"),
+            Some(Copy::Waiting | Copy::WaitingForWifi) => described.text("copy", "waiting"),
             Some(Copy::Part(there, pages)) => described
                 .text("copy", "part")
                 .with("copied", &(there as f64 / pages.max(1) as f64)),
@@ -529,7 +530,7 @@ pub fn strip_page(state: &State, page: usize) -> Described {
 }
 
 /// The `focus`, the names of the `servers`, and what is chosen. The lines of the
-/// `drives` and of the `updates` are -1 where there is none.
+/// `drives`, of the `mobileData` and of the `updates` are -1 where there is none.
 pub fn settings(state: &State) -> Described {
     let lines = state.settings();
     let line = |setting| {
@@ -542,6 +543,8 @@ pub fn settings(state: &State) -> Described {
         .with("pairs", &state.preferences().pairs)
         .with("mayReadDrives", &state.may_read_drives().unwrap_or(true))
         .with("drives", &line(state::Setting::Drives))
+        .with("usesMobileData", &state.uses_mobile_data())
+        .with("mobileData", &line(state::Setting::MobileData))
         .with("updates", &line(state::Setting::Updates))
 }
 

@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::{Context, anyhow};
 use clap::Parser;
@@ -18,6 +18,7 @@ use hearth_kit_ui::updates::{self, Application};
 use hearth_reader_core::copies::Store;
 use hearth_reader_core::drive::Drives;
 use hearth_reader_core::files;
+use hearth_reader_core::library::Library;
 use hearth_reader_core::novel::text::Text;
 use hearth_reader_core::session::Session;
 use hearth_reader_core::state::{DRIVES, Preferences};
@@ -45,13 +46,7 @@ struct Cli {
 /// Runs with these arguments, the first being the name of the program. Tells
 /// whether nothing failed.
 pub fn main(arguments: impl IntoIterator<Item = OsString>) -> bool {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(log())
-        .with_ansi(false)
-        .init();
+    start_log();
     match run(Cli::parse_from(arguments)) {
         Ok(0) => true,
         Ok(code) => {
@@ -63,6 +58,25 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> bool {
             false
         }
     }
+}
+
+/// Writes what happens from now on, once for the whole process.
+fn start_log() {
+    let started = tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .with_writer(log())
+        .with_ansi(false)
+        .try_init();
+    // Android may have started it for the downloads already.
+    drop(started);
+}
+
+/// The same, where Android starts the application without its window.
+#[cfg(target_os = "android")]
+pub fn log_to_android() {
+    start_log();
 }
 
 /// Where to write what happens.
@@ -111,6 +125,33 @@ fn interface(preferred: &[String]) -> (&'static str, &'static [u8]) {
         .unwrap_or(TRANSLATIONS[SOURCE])
 }
 
+fn kept() -> anyhow::Result<Kept> {
+    let directory = files::state().ok_or_else(|| anyhow!("there is no home directory"))?;
+    Ok(Kept::new(directory))
+}
+
+/// The books of the reader, and their copies, which go on from now on: the same for the
+/// whole process, that Android may start without a window.
+pub fn library() -> anyhow::Result<Arc<Library>> {
+    static OPENED: Mutex<Option<Arc<Library>>> = Mutex::new(None);
+    let mut opened = OPENED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(library) = &*opened {
+        return Ok(Arc::clone(library));
+    }
+    let kept = kept()?;
+    let books = files::data().ok_or_else(|| anyhow!("there is no home directory"))?;
+    let store = Store::new(books.join("books"));
+    let places = kept
+        .places()
+        .context("cannot read where the books were left")?;
+    let drives = Arc::new(Drives::new(DRIVES, places));
+    let covers = files::cache().and_then(|cache| files::covers(cache.join("covers")));
+    let library =
+        Library::open(&kept, store, covers, drives).context("cannot read what was kept")?;
+    *opened = Some(Arc::clone(&library));
+    Ok(library)
+}
+
 fn run(cli: Cli) -> anyhow::Result<i32> {
     bridge::init();
     window::give_memory_back();
@@ -119,21 +160,17 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     speak(language, translation);
     let directory = files::state().ok_or_else(|| anyhow!("there is no home directory"))?;
     let chosen_updates = directory.join("updates.json");
-    let books = files::data().ok_or_else(|| anyhow!("there is no home directory"))?;
-    let store = Store::new(books.join("books"));
-    let kept = Kept::new(directory);
-    let places = kept
-        .places()
-        .context("cannot read where the books were left")?;
-    let drives = Arc::new(Drives::new(DRIVES, places));
     let preferences = Preferences {
         pairs: true,
         arrangement: Arrangement::of_locale(language),
         text: Text::default(),
     };
-    let covers = files::cache().and_then(|cache| files::covers(cache.join("covers")));
-    let mut session = Session::open(kept, store, covers, drives, preferences)
-        .context("cannot read what was kept")?;
+    let mut session =
+        Session::open(kept()?, library()?, preferences).context("cannot read what was kept")?;
+    #[cfg(target_os = "android")]
+    session
+        .state
+        .offer_mobile_data(session.library().allows_mobile_data());
     #[cfg(target_os = "android")]
     session.state.limit_drives(android::access_to_drives());
     if let Some(cache) = files::cache() {

@@ -357,6 +357,8 @@ fn the_updates_come_last_among_the_settings() {
     state.limit_drives(access);
     let settings = state.settings();
     assert_eq!(&settings[2..], [Setting::Drives, Setting::Updates]);
+    state.offer_mobile_data(false);
+    assert_eq!(state.settings()[3], Setting::MobileData);
 }
 
 #[test]

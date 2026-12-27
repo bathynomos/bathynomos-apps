@@ -1,7 +1,6 @@
 //! A run of the application, whatever shows it: the state, and the threads that work
 //! for it.
 
-use hearth_kit::covers::Covers;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -9,17 +8,15 @@ use std::time::Instant;
 
 use hearth_design::text_entry::Input;
 use hearth_kit::notes::Notes;
-use hearth_kit::servers::Servers;
+use hearth_kit::servers::{Account as _, Servers};
 use tracing::warn;
 
-use crate::copies::Store;
-use crate::drive::Drives;
 use crate::gallery::{Gallery, Limits};
+use crate::library::Library;
 use crate::novel::Novels;
 use crate::reading::Habit;
 use crate::server::Account;
 use crate::shelf;
-use crate::shelves::Shelves;
 use crate::state::{DRIVES, News, Page, Preferences, State};
 use crate::worker::{Kept, Tell, Workers};
 
@@ -30,8 +27,7 @@ const AHEAD: usize = 3;
 pub struct Session {
     pub state: State,
     started: Instant,
-    drives: Arc<Drives>,
-    shelves: Arc<Shelves>,
+    library: Arc<Library>,
     novels: Arc<Novels>,
     /// What the threads need, until there is something to hear them.
     kept: Option<(Kept, Servers<Account>, Notes<Habit>)>,
@@ -45,15 +41,7 @@ pub struct Session {
 
 impl Session {
     /// The preferences are those of a reader who chose nothing yet.
-    pub fn open(
-        kept: Kept,
-        store: Store,
-        covers: Option<Arc<Covers>>,
-        drives: Arc<Drives>,
-        preferences: Preferences,
-    ) -> io::Result<Self> {
-        let shelves = Shelves::new(Arc::clone(&drives), store, kept.read()?);
-        let shelves = Arc::new(shelves.keeping(covers));
+    pub fn open(kept: Kept, library: Arc<Library>, preferences: Preferences) -> io::Result<Self> {
         let servers = kept.servers();
         let preferences = kept
             .preferences()
@@ -64,19 +52,16 @@ impl Session {
             .unwrap_or(preferences);
         let habits = kept.habits()?;
         let linked = servers.all().iter();
-        let linked = linked.map(|it| Ok((shelves.link(&it.account)?, it.clone())));
-        let linked = linked.collect::<io::Result<Vec<_>>>()?;
-        if servers.are_all()
-            && let Err(error) = shelves.forget_others()
-        {
-            warn!(%error, "books that nobody can read are left on this device");
-        }
+        let linked = linked.filter_map(|it| {
+            let shelf = library.shelves().of_owner(&it.account.owner())?;
+            Some((shelf, it.clone()))
+        });
+        let linked = linked.collect();
         Ok(Self {
             state: State::new(linked, preferences),
             started: Instant::now(),
-            drives,
-            novels: Arc::new(Novels::new(Arc::clone(&shelves))),
-            shelves,
+            novels: Arc::new(Novels::new(Arc::clone(library.shelves()))),
+            library,
             kept: Some((kept, servers, habits)),
             workers: None,
             gallery: None,
@@ -95,7 +80,7 @@ impl Session {
     ) -> io::Result<Arc<Gallery>> {
         let learn = Arc::clone(&tell);
         let gallery = Arc::new(Gallery::open(
-            Arc::clone(&self.shelves),
+            Arc::clone(self.library.shelves()),
             Arc::clone(&self.novels),
             limits,
             Box::new(move |book, page, size| {
@@ -104,15 +89,15 @@ impl Session {
         )?);
         self.gallery = Some(Arc::clone(&gallery));
         if let Some((kept, servers, habits)) = self.kept.take() {
-            let shelves = Arc::clone(&self.shelves);
+            let library = Arc::clone(&self.library);
             let novels = Arc::clone(&self.novels);
             let tell = Arc::clone(&tell);
             self.workers = Some(Workers::start(
-                shelves, novels, kept, servers, habits, tell,
+                library, novels, kept, servers, habits, tell,
             )?);
         }
         if directories.is_empty() {
-            let drives = Arc::clone(&self.drives);
+            let drives = Arc::clone(&self.library.drives);
             let novels = Arc::clone(&self.novels);
             let follow = move |is_plugged| {
                 novels.let_go(DRIVES);
@@ -122,10 +107,14 @@ impl Session {
                 warn!(%error, "the drives are not shown");
             }
         } else {
-            self.drives.show(&directories);
+            self.library.drives.show(&directories);
         }
         self.obey();
         Ok(gallery)
+    }
+
+    pub fn library(&self) -> &Library {
+        &self.library
     }
 
     /// Gives the threads what the state asks for.

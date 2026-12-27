@@ -440,6 +440,10 @@
         <source>Downloaded</source>
         <translation>Téléchargé</translation>
     </message>
+    <message>
+        <source>Waiting for Wi-Fi</source>
+        <translation>En attente du Wi-Fi</translation>
+    </message>
 </context>
 <context>
     <name>ServersPage</name>
@@ -502,6 +506,23 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Mises à jour</translation>
+    </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>Télécharger hors Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Oui</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Non</translation>
     </message>
 </context>
 <context>

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 
+use hearth_kit::downloads::{Progress as Going, Underway};
 use hearth_kit::notes::Notes;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
@@ -33,6 +34,8 @@ const GAIN: u64 = 1 << 26;
 pub enum Copy {
     /// It will be, once the server answers or the others are there.
     Waiting,
+    /// It will be, once there is a network that the reader lets it use.
+    WaitingForWifi,
     /// So many of its pages are there, and how many it has.
     Part(usize, usize),
     Whole,
@@ -70,6 +73,8 @@ struct Kept {
     later: HashSet<String>,
     /// How much was free on the device when there was no room for the rest.
     room_left: Option<Rooms>,
+    /// Nothing is copied over the network that there is.
+    is_held: bool,
     is_closed: bool,
 }
 
@@ -141,6 +146,7 @@ impl Store {
                 under_way: None,
                 later: HashSet::new(),
                 room_left: None,
+                is_held: false,
                 is_closed: false,
             }),
             directory,
@@ -320,11 +326,34 @@ impl Copies {
         self.drop_books(series, &books.collect::<Vec<_>>())
     }
 
+    /// Gives up all the books that are not whole.
+    pub fn give_up(&self) -> Result<()> {
+        let all = self.kept().series.all();
+        for (id, series) in all {
+            let books = series.books.iter();
+            let awaited = books.filter(|book| book.stage == Stage::Awaited);
+            let awaited: Vec<Key> = awaited.map(|book| self.key(&book.id)).collect();
+            if !awaited.is_empty() {
+                self.drop_books(&id, &awaited)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the books wait for another network.
+    pub fn hold(&self, is_held: bool) {
+        self.kept().is_held = is_held;
+    }
+
     // What the copier does.
 
-    /// The book to copy now; none once the copies are closed.
+    /// The book to copy now; none while they wait for another network, and once the
+    /// copies are closed.
     pub fn next(&self) -> Option<Next> {
         let kept = self.change().ok()?;
+        if kept.is_held {
+            return None;
+        }
         let all = kept.series.all().into_iter();
         let books = all.flat_map(|(id, series)| {
             let books = series.books.into_iter();
@@ -340,6 +369,37 @@ impl Copies {
             .collect();
         left.sort_by_key(|next| kept.later.contains(&next.book));
         left.into_iter().next()
+    }
+
+    /// The next to be whole, with the title of its series. `None` when there is nothing
+    /// left to copy, or no room for it.
+    pub fn underway(&self) -> Option<Underway> {
+        let kept = self.kept();
+        if kept.is_closed || kept.room_left.is_some() {
+            return None;
+        }
+        let all = kept.series.values();
+        let books = all.flat_map(|series| series.books.iter().map(move |book| (series, book)));
+        let awaited: Vec<_> = books
+            .filter(|(_, book)| book.stage == Stage::Awaited)
+            .collect();
+        let current = kept.under_way.as_ref().and_then(|(id, there)| {
+            let (series, book) = awaited.iter().find(|(_, book)| book.id == *id)?;
+            let part = *there as f64 / book.pages.max(1) as f64;
+            Some((*series, Going::Copying(part)))
+        });
+        let next = awaited.first();
+        let (series, progress) =
+            current.or_else(|| next.map(|(series, _)| (*series, Going::Waiting)))?;
+        Some(Underway {
+            name: Some(series.title.clone()),
+            progress: if kept.is_held {
+                Going::WaitingForWifi
+            } else {
+                progress
+            },
+            left: awaited.len(),
+        })
     }
 
     /// The book that is being copied.
@@ -388,6 +448,12 @@ impl Copies {
         Self::is_wanted(&self.kept(), book)
     }
 
+    /// Whether it is wanted, and may be copied over the network that there is.
+    pub fn may_copy(&self, book: &str) -> bool {
+        let kept = self.kept();
+        Self::is_wanted(&kept, book) && !kept.is_held
+    }
+
     fn is_wanted(kept: &Kept, book: &str) -> bool {
         let mut all = kept.series.values().flat_map(|series| &series.books);
         !kept.is_closed && all.any(|it| it.id == book)
@@ -401,14 +467,14 @@ impl Copies {
         self.cover_place(of).is_file()
     }
 
-    /// Says how many of the pages are there; false when the book is not wanted
-    /// any more.
+    /// Says how many of the pages are there; false when the book is not to be copied
+    /// any more, or not now.
     pub fn reach(&self, book: &str, pages: usize) -> bool {
         let mut kept = self.kept();
-        let is_wanted = Self::is_wanted(&kept, book);
-        kept.under_way = is_wanted.then(|| (book.to_owned(), pages));
+        let goes_on = Self::is_wanted(&kept, book) && !kept.is_held;
+        kept.under_way = goes_on.then(|| (book.to_owned(), pages));
         kept.room_left = None;
-        is_wanted
+        goes_on
     }
 
     /// Starts to copy a book, or goes on when it is still the same one: pages of
@@ -514,6 +580,7 @@ impl Copies {
         let state = |book: &KeptBook| match &kept.under_way {
             _ if book.stage == Stage::Whole => Copy::Whole,
             _ if book.stage == Stage::Failed => Copy::Failed,
+            _ if kept.is_held => Copy::WaitingForWifi,
             Some((id, there)) if *id == book.id => Copy::Part(*there, book.pages),
             _ => Copy::Waiting,
         };

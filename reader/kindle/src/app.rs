@@ -16,6 +16,7 @@ use hearth_reader_core::copies::Store;
 use hearth_reader_core::drive::Drives;
 use hearth_reader_core::files;
 use hearth_reader_core::gallery::Limits;
+use hearth_reader_core::library::Library;
 use hearth_reader_core::novel::MANROPE;
 use hearth_reader_core::novel::reading::{Control, Novel, Over};
 use hearth_reader_core::novel::text::{Text, Theme};
@@ -165,6 +166,8 @@ pub fn open(kept: &Path, locale: &str) -> anyhow::Result<Session> {
         .places()
         .context("cannot read where the books were left")?;
     let drives = Arc::new(Drives::new(DRIVES, places));
+    let library = Library::open(&kept, store, covers, drives);
+    let library = library.context("cannot read what was kept")?;
     let mut text = Text::default();
     text.theme = Theme::Light;
     let preferences = Preferences {
@@ -173,7 +176,7 @@ pub fn open(kept: &Path, locale: &str) -> anyhow::Result<Session> {
         arrangement: Arrangement::of_locale(locale),
         text,
     };
-    let session = Session::open(kept, store, covers, drives, preferences);
+    let session = Session::open(kept, library, preferences);
     let mut session = session.context("cannot read what was kept")?;
     session.state.ask_for_whole_words();
     Ok(session)

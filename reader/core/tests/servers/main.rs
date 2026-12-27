@@ -243,7 +243,11 @@ fn copy(account: &Account) -> TestResult {
     let _copier = Copier::start(
         Arc::clone(&server),
         Arc::clone(&copies),
-        Box::new(move |_, step| step == Step::UnderWay || tells.send(()).is_ok()),
+        Box::new(move |_, step| {
+            if step == Step::Book {
+                let _ = tells.send(());
+            }
+        }),
     )?;
     for _ in 0..1 + usize::from(novel.is_some()) {
         told.recv_timeout(Duration::from_secs(60))?;

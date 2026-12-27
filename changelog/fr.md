@@ -10,7 +10,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - La recherche est la même page partout : les lettres d’un côté, et ce qui est trouvé de l’autre à mesure que vous tapez.
 - Les paramètres ont partout la même disposition, et Hearth Music les a parmi les pages de son menu.
 - Ce qu’on peut faire d’un titre, d’un épisode, d’un livre ou d’un serveur s’ouvre dans un même panneau, à gauche.
-- Sur Android, Hearth Music télécharge en arrière-plan, avec la progression dans une notification. Les téléchargements attendent le Wi-Fi, sauf si les paramètres autorisent les données mobiles.
+- Sur Android, Hearth Reader et Hearth Music continuent leurs téléchargements en arrière-plan, comme Hearth Cinema, avec la progression dans une notification. Les téléchargements attendent le Wi-Fi, sauf si les paramètres autorisent les données mobiles.
 
 ## 0.2.2
 

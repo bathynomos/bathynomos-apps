@@ -119,6 +119,8 @@ pub enum Order {
     Rename(ShelfId, Option<String>),
     /// Keep these books of a series on this device.
     Copy(Details, Vec<shelf::Key>),
+    /// Whether the copies may use mobile data.
+    AllowMobileData(bool),
     /// Remove these books of a series from it.
     Uncopy(shelf::Key, Vec<shelf::Key>),
     /// Remove all those of this series, whether they are there yet or not.
@@ -402,13 +404,15 @@ pub enum Setting {
     Pairs,
     /// Whether the application may read them.
     Drives,
+    /// Whether the downloads may use it.
+    MobileData,
     /// Those of the application.
     Updates,
 }
 
 /// Whether it is still to come.
 fn is_awaited(copy: Copy) -> bool {
-    matches!(copy, Copy::Waiting | Copy::Part(..))
+    matches!(copy, Copy::Waiting | Copy::WaitingForWifi | Copy::Part(..))
 }
 
 #[derive(Debug)]
@@ -437,6 +441,8 @@ pub struct State {
     asking: Option<Asking>,
     /// `None` where every application may read the drives.
     access: Option<Access>,
+    /// Whether the downloads may use it. `None` where nothing is billed by the byte.
+    mobile_data: Option<bool>,
     /// Shows the updates, where the application updates itself.
     show_updates: Option<fn()>,
     /// A drive was plugged in that the application may not read, and the reader
@@ -479,6 +485,7 @@ impl State {
             request: 0,
             asking: None,
             access: None,
+            mobile_data: None,
             show_updates: None,
             has_closed_drive: false,
             setting: 0,
@@ -1811,6 +1818,11 @@ impl State {
         copied.is_some_and(|copied| copied.lacks_room) && books.any(is_awaited)
     }
 
+    /// Whether books of the series that is open wait for another network.
+    pub fn awaits_wifi(&self) -> bool {
+        !self.copied(|copy| copy == Copy::WaitingForWifi).is_empty()
+    }
+
     fn uncopy(&mut self, books: Vec<shelf::Key>) {
         if let Some(page) = &self.series {
             let series = page.series.key.clone();
@@ -1863,6 +1875,11 @@ impl State {
                     self.pages.push(Page::Servers);
                 }
                 Setting::Drives => self.ask_for_drives(),
+                Setting::MobileData => {
+                    let is_allowed = !self.mobile_data.unwrap_or_default();
+                    self.mobile_data = Some(is_allowed);
+                    self.orders.push(Order::AllowMobileData(is_allowed));
+                }
                 Setting::Updates => {
                     if let Some(show) = self.show_updates {
                         show();
@@ -1897,6 +1914,7 @@ impl State {
             (Setting::Servers, true),
             (Setting::Pairs, true),
             (Setting::Drives, has_drives),
+            (Setting::MobileData, self.mobile_data.is_some()),
             (Setting::Updates, self.show_updates.is_some()),
         ]
         .into_iter()
@@ -1907,6 +1925,15 @@ impl State {
     /// The application updates itself, and `show` opens what tells of it.
     pub fn offer_updates(&mut self, show: fn()) {
         self.show_updates = Some(show);
+    }
+
+    /// The settings tell whether the downloads may use mobile data.
+    pub fn offer_mobile_data(&mut self, is_allowed: bool) {
+        self.mobile_data = Some(is_allowed);
+    }
+
+    pub fn uses_mobile_data(&self) -> bool {
+        self.mobile_data.unwrap_or_default()
     }
 
     /// The system only lets the application read the drives as this tells.

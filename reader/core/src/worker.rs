@@ -9,6 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use hearth_kit::files;
+use hearth_kit::network::MobileData;
 use hearth_kit::notes::Notes;
 use hearth_kit::servers::{Account as _, Servers};
 use jiff::Zoned;
@@ -16,9 +17,10 @@ use jiff::civil::Date;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::copier::{Copier, Step};
+use crate::copier::Step;
 use crate::copies::Copies;
 use crate::drive::Place;
+use crate::library::Library;
 use crate::marks::{Choice, Known, Marks, Owed};
 use crate::novel::Novels;
 use crate::novel::text::Sheets;
@@ -82,6 +84,11 @@ impl Kept {
         servers
     }
 
+    /// Whether the copies may use it.
+    pub fn mobile_data(&self) -> MobileData {
+        MobileData::new(&self.0)
+    }
+
     pub fn preferences(&self) -> io::Result<Option<Preferences>> {
         files::read(&self.0.join(PREFERENCES))
     }
@@ -124,6 +131,7 @@ pub struct Workers {
 }
 
 struct Desk {
+    library: Arc<Library>,
     shelves: Arc<Shelves>,
     novels: Arc<Novels>,
     kept: Kept,
@@ -147,7 +155,6 @@ struct Attendants {
     desk: Arc<Desk>,
     desks: Desks,
     marks: HashMap<ShelfId, Marks>,
-    copiers: HashMap<ShelfId, Copier>,
     /// Dropped by the last of those that tell the servers.
     done: Sender<()>,
 }
@@ -186,21 +193,6 @@ impl Attendants {
             self.done.clone(),
         )?;
         self.marks.insert(server, marks);
-        if let Some((from, copies)) = desk.shelves.copied(server) {
-            let tell = Arc::clone(&desk.tell);
-            let (owed, shelves) = (Arc::clone(&desk.owed), Arc::clone(&desk.shelves));
-            let copier = Copier::start(
-                from,
-                copies,
-                Box::new(move |copies, step| {
-                    tell(match step {
-                        Step::UnderWay => News::Copying(copies.shelf(), copies.states()),
-                        Step::Book => copied(copies, &owed, &shelves),
-                    })
-                }),
-            )?;
-            self.copiers.insert(server, copier);
-        }
         desks(&self.desks).insert(server, attend(desk)?);
         Ok(())
     }
@@ -208,13 +200,13 @@ impl Attendants {
     fn leave(&mut self, server: ShelfId) {
         desks(&self.desks).remove(&server);
         self.marks.remove(&server);
-        self.copiers.remove(&server);
+        self.desk.library.leave(server);
     }
 }
 
 impl Workers {
     pub fn start(
-        shelves: Arc<Shelves>,
+        library: Arc<Library>,
         novels: Arc<Novels>,
         kept: Kept,
         servers: Servers<Account>,
@@ -227,7 +219,8 @@ impl Workers {
             servers: Mutex::new(servers),
             owed,
             genres: Mutex::default(),
-            shelves,
+            shelves: Arc::clone(library.shelves()),
+            library,
             novels,
             kept,
             habits: Mutex::new(habits),
@@ -239,9 +232,16 @@ impl Workers {
             desk: Arc::clone(&desk),
             desks: Arc::clone(&desks),
             marks: HashMap::new(),
-            copiers: HashMap::new(),
             done,
         };
+        let (owed, shelves) = (Arc::clone(&desk.owed), Arc::clone(&desk.shelves));
+        let tell = Arc::clone(&desk.tell);
+        desk.library.watch(move |copies, step| {
+            tell(match step {
+                Step::UnderWay => News::Copying(copies.shelf(), copies.states()),
+                Step::Book => copied(copies, &owed, &shelves),
+            });
+        });
         for server in desk.shelves.servers() {
             attendants.join(server)?;
         }
@@ -472,6 +472,7 @@ impl Desk {
             .chain(self.shelves.of_owner(&owner))
             .collect();
         let id = self.shelves.link(&account)?;
+        self.library.join(id)?;
         attendants.join(id)?;
         for id in &replaced {
             attendants.leave(*id);
@@ -512,16 +513,12 @@ impl Desk {
     fn change_copies(
         &self,
         id: ShelfId,
-        attendants: &Attendants,
         change: impl FnOnce(&Copies) -> shelf::Result<()>,
     ) -> shelf::Result<()> {
         let copies = self.shelves.copies(id).ok_or(shelf::Error::Gone)?;
         let changed = change(&copies);
-        self.shelves.stop_unwanted(id);
         self.tell_copies(id);
-        if let Some(copier) = attendants.copiers.get(&id) {
-            copier.wake();
-        }
+        self.library.wake(id);
         changed
     }
 
@@ -660,17 +657,13 @@ impl Desk {
                     })
                 }
                 Order::Copy(details, books) => {
-                    self.change_copies(details.series.key.shelf, attendants, |it| {
-                        it.want(&details, &books)
-                    })
+                    self.change_copies(details.series.key.shelf, |it| it.want(&details, &books))
                 }
                 Order::Uncopy(series, books) => {
-                    self.change_copies(series.shelf, attendants, |it| {
-                        it.drop_books(&series.id, &books)
-                    })
+                    self.change_copies(series.shelf, |it| it.drop_books(&series.id, &books))
                 }
                 Order::UncopySeries(series) => {
-                    self.change_copies(series.shelf, attendants, |it| it.drop_series(&series.id))
+                    self.change_copies(series.shelf, |it| it.drop_series(&series.id))
                 }
                 Order::Link { account, before } => self.link(account, before, attendants),
                 Order::SignOut(server) => self.sign_out(server, attendants),
@@ -680,6 +673,10 @@ impl Desk {
                     .lasting_name(&series)
                     .ok_or(shelf::Error::Gone)
                     .and_then(|name| Ok(self.habits().keep(&name, habit)?)),
+                Order::AllowMobileData(is_allowed) => {
+                    self.library.allow_mobile_data(is_allowed);
+                    Ok(())
+                }
                 Order::Keep(preferences) => {
                     self.keep(PREFERENCES, &preferences);
                     Ok(())

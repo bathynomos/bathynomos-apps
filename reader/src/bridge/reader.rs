@@ -18,8 +18,12 @@ use hearth_kit_ui::touch;
 
 use crate::bridge::view;
 use crate::table::{Outcome, Table};
+#[cfg(target_os = "android")]
+use crate::transfers;
 use hearth_reader_core::gallery::{Gallery, Limits};
 use hearth_reader_core::reading::{Paged, Reading};
+#[cfg(target_os = "android")]
+use hearth_reader_core::state::News;
 use hearth_reader_core::state::{Dialog, Page, Sign, State, Unreadable};
 
 #[cxx_qt::bridge(namespace = "hearth::reader")]
@@ -495,7 +499,13 @@ impl Reader {
             Limits::default(),
             Arc::new(move |news| {
                 let taken = reader.queue(move |mut reader| {
+                    #[cfg(target_os = "android")]
+                    let is_of_copies = matches!(news, News::Copies(..) | News::Copying(..));
                     reader.as_mut().rust_mut().table.session.learn(news);
+                    #[cfg(target_os = "android")]
+                    if is_of_copies {
+                        transfers::keep_going(reader.table.session.library());
+                    }
                     reader.show();
                 });
                 taken.is_ok()

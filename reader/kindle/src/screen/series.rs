@@ -160,7 +160,7 @@ fn line(
     match copy {
         Some(Copy::Whole) => told.push(words.copied.to_owned()),
         Some(Copy::Waiting) if scene.state.lacks_room() => told.push(words.no_room.to_owned()),
-        Some(Copy::Waiting) => told.push(words.waiting.to_owned()),
+        Some(Copy::Waiting | Copy::WaitingForWifi) => told.push(words.waiting.to_owned()),
         Some(Copy::Part(there, pages)) => {
             told.push(words.percent((100 * there / pages.max(1)).min(100) as u8));
         }
