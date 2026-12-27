@@ -18,6 +18,7 @@ use hearth_reader_core::spread::{Placed, USUAL};
 use hearth_reader_core::state::{
     self, Copies, Dialog, Featured, Grid, Notice, Page, Question, Row, State, Subject, Top, Trouble,
 };
+use std::borrow::Cow;
 
 /// The page over that of the menu, by its kind and how many there are; empty for
 /// none.
@@ -188,11 +189,11 @@ pub fn downloads(state: &State) -> Described {
 
 /// The lines of the downloads, or those of the series that is open among them if this
 /// `is_open`.
-pub fn download_lines(state: &State, is_open: bool) -> Vec<Line> {
+pub fn download_lines(state: &State, is_open: bool) -> Cow<'_, [Line]> {
     let shelf = state.downloads().shelf();
     match shelf.open_set() {
         Some(set) if is_open => shelf.lines_of(Some(set)),
-        None if is_open => Vec::new(),
+        None if is_open => Cow::default(),
         _ => shelf.lines_of(None),
     }
 }

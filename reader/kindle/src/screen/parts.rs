@@ -267,7 +267,7 @@ pub fn copied(state: &State, book: &Book, words: &Words) -> Option<String> {
         Progress::Done => words.copied,
         Progress::NoRoom => words.no_room,
         Progress::Waiting | Progress::WaitingForWifi => words.waiting,
-        Progress::Refused | Progress::Gone => words.copy_failed,
+        Progress::Refused | Progress::Gone | Progress::Failed => words.copy_failed,
     };
     Some(told.to_owned())
 }

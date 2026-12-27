@@ -203,7 +203,7 @@ Navigation {
                         button: HintBar.Accept,
                         label: Words.onDownload(root.reader, true)
                     }
-                ].filter(hint => hint.label !== "")
+                ]
             }
 
             // Kept while the page leaves.

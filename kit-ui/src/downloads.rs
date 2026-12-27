@@ -18,6 +18,7 @@ pub fn put_progress(described: &mut Described, progress: Progress) {
         Progress::NoRoom => "no-room",
         Progress::Refused => "refused",
         Progress::Gone => "gone",
+        Progress::Failed => "failed",
     };
     described.put_text("state", state);
 }

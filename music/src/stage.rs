@@ -941,6 +941,7 @@ impl Stage {
                 threads.teller.leave(before);
             }
         }
+        self.follow_downloads();
     }
 
     /// Gives the threads what there is to do.

@@ -1436,12 +1436,16 @@ impl State {
     /// Opens a book over its series, which tells the books beside it, and which way it
     /// is read.
     fn open_in_series(&mut self, book: Book) {
+        self.open_series_of(&book);
+        self.open(book);
+    }
+
+    fn open_series_of(&mut self, book: &Book) {
         self.open_series(Series {
             key: book.series.clone(),
             title: book.series_title.clone(),
             unread: None,
         });
-        self.open(book);
     }
 
     fn open_series(&mut self, series: Series) {

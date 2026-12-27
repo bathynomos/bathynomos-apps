@@ -99,6 +99,8 @@ pub enum Progress {
     Refused,
     /// The server has it no more.
     Gone,
+    /// It cannot be read, or not whole.
+    Failed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

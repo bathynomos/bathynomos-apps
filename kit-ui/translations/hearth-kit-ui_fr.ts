@@ -111,6 +111,11 @@
         <extracomment>Said of a download that has not started.</extracomment>
         <translation>En attente</translation>
     </message>
+    <message>
+        <source>Not downloaded</source>
+        <extracomment>Said of a download that cannot be had.</extracomment>
+        <translation>Non téléchargé</translation>
+    </message>
 </context>
 <context>
     <name>KeyWords</name>

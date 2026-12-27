@@ -1,6 +1,7 @@
 //! How the view is told what there is to play. The places of the albums and of the
 //! artists are those of the records.
 
+use std::borrow::Cow;
 use std::pin::Pin;
 use std::time::Duration;
 
@@ -297,11 +298,11 @@ impl Music {
         number(self.kept_lines(is_open).len())
     }
 
-    fn kept_lines(&self, is_open: bool) -> Vec<Line> {
+    fn kept_lines(&self, is_open: bool) -> Cow<'_, [Line]> {
         let shelf = self.browsing().kept().shelf();
         match shelf.open_set() {
             Some(set) if is_open => shelf.lines_of(Some(set)),
-            None if is_open => Vec::new(),
+            None if is_open => Cow::default(),
             _ => shelf.lines_of(None),
         }
     }

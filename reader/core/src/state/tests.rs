@@ -775,11 +775,17 @@ fn the_downloads_of_a_series_are_opened_removed_and_given_up() -> TestResult {
     state.take_orders();
 
     // What is not there yet is given up at once.
-    press(&mut state, &[Button::Down, Button::Confirm]);
-    assert!(state.take_orders().is_empty());
-    press(&mut state, &[Button::Right, Button::Confirm]);
+    press(&mut state, &[Button::Down, Button::Right, Button::Confirm]);
     let uncopy = |number| Order::Uncopy(id(SERVER, "Asterix"), vec![key(number)]);
     assert_eq!(state.take_orders(), [uncopy(2)]);
+
+    // Its series tells more of one that could not be had.
+    learn(&mut state, &[(1, Copy::Whole), (2, Copy::Failed)]);
+    press(&mut state, &[Button::Down, Button::Confirm]);
+    assert!(!state.is_opening());
+    assert_eq!((state.page(), state.above()), (Page::Series, 2));
+    press(&mut state, &[Button::Back, Button::Up]);
+    state.take_orders();
 
     // The book is read over its series, and the reader comes back to the list.
     press(&mut state, &[Button::Left, Button::Confirm]);

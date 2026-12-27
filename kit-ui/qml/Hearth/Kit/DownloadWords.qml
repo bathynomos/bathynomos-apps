@@ -13,7 +13,7 @@ QtObject {
 
     // It cannot be had.
     function stuck(state: var): bool {
-        return ["no-room", "refused", "gone"].includes(state);
+        return ["no-room", "refused", "gone", "failed"].includes(state);
     }
 
     // Path data, for what the confirm button does with a copy in this state.
@@ -49,6 +49,9 @@ QtObject {
         case "gone":
             //: Said of a download that the server has no more.
             return qsTr("No longer available");
+        case "failed":
+            //: Said of a download that cannot be had.
+            return qsTr("Not downloaded");
         default:
             //: Said of a download that has not started.
             return qsTr("Waiting");

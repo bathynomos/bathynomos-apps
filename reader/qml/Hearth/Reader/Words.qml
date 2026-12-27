@@ -88,14 +88,12 @@ QtObject {
         return book.page ? qsTr("Page %1 of %2").arg(number(book.page)).arg(number(book.pages)) : "";
     }
 
-    // What the button that accepts does among the downloads, empty for nothing.
+    // What the button that accepts does among the downloads.
     function onDownload(reader: var, inSeries: bool): string {
         if (reader.downloads.onAction)
             return qsTr("Choose");
         const line = (reader.edition, reader.downloadAt(inSeries, reader.downloads.place));
-        if (line.count !== undefined)
-            return qsTr("Open");
-        return line.state === "done" ? toRead(line.book) : "";
+        return line.state === "done" ? toRead(line.book) : qsTr("Open");
     }
 
     function onDrives(): string {

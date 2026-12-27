@@ -84,7 +84,7 @@ impl State {
             Copy::WaitingForWifi => Progress::WaitingForWifi,
             Copy::Part(there, pages) => Progress::Copying(there as f64 / pages.max(1) as f64),
             Copy::Whole => Progress::Done,
-            Copy::Failed => Progress::Gone,
+            Copy::Failed => Progress::Failed,
         })
     }
 
@@ -151,6 +151,7 @@ impl State {
         }
     }
 
+    /// Opens a book. The page of its series tells more of one that is not there.
     fn choose_download(&mut self) {
         match self.downloads.shelf.confirm() {
             Some(Chosen::Open(place)) => {
@@ -158,7 +159,7 @@ impl State {
                 if self.copy(&book.key) == Some(Copy::Whole) {
                     self.open_in_series(book);
                 } else {
-                    self.nudge(Button::Confirm);
+                    self.open_series_of(&book);
                 }
             }
             Some(Chosen::Discard(place)) => {
