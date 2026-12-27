@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::{Mutex, PoisonError};
 use std::{fs, io};
 
-use hearth_kit::copying::{Halt, Part};
+use hearth_kit::copying::{self, Halt, Part};
 pub use hearth_kit::downloads::Progress;
 use hearth_kit::downloads::{self, Content, Going, State, Underway};
 use hearth_kit::network::MobileData;
@@ -175,6 +175,15 @@ impl Copy {
     }
 }
 
+/// A song that was asked for, whole or not.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Download {
+    pub song: Song,
+    pub progress: Progress,
+    /// In bytes, once it is known.
+    pub size: Option<u64>,
+}
+
 /// What is here, for all those who play it or show it.
 #[derive(Clone, Default)]
 pub struct Copies {
@@ -205,6 +214,28 @@ impl Copies {
     /// How far these songs are, together; `None` unless all were asked for.
     pub fn progress<'a>(&self, songs: impl IntoIterator<Item = &'a str>) -> Option<Progress> {
         self.songs.read(|state| state.progress_together(songs))
+    }
+
+    /// All those that were asked for, in their order.
+    pub fn all(&self) -> Vec<Download> {
+        self.songs.read(|state| {
+            let all = state.all().filter_map(|it| {
+                Some(Download {
+                    song: it.song.clone(),
+                    progress: state.progress(&it.song.id)?,
+                    size: state.size(&it.song.id),
+                })
+            });
+            all.collect()
+        })
+    }
+
+    /// What the disk has left, in bytes.
+    pub fn free_space(&self) -> u64 {
+        // The directory is made with the first song.
+        let mut there = self.directory.ancestors();
+        let free = there.find_map(|it| copying::free_space(it).ok());
+        free.unwrap_or_default()
     }
 
     /// Those of this listener that are whole, the last asked for first.

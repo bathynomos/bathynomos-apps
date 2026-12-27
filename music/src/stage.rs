@@ -24,11 +24,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{error, info, warn};
 
-use crate::browsing::{self, Browsing, Leaf};
+use crate::browsing::{self, Browsing, Leaf, Section};
 use crate::covers::Covers;
 use crate::downloads::{Downloads, Progress};
 use crate::hearing::{self, Hearing};
 use crate::held::{Act, Held};
+use crate::library::Song;
 use crate::linking::{Linking, Number, Trouble, Wish};
 use crate::lyrics::Lyrics;
 use crate::options::Deed;
@@ -129,6 +130,8 @@ pub struct Stage {
     edition: i32,
     /// The last edition of the downloads that is shown.
     copied: u64,
+    /// Changes with how far the downloads are.
+    kept_edition: i32,
     held: Held,
     threads: Option<Threads>,
     /// What there is on the drives is read.
@@ -243,6 +246,16 @@ impl Stage {
     /// [`Self::start`].
     pub fn offer_mobile_data(&mut self, is_allowed: bool) {
         self.mobile_data = Some(is_allowed);
+    }
+
+    pub fn kept_edition(&self) -> i32 {
+        self.kept_edition
+    }
+
+    /// What the disk has left for the downloads, in bytes.
+    pub fn free_space(&self) -> u64 {
+        let threads = self.threads.as_ref();
+        threads.map_or(0, |it| it.downloads.copies().free_space())
     }
 
     pub fn mobile_data(&self) -> Option<bool> {
@@ -689,45 +702,46 @@ impl Stage {
                     Notice::Unlisted
                 });
             }
-            if let Some((deed, tracks)) = self.browsing.take_asked() {
-                self.download(deed, &tracks);
+            if let Some((deed, songs)) = self.browsing.take_asked() {
+                self.download(deed, songs);
             }
         }
         self.obey();
     }
 
-    /// Copies the songs that the server has among these, or undoes that.
-    fn download(&mut self, deed: Deed, tracks: &[Track]) {
+    /// Copies these songs of the server, or undoes that.
+    fn download(&mut self, deed: Deed, songs: Vec<Song>) {
         let Some(threads) = &self.threads else {
             return;
         };
         let copies = threads.downloads.copies();
-        let theirs = tracks.iter().filter(|track| track.server().is_some());
-        let theirs = theirs.map(Track::song);
         let notice = match deed {
             Deed::Start => {
-                threads.downloads.add(theirs.cloned().collect());
+                threads.downloads.add(songs);
                 Notice::DownloadStarted
             }
             Deed::Cancel => {
+                let songs = songs.into_iter();
                 let pending =
-                    theirs.filter(|song| copies.progress([&*song.id]) != Some(Progress::Done));
-                let pending = pending.map(|song| song.id.clone()).collect();
+                    songs.filter(|song| copies.progress([&*song.id]) != Some(Progress::Done));
+                let pending = pending.map(|song| song.id).collect();
                 threads.downloads.remove(pending);
                 Notice::DownloadCancelled
             }
             Deed::Remove => {
-                let asked = theirs.filter(|song| copies.progress([&*song.id]).is_some());
-                self.to_remove = asked.map(|song| song.id.clone()).collect();
+                let songs = songs.into_iter();
+                let asked = songs.filter(|song| copies.progress([&*song.id]).is_some());
+                self.to_remove = asked.map(|song| song.id).collect();
                 self.question = Some((Question::Removal, false));
                 return;
             }
         };
-        // The button of the page tells it.
-        let is_seen = matches!(
-            self.browsing.leaf(),
-            Some(Leaf::Songs { focus, .. }) if focus.held().is_none()
-        );
+        // The page tells it.
+        let is_seen = match self.browsing.leaf() {
+            Some(Leaf::Songs { focus, .. }) => focus.held().is_none(),
+            Some(Leaf::Kept) => true,
+            _ => self.browsing.section() == Section::Downloads,
+        };
         if !is_seen {
             self.notice = Some(notice);
         }
@@ -759,6 +773,8 @@ impl Stage {
             return;
         };
         let copies = threads.downloads.copies();
+        self.browsing.show_kept(copies.all());
+        self.kept_edition += 1;
         let edition = copies.edition();
         if self.copied != edition {
             self.copied = edition;

@@ -115,9 +115,10 @@ FocusList {
                 focused: action.lit
             }
 
-            Icon {
+            PathShape {
                 anchors.centerIn: parent
                 path: DownloadWords.icon(line.told.state)
+                drawingSize: Icons.viewBoxSize
                 size: 34 * root.metrics.unit
                 color: action.lit ? Tokens.textOnFocus : Tokens.textPrimary
             }

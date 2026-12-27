@@ -9,6 +9,7 @@ pub mod downloads;
 pub mod drive;
 pub mod hearing;
 pub mod held;
+pub mod kept;
 pub mod library;
 pub mod linking;
 pub mod lyrics;

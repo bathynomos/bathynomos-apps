@@ -8,8 +8,9 @@ use hearth_kit::grid::{self, Step};
 use hearth_kit::item::{Focus, Layout};
 use hearth_kit::rows::{self, Rows};
 
-use crate::downloads::{Copies, Progress};
-use crate::library::Album;
+use crate::downloads::{Copies, Download, Progress};
+use crate::kept::{Kept, Wish};
+use crate::library::{Album, Song};
 use crate::options::{Choice, Deed, Options, Subject};
 use crate::playing::{beside, direction_of};
 use crate::queue::Queue;
@@ -28,6 +29,8 @@ pub enum Section {
     Albums,
     Artists,
     Playlists,
+    /// What was downloaded from the server.
+    Downloads,
     Search,
     Settings,
 }
@@ -126,6 +129,8 @@ pub enum Leaf {
         of: Of,
         focus: Focus<Action>,
     },
+    /// The songs of an album that were downloaded.
+    Kept,
 }
 
 /// Songs that are shown one under the other, by their place in the records.
@@ -157,6 +162,11 @@ pub enum Target {
     },
     /// One of the options.
     Choice(usize),
+    /// A line of the downloads, or what it offers.
+    Kept {
+        place: usize,
+        on_action: bool,
+    },
     /// The only button of the page.
     Button,
     Setting(Setting),
@@ -193,6 +203,7 @@ pub struct Browsing {
     album: usize,
     artist: usize,
     playlist: usize,
+    kept: Kept,
     search: Search,
     leaves: Vec<Leaf>,
     /// They stand over all the rest.
@@ -214,7 +225,7 @@ pub struct Browsing {
     /// What they put in their list, or took out.
     listed: Option<(Track, bool)>,
     /// What they want of the downloads of these songs.
-    asked: Option<(Deed, Vec<Track>)>,
+    asked: Option<(Deed, Vec<Song>)>,
     signs: Vec<Sign>,
 }
 
@@ -238,6 +249,7 @@ impl Browsing {
             album: 0,
             artist: 0,
             playlist: 0,
+            kept: Kept::default(),
             search: Search::default(),
             leaves: Vec::new(),
             options: None,
@@ -280,6 +292,9 @@ impl Browsing {
         if !records.playlists().is_empty() {
             pages.push(Section::Playlists);
         }
+        if !self.kept.shelf().is_empty() {
+            pages.push(Section::Downloads);
+        }
         pages
     }
 
@@ -300,6 +315,11 @@ impl Browsing {
 
     pub fn search(&self) -> &Search {
         &self.search
+    }
+
+    /// What was downloaded, or is to be.
+    pub fn kept(&self) -> &Kept {
+        &self.kept
     }
 
     /// Whether what has the focus acts again while A is held.
@@ -352,7 +372,7 @@ impl Browsing {
         self.listed.take()
     }
 
-    pub fn take_asked(&mut self) -> Option<(Deed, Vec<Track>)> {
+    pub fn take_asked(&mut self) -> Option<(Deed, Vec<Song>)> {
         self.asked.take()
     }
 
@@ -443,13 +463,10 @@ impl Browsing {
                     focus.keep_within(&self.layout(of, &self.actions(of)));
                     Some(Leaf::Songs { of, focus })
                 }
+                Leaf::Kept => Some(leaf),
             })
             .collect();
-        let entries = self.entries();
-        if !entries.contains(&self.section) {
-            self.section = Section::Home;
-        }
-        self.entry = self.entry.filter(|entry| entries.contains(entry));
+        self.keep_to_entries();
         self.arrange();
         self.search.renew(self.offered(), &before, &self.records);
         self.options = self
@@ -461,6 +478,24 @@ impl Browsing {
     /// Tells how far the songs are, from these copies.
     pub fn follow(&mut self, copies: Copies) {
         self.copies = copies;
+    }
+
+    /// Goes home when the page of the menu is there no more.
+    fn keep_to_entries(&mut self) {
+        let entries = self.entries();
+        if !entries.contains(&self.section) {
+            self.section = Section::Home;
+        }
+        self.entry = self.entry.filter(|entry| entries.contains(entry));
+    }
+
+    /// These are all the downloads, the last asked for at the end.
+    pub fn show_kept(&mut self, songs: Vec<Download>) {
+        self.kept.show(songs);
+        if self.kept.shelf().open_set().is_none() {
+            self.leaves.retain(|leaf| *leaf != Leaf::Kept);
+        }
+        self.keep_to_entries();
     }
 
     /// These songs were copied, the last asked for first, and no other.
@@ -625,7 +660,9 @@ impl Browsing {
                     Section::Albums => (&mut self.album, self.records.albums().len()),
                     Section::Artists => (&mut self.artist, self.records.artists().len()),
                     Section::Playlists => (&mut self.playlist, self.records.playlists().len()),
-                    Section::Home | Section::Search | Section::Settings => return false,
+                    Section::Home | Section::Downloads | Section::Search | Section::Settings => {
+                        return false;
+                    }
                 };
                 if place >= count {
                     return false;
@@ -653,6 +690,13 @@ impl Browsing {
             }
             (Target::Found { row, column }, None) if self.section == Section::Search => {
                 if !self.search.point_at_found(row, column) {
+                    return false;
+                }
+            }
+            (Target::Kept { place, on_action }, None | Some(Leaf::Kept))
+                if self.section == Section::Downloads =>
+            {
+                if !self.kept.shelf_mut().point(place, on_action) {
                     return false;
                 }
             }
@@ -696,6 +740,7 @@ impl Browsing {
             (Some(Leaf::Songs { of, focus }), _) => {
                 self.press_on_songs(of, focus, button, repeats);
             }
+            (Some(Leaf::Kept), _) => self.press_on_kept(button),
             (None, Some(entry)) => self.press_in_menu(entry, button),
             (None, None) => self.press_on_page(button),
         }
@@ -774,7 +819,9 @@ impl Browsing {
                 (Spot::Action(_), Of::Album(album)) => On::Album(album),
                 (Spot::Action(_), Of::Playlist(playlist)) => On::Playlist(playlist),
             }),
-            (None, Some(_), _) | (.., Section::Settings) => None,
+            (Some(Leaf::Kept), ..)
+            | (None, Some(_), _)
+            | (.., Section::Downloads | Section::Settings) => None,
             (.., Section::Home) => {
                 let (row, column) = self.rows.focused()?;
                 row.albums.get(column).copied().map(On::Album)
@@ -859,7 +906,7 @@ impl Browsing {
             Choice::List(is_in) => {
                 self.listed = options.tracks.into_iter().next().map(|song| (song, is_in));
             }
-            Choice::Download(deed) => self.asked = Some((deed, options.tracks)),
+            Choice::Download(deed) => self.asked = Some((deed, theirs(&options.tracks))),
             Choice::Album => match album() {
                 Some(album) => self.open(Of::Album(album)),
                 None => self.nudge(Button::Confirm),
@@ -964,6 +1011,7 @@ impl Browsing {
             (_, Section::Home) => self.press_on_home(button),
             (_, Section::Search) => self.press_on_search(button),
             (_, Section::Settings) => self.press_on_settings(button),
+            (_, Section::Downloads) => self.press_on_kept(button),
             (_, Section::Albums) => {
                 let albums = self.records.albums().len();
                 match button {
@@ -1014,6 +1062,50 @@ impl Browsing {
         }
     }
 
+    /// The list of all the downloads, or of those of an album over it.
+    fn press_on_kept(&mut self, button: Button) {
+        let shelf = self.kept.shelf_mut();
+        let before = (shelf.place(), shelf.on_action());
+        match button {
+            Button::Up => shelf.up(),
+            Button::Down => shelf.down(),
+            Button::Left => shelf.left(),
+            Button::Right => shelf.right(),
+            Button::Back => {
+                shelf.back();
+                self.leaves.pop();
+                return;
+            }
+            Button::Confirm => return self.choose_kept(),
+            _ => {}
+        }
+        if before != (shelf.place(), shelf.on_action()) {
+            return;
+        }
+        if self.leaf().is_none() && matches!(button, Button::Up | Button::Down) {
+            self.leave_page(button);
+        } else {
+            self.nudge(button);
+        }
+    }
+
+    fn choose_kept(&mut self) {
+        match self.kept.confirm() {
+            Some(Wish::Play(songs, start)) => {
+                let tracks = songs.iter().filter_map(|it| self.records.find(it));
+                let tracks: Vec<_> = tracks.cloned().collect();
+                if tracks.len() == songs.len() {
+                    self.chosen = Some(Queue::new(tracks, start));
+                }
+            }
+            Some(Wish::Discard(deed, song)) => self.asked = Some((deed, vec![*song])),
+            None if self.leaf().is_none() && self.kept.shelf().open_set().is_some() => {
+                self.leaves.push(Leaf::Kept);
+            }
+            None => self.nudge(Button::Confirm),
+        }
+    }
+
     fn press_on_home(&mut self, button: Button) {
         if button == Button::Confirm
             && let Some((row, column)) = self.rows.focused()
@@ -1057,7 +1149,7 @@ impl Browsing {
             }
             (Button::Confirm, Spot::Action(Action::Download)) => {
                 let tracks = songs_of(&self.records, of);
-                self.asked = self.deed_on(&tracks).map(|deed| (deed, tracks));
+                self.asked = self.deed_on(&tracks).map(|deed| (deed, theirs(&tracks)));
             }
             (Button::Confirm, Spot::Action(Action::More)) => self.open_options(button),
             (Button::Confirm, Spot::Song(song)) => {
@@ -1107,6 +1199,12 @@ fn count_of(records: &Records, of: Of) -> usize {
 fn of_server(tracks: &[Track]) -> impl Iterator<Item = &str> {
     let theirs = tracks.iter().filter(|track| track.server().is_some());
     theirs.map(|track| &*track.song().id)
+}
+
+/// The songs that the server has among these.
+fn theirs(tracks: &[Track]) -> Vec<Song> {
+    let theirs = tracks.iter().filter(|track| track.server().is_some());
+    theirs.map(|track| track.song().clone()).collect()
 }
 
 /// None once what had them is gone.

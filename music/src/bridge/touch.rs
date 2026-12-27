@@ -20,6 +20,7 @@ fn page(section: i32) -> Option<Section> {
         ffi::Section::Albums => Some(Section::Albums),
         ffi::Section::Artists => Some(Section::Artists),
         ffi::Section::Playlists => Some(Section::Playlists),
+        ffi::Section::Downloads => Some(Section::Downloads),
         ffi::Section::Search => Some(Section::Search),
         ffi::Section::Settings => Some(Section::Settings),
         _ => None,
@@ -76,6 +77,10 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
             column: column.ok()?,
         }),
         ffi::Touched::Choice => Target::Browsing(Browsed::Choice(place.ok()?)),
+        ffi::Touched::Kept | ffi::Touched::KeptAction => Target::Browsing(Browsed::Kept {
+            place: place.ok()?,
+            on_action: touched == ffi::Touched::KeptAction,
+        }),
         ffi::Touched::Button => Target::Browsing(Browsed::Button),
         ffi::Touched::Setting => Target::Browsing(Browsed::Setting(setting(at)?)),
         ffi::Touched::Control => Target::Playing(control(at)?),
