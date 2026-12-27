@@ -43,6 +43,12 @@ SPDX-FileCopyrightText = "2026 The mpv developers"
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
 [[annotations]]
+path = "packaging/mpv-audiotrack-reload.patch"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 The Hearth Authors", "2026 The mpv developers"]
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
 path = "packaging/kindle/notices/musl/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2005-2020 Rich Felker, et al."
