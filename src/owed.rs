@@ -4,8 +4,8 @@
 use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::notes::Notes;
-use hearth_kit::owed;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::owed;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tracing::warn;

@@ -2,13 +2,13 @@
 
 #![allow(unsafe_code)]
 
-#[cxx::bridge(namespace = "hearth::kit")]
+#[cxx::bridge(namespace = "bathynomos::kit")]
 mod ffi {
     // SAFETY: declared with the header that defines them; the last two give the
     // application a translator and a typeface, whose data lasts as long as the
     // program.
     unsafe extern "C++" {
-        include!("hearth-kit-ui/language.h");
+        include!("bathynomos-kit-ui/language.h");
 
         /// Those that the system prefers, the first the best, as BCP 47 writes
         /// them.
@@ -22,14 +22,14 @@ mod ffi {
 
 pub use ffi::languages;
 
-// `TRANSLATIONS`, those of `Hearth.Kit`, and `SOURCE`, that of its source text.
+// `TRANSLATIONS`, those of `BathynomOS.Kit`, and `SOURCE`, that of its source text.
 include!(concat!(env!("OUT_DIR"), "/translations.rs"));
 
-/// The one that `Hearth.Design` names, and leaves to each program to bring.
+/// The one that `BathynomOS.Design` names, and leaves to each program to bring.
 const TYPEFACE: &[u8] = include_bytes!("../assets/manrope/Manrope.ttf");
 
 /// Has the interface speak a language, with the application's own translation,
-/// and in Hearth's typeface. To be called once Qt has started, before the window.
+/// and in BathynomOS's typeface. To be called once Qt has started, before the window.
 pub fn speak(language: &str, translation: &'static [u8]) {
     let known = TRANSLATIONS.iter().find(|(name, _)| *name == language);
     let (_, shared) = known.unwrap_or(&TRANSLATIONS[SOURCE]);

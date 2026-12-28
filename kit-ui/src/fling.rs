@@ -6,10 +6,10 @@
 use std::pin::Pin;
 use std::time::{Duration, Instant};
 
+use bathynomos_kit::fling::{Beat, Bounce, Fling};
 use cxx_qt::CxxQtType;
-use hearth_kit::fling::{Beat, Bounce, Fling};
 
-#[cxx_qt::bridge(namespace = "hearth::kit")]
+#[cxx_qt::bridge(namespace = "bathynomos::kit")]
 pub mod ffi {
     extern "RustQt" {
         #[qobject]

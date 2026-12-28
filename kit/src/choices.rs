@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 #[derive(Debug)]
 pub struct Choices<C> {

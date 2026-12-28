@@ -8,14 +8,14 @@ mod typing;
 
 use std::collections::HashMap;
 
-use hearth_controller::buttons::{Button, Repeat};
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::Arrangement;
-use hearth_kit::grid::{self, Step};
-use hearth_kit::item::{Focus, Layout};
-use hearth_kit::menu;
-use hearth_kit::mounts::Access;
-use hearth_kit::servers::{self, Linked};
+use bathynomos_controller::buttons::{Button, Repeat};
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::Arrangement;
+use bathynomos_kit::grid::{self, Step};
+use bathynomos_kit::item::{Focus, Layout};
+use bathynomos_kit::menu;
+use bathynomos_kit::mounts::Access;
+use bathynomos_kit::servers::{self, Linked};
 use jiff::Timestamp;
 
 use crate::copies::{Copied, Copy};

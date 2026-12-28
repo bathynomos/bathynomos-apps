@@ -6,7 +6,7 @@ use cxx::UniquePtr;
 
 use crate::browser::BrowserRust;
 
-#[cxx_qt::bridge(namespace = "hearth::cinema")]
+#[cxx_qt::bridge(namespace = "bathynomos::cinema")]
 pub mod ffi {
     // SAFETY: types from cxx-qt-lib, declared with the headers that define
     // them.
@@ -25,10 +25,10 @@ pub mod ffi {
     // SAFETY: the enum of the other bridge, and a factory defined in
     // cpp/window.cpp with this signature, which only constructs the object.
     unsafe extern "C++" {
-        include!("hearth-cinema/src/bridge/player.cxxqt.h");
-        #[namespace = "hearth::Cinema"]
+        include!("bathynomos-cinema/src/bridge/player.cxxqt.h");
+        #[namespace = "bathynomos::Cinema"]
         type Button = crate::bridge::player::ffi::Button;
-        include!("hearth-cinema/factories.h");
+        include!("bathynomos-cinema/factories.h");
         #[rust_name = "new_browser"]
         fn newBrowser(setup: BrowserSetup) -> UniquePtr<Browser>;
     }
@@ -39,11 +39,11 @@ pub mod ffi {
     }
 
     #[qml_element]
-    qnamespace!("hearth::Browse");
+    qnamespace!("bathynomos::Browse");
 
     /// The entries of the menu, from left to right.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Page {
         Settings,
         Search,
@@ -57,7 +57,7 @@ pub mod ffi {
 
     /// What the titles of a row have in common.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum About {
         Started,
         /// Films that neither the viewer nor their companion has watched.
@@ -77,7 +77,7 @@ pub mod ffi {
 
     /// What can be done with a title.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Action {
         /// From where the viewer is.
         Play,
@@ -92,7 +92,7 @@ pub mod ffi {
 
     /// What the options of a title, an episode or a season can do.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Choice {
         MarkWatched,
         MarkUnwatched,
@@ -102,7 +102,7 @@ pub mod ffi {
 
     /// What has the focus among the episodes.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Aim {
         Episode,
         EpisodeDownload,
@@ -111,7 +111,7 @@ pub mod ffi {
 
     /// Whether the server gave the episodes of the series whose page is shown.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum EpisodesRead {
         Done,
         Pending,
@@ -120,7 +120,7 @@ pub mod ffi {
 
     /// Where the focus is on the page of a title.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Part {
         Actions,
         Alike,
@@ -130,7 +130,7 @@ pub mod ffi {
 
     /// What can be touched, by its place, and by its line where it has one.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Spot {
         /// By its [`Page`].
         MenuEntry,
@@ -163,7 +163,7 @@ pub mod ffi {
 
     /// Where the focus is on the page of the search.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum SearchPart {
         Keys,
         Ideas,
@@ -171,7 +171,7 @@ pub mod ffi {
     }
 
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Setting {
         Voices,
         Subtitles,
@@ -186,7 +186,7 @@ pub mod ffi {
 
     /// Of the subtitles.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Size {
         Small,
         Medium,

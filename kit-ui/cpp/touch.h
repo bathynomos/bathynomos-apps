@@ -2,7 +2,7 @@
 
 class QObject;
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 class Touch;
 
@@ -13,4 +13,4 @@ void watchTouch(QObject &window);
 // Has the singleton of the view hear each press before the view does.
 void tellPresses(Touch &touch);
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

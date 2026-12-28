@@ -11,16 +11,16 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hearth_controller::buttons::Button;
-use hearth_music::browsing::{About, Action, Of, Section, Spot, Target};
-use hearth_music::downloads::{self, Copies, Downloads, Progress};
-use hearth_music::library::Song;
-use hearth_music::options::{Choice, Deed};
-use hearth_music::records::{Listing, Records};
-use hearth_music::server::account::Account;
-use hearth_music::server::subsonic;
-use hearth_music::sources::{Kept, Place, Sources, Told};
-use hearth_music::stage::{self, News, Notice, Question, Stage};
+use bathynomos_controller::buttons::Button;
+use bathynomos_music::browsing::{About, Action, Of, Section, Spot, Target};
+use bathynomos_music::downloads::{self, Copies, Downloads, Progress};
+use bathynomos_music::library::Song;
+use bathynomos_music::options::{Choice, Deed};
+use bathynomos_music::records::{Listing, Records};
+use bathynomos_music::server::account::Account;
+use bathynomos_music::server::subsonic;
+use bathynomos_music::sources::{Kept, Place, Sources, Told};
+use bathynomos_music::stage::{self, News, Notice, Question, Stage};
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

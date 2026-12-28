@@ -8,8 +8,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hearth_kit::files;
-use hearth_kit::mounts::Mounts;
+use bathynomos_kit::files;
+use bathynomos_kit::mounts::Mounts;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tracing::{error, warn};

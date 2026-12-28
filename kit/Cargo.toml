@@ -1,6 +1,6 @@
 [package]
-name = "hearth-kit"
-description = "What the applications of Hearth have in common"
+name = "bathynomos-kit"
+description = "What the applications of BathynomOS have in common"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 fs4 = { version = "0.13", default-features = false, features = ["sync"] }
-hearth-controller.workspace = true
+bathynomos-controller.workspace = true
 icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 jiff = { version = "0.2", default-features = false, features = ["serde", "std"] }
 # The bytes that ureq logs at the trace level hold the viewer's password.

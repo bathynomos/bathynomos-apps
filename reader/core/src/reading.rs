@@ -1,8 +1,8 @@
 //! What the reader of a book sees and does, without Qt: the pages on the
 //! screen, the way through them, and the controls over them.
 
-use hearth_controller::buttons::{Button, Repeat};
-use hearth_design::navigation::Direction;
+use bathynomos_controller::buttons::{Button, Repeat};
+use bathynomos_design::navigation::Direction;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 

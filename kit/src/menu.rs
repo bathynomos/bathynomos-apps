@@ -1,7 +1,7 @@
 //! The menu over the pages of an application, by a controller: which page is open,
 //! and which entry has the focus while the page does not.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 /// What the menu leads to.
 pub trait Entry: Clone + PartialEq {

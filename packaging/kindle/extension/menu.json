@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "name": "Hearth Reader",
+      "name": "Reader",
       "action": "./start.sh",
       "exitmenu": true
     }

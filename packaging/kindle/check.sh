@@ -9,23 +9,23 @@ work=$(mktemp --directory)
 trap 'rm --recursive --force "$work"' EXIT
 
 unzip -q "$file" -d "$work/us"
-extension="$work/us/extensions/hearth-reader"
-qemu-arm-static "$extension/hearth-reader-kindle" --version
+extension="$work/us/extensions/bathynomos-reader"
+qemu-arm-static "$extension/bathynomos-reader-kindle" --version
 python3 -m json.tool "$extension/menu.json" > "$work/menu.json"
 
 mkdir "$work/commands"
 for command in killall lipc-set-prop sleep start stop; do
   printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$command" "$work" > "$work/commands/$command"
 done
-mv "$extension/hearth-reader-kindle" "$work/program"
+mv "$extension/bathynomos-reader-kindle" "$work/program"
 
 calls() { grep --count --line-regexp "$1" "$work/calls" || true; }
 
 # The application becomes this, and the status of the script is to be 0 or not.
 launch() {
   printf '#!/bin/sh\necho "read $*" >> "%s/calls"\n%s\n' "$work" "$1" \
-    > "$extension/hearth-reader-kindle"
-  chmod +x "$work/commands/"* "$extension/hearth-reader-kindle"
+    > "$extension/bathynomos-reader-kindle"
+  chmod +x "$work/commands/"* "$extension/bathynomos-reader-kindle"
   : > "$work/calls"
   local status=0
   PATH="$work/commands:$PATH" "$extension/start.sh" || status=$?
@@ -45,8 +45,8 @@ launch 'kill -9 $$' 1
 # It is chosen again while it starts or runs.
 launch "\"$extension/start.sh\"" 0
 # The last run was cut short, and left its mark.
-mkdir /var/tmp/hearth-reader
-echo 0 > /var/tmp/hearth-reader/pid
+mkdir /var/tmp/bathynomos-reader
+echo 0 > /var/tmp/bathynomos-reader/pid
 launch 'exit 0' 0
 # Nothing here is the screen of a Kindle.
 launch "exec qemu-arm-static \"$work/program\" \"\$@\"" 1

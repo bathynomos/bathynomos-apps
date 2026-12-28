@@ -1,15 +1,15 @@
-#include "hearth-music/session_android.h"
+#include "bathynomos-music/session_android.h"
 
 #include <QtCore/QByteArray>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniArray>
 #include <QtCore/QJniObject>
 
-namespace hearth::music {
+namespace bathynomos::music {
 
 namespace {
 
-constexpr auto SERVICE = "io/github/hearth_console/hearth_music/MusicService";
+constexpr auto SERVICE = "io/github/bathynomos/music/MusicService";
 
 jstring text(const QJniObject &string)
 {
@@ -47,4 +47,4 @@ void showNothing()
     QJniObject::callStaticMethod<void>(SERVICE, "showNothing", "()V");
 }
 
-} // namespace hearth::music
+} // namespace bathynomos::music

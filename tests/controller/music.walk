@@ -7,9 +7,9 @@ gone Play next
 b
 see Quit
 b
-see Quit Hearth Music?
+see Quit Music?
 b
-gone Quit Hearth Music?
+gone Quit Music?
 a
 see Open
 
@@ -70,6 +70,6 @@ gone Music server
 
 # Leaving.
 b
-see Quit Hearth Music?
+see Quit Music?
 right
 a

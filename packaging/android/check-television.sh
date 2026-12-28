@@ -5,7 +5,7 @@
 # Usage: check-television.sh <file> <directory for the pictures of the screen>
 set -euo pipefail
 
-application=io.github.hearth_console.hearth_cinema
+application=io.github.bathynomos.cinema
 activity=.CinemaActivity
 pictures=$2
 launcher=LEANBACK_LAUNCHER
@@ -19,7 +19,7 @@ in_system() {
 reach() {
   row=$(adb exec-out uiautomator dump /dev/tty | tr '>' '\n' |
     grep --after-context 10 'focused="true"' | grep --max-count 1 --only-matching ' text="[^"]\+"')
-  [ "$row" != ' text="Hearth Cinema"' ] || return 0
+  [ "$row" != ' text="Cinema"' ] || return 0
   adb shell input keyevent KEYCODE_DPAD_DOWN
   return 1
 }

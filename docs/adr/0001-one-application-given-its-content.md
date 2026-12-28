@@ -1,6 +1,6 @@
 # 0001: One application, given its content by Cinema, Reader and Music
 
-Status: accepted (2026-12-26). Follows Hearth's [0042](https://github.com/hearth-console/hearth/blob/main/docs/adr/0042-shared-interface-library.md), which gives the applications a base of their own.
+Status: accepted (2026-12-26). Follows BathynomOS's [0042](https://github.com/bathynomos/bathynomos/blob/main/docs/adr/0042-a-shared-interface-library.md), which gives the applications a base of their own.
 
 ## Context
 Cinema, Reader and Music are used in the same way: a menu, a home with rows, grids, the page of a title, a search, settings, downloads, and then something that plays or is read. The base grew one component at a time, each once a second application needed it. What it holds today is the parts of pages, and each application still puts them together by itself:
@@ -23,8 +23,8 @@ The base is a whole application that lacks its content. Each of the three is wha
 | The search, the options, the dialogs, the settings, the servers, the downloads | Where to search, the entries that it alone has, how a server is talked to |
 | The words that all of them say | The words of its content: Read, Episodes, Shuffle |
 
-- **The state is in `hearth-kit`**, without Qt: which page is open, what has the focus, what a button or a finger does. It answers with what is asked for, such as an action on a title, and the application does it. The page of a title is one type for the three, and so is each other page.
-- **The pages are in `hearth-kit-ui`.** An application describes its titles in the same terms, whatever they are, and a page never asks which application it is in. What differs is a value that it is given (a shape, a list of actions), never a test on a name.
+- **The state is in `bathynomos-kit`**, without Qt: which page is open, what has the focus, what a button or a finger does. It answers with what is asked for, such as an action on a title, and the application does it. The page of a title is one type for the three, and so is each other page.
+- **The pages are in `bathynomos-kit-ui`.** An application describes its titles in the same terms, whatever they are, and a page never asks which application it is in. What differs is a value that it is given (a shape, a list of actions), never a test on a name.
 - **The words of the content stay in the application**, with their translations. The base receives them ready to show.
 
 What stays apart, because the player would give the reason too: the film player, the reader of comics and novels, the player of songs with its bar at the bottom of the pages, the guide of the television, and the sources of each.
@@ -48,7 +48,7 @@ Each step is one or more pull requests which give a page to the base and remove 
 
 ## Consequences
 - A page that enters the base takes the shape of the best of the three, and its look changes in the two others.
-- `hearth-kit` depends on `hearth-controller`, for the buttons, without its reading of controllers.
+- `bathynomos-kit` depends on `bathynomos-controller`, for the buttons, without its reading of controllers.
 - A change to a page is tried in the three applications.
 - The rule of `AGENTS.md` that a part enters once a second application needs it holds for the rest: a page is needed by all three from the start.
 

@@ -16,7 +16,7 @@ use crate::http;
 /// renamed, and an installed application asks here for as long as it is kept.
 const RELEASES: &str = "https://api.github.com/repositories/1508327701/releases?per_page=100";
 /// Where a person finds them.
-pub const PAGE: &str = "github.com/bathynomos/hearth-apps/releases";
+pub const PAGE: &str = "github.com/bathynomos/bathynomos-apps/releases";
 /// A silent server is given up after so long, however large the file.
 const SILENCE: Duration = Duration::from_secs(30);
 /// How much is read at once, in bytes.

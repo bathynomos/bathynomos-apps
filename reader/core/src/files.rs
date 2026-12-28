@@ -4,11 +4,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use hearth_kit::covers::{self, Covers};
-use hearth_kit::files;
+use bathynomos_kit::covers::{self, Covers};
+use bathynomos_kit::files;
 use tracing::warn;
 
-const APPLICATION: &str = "hearth-reader";
+const APPLICATION: &str = "bathynomos-reader";
 /// In bytes: what is left free on the device, for all that the system writes.
 const RESERVE: u64 = 1 << 29;
 

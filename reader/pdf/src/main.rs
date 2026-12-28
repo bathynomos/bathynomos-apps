@@ -6,12 +6,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use anyhow::Context;
+use bathynomos_reader_pdf::{DAMAGED, PROTECTED};
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::page::Page;
 use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
-use hearth_reader_pdf::{DAMAGED, PROTECTED};
 use image::ExtendedColorType;
 use image::codecs::jpeg::JpegEncoder;
 use memmap2::Mmap;

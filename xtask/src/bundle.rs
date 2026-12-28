@@ -68,8 +68,8 @@ fn modules(
 ) -> anyhow::Result<Vec<PathBuf>> {
     let design = packages(root, application.name(), system)?
         .into_iter()
-        .find(|it| it.name == "hearth-design")
-        .context("the program no longer uses hearth-design")?;
+        .find(|it| it.name == "bathynomos-design")
+        .context("the program no longer uses bathynomos-design")?;
     let mut scanner = Command::new(qt.tools.join("qmlimportscanner"));
     let own = application.directory(root).join("qml");
     scanner.arg("-rootPath").arg(own);

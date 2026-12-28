@@ -1,6 +1,6 @@
 //! Reads the file of a video, a part at a time.
 
-use hearth_kit::copying::Part;
+use bathynomos_kit::copying::Part;
 
 use super::{Result, Server};
 

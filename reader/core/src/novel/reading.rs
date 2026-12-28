@@ -1,10 +1,10 @@
 //! What the reader of a novel sees and does, without Qt nor the text itself: the
 //! pages on the screen, the way through them, and what is over them.
 
-use hearth_controller::buttons::{Button, Repeat};
-use hearth_design::navigation::Direction;
-use hearth_novel::epub::Entry;
-use hearth_novel::place::Lengths;
+use bathynomos_controller::buttons::{Button, Repeat};
+use bathynomos_design::navigation::Direction;
+use bathynomos_novel::epub::Entry;
+use bathynomos_novel::place::Lengths;
 use jiff::Timestamp;
 
 use super::text::{Setting, Sheets, Text};

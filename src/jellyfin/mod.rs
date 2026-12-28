@@ -11,15 +11,15 @@ mod playing;
 mod sheets;
 mod viewer;
 
-use hearth_kit::jellyfin::{self, Account, Application};
+use bathynomos_kit::jellyfin::{self, Account, Application};
 
+pub use bathynomos_kit::jellyfin::{Error, Result, Session};
 pub use channels::OpenChannel;
-pub use hearth_kit::jellyfin::{Error, Result, Session};
 pub use people::TITLES_PER_REQUEST;
 pub use playing::{Heard, Moment};
 
 pub const APPLICATION: Application = Application {
-    name: "Hearth Cinema",
+    name: "BathynomOS Cinema",
     version: env!("CARGO_PKG_VERSION"),
 };
 

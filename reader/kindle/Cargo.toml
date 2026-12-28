@@ -1,6 +1,6 @@
 [package]
-name = "hearth-reader-kindle"
-description = "Hearth Reader on a Kindle, by touch"
+name = "bathynomos-reader-kindle"
+description = "Reader on a Kindle, by touch"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,10 +11,10 @@ publish.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 fast_image_resize = "5"
-hearth-design.workspace = true
-hearth-ink = { path = "../ink" }
-hearth-kit.workspace = true
-hearth-reader-core = { path = "../core" }
+bathynomos-design.workspace = true
+bathynomos-ink = { path = "../ink" }
+bathynomos-kit.workspace = true
+bathynomos-reader-core = { path = "../core" }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system"] }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

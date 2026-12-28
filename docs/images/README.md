@@ -2,7 +2,7 @@
 
 These are captures of the real application at 1920x1080, drawn without a graphics card. The drive it reads is a folder prepared for them, with short stand-ins for most of the films.
 
-The films are open films of the [Blender Foundation](https://studio.blender.org/films/). Hearth Cinema does not include them. Their pictures are reduced and darkened by the interface, under these licences:
+The films are open films of the [Blender Foundation](https://studio.blender.org/films/). Cinema does not include them. Their pictures are reduced and darkened by the interface, under these licences:
 
 | Film | Licence | Credit |
 |---|---|---|

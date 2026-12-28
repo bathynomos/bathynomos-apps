@@ -1,6 +1,6 @@
 //! Rows of cards, one under the other, and where the focus is among them: a home.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 use crate::grid::LEAP;
 

@@ -88,7 +88,7 @@ jobs:
       - name: Novels build for an e-reader too
         run: |
           rustup target add armv7-unknown-linux-musleabihf
-          cargo build --package hearth-novel --lib --locked --target armv7-unknown-linux-musleabihf
+          cargo build --package bathynomos-novel --lib --locked --target armv7-unknown-linux-musleabihf
       - run: cargo xtask translations check
       - run: cargo test --workspace --locked
       - name: Read from a Komga, a Kavita and a Jellyfin
@@ -96,11 +96,11 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         run: |
           reader/core/tests/servers/start.py "$RUNNER_TEMP/comics"
-          HEARTH_READER_SERVERS="localhost:25600 localhost:5000 localhost:8096" \
-            HEARTH_READER_CATALOGUES="localhost:25600/opds/v1.2/catalog" \
-            cargo test -p hearth-reader-core --locked --test servers -- --ignored --test-threads=1
-      - run: cargo build -p hearth-reader -p hearth-reader-pdf --locked
-      - name: The window of Hearth Reader opens
+          BATHYNOMOS_READER_SERVERS="localhost:25600 localhost:5000 localhost:8096" \
+            BATHYNOMOS_READER_CATALOGUES="localhost:25600/opds/v1.2/catalog" \
+            cargo test -p bathynomos-reader-core --locked --test servers -- --ignored --test-threads=1
+      - run: cargo build -p bathynomos-reader -p bathynomos-reader-pdf --locked
+      - name: The window of Reader opens
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
@@ -108,13 +108,13 @@ jobs:
           # It stays open until it is told to stop.
           code=0
           mkdir -p "$RUNNER_TEMP/comics"
-          timeout 10 target/debug/hearth-reader "$RUNNER_TEMP/comics" 2> window.log || code=$?
+          timeout 10 target/debug/bathynomos-reader "$RUNNER_TEMP/comics" 2> window.log || code=$?
           cat window.log
           test "$code" -eq 124
           grep --quiet 'the window is open' window.log
           ! grep --quiet --extended-regexp 'ERROR|qrc:/' window.log
-      - run: cargo build -p hearth-music --locked
-      - name: Hearth Music opens, and plays a song
+      - run: cargo build -p bathynomos-music --locked
+      - name: Music opens, and plays a song
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
@@ -128,7 +128,7 @@ jobs:
           opens() {
             # It stays open until it is told to stop.
             code=0
-            timeout 10 target/debug/hearth-music "$@" "$RUNNER_TEMP/music" 2> window.log || code=$?
+            timeout 10 target/debug/bathynomos-music "$@" "$RUNNER_TEMP/music" 2> window.log || code=$?
             cat window.log
             test "$code" -eq 124
             if grep --quiet --extended-regexp 'ERROR|qrc:/' window.log; then exit 1; fi

@@ -1,6 +1,6 @@
 //! What the reader chose for the text of novels, and the sheets that it gives.
 
-use hearth_novel::layout::{Settings, Sheet};
+use bathynomos_novel::layout::{Settings, Sheet};
 use serde::{Deserialize, Serialize};
 
 use super::Layout;

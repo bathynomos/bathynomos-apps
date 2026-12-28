@@ -1,6 +1,6 @@
 //! The threads that read what the listener has, on the drives and on their server.
 
-use hearth_kit::covers::{AccountCovers, Covers};
+use bathynomos_kit::covers::{AccountCovers, Covers};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
-use hearth_kit::mounts::Mounts;
-use hearth_kit::worker::Worker;
+use bathynomos_kit::mounts::Mounts;
+use bathynomos_kit::worker::Worker;
 use tracing::{error, warn};
 
 use crate::downloads::Copies;

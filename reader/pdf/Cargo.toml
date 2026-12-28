@@ -1,5 +1,5 @@
 [package]
-name = "hearth-reader-pdf"
+name = "bathynomos-reader-pdf"
 description = "Draws the pages of a PDF, apart from the application that shows them"
 version.workspace = true
 edition.workspace = true

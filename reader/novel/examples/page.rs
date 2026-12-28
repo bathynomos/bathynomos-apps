@@ -5,11 +5,11 @@ use std::fs::{self, File};
 use std::sync::Arc;
 use std::time::Instant;
 
-use hearth_novel::draw::{Pen, draw};
-use hearth_novel::epub::Epub;
-use hearth_novel::fonts::Fonts;
-use hearth_novel::layout::{Settings, Sheet, lay};
-use hearth_novel::place::Lengths;
+use bathynomos_novel::draw::{Pen, draw};
+use bathynomos_novel::epub::Epub;
+use bathynomos_novel::fonts::Fonts;
+use bathynomos_novel::layout::{Settings, Sheet, lay};
+use bathynomos_novel::place::Lengths;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();

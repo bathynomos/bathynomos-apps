@@ -1,5 +1,5 @@
 //! Builds the Qt side: the cxx and cxx-qt bridges, the C++ window with the
-//! surface that libmpv draws on, and the `Hearth.Cinema` QML module.
+//! surface that libmpv draws on, and the `BathynomOS.Cinema` QML module.
 //!
 //! Qt is found through qmake: `QMAKE`, or `qmake6` or `qmake` on `PATH`; libmpv
 //! through pkg-config.
@@ -9,70 +9,70 @@ use std::error::Error;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use bathynomos_linguist::Translation;
 use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule};
-use hearth_linguist::Translation;
 use winresource::WindowsResource;
 
 fn main() -> Result<(), Box<dyn Error>> {
     forget_types_of_last_build()?;
     compile_translations()?;
-    let module = QmlModule::new("Hearth.Cinema")
+    let module = QmlModule::new("BathynomOS.Cinema")
         .depend("QtQuick")
         .depend("QtQuick.Effects")
         .depend("QtQuick.Shapes")
-        .depend("Hearth.Design")
-        .depend("Hearth.Kit")
+        .depend("BathynomOS.Design")
+        .depend("BathynomOS.Kit")
         .qml_files([
-            "qml/Hearth/Cinema/Main.qml",
-            "qml/Hearth/Cinema/BrowserView.qml",
-            "qml/Hearth/Cinema/LinkView.qml",
-            "qml/Hearth/Cinema/HomeView.qml",
-            "qml/Hearth/Cinema/TitleView.qml",
-            "qml/Hearth/Cinema/EpisodesView.qml",
-            "qml/Hearth/Cinema/EpisodeCard.qml",
-            "qml/Hearth/Cinema/EpisodePicture.qml",
-            "qml/Hearth/Cinema/EpisodeRow.qml",
-            "qml/Hearth/Cinema/DownloadButton.qml",
-            "qml/Hearth/Cinema/QuitDialog.qml",
-            "qml/Hearth/Cinema/RemovalDialog.qml",
-            "qml/Hearth/Cinema/PlacesDialog.qml",
-            "qml/Hearth/Cinema/DrivesDialog.qml",
-            "qml/Hearth/Cinema/SeriesDownloadDialog.qml",
-            "qml/Hearth/Cinema/OptionsView.qml",
-            "qml/Hearth/Cinema/MarkingDialog.qml",
-            "qml/Hearth/Cinema/HomeMenu.qml",
-            "qml/Hearth/Cinema/Avatar.qml",
-            "qml/Hearth/Cinema/SettingsView.qml",
-            "qml/Hearth/Cinema/SettingValues.qml",
-            "qml/Hearth/Cinema/SettingWords.qml",
-            "qml/Hearth/Cinema/SearchView.qml",
-            "qml/Hearth/Cinema/GuideView.qml",
-            "qml/Hearth/Cinema/GuideLine.qml",
-            "qml/Hearth/Cinema/ProgrammeInfo.qml",
-            "qml/Hearth/Cinema/DialRow.qml",
-            "qml/Hearth/Cinema/WatchingNow.qml",
-            "qml/Hearth/Cinema/ChannelCard.qml",
-            "qml/Hearth/Cinema/PosterCard.qml",
-            "qml/Hearth/Cinema/PosterGrid.qml",
-            "qml/Hearth/Cinema/DownloadsView.qml",
-            "qml/Hearth/Cinema/Shade.qml",
-            "qml/Hearth/Cinema/StartedCard.qml",
-            "qml/Hearth/Cinema/ScrubPreview.qml",
-            "qml/Hearth/Cinema/SearchPlace.qml",
-            "qml/Hearth/Cinema/SkipSign.qml",
-            "qml/Hearth/Cinema/OfferView.qml",
-            "qml/Hearth/Cinema/PlayerView.qml",
-            "qml/Hearth/Cinema/Controls.qml",
-            "qml/Hearth/Cinema/ActionButton.qml",
-            "qml/Hearth/Cinema/TrackList.qml",
-            "qml/Hearth/Cinema/TrackRow.qml",
-            "qml/Hearth/Cinema/Hints.qml",
-            "qml/Hearth/Cinema/SeekBar.qml",
-            "qml/Hearth/Cinema/Thumbnail.qml",
-            "qml/Hearth/Cinema/ThumbnailStrip.qml",
+            "qml/BathynomOS/Cinema/Main.qml",
+            "qml/BathynomOS/Cinema/BrowserView.qml",
+            "qml/BathynomOS/Cinema/LinkView.qml",
+            "qml/BathynomOS/Cinema/HomeView.qml",
+            "qml/BathynomOS/Cinema/TitleView.qml",
+            "qml/BathynomOS/Cinema/EpisodesView.qml",
+            "qml/BathynomOS/Cinema/EpisodeCard.qml",
+            "qml/BathynomOS/Cinema/EpisodePicture.qml",
+            "qml/BathynomOS/Cinema/EpisodeRow.qml",
+            "qml/BathynomOS/Cinema/DownloadButton.qml",
+            "qml/BathynomOS/Cinema/QuitDialog.qml",
+            "qml/BathynomOS/Cinema/RemovalDialog.qml",
+            "qml/BathynomOS/Cinema/PlacesDialog.qml",
+            "qml/BathynomOS/Cinema/DrivesDialog.qml",
+            "qml/BathynomOS/Cinema/SeriesDownloadDialog.qml",
+            "qml/BathynomOS/Cinema/OptionsView.qml",
+            "qml/BathynomOS/Cinema/MarkingDialog.qml",
+            "qml/BathynomOS/Cinema/HomeMenu.qml",
+            "qml/BathynomOS/Cinema/Avatar.qml",
+            "qml/BathynomOS/Cinema/SettingsView.qml",
+            "qml/BathynomOS/Cinema/SettingValues.qml",
+            "qml/BathynomOS/Cinema/SettingWords.qml",
+            "qml/BathynomOS/Cinema/SearchView.qml",
+            "qml/BathynomOS/Cinema/GuideView.qml",
+            "qml/BathynomOS/Cinema/GuideLine.qml",
+            "qml/BathynomOS/Cinema/ProgrammeInfo.qml",
+            "qml/BathynomOS/Cinema/DialRow.qml",
+            "qml/BathynomOS/Cinema/WatchingNow.qml",
+            "qml/BathynomOS/Cinema/ChannelCard.qml",
+            "qml/BathynomOS/Cinema/PosterCard.qml",
+            "qml/BathynomOS/Cinema/PosterGrid.qml",
+            "qml/BathynomOS/Cinema/DownloadsView.qml",
+            "qml/BathynomOS/Cinema/Shade.qml",
+            "qml/BathynomOS/Cinema/StartedCard.qml",
+            "qml/BathynomOS/Cinema/ScrubPreview.qml",
+            "qml/BathynomOS/Cinema/SearchPlace.qml",
+            "qml/BathynomOS/Cinema/SkipSign.qml",
+            "qml/BathynomOS/Cinema/OfferView.qml",
+            "qml/BathynomOS/Cinema/PlayerView.qml",
+            "qml/BathynomOS/Cinema/Controls.qml",
+            "qml/BathynomOS/Cinema/ActionButton.qml",
+            "qml/BathynomOS/Cinema/TrackList.qml",
+            "qml/BathynomOS/Cinema/TrackRow.qml",
+            "qml/BathynomOS/Cinema/Hints.qml",
+            "qml/BathynomOS/Cinema/SeekBar.qml",
+            "qml/BathynomOS/Cinema/Thumbnail.qml",
+            "qml/BathynomOS/Cinema/ThumbnailStrip.qml",
         ])
-        .qml_file(QmlFile::from("qml/Hearth/Cinema/TitleWords.qml").singleton(true))
-        .qml_file(QmlFile::from("qml/Hearth/Cinema/WatchWords.qml").singleton(true));
+        .qml_file(QmlFile::from("qml/BathynomOS/Cinema/TitleWords.qml").singleton(true))
+        .qml_file(QmlFile::from("qml/BathynomOS/Cinema/WatchWords.qml").singleton(true));
     let system = env::var("CARGO_CFG_TARGET_OS")?;
     // It also tells the linker where libmpv is, which `libmpv2-sys` does not.
     let mpv = pkg_config::probe_library("mpv")?;
@@ -109,10 +109,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     if system == "windows" {
         // What Windows shows of the program.
         WindowsResource::new()
-            .set_icon("packaging/windows/hearth-cinema.ico")
-            .set("ProductName", "Hearth Cinema")
-            .set("FileDescription", "Hearth Cinema")
-            .compile_for("hearth-cinema")?;
+            .set_icon("packaging/windows/bathynomos-cinema.ico")
+            .set("ProductName", "Cinema")
+            .set("FileDescription", "Cinema")
+            .compile_for("bathynomos-cinema")?;
     }
     Ok(())
 }
@@ -123,7 +123,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn compile_translations() -> Result<(), Box<dyn Error>> {
     let out = PathBuf::from(env::var("OUT_DIR")?);
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
-    let list: String = hearth_linguist::compile(Path::new(""), &out)?
+    let list: String = bathynomos_linguist::compile(Path::new(""), &out)?
         .iter()
         .map(|Translation { locale, file }| {
             let names = root.join(format!("assets/cldr/{locale}.json"));
@@ -146,7 +146,7 @@ fn compile_translations() -> Result<(), Box<dyn Error>> {
 /// build would compile the QML with the types of the build before.
 fn forget_types_of_last_build() -> Result<(), Box<dyn Error>> {
     let modules = PathBuf::from(env::var("OUT_DIR")?).join("qt-build-utils/qml_modules");
-    match std::fs::remove_file(modules.join("Hearth/Cinema/plugin.qmltypes")) {
+    match std::fs::remove_file(modules.join("BathynomOS/Cinema/plugin.qmltypes")) {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
         _ => Ok(()),
     }

@@ -1,5 +1,5 @@
 //! Builds the Qt side: the cxx and cxx-qt bridges, the C++ window and the
-//! `Hearth.Music` QML module.
+//! `BathynomOS.Music` QML module.
 //!
 //! Qt is found through qmake: `QMAKE`, or `qmake6` or `qmake` on `PATH`; libmpv
 //! through pkg-config.
@@ -10,15 +10,15 @@ use std::{env, fs};
 use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    hearth_qt_build::forget_types_of_last_build("Hearth.Music")?;
-    hearth_qt_build::compile_translations()?;
+    bathynomos_qt_build::forget_types_of_last_build("BathynomOS.Music")?;
+    bathynomos_qt_build::compile_translations()?;
     println!("cargo:rerun-if-changed=qml");
-    let mut module = QmlModule::new("Hearth.Music")
+    let mut module = QmlModule::new("BathynomOS.Music")
         .depend("QtQuick")
         .depend("QtQuick.Effects")
-        .depend("Hearth.Design")
-        .depend("Hearth.Kit");
-    for entry in fs::read_dir("qml/Hearth/Music")? {
+        .depend("BathynomOS.Design")
+        .depend("BathynomOS.Kit");
+    for entry in fs::read_dir("qml/BathynomOS/Music")? {
         let path = entry?.path();
         let is_singleton = fs::read_to_string(&path)?.starts_with("pragma Singleton");
         module = module.qml_file(QmlFile::from(path).singleton(is_singleton));

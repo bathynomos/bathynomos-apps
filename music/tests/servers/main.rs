@@ -10,7 +10,7 @@ mod subsonic;
 
 use std::io::Read;
 
-use hearth_music::server::Server;
+use bathynomos_music::server::Server;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 

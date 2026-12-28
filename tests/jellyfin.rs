@@ -8,20 +8,20 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use hearth_cinema::companions::Companions;
-use hearth_cinema::jellyfin::{APPLICATION, Server, Session};
-use hearth_cinema::language::Language;
-use hearth_cinema::library::{Kind, People, Watched};
-use hearth_cinema::owed::{LeftHere, Mark, Owed, Said};
-use hearth_cinema::pictures::{self, Origin, Picture};
-use hearth_cinema::places::Place;
-use hearth_cinema::playback::Dial;
-use hearth_cinema::preferences::{Change, Size};
-use hearth_cinema::source::{ChoiceOf, Left, LiveChannel, OnServer, Source, Tuner, Video};
-use hearth_cinema::tracks::{Choice, List, Purpose, Row, TastedSubtitles, Tracks, Wishes};
-use hearth_kit::jellyfin::Account;
-use hearth_kit::notes::Notes;
-use hearth_kit::worker::Worker;
+use bathynomos_cinema::companions::Companions;
+use bathynomos_cinema::jellyfin::{APPLICATION, Server, Session};
+use bathynomos_cinema::language::Language;
+use bathynomos_cinema::library::{Kind, People, Watched};
+use bathynomos_cinema::owed::{LeftHere, Mark, Owed, Said};
+use bathynomos_cinema::pictures::{self, Origin, Picture};
+use bathynomos_cinema::places::Place;
+use bathynomos_cinema::playback::Dial;
+use bathynomos_cinema::preferences::{Change, Size};
+use bathynomos_cinema::source::{ChoiceOf, Left, LiveChannel, OnServer, Source, Tuner, Video};
+use bathynomos_cinema::tracks::{Choice, List, Purpose, Row, TastedSubtitles, Tracks, Wishes};
+use bathynomos_kit::jellyfin::Account;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::worker::Worker;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -37,7 +37,7 @@ fn session() -> serde_json::Result<Session> {
 }
 
 fn account(address: &str) -> serde_json::Result<Account> {
-    let server = hearth_kit::jellyfin::Server::new(APPLICATION, address, "theirs");
+    let server = bathynomos_kit::jellyfin::Server::new(APPLICATION, address, "theirs");
     Ok(Account::new(&server, session()?))
 }
 

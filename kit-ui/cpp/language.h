@@ -4,7 +4,7 @@
 
 #include "rust/cxx.h"
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 // The languages of the system, the one it prefers first.
 ::rust::Vec<::rust::String> languages();
@@ -16,4 +16,4 @@ void installTranslation(::rust::Slice<const std::uint8_t> translation);
 // application.
 void installTypeface(::rust::Slice<const std::uint8_t> typeface);
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

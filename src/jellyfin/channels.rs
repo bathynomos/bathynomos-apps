@@ -1,6 +1,6 @@
 //! Reads the channels and what they show, and opens them.
 
-use hearth_kit::http;
+use bathynomos_kit::http;
 use jiff::Timestamp;
 use serde_json::json;
 use ureq::http::header::AUTHORIZATION;

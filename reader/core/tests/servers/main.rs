@@ -2,32 +2,32 @@
 //!
 //! ```sh
 //! reader/core/tests/servers/start.py DIRECTORY
-//! HEARTH_READER_SERVERS="localhost:25600 localhost:5000 localhost:8096" \
-//!     cargo test -p hearth-reader-core --test servers a_reader_reads_from_each_server -- --ignored
+//! BATHYNOMOS_READER_SERVERS="localhost:25600 localhost:5000 localhost:8096" \
+//!     cargo test -p bathynomos-reader-core --test servers a_reader_reads_from_each_server -- --ignored
 //! ```
 //!
 //! `a_reader_reads_from_each_catalogue` does the same with
-//! `HEARTH_READER_CATALOGUES`.
+//! `BATHYNOMOS_READER_CATALOGUES`.
 
 use std::env;
 use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use hearth_kit::notes::Notes;
-use hearth_reader_core::copier::{Copier, Step};
-use hearth_reader_core::copies::Store;
-use hearth_reader_core::drive::Drives;
-use hearth_reader_core::naming::Kind;
-use hearth_reader_core::novel;
-use hearth_reader_core::picture;
-use hearth_reader_core::room::Room;
-use hearth_reader_core::server::{self, Account, Error, Places};
-use hearth_reader_core::shelf::{
+use bathynomos_kit::notes::Notes;
+use bathynomos_reader_core::copier::{Copier, Step};
+use bathynomos_reader_core::copies::Store;
+use bathynomos_reader_core::drive::Drives;
+use bathynomos_reader_core::naming::Kind;
+use bathynomos_reader_core::novel;
+use bathynomos_reader_core::picture;
+use bathynomos_reader_core::room::Room;
+use bathynomos_reader_core::server::{self, Account, Error, Places};
+use bathynomos_reader_core::shelf::{
     Category, CategoryKind, Cover, Details, Flow, Inside, Progress, Shelf, Spot,
 };
-use hearth_reader_core::shelves::Shelves;
-use hearth_reader_core::state::DRIVES;
+use bathynomos_reader_core::shelves::Shelves;
+use bathynomos_reader_core::state::DRIVES;
 use jiff::{SignedDuration, Timestamp};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -296,7 +296,7 @@ fn first_series(shelf: &dyn Shelf) -> Result<Details, Box<dyn std::error::Error>
 #[test]
 #[ignore = "needs servers"]
 fn a_reader_reads_from_each_catalogue() -> TestResult {
-    for address in env::var("HEARTH_READER_CATALOGUES")?.split_whitespace() {
+    for address in env::var("BATHYNOMOS_READER_CATALOGUES")?.split_whitespace() {
         let found = server::find(address)?;
         assert_eq!(found.kind, server::Kind::Opds);
         let name = if found.is_open {
@@ -358,7 +358,7 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
 #[test]
 #[ignore = "needs servers"]
 fn a_reader_reads_from_each_server() -> TestResult {
-    for address in env::var("HEARTH_READER_SERVERS")?.split_whitespace() {
+    for address in env::var("BATHYNOMOS_READER_SERVERS")?.split_whitespace() {
         let found = server::find(address)?;
         println!("{found:?}");
         let reader = match found.kind {

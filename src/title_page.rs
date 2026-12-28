@@ -5,8 +5,8 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use hearth_controller::buttons::Button;
-use hearth_kit::item::{self, Focus, Layout};
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::item::{self, Focus, Layout};
 
 use crate::home::{MOST_ALIKE, alike};
 use crate::library::{EpisodeVideo, Kind, Library, Object, Started, Title, seasons};

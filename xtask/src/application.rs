@@ -6,20 +6,20 @@ use clap::ValueEnum;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Application {
-    #[value(name = "hearth-cinema")]
+    #[value(name = "bathynomos-cinema")]
     Cinema,
-    #[value(name = "hearth-music")]
+    #[value(name = "bathynomos-music")]
     Music,
-    #[value(name = "hearth-reader")]
+    #[value(name = "bathynomos-reader")]
     Reader,
 }
 
 impl Application {
     pub fn name(self) -> &'static str {
         match self {
-            Self::Cinema => "hearth-cinema",
-            Self::Music => "hearth-music",
-            Self::Reader => "hearth-reader",
+            Self::Cinema => "bathynomos-cinema",
+            Self::Music => "bathynomos-music",
+            Self::Reader => "bathynomos-reader",
         }
     }
 
@@ -44,7 +44,7 @@ impl Application {
     pub fn helpers(self) -> &'static [&'static str] {
         match self {
             Self::Cinema | Self::Music => &[],
-            Self::Reader => &["hearth-reader-pdf"],
+            Self::Reader => &["bathynomos-reader-pdf"],
         }
     }
 }

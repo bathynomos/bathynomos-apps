@@ -3,9 +3,9 @@ see On the USB drive
 b
 see Quit
 b
-see Quit Hearth Reader?
+see Quit Reader?
 b
-gone Quit Hearth Reader?
+gone Quit Reader?
 a
 see Open
 
@@ -59,6 +59,6 @@ see On the USB drive
 
 # Leaving.
 b
-see Quit Hearth Reader?
+see Quit Reader?
 right
 a

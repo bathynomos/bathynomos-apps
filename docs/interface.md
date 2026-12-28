@@ -1,16 +1,16 @@
 # The interface of the applications
 
-An application of Hearth looks, answers and speaks as the console does, so that a player who knows one knows them all.
+An application of BathynomOS looks, answers and speaks as the console does, so that a player who knows one knows them all.
 
-**What is the same everywhere** is written once, in [`hearth-design`](https://github.com/hearth-console/hearth/tree/main/crates/hearth-design) or in `kit-ui/`, where it goes as soon as a second application needs it: the home with its menu and rows, how the focus moves and shows itself, the buttons and their hints, menus, dialogs, settings, linking a server, the on-screen keyboard, motion and sounds.
+**What is the same everywhere** is written once, in [`bathynomos-design`](https://github.com/bathynomos/bathynomos/tree/main/crates/bathynomos-design) or in `kit-ui/`, where it goes as soon as a second application needs it: the home with its menu and rows, how the focus moves and shows itself, the buttons and their hints, menus, dialogs, settings, linking a server, the on-screen keyboard, motion and sounds.
 
 **What an application decides** is what its content asks for: turning a page, playing a film, following the words of a song. There, the best way to read, watch or listen wins over likeness. A difference has a reason that the player would give too.
 
-The rules on buttons are those of Hearth's [button grammar](https://github.com/hearth-console/hearth/blob/main/docs/design/navigation.md#button-grammar), and those on wording those of its [review checklist](https://github.com/hearth-console/hearth/blob/main/docs/design/review-checklist.md#words).
+The rules on buttons are those of BathynomOS's [button grammar](https://github.com/bathynomos/bathynomos/blob/main/docs/design/navigation.md#button-grammar), and those on wording those of its [review checklist](https://github.com/bathynomos/bathynomos/blob/main/docs/design/review-checklist.md#words).
 
 ## Words
 
-The same action or state has the same words in every application, and those of Hearth's interface where it has some. A new shared word is added here in the pull request that first uses it.
+The same action or state has the same words in every application, and those of BathynomOS's interface where it has some. A new shared word is added here in the pull request that first uses it.
 
 ### Actions
 
@@ -95,7 +95,7 @@ The same action or state has the same words in every application, and those of H
 - **A dialog asks a question that names its object**, and its buttons say what they do: “Remove the download?”, with “Cancel” and “Remove”. The safe button is on the left and has the focus. “Keep”, “Stay”, “Yes” and “No” are never buttons of a dialog.
 - **The viewer, reader or listener is addressed** as “vous” in French.
 - **French typography**: the apostrophe is ’, and a no-break space comes before `:`, `?`, `!`, `;`, `%` and `»`, and after `«`.
-- **The on-screen keyboard** has the words of Hearth's: “Done” is « OK ».
+- **The on-screen keyboard** has the words of BathynomOS's: “Done” is « OK ».
 
 ## Touch
 
@@ -108,7 +108,7 @@ An application that a finger can use does all of it by touch, and nothing less w
 - **What does not fit scrolls** under the finger, and only there: no other gesture does anything that a button on the screen does not. The one exception is a film: two taps on one of its sides go back or on ten seconds, and each further tap ten more, as every player of films does.
 - **Back** is a button at the top left of what is opened from a page of the menu. It goes back one level, as Android's own gesture does; from a page of the menu, that gesture goes to the home, then out.
 - **Quit** is at the end of the line of the title of the settings (`QuitButton`), never beside what is used often. Android has its own gesture for it.
-- **The keyboard of the system** types on a phone or a tablet that runs Android (`SystemField`), with its “Search” or “Done” key. A controller has Hearth's own keyboard, as on a television, and so does a finger where the system has none.
+- **The keyboard of the system** types on a phone or a tablet that runs Android (`SystemField`), with its “Search” or “Done” key. A controller has BathynomOS's own keyboard, as on a television, and so does a finger where the system has none.
 
 ## What can be done with a page
 

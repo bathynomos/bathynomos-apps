@@ -3,8 +3,8 @@
 # Usage: check-television.sh <file> <directory for the pictures of the screen>
 set -euo pipefail
 
-application=io.github.hearth_console.hearth_reader
-activity=io.github.hearth_console.kit.HearthActivity
+application=io.github.bathynomos.reader
+activity=io.github.bathynomos.kit.BathynomosActivity
 launcher=LEANBACK_LAUNCHER
 pictures=$2
 source "$(dirname "$0")/../../../packaging/android/emulator.sh"

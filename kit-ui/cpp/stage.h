@@ -2,7 +2,7 @@
 
 class QQuickWindow;
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 // What the window shows. The numbers are those of `Stage.java`.
 enum class Scene {
@@ -18,4 +18,4 @@ enum class Scene {
 // leave the other scenes. To call to show the window, and as the scene changes.
 void takeStage(QQuickWindow &window, Scene scene);
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

@@ -1,9 +1,9 @@
 //! A series, and its books.
 
-use hearth_ink::canvas::{BLACK, Rect};
-use hearth_ink::text::Align;
-use hearth_reader_core::shelf::{Book, Cover};
-use hearth_reader_core::state::Copies;
+use bathynomos_ink::canvas::{BLACK, Rect};
+use bathynomos_ink::text::Align;
+use bathynomos_reader_core::shelf::{Book, Cover};
+use bathynomos_reader_core::state::Copies;
 
 use super::Scene;
 use super::parts::{alone, copied, cover_of, foot, head, label, pages, place_in, trouble};

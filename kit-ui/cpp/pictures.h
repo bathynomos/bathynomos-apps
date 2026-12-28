@@ -14,7 +14,7 @@
 
 #include "rust/cxx.h"
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 struct Pictures;
 
@@ -65,4 +65,4 @@ private:
 void providePictures(QQmlEngine &engine, const QString &name, std::size_t memory,
                      ::rust::Box<Pictures> pictures);
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

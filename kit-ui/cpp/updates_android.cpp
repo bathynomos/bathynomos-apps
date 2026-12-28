@@ -1,13 +1,13 @@
-#include "hearth-kit-ui/updates_android.h"
+#include "bathynomos-kit-ui/updates_android.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniObject>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
-constexpr auto Updates = "io/github/hearth_console/kit/Updates";
+constexpr auto Updates = "io/github/bathynomos/kit/Updates";
 
 } // namespace
 
@@ -34,4 +34,4 @@ void install(rust::Str file) {
       path.object<jstring>());
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

@@ -1,9 +1,9 @@
 //! The page where the listener looks for an artist, an album or a song by their
 //! names: the letters on the left, and what is found on the right.
 
-use hearth_controller::buttons::Button;
-use hearth_kit::letter_pad::LetterPad;
-use hearth_kit::words::words_of;
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::letter_pad::LetterPad;
+use bathynomos_kit::words::words_of;
 
 use crate::records::Records;
 
@@ -294,7 +294,7 @@ mod tests {
     use super::*;
     use crate::library::Song;
     use crate::track::test::track;
-    use hearth_kit::letter_pad::Key;
+    use bathynomos_kit::letter_pad::Key;
 
     const ALL: [(&str, &str, &str); 5] = [
         ("Beyoncé", "Lemonade", "Hold Up"),

@@ -5,7 +5,7 @@
 use std::ffi::c_int;
 use std::{io, slice};
 
-use hearth_ink::canvas::{Canvas, Rect, WHITE};
+use bathynomos_ink::canvas::{Canvas, Rect, WHITE};
 
 use crate::device::Refresh;
 
@@ -24,8 +24,8 @@ unsafe extern "C" {
     fn fbink_open() -> c_int;
     fn fbink_close(fd: c_int) -> c_int;
     fn fbink_get_fb_pointer(fd: c_int, size: *mut usize) -> *mut u8;
-    fn hearth_screen_start(fd: c_int, about: *mut About) -> c_int;
-    fn hearth_screen_refresh(
+    fn bathynomos_screen_start(fd: c_int, about: *mut About) -> c_int;
+    fn bathynomos_screen_refresh(
         fd: c_int,
         left: u32,
         top: u32,
@@ -62,7 +62,7 @@ impl Screen {
         let open = Open(done(unsafe { fbink_open() })?);
         let mut about = About::default();
         // SAFETY: the screen is open, and `about` is the structure that it fills.
-        done(unsafe { hearth_screen_start(open.0, &mut about) })?;
+        done(unsafe { bathynomos_screen_start(open.0, &mut about) })?;
         let unsupported = || io::Error::new(io::ErrorKind::Unsupported, format!("{about:?}"));
         let stride = about.stride as usize;
         let width = u16::try_from(about.width).map_err(|_| unsupported())?;
@@ -123,7 +123,7 @@ impl Screen {
         let [left, top, width, height] =
             [area.x, area.y, area.width, area.height].map(|it| it as u32);
         // SAFETY: the screen is open until this is dropped.
-        done(unsafe { hearth_screen_refresh(self.open.0, left, top, width, height, refresh) })?;
+        done(unsafe { bathynomos_screen_refresh(self.open.0, left, top, width, height, refresh) })?;
         Ok(())
     }
 }

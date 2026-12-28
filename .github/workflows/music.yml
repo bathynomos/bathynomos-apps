@@ -1,4 +1,4 @@
-name: Hearth Music
+name: Music
 
 on:
   pull_request:
@@ -50,7 +50,7 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/linux-package.yml
     with:
-      application: hearth-music
+      application: bathynomos-music
       system: x86_64
 
   android:
@@ -58,6 +58,6 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/android-package.yml
     with:
-      application: hearth-music
+      application: bathynomos-music
       for: ${{ github.event_name == 'pull_request' && '["arm", "emulator"]' || '["devices", "emulator"]' }}
     secrets: inherit

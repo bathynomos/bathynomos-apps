@@ -1,8 +1,8 @@
-#include "hearth-kit-ui/awake.h"
+#include "bathynomos-kit-ui/awake.h"
 
 #include <windows.h>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 void Awake::hold(const QString &)
 {
@@ -16,4 +16,4 @@ void Awake::release()
     SetThreadExecutionState(ES_DISPLAY_REQUIRED);
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

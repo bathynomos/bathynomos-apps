@@ -5,9 +5,9 @@ use std::panic::resume_unwind;
 use std::sync::Arc;
 use std::thread;
 
-use hearth_kit::address::first;
-use hearth_kit::http;
-use hearth_kit::jellyfin as kit;
+use bathynomos_kit::address::first;
+use bathynomos_kit::http;
+use bathynomos_kit::jellyfin as kit;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

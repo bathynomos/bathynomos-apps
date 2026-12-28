@@ -3,11 +3,11 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{
     Arrangement, Button as Key, Charset, Input, Kind, Limit, Reply, Request, TextEntry,
 };
-use hearth_kit::http;
+use bathynomos_kit::http;
 
 use crate::server::account::{Account, Found, Password};
 use crate::server::{Error, Result};
@@ -190,7 +190,8 @@ impl Linking {
             self.trouble = None;
         }
         match reply {
-            Reply::Nothing => None,
+            // A keyboard that fills its page has no other side.
+            Reply::Nothing | Reply::SideChanged => None,
             Reply::Boundary(direction) => Some(Wish::Nudge(direction)),
             Reply::Arranged(arrangement) => {
                 self.arrangement = arrangement;

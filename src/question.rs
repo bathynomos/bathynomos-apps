@@ -1,7 +1,7 @@
 //! A question to the viewer, whose two answers are side by side: no, and yes on
 //! its right.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Question {

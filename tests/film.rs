@@ -17,11 +17,11 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hearth_cinema::drive::{self, Contents, Written};
-use hearth_cinema::film::{Film, Report};
-use hearth_cinema::language::Language;
-use hearth_cinema::playback::Order;
-use hearth_cinema::tracks::{Purpose, SubtitlesFile};
+use bathynomos_cinema::drive::{self, Contents, Written};
+use bathynomos_cinema::film::{Film, Report};
+use bathynomos_cinema::language::Language;
+use bathynomos_cinema::playback::Order;
+use bathynomos_cinema::tracks::{Purpose, SubtitlesFile};
 use libmpv2_sys::{
     MPV_RENDER_API_TYPE_SW, mpv_format_MPV_FORMAT_INT64 as NUMBER, mpv_get_property, mpv_handle,
     mpv_render_context, mpv_render_context_create, mpv_render_context_free,

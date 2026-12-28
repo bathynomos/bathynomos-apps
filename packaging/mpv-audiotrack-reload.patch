@@ -1,4 +1,4 @@
-From: The Hearth Authors
+From: The BathynomOS Authors
 Subject: [PATCH] ao_audiotrack: reload the output when the track is dead
 
 Android can break a track that plays again right after a flush: its next write

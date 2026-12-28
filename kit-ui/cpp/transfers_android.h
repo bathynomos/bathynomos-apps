@@ -1,8 +1,8 @@
 #pragma once
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 // `Transfers.keep`, from any thread.
 void keepTransferring(bool allowsMetered);
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

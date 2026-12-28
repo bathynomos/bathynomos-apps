@@ -12,9 +12,9 @@ mod series;
 mod servers;
 mod settings;
 
-use hearth_ink::canvas::{BLACK, Canvas, Rect};
-use hearth_ink::text::Align;
-use hearth_reader_core::state::{Page, State};
+use bathynomos_ink::canvas::{BLACK, Canvas, Rect};
+use bathynomos_ink::text::Align;
+use bathynomos_reader_core::state::{Page, State};
 
 use crate::action::Action;
 use crate::paint::{BUTTON, Painter, Size};

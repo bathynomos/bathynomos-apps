@@ -6,8 +6,8 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use hearth_kit::notes::Notes;
-use hearth_kit::owed;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::owed;
 use jiff::{SignedDuration, Timestamp};
 use tracing::{info, warn};
 

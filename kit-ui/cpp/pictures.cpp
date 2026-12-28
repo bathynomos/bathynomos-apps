@@ -1,6 +1,6 @@
-#include "hearth-kit-ui/pictures.h"
+#include "bathynomos-kit-ui/pictures.h"
 
-#include "hearth-kit-ui/src/pictures.cxx.h"
+#include "bathynomos-kit-ui/src/pictures.cxx.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QFutureWatcher>
@@ -11,7 +11,7 @@
 #include <memory>
 #include <utility>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
@@ -139,4 +139,4 @@ void providePictures(QQmlEngine &engine, const QString &name, std::size_t memory
     engine.addImageProvider(name, new PictureProvider(static_cast<qsizetype>(memory), std::move(pictures)));
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

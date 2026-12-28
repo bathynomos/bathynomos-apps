@@ -9,18 +9,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use bathynomos_kit::fling::{Finger, Point};
 use cxx_qt::{CxxQtThread, Threading};
 use cxx_qt_lib::QPointF;
-use hearth_kit::fling::{Finger, Point};
 
-#[cxx_qt::bridge(namespace = "hearth::kit")]
+#[cxx_qt::bridge(namespace = "bathynomos::kit")]
 pub mod ffi {
     unsafe extern "C++" {
         include!("cxx-qt-lib/qpointf.h");
         #[namespace = ""]
         type QPointF = cxx_qt_lib::QPointF;
 
-        include!("hearth-kit-ui/touch.h");
+        include!("bathynomos-kit-ui/touch.h");
         #[cxx_name = "tellPresses"]
         fn tell_presses(touch: Pin<&mut Touch>);
     }
@@ -34,7 +34,7 @@ pub mod ffi {
         type Touch = super::TouchRust;
 
         /// Whether a finger types with the keyboard of the system, rather than
-        /// with that of Hearth.
+        /// with that of BathynomOS.
         #[cxx_name = "typesOnSystem"]
         fn types_on_system(self: &Touch) -> bool;
 
@@ -54,7 +54,7 @@ pub mod ffi {
         fn speed(self: &Touch) -> QPointF;
     }
 
-    /// What a finger does. The numbers are those of `HearthActivity.java`.
+    /// What a finger does. The numbers are those of `BathynomosActivity.java`.
     #[repr(i32)]
     enum Step {
         Press = 0,
@@ -202,12 +202,12 @@ fn trace_finger(step: ffi::Step, milliseconds: f64, x: f64, y: f64) {
     }
 }
 
-/// `HearthActivity.trace`: Android tells when the finger was there, and Qt only
+/// `BathynomosActivity.trace`: Android tells when the finger was there, and Qt only
 /// when it heard of it.
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_HearthActivity_trace(
+extern "system" fn Java_io_github_bathynomos_kit_BathynomosActivity_trace(
     _: *mut std::ffi::c_void,
     _: *mut std::ffi::c_void,
     step: i32,

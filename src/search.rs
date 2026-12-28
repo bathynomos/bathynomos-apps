@@ -4,9 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use hearth_controller::buttons::Button;
-use hearth_kit::letter_pad::LetterPad;
-use hearth_kit::words::{has_word, words_of};
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::letter_pad::LetterPad;
+use bathynomos_kit::words::{has_word, words_of};
 
 use crate::grid::Grid;
 use crate::library::{Library, People, Title};
@@ -409,7 +409,7 @@ fn find(library: &Library, text: &str, of_people: &HashSet<usize>) -> Vec<usize>
 mod tests {
     use super::*;
     use crate::library::{Kind, Pictures, Watched};
-    use hearth_kit::letter_pad::{COLUMNS as COLUMNS_OF_KEYS, Key, LONGEST};
+    use bathynomos_kit::letter_pad::{COLUMNS as COLUMNS_OF_KEYS, Key, LONGEST};
 
     fn library(titles: &[(&str, &str)]) -> Library {
         Library {

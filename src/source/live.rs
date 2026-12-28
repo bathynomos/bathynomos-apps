@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use hearth_kit::worker::Worker;
+use bathynomos_kit::worker::Worker;
 use tracing::warn;
 
 use super::{ChoiceOf, Memory, Reading, Source, Tuner, chosen};

@@ -6,8 +6,8 @@ use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::thread;
 
+use bathynomos_ink::touch::{Phase, Touch};
 use evdev::{AbsoluteAxisCode, Device, EventSummary, KeyCode, SynchronizationCode};
-use hearth_ink::touch::{Phase, Touch};
 use tracing::error;
 
 use crate::device::{Event, Tell};

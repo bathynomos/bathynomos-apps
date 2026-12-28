@@ -1,9 +1,9 @@
 //! What the interface says, in each language that it speaks. The words that the
 //! applications share are in `docs/interface.md`.
 
-use hearth_reader_core::naming::{Kind, Name};
-use hearth_reader_core::novel::PAGES;
-use hearth_reader_core::shelf::Progress;
+use bathynomos_reader_core::naming::{Kind, Name};
+use bathynomos_reader_core::novel::PAGES;
+use bathynomos_reader_core::shelf::Progress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
@@ -126,7 +126,7 @@ words! {
     sign_in: "Sign in", "Se connecter";
     try_again: "Try again", "Réessayer";
     quit: "Quit", "Quitter";
-    quit_question: "Quit Hearth Reader?", "Quitter Hearth Reader\u{a0}?";
+    quit_question: "Quit Reader?", "Quitter Reader\u{a0}?";
     quit_detail: "Your place in each book is kept.",
         "Votre page est conservée dans chaque livre.";
     sign_out: "Sign out", "Se déconnecter";

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use hearth_kit::http::LARGEST_ANSWER;
+use bathynomos_kit::http::LARGEST_ANSWER;
 use serde::Deserialize;
 use tracing::debug;
 use ureq::http::header::AUTHORIZATION;

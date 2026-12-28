@@ -1,9 +1,9 @@
 //! What the reader types: the way to a server, or what to look for.
 
-use hearth_design::text_entry::{
+use bathynomos_design::text_entry::{
     self, Button as Key, Charset, Input, Kind, Limit, Reply, TextEntry,
 };
-use hearth_kit::servers::{Account as _, Linked};
+use bathynomos_kit::servers::{Account as _, Linked};
 
 use super::{Dialog, Order, Page, Request, Sign, State, Subject, Top};
 use crate::server::{self, Account, Found, Password};
@@ -269,7 +269,8 @@ impl State {
             asking.trouble = None;
         }
         match reply {
-            Reply::Nothing => {}
+            // A keyboard that fills its page has no other side.
+            Reply::Nothing | Reply::SideChanged => {}
             Reply::Boundary(direction) => self.signs.push(Sign::Nudge(direction)),
             Reply::Arranged(arrangement) => {
                 self.preferences.arrangement = arrangement;

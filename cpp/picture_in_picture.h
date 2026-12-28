@@ -2,7 +2,7 @@
 
 #include "rust/cxx.h"
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 // Lets a film that plays go on in a small window of this shape, its width over
 // its height, once the viewer leaves the application, with a button that these
@@ -14,4 +14,4 @@ void offerPictureInPicture(::rust::i32 film, bool hasPicture, double shape,
 // Puts the film that was last offered in the small window.
 void enterPictureInPicture();
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

@@ -7,12 +7,12 @@ use std::pin::Pin;
 use cxx::UniquePtr;
 use cxx_qt_lib::{QQmlEngine, QString};
 
-#[cxx::bridge(namespace = "hearth::kit")]
+#[cxx::bridge(namespace = "bathynomos::kit")]
 mod ffi {
     // SAFETY: declared with the header that defines them; the engine owns what
     // `providePictures` gives it.
     unsafe extern "C++" {
-        include!("hearth-kit-ui/pictures.h");
+        include!("bathynomos-kit-ui/pictures.h");
         #[namespace = ""]
         type QQmlEngine = cxx_qt_lib::QQmlEngine;
         #[namespace = ""]

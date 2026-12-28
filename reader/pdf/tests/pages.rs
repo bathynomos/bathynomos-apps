@@ -4,12 +4,12 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::path::Path;
 
-use hearth_reader_pdf::{Error, page, sizes};
+use bathynomos_reader_pdf::{Error, page, sizes};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn program() -> &'static Path {
-    Path::new(env!("CARGO_BIN_EXE_hearth-reader-pdf"))
+    Path::new(env!("CARGO_BIN_EXE_bathynomos-reader-pdf"))
 }
 
 fn file(content: &[u8]) -> io::Result<File> {

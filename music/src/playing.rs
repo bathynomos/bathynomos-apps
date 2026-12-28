@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use hearth_controller::buttons::{Button, Repeat as Held};
-use hearth_design::navigation::Direction;
+use bathynomos_controller::buttons::{Button, Repeat as Held};
+use bathynomos_design::navigation::Direction;
 
 use crate::browsing::Rank;
 use crate::lyrics::Lyrics;

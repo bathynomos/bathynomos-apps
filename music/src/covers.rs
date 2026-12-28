@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::memo::Memo;
-use hearth_kit::readers::{Count, Read, Readers};
+use bathynomos_kit::memo::Memo;
+use bathynomos_kit::readers::{Count, Read, Readers};
 use tracing::warn;
 
 use crate::track::{self, Track};

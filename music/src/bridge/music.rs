@@ -4,17 +4,17 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use bathynomos_controller::buttons::{Button, Device};
+use bathynomos_controller::labels::Labels;
+use bathynomos_controller::{Change, Heard};
+use bathynomos_design::bridge::ffi::{ButtonLabels, Direction as DesignDirection};
+use bathynomos_design::navigation::Direction;
+use bathynomos_design::text_entry::{HardwareKey, Input, TextEntryView};
+use bathynomos_kit_ui::described::{Describe, Described, number};
+use bathynomos_kit_ui::touch;
 use cxx::UniquePtr;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QStringList};
-use hearth_controller::buttons::{Button, Device};
-use hearth_controller::labels::Labels;
-use hearth_controller::{Change, Heard};
-use hearth_design::bridge::ffi::{ButtonLabels, Direction as DesignDirection};
-use hearth_design::navigation::Direction;
-use hearth_design::text_entry::{HardwareKey, Input, TextEntryView};
-use hearth_kit_ui::described::{Describe, Described, number};
-use hearth_kit_ui::touch;
 
 use crate::covers::Covers;
 use crate::downloads::Downloads;
@@ -31,7 +31,7 @@ use crate::track::Track;
 /// How many times in a second the view shows where the song is.
 const MOVES: f64 = 10.0;
 
-#[cxx_qt::bridge(namespace = "hearth::music")]
+#[cxx_qt::bridge(namespace = "bathynomos::music")]
 pub mod ffi {
     // SAFETY: types from cxx-qt-lib, declared with the headers that define
     // them.
@@ -45,17 +45,17 @@ pub mod ffi {
         type QMap_QString_QVariant = cxx_qt_lib::QMap<cxx_qt_lib::QMapPair_QString_QVariant>;
     }
 
-    // SAFETY: a QObject of `Hearth.Design`, declared with its header.
-    #[namespace = "hearth"]
+    // SAFETY: a QObject of `BathynomOS.Design`, declared with its header.
+    #[namespace = "bathynomos"]
     unsafe extern "C++" {
-        include!("hearth-design/src/text_entry_bridge.cxxqt.h");
-        type TextEntryView = hearth_design::text_entry::TextEntryView;
+        include!("bathynomos-design/src/text_entry_bridge.cxxqt.h");
+        type TextEntryView = bathynomos_design::text_entry::TextEntryView;
     }
 
     // SAFETY: the factory is defined in cpp/window.cpp with this signature; it
     // only constructs the object.
     unsafe extern "C++" {
-        include!("hearth-music/window.h");
+        include!("bathynomos-music/window.h");
         #[rust_name = "new_music"]
         fn newMusic(setup: MusicSetup) -> UniquePtr<Music>;
     }
@@ -68,10 +68,10 @@ pub mod ffi {
     // The enums of the view, reached in QML as `Playing.<value>`; the names of
     // the values are unique across them.
     #[qml_element]
-    qnamespace!("hearth::Playing");
+    qnamespace!("bathynomos::Playing");
 
     #[qenum]
-    #[namespace = "hearth::Playing"]
+    #[namespace = "bathynomos::Playing"]
     enum Face {
         Cover,
         Words,
@@ -80,7 +80,7 @@ pub mod ffi {
 
     /// What has the focus beside the cover.
     #[qenum]
-    #[namespace = "hearth::Playing"]
+    #[namespace = "bathynomos::Playing"]
     enum Focus {
         Bar,
         Shuffle,
@@ -93,7 +93,7 @@ pub mod ffi {
     }
 
     #[qenum]
-    #[namespace = "hearth::Playing"]
+    #[namespace = "bathynomos::Playing"]
     enum Repeating {
         RepeatOff,
         RepeatAll,
@@ -102,7 +102,7 @@ pub mod ffi {
 
     /// Those that a key can stand for.
     #[qenum]
-    #[namespace = "hearth::Playing"]
+    #[namespace = "bathynomos::Playing"]
     enum Button {
         Up,
         Down,
@@ -116,7 +116,7 @@ pub mod ffi {
 
     /// What the listener is asked.
     #[qenum]
-    #[namespace = "hearth::Playing"]
+    #[namespace = "bathynomos::Playing"]
     enum Question {
         Nothing,
         Quitting,
@@ -127,7 +127,7 @@ pub mod ffi {
 
     /// What they have just done.
     #[qenum]
-    #[namespace = "hearth::Playing"]
+    #[namespace = "bathynomos::Playing"]
     enum Notice {
         Queued,
         Listed,
@@ -137,11 +137,11 @@ pub mod ffi {
     }
 
     #[qml_element]
-    qnamespace!("hearth::Browse");
+    qnamespace!("bathynomos::Browse");
 
     /// The pages of the menu, from left to right.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Section {
         Home,
         Albums,
@@ -154,7 +154,7 @@ pub mod ffi {
 
     /// What the albums of a row of the home have in common.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum About {
         Played,
         Downloaded,
@@ -163,7 +163,7 @@ pub mod ffi {
 
     /// What stands over the page of the menu.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Leaf {
         Nothing,
         Artist,
@@ -174,7 +174,7 @@ pub mod ffi {
 
     /// What has the focus on the page of an album or of a playlist.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Spot {
         Listen,
         Shuffle,
@@ -185,7 +185,7 @@ pub mod ffi {
 
     /// What the settings have, from the top to the bottom.
     #[qenum]
-    #[namespace = "hearth::Browse"]
+    #[namespace = "bathynomos::Browse"]
     enum Setting {
         Server,
         Drives,
@@ -194,11 +194,11 @@ pub mod ffi {
     }
 
     #[qml_element]
-    qnamespace!("hearth::Found");
+    qnamespace!("bathynomos::Found");
 
     /// What a row of what is found has.
     #[qenum]
-    #[namespace = "hearth::Found"]
+    #[namespace = "bathynomos::Found"]
     enum Kind {
         Played,
         Downloaded,
@@ -209,11 +209,11 @@ pub mod ffi {
     }
 
     #[qml_element]
-    qnamespace!("hearth::Touching");
+    qnamespace!("bathynomos::Touching");
 
     /// What a finger touches: see `src/bridge/touch.rs`.
     #[qenum]
-    #[namespace = "hearth::Touching"]
+    #[namespace = "bathynomos::Touching"]
     enum Touched {
         Page,
         Card,
@@ -480,7 +480,7 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "cancelSlide"]
         fn cancel_slide(self: Pin<&mut Music>);
-        /// A finger on the on-screen keyboard, as the view of `Hearth.Design` tells it.
+        /// A finger on the on-screen keyboard, as the view of `BathynomOS.Design` tells it.
         #[qinvokable]
         #[cxx_name = "touchKeyboard"]
         fn touch_keyboard(self: Pin<&mut Music>, finger: i32, phase: i32, x: f64, y: f64);

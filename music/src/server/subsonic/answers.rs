@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use hearth_kit::http;
+use bathynomos_kit::http;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use ureq::{Body, http::Response};

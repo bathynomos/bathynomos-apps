@@ -5,8 +5,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::thread;
 
+use bathynomos_kit_ui::described::{Describe, Described, number};
 use cxx_qt::{CxxQtType, Threading};
-use hearth_kit_ui::described::{Describe, Described, number};
 use jiff::Timestamp;
 use tracing::error;
 

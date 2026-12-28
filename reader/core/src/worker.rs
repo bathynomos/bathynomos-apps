@@ -8,10 +8,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use hearth_kit::files;
-use hearth_kit::network::MobileData;
-use hearth_kit::notes::Notes;
-use hearth_kit::servers::{Account as _, Servers};
+use bathynomos_kit::files;
+use bathynomos_kit::network::MobileData;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::servers::{Account as _, Servers};
 use jiff::Zoned;
 use jiff::civil::Date;
 use tracing::warn;

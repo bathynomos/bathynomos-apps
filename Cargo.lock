@@ -190,6 +190,287 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bathynomos-cinema"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "bathynomos-controller",
+ "bathynomos-design",
+ "bathynomos-kit",
+ "bathynomos-kit-ui",
+ "bathynomos-linguist",
+ "clap",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "ffmpeg-next",
+ "icu_collator",
+ "icu_locale",
+ "jiff",
+ "jpeg-encoder",
+ "libmpv2",
+ "libmpv2-sys",
+ "openssl-probe",
+ "pkg-config",
+ "roxmltree",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.23",
+ "tracing",
+ "tracing-subscriber",
+ "ureq",
+ "uuid",
+ "winresource",
+]
+
+[[package]]
+name = "bathynomos-cinema-android"
+version = "0.3.0"
+dependencies = [
+ "bathynomos-cinema",
+ "bathynomos-kit-ui",
+]
+
+[[package]]
+name = "bathynomos-controller"
+version = "0.0.0"
+source = "git+https://github.com/bathynomos/bathynomos?rev=ec29c98fbfd29f1326d5a9f459b867e7c0e6873b#ec29c98fbfd29f1326d5a9f459b867e7c0e6873b"
+dependencies = [
+ "gilrs",
+ "tracing",
+]
+
+[[package]]
+name = "bathynomos-design"
+version = "0.0.0"
+source = "git+https://github.com/bathynomos/bathynomos?rev=ec29c98fbfd29f1326d5a9f459b867e7c0e6873b#ec29c98fbfd29f1326d5a9f459b867e7c0e6873b"
+dependencies = [
+ "bathynomos-qt-build",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "serde",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "bathynomos-ink"
+version = "0.3.0"
+dependencies = [
+ "kurbo",
+ "swash",
+]
+
+[[package]]
+name = "bathynomos-kit"
+version = "0.3.0"
+dependencies = [
+ "bathynomos-controller",
+ "fs4",
+ "icu_normalizer",
+ "jiff",
+ "log",
+ "openssl-probe",
+ "rcgen",
+ "rustix",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.23",
+ "tracing",
+ "ureq",
+ "uuid",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "bathynomos-kit-ui"
+version = "0.3.0"
+dependencies = [
+ "bathynomos-controller",
+ "bathynomos-design",
+ "bathynomos-kit",
+ "bathynomos-qt-build",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "jni",
+ "serde",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "bathynomos-linguist"
+version = "0.0.0"
+source = "git+https://github.com/bathynomos/bathynomos?rev=ec29c98fbfd29f1326d5a9f459b867e7c0e6873b#ec29c98fbfd29f1326d5a9f459b867e7c0e6873b"
+dependencies = [
+ "anyhow",
+ "roxmltree",
+ "tempfile",
+]
+
+[[package]]
+name = "bathynomos-music"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "bathynomos-controller",
+ "bathynomos-design",
+ "bathynomos-kit",
+ "bathynomos-kit-ui",
+ "bathynomos-qt-build",
+ "clap",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "jiff",
+ "libmpv2",
+ "libmpv2-sys",
+ "lofty",
+ "md-5",
+ "openssl-probe",
+ "pkg-config",
+ "rand",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.23",
+ "tracing",
+ "tracing-subscriber",
+ "ureq",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "bathynomos-music-android"
+version = "0.3.0"
+dependencies = [
+ "bathynomos-kit-ui",
+ "bathynomos-music",
+]
+
+[[package]]
+name = "bathynomos-novel"
+version = "0.3.0"
+dependencies = [
+ "hypher",
+ "image",
+ "quick-xml",
+ "swash",
+ "thiserror 2.0.23",
+ "unicode-linebreak",
+ "zip",
+]
+
+[[package]]
+name = "bathynomos-qt-build"
+version = "0.0.0"
+source = "git+https://github.com/bathynomos/bathynomos?rev=ec29c98fbfd29f1326d5a9f459b867e7c0e6873b#ec29c98fbfd29f1326d5a9f459b867e7c0e6873b"
+dependencies = [
+ "bathynomos-linguist",
+ "cc",
+]
+
+[[package]]
+name = "bathynomos-reader"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "bathynomos-controller",
+ "bathynomos-design",
+ "bathynomos-kit",
+ "bathynomos-kit-ui",
+ "bathynomos-qt-build",
+ "bathynomos-reader-core",
+ "clap",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "thiserror 2.0.23",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "bathynomos-reader-android"
+version = "0.3.0"
+dependencies = [
+ "bathynomos-kit-ui",
+ "bathynomos-reader",
+]
+
+[[package]]
+name = "bathynomos-reader-core"
+version = "0.3.0"
+dependencies = [
+ "base64 0.22.1",
+ "bathynomos-controller",
+ "bathynomos-design",
+ "bathynomos-kit",
+ "bathynomos-novel",
+ "bathynomos-reader-pdf",
+ "fast_image_resize",
+ "image",
+ "jiff",
+ "quick-xml",
+ "rar-reader",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.23",
+ "tracing",
+ "ureq",
+ "url",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "bathynomos-reader-kindle"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "bathynomos-design",
+ "bathynomos-ink",
+ "bathynomos-kit",
+ "bathynomos-reader-core",
+ "cc",
+ "clap",
+ "evdev",
+ "fast_image_resize",
+ "image",
+ "jiff",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zip",
+]
+
+[[package]]
+name = "bathynomos-reader-pdf"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "hayro",
+ "image",
+ "memmap2",
+ "rustix",
+ "tempfile",
+ "thiserror 2.0.23",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.72.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1203,286 +1484,6 @@ dependencies = [
  "smallvec",
  "zlib-rs",
  "zune-jpeg",
-]
-
-[[package]]
-name = "hearth-cinema"
-version = "0.2.6"
-dependencies = [
- "anyhow",
- "clap",
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "ffmpeg-next",
- "hearth-controller",
- "hearth-design",
- "hearth-kit",
- "hearth-kit-ui",
- "hearth-linguist",
- "icu_collator",
- "icu_locale",
- "jiff",
- "jpeg-encoder",
- "libmpv2",
- "libmpv2-sys",
- "openssl-probe",
- "pkg-config",
- "roxmltree",
- "rustix",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.23",
- "tracing",
- "tracing-subscriber",
- "ureq",
- "uuid",
- "winresource",
-]
-
-[[package]]
-name = "hearth-cinema-android"
-version = "0.2.6"
-dependencies = [
- "hearth-cinema",
- "hearth-kit-ui",
-]
-
-[[package]]
-name = "hearth-controller"
-version = "0.0.0"
-source = "git+https://github.com/hearth-console/hearth?rev=0e080066bf4ffc381261d547667cfc4fd6ece242#0e080066bf4ffc381261d547667cfc4fd6ece242"
-dependencies = [
- "gilrs",
- "tracing",
-]
-
-[[package]]
-name = "hearth-design"
-version = "0.0.0"
-source = "git+https://github.com/hearth-console/hearth?rev=0e080066bf4ffc381261d547667cfc4fd6ece242#0e080066bf4ffc381261d547667cfc4fd6ece242"
-dependencies = [
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "hearth-qt-build",
- "serde",
-]
-
-[[package]]
-name = "hearth-ink"
-version = "0.2.6"
-dependencies = [
- "kurbo",
- "swash",
-]
-
-[[package]]
-name = "hearth-kit"
-version = "0.2.6"
-dependencies = [
- "fs4",
- "hearth-controller",
- "icu_normalizer",
- "jiff",
- "log",
- "openssl-probe",
- "rcgen",
- "rustix",
- "rustls",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.23",
- "tracing",
- "ureq",
- "uuid",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "hearth-kit-ui"
-version = "0.2.6"
-dependencies = [
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "hearth-controller",
- "hearth-design",
- "hearth-kit",
- "hearth-qt-build",
- "jni",
- "serde",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "hearth-linguist"
-version = "0.0.0"
-source = "git+https://github.com/hearth-console/hearth?rev=0e080066bf4ffc381261d547667cfc4fd6ece242#0e080066bf4ffc381261d547667cfc4fd6ece242"
-dependencies = [
- "anyhow",
- "roxmltree",
- "tempfile",
-]
-
-[[package]]
-name = "hearth-music"
-version = "0.2.6"
-dependencies = [
- "anyhow",
- "clap",
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "hearth-controller",
- "hearth-design",
- "hearth-kit",
- "hearth-kit-ui",
- "hearth-qt-build",
- "jiff",
- "libmpv2",
- "libmpv2-sys",
- "lofty",
- "md-5",
- "openssl-probe",
- "pkg-config",
- "rand",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.23",
- "tracing",
- "tracing-subscriber",
- "ureq",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "hearth-music-android"
-version = "0.2.6"
-dependencies = [
- "hearth-kit-ui",
- "hearth-music",
-]
-
-[[package]]
-name = "hearth-novel"
-version = "0.2.6"
-dependencies = [
- "hypher",
- "image",
- "quick-xml",
- "swash",
- "thiserror 2.0.23",
- "unicode-linebreak",
- "zip",
-]
-
-[[package]]
-name = "hearth-qt-build"
-version = "0.0.0"
-source = "git+https://github.com/hearth-console/hearth?rev=0e080066bf4ffc381261d547667cfc4fd6ece242#0e080066bf4ffc381261d547667cfc4fd6ece242"
-dependencies = [
- "cc",
- "hearth-linguist",
-]
-
-[[package]]
-name = "hearth-reader"
-version = "0.2.6"
-dependencies = [
- "anyhow",
- "clap",
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "hearth-controller",
- "hearth-design",
- "hearth-kit",
- "hearth-kit-ui",
- "hearth-qt-build",
- "hearth-reader-core",
- "thiserror 2.0.23",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "hearth-reader-android"
-version = "0.2.6"
-dependencies = [
- "hearth-kit-ui",
- "hearth-reader",
-]
-
-[[package]]
-name = "hearth-reader-core"
-version = "0.2.6"
-dependencies = [
- "base64 0.22.1",
- "fast_image_resize",
- "hearth-controller",
- "hearth-design",
- "hearth-kit",
- "hearth-novel",
- "hearth-reader-pdf",
- "image",
- "jiff",
- "quick-xml",
- "rar-reader",
- "rustix",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.23",
- "tracing",
- "ureq",
- "url",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "hearth-reader-kindle"
-version = "0.2.6"
-dependencies = [
- "anyhow",
- "cc",
- "clap",
- "evdev",
- "fast_image_resize",
- "hearth-design",
- "hearth-ink",
- "hearth-kit",
- "hearth-reader-core",
- "image",
- "jiff",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "zip",
-]
-
-[[package]]
-name = "hearth-reader-pdf"
-version = "0.2.6"
-dependencies = [
- "anyhow",
- "hayro",
- "image",
- "memmap2",
- "rustix",
- "tempfile",
- "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3085,6 +3086,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tracing"
 version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3167,6 +3174,15 @@ name = "unicode-linebreak"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b09c83c3c29d37506a3e260c08c03743a6bb66a9cd432c6934ab501a190571f"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"
@@ -3707,11 +3723,11 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.6"
+version = "0.3.0"
 dependencies = [
  "anyhow",
+ "bathynomos-linguist",
  "clap",
- "hearth-linguist",
  "serde",
  "serde_json",
 ]

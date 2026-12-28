@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use hearth_kit::servers::Account as _;
+use bathynomos_kit::servers::Account as _;
 use serde::{Deserialize, Serialize};
 use ureq::http::Response;
 use ureq::http::header::{AUTHORIZATION, HeaderName, WWW_AUTHENTICATE};

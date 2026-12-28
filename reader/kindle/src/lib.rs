@@ -1,4 +1,4 @@
-//! Hearth Reader on a Kindle: what is drawn, and what a finger does.
+//! Reader on a Kindle: what is drawn, and what a finger does.
 
 pub mod action;
 pub mod app;

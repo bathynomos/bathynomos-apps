@@ -1,9 +1,9 @@
-#include "hearth-reader/window.h"
+#include "bathynomos-reader/window.h"
 
-#include "hearth-kit-ui/memory.h"
-#include "hearth-kit-ui/touch.h"
-#include "hearth-reader/src/bridge/reader.cxxqt.h"
-#include "hearth-reader/src/bridge/window.cxx.h"
+#include "bathynomos-kit-ui/memory.h"
+#include "bathynomos-kit-ui/touch.h"
+#include "bathynomos-reader/src/bridge/reader.cxxqt.h"
+#include "bathynomos-reader/src/bridge/window.cxx.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QLoggingCategory>
@@ -18,11 +18,11 @@
 #include <chrono>
 #include <utility>
 
-namespace hearth::reader {
+namespace bathynomos::reader {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcWindow, "hearth.reader.window")
+Q_LOGGING_CATEGORY(lcWindow, "bathynomos.reader.window")
 
 // Whoever did not touch anything for this long does not read any more.
 constexpr std::chrono::minutes LONGEST_PAGE { 10 };
@@ -47,7 +47,7 @@ bool Window::open()
 {
     setInitialProperties({ { QStringLiteral("reader"), QVariant::fromValue(&m_reader) } });
     setGeometry(screen()->geometry());
-    loadFromModule("Hearth.Reader", "Main");
+    loadFromModule("BathynomOS.Reader", "Main");
     if (!rootObject()) {
         for (const QQmlError &error : errors()) {
             qCCritical(lcWindow) << error;
@@ -95,4 +95,4 @@ void giveMemoryBack()
 #endif
 }
 
-} // namespace hearth::reader
+} // namespace bathynomos::reader

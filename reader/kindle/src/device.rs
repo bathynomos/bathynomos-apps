@@ -3,8 +3,8 @@
 use std::io;
 use std::sync::Arc;
 
-use hearth_ink::canvas::{Canvas, Rect};
-use hearth_ink::touch::Touch;
+use bathynomos_ink::canvas::{Canvas, Rect};
+use bathynomos_ink::touch::Touch;
 
 /// How the ink moves. The faster it is, the more it leaves of what was there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

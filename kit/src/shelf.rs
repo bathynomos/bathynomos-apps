@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 /// A copy, as the list needs to know it.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 //! What has the focus on the page of a title: one of the things that can be done
 //! with it, or something that it holds, in lines below.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 use crate::grid::{self, Step};
 

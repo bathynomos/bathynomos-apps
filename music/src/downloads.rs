@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::sync::{Mutex, PoisonError};
 use std::{fs, io};
 
-use hearth_kit::copying::{self, Halt, Part};
-pub use hearth_kit::downloads::Progress;
-use hearth_kit::downloads::{self, Content, Going, State, Underway};
-use hearth_kit::network::MobileData;
-use hearth_kit::{files, http};
+use bathynomos_kit::copying::{self, Halt, Part};
+pub use bathynomos_kit::downloads::Progress;
+use bathynomos_kit::downloads::{self, Content, Going, State, Underway};
+use bathynomos_kit::network::MobileData;
+use bathynomos_kit::{files, http};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 

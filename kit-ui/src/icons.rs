@@ -1,10 +1,10 @@
-//! The `KitIcons` QML singleton: the Phosphor icons that `Hearth.Design` does not
+//! The `KitIcons` QML singleton: the Phosphor icons that `BathynomOS.Design` does not
 //! have.
 
 // The code that cxx-qt generates.
 #![allow(unsafe_code)]
 
-#[cxx_qt::bridge(namespace = "hearth::kit")]
+#[cxx_qt::bridge(namespace = "bathynomos::kit")]
 pub mod ffi {
     // SAFETY: a type from cxx-qt-lib, declared with the header that defines
     // it.
@@ -29,7 +29,7 @@ pub mod ffi {
 
 use cxx_qt_lib::QString;
 
-/// An icon in both styles names its other one, as those of `Hearth.Design` do.
+/// An icon in both styles names its other one, as those of `BathynomOS.Design` do.
 const ICONS: [(&str, &str); 39] = [
     (
         "arrow-counter-clockwise",

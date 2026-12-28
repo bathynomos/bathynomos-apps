@@ -12,12 +12,12 @@ use super::music::ffi::Music;
 use crate::covers::{Covers, Reply};
 use crate::session::{Command, Session, Status};
 
-#[cxx::bridge(namespace = "hearth::music")]
+#[cxx::bridge(namespace = "bathynomos::music")]
 mod ffi {
     // SAFETY: declared with the header that defines them; they only call the
     // methods of the service, which any thread may do.
     unsafe extern "C++" {
-        include!("hearth-music/session_android.h");
+        include!("bathynomos-music/session_android.h");
         #[allow(clippy::too_many_arguments)]
         #[rust_name = "show_song"]
         fn showSong(
@@ -108,7 +108,7 @@ impl Music {
 /// `MusicService.ask`. The position is in seconds, and only for the last one.
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_hearth_1music_MusicService_ask(
+extern "system" fn Java_io_github_bathynomos_music_MusicService_ask(
     _: *mut c_void,
     _: *mut c_void,
     command: c_int,

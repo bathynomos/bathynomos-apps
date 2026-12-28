@@ -1,10 +1,10 @@
 //! What the reader types, and the keyboard under it.
 
-use hearth_design::text_entry::{COLUMNS, Key, Placed, ROWS, Shift, TextEntry};
-use hearth_ink::canvas::{BLACK, Rect, WHITE};
-use hearth_ink::text::Align;
-use hearth_reader_core::server::Kind;
-use hearth_reader_core::state::{Asking, Question, Trouble};
+use bathynomos_design::text_entry::{COLUMNS, Key, Placed, ROWS, Shift, TextEntry};
+use bathynomos_ink::canvas::{BLACK, Rect, WHITE};
+use bathynomos_ink::text::Align;
+use bathynomos_reader_core::server::Kind;
+use bathynomos_reader_core::state::{Asking, Question, Trouble};
 
 use super::Scene;
 use crate::action::Action;
@@ -165,7 +165,7 @@ fn key(
         Key::Colon => ":".to_owned(),
         Key::Done => words.done.to_owned(),
         Key::Arrangement => entry.arrangement().name().to_owned(),
-        Key::Page if entry.face() == hearth_design::text_entry::Face::Symbols => {
+        Key::Page if entry.face() == bathynomos_design::text_entry::Face::Symbols => {
             words.letters.to_owned()
         }
         Key::Page => "?123".to_owned(),

@@ -1,7 +1,7 @@
 //! How the view is told what the listener looks for, and what is found.
 
+use bathynomos_kit_ui::described::{Describe, Described, number};
 use cxx_qt::CxxQtType;
-use hearth_kit_ui::described::{Describe, Described, number};
 
 use super::music::ffi::{self, Music};
 use super::music::index_or_none;

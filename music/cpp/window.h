@@ -4,9 +4,9 @@
 
 #include <memory>
 
-#include "hearth-kit-ui/awake.h"
+#include "bathynomos-kit-ui/awake.h"
 
-namespace hearth::music {
+namespace bathynomos::music {
 
 class Music;
 struct MusicSetup;
@@ -31,7 +31,7 @@ private:
     void makeWay();
 
     Music &m_music;
-    kit::Awake m_awake { QStringLiteral("Hearth Music") };
+    kit::Awake m_awake { QStringLiteral("Music") };
 };
 
 // Gives the numbers a decimal point again: Qt takes the locale of the
@@ -42,4 +42,4 @@ void writeNumbersPlainly();
 std::unique_ptr<Music> newMusic(MusicSetup setup);
 std::unique_ptr<Window> newWindow(Music &music);
 
-} // namespace hearth::music
+} // namespace bathynomos::music

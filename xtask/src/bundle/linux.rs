@@ -18,7 +18,7 @@ const SYSTEM: &str = "x86_64-unknown-linux-gnu";
 #[cfg(target_arch = "aarch64")]
 const SYSTEM: &str = "aarch64-unknown-linux-gnu";
 
-/// What a system has already: the list that Hearth promises to the programs it
+/// What a system has already: the list that BathynomOS promises to the programs it
 /// runs (its ADR 0041), which a recent desktop has too. These match the drivers
 /// and the services of the system, so they are never brought.
 const OFFERED: &[&str] = &[

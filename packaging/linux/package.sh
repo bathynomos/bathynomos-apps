@@ -12,8 +12,8 @@ work=$(mktemp --directory)
 trap 'rm --recursive --force "$work"' EXIT
 
 packages=(--package "$application")
-if [ "$application" = hearth-reader ]; then
-  packages+=(--package hearth-reader-pdf)
+if [ "$application" = bathynomos-reader ]; then
+  packages+=(--package bathynomos-reader-pdf)
 fi
 
 cd "$root"

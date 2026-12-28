@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::mem;
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::tv::{Channel, Programme};

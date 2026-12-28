@@ -1,8 +1,8 @@
 //! Finds and links a server as the listener does.
 
-use hearth_kit::http;
-use hearth_music::server::Error;
-use hearth_music::server::account::{Account, Found, Password, find, sign_in};
+use bathynomos_kit::http;
+use bathynomos_music::server::Error;
+use bathynomos_music::server::account::{Account, Found, Password, find, sign_in};
 use serde_json::{Value, json};
 
 use crate::Outcome;

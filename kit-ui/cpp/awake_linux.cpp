@@ -1,4 +1,4 @@
-#include "hearth-kit-ui/awake.h"
+#include "bathynomos-kit-ui/awake.h"
 
 #include <QtCore/QLoggingCategory>
 #include <QtDBus/QDBusConnection>
@@ -6,11 +6,11 @@
 #include <QtDBus/QDBusPendingCallWatcher>
 #include <QtDBus/QDBusPendingReply>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcAwake, "hearth.kit.awake")
+Q_LOGGING_CATEGORY(lcAwake, "bathynomos.kit.awake")
 
 // https://specifications.freedesktop.org/idle-inhibit-spec/latest/
 QDBusMessage call(const QString &method)
@@ -59,4 +59,4 @@ void Awake::release()
     }
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

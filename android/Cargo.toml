@@ -1,6 +1,6 @@
 [package]
-name = "hearth-cinema-android"
-description = "Hearth Cinema as Android starts it"
+name = "bathynomos-cinema-android"
+description = "Cinema as Android starts it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ crate-type = ["cdylib"]
 test = false
 
 [dependencies]
-hearth-cinema = { path = ".." }
-hearth-kit-ui.workspace = true
+bathynomos-cinema = { path = ".." }
+bathynomos-kit-ui.workspace = true
 
 [lints]
 workspace = true

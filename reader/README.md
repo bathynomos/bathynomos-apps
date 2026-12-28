@@ -1,6 +1,6 @@
 <div align="center">
 
-# Hearth Reader
+# BathynomOS Reader
 
 **Your comics, manga, webtoons and novels, on a television or in your hands.**
 
@@ -12,12 +12,12 @@ Pick up a controller or touch the screen, choose something, read.
 
 </div>
 
-Hearth Reader opens what you already have: the comics and novels on a USB drive, and the library of a [Komga](https://komga.org), [Kavita](https://www.kavitareader.com) or [Jellyfin](https://jellyfin.org) server, or of any other with an [OPDS](https://opds.io) catalogue.
+BathynomOS Reader opens what you already have: the comics and novels on a USB drive, and the library of a [Komga](https://komga.org), [Kavita](https://www.kavitareader.com) or [Jellyfin](https://jellyfin.org) server, or of any other with an [OPDS](https://opds.io) catalogue.
 
-It is made for [Hearth](https://github.com/hearth-console/hearth), a console system for the PC, and also runs on its own on Linux, on Android and on a jailbroken Kindle.
+It is made for [BathynomOS](https://github.com/bathynomos/bathynomos), a console system for the PC, and also runs on its own on Linux, on Android and on a jailbroken Kindle.
 
 > [!IMPORTANT]
-> Hearth Reader is young, and has not been tried on a real television, tablet or Kindle yet. [Download the latest version](https://github.com/bathynomos/hearth-apps/releases/latest) for Linux on a PC (`x86_64`) or on 64-bit ARM (`aarch64`), for Android phones, tablets and televisions, and for a [Kindle](../packaging/kindle/README.md) with a touch screen and a jailbreak.
+> BathynomOS Reader is young, and has not been tried on a real television, tablet or Kindle yet. [Download the latest version](https://github.com/bathynomos/bathynomos-apps/releases/latest) for Linux on a PC (`x86_64`) or on 64-bit ARM (`aarch64`), for Android phones, tablets and televisions, and for a [Kindle](../packaging/kindle/README.md) with a touch screen and a jailbreak.
 
 ## What it does
 
@@ -36,7 +36,7 @@ It is made for [Hearth](https://github.com/hearth-console/hearth), a console sys
 | Stage | What |
 |---|---|
 | **Works today** | CBZ, CBR, PDF and EPUB files, on drives and from Komga, Kavita, Jellyfin and OPDS catalogues; search, reading a server's books without a connection |
-| **Next** | Installing it from Hearth |
+| **Next** | Installing it from BathynomOS |
 
 It is tested on computers without a graphics card.
 
@@ -67,15 +67,15 @@ Series v03 - Title.cbz
 It needs Rust, Qt 6.8 with its Linguist tools, libclang, and the development files of OpenGL and libudev.
 
 ```sh
-cargo build -p hearth-reader-pdf        # the program that draws PDF files
-cargo run -p hearth-reader              # open the application
-cargo run -p hearth-reader -- comics    # read this directory in the place of the drives
+cargo build -p bathynomos-reader-pdf        # the program that draws PDF files
+cargo run -p bathynomos-reader              # open the application
+cargo run -p bathynomos-reader -- comics    # read this directory in the place of the drives
 ```
 
 To build a package, follow the instructions for [Linux](../packaging/linux/README.md), [Android](../packaging/android/README.md) or a [Kindle](../packaging/kindle/README.md). Before changing the code, read the [working rules](AGENTS.md).
 
 ## Licence
 
-Hearth Reader is free software under the [GPL-3.0-or-later](../LICENSE). Third-party parts keep their own licences, recorded in [REUSE.toml](../REUSE.toml). The pictures show Little Nemo in Slumberland by Winsor McCay, [credited here](docs/images/README.md).
+BathynomOS Reader is free software under the [GPL-3.0-or-later](../LICENSE). Third-party parts keep their own licences, recorded in [REUSE.toml](../REUSE.toml). The pictures show Little Nemo in Slumberland by Winsor McCay, [credited here](docs/images/README.md).
 
-Hearth Reader comes without comics, and is not affiliated with Komga, Kavita or Jellyfin.
+BathynomOS Reader comes without comics, and is not affiliated with Komga, Kavita or Jellyfin.

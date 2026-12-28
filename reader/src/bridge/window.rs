@@ -3,20 +3,20 @@
 use std::io;
 use std::path::PathBuf;
 
+use bathynomos_controller::Heard;
+use bathynomos_kit_ui::pictures::{self, Reply};
 use cxx::UniquePtr;
 use cxx_qt::Threading;
-use hearth_controller::Heard;
-use hearth_kit_ui::pictures::{self, Reply};
 
 use crate::bridge::reader::{self, ffi::Reader};
 use crate::table::Table;
-use hearth_reader_core::gallery;
+use bathynomos_reader_core::gallery;
 
-#[cxx::bridge(namespace = "hearth::reader")]
+#[cxx::bridge(namespace = "bathynomos::reader")]
 mod ffi {
     // SAFETY: declared with the header that defines them.
     unsafe extern "C++" {
-        include!("hearth-reader/window.h");
+        include!("bathynomos-reader/window.h");
         type Reader = crate::bridge::reader::ffi::Reader;
         type Window;
         #[namespace = ""]

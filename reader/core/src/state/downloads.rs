@@ -1,9 +1,9 @@
 //! The page of what was downloaded: the books of a series are one line, which opens
 //! on them.
 
-use hearth_controller::buttons::Button;
-use hearth_kit::downloads::Progress;
-use hearth_kit::shelf::{Chosen, Entry, Line, Shelf};
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::downloads::Progress;
+use bathynomos_kit::shelf::{Chosen, Entry, Line, Shelf};
 
 use super::{Dialog, Page, State};
 use crate::copies::{Copy, Downloaded};

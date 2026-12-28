@@ -2,7 +2,7 @@
 members = ["android", "kit", "kit-ui", "music", "music/android", "reader", "reader/android", "reader/core", "reader/ink", "reader/kindle", "reader/novel", "reader/pdf", "xtask"]
 
 [workspace.package]
-version = "0.2.6"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-or-later"
@@ -11,12 +11,12 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-hearth-controller = { git = "https://github.com/hearth-console/hearth", rev = "0e080066bf4ffc381261d547667cfc4fd6ece242", default-features = false }
-hearth-design = { git = "https://github.com/hearth-console/hearth", rev = "0e080066bf4ffc381261d547667cfc4fd6ece242", default-features = false }
-hearth-kit = { path = "kit" }
-hearth-kit-ui = { path = "kit-ui" }
-hearth-linguist = { git = "https://github.com/hearth-console/hearth", rev = "0e080066bf4ffc381261d547667cfc4fd6ece242" }
-hearth-qt-build = { git = "https://github.com/hearth-console/hearth", rev = "0e080066bf4ffc381261d547667cfc4fd6ece242" }
+bathynomos-controller = { git = "https://github.com/bathynomos/bathynomos", rev = "ec29c98fbfd29f1326d5a9f459b867e7c0e6873b", default-features = false }
+bathynomos-design = { git = "https://github.com/bathynomos/bathynomos", rev = "ec29c98fbfd29f1326d5a9f459b867e7c0e6873b", default-features = false }
+bathynomos-kit = { path = "kit" }
+bathynomos-kit-ui = { path = "kit-ui" }
+bathynomos-linguist = { git = "https://github.com/bathynomos/bathynomos", rev = "ec29c98fbfd29f1326d5a9f459b867e7c0e6873b" }
+bathynomos-qt-build = { git = "https://github.com/bathynomos/bathynomos", rev = "ec29c98fbfd29f1326d5a9f459b867e7c0e6873b" }
 openssl-probe = "0.2"
 rustls = { version = "0.23", default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -34,7 +34,7 @@ unwrap_used = "deny"
 expect_used = "deny"
 
 [package]
-name = "hearth-cinema"
+name = "bathynomos-cinema"
 description = "Films, series and live TV on a television, with a controller"
 version.workspace = true
 edition.workspace = true
@@ -49,10 +49,10 @@ cxx = "1"
 cxx-qt = "0.10"
 cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
 ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }
-hearth-controller = { workspace = true, features = ["listen"] }
-hearth-design = { workspace = true, features = ["qt"] }
-hearth-kit.workspace = true
-hearth-kit-ui = { workspace = true, features = ["decoders"] }
+bathynomos-controller = { workspace = true, features = ["listen"] }
+bathynomos-design = { workspace = true, features = ["qt"] }
+bathynomos-kit.workspace = true
+bathynomos-kit-ui = { workspace = true, features = ["decoders"] }
 icu_collator = { version = "2.4.1", default-features = false, features = ["compiled_data"] }
 icu_locale = { version = "2.4.1", default-features = false, features = ["compiled_data"] }
 jiff = { version = "0.2", default-features = false, features = ["serde", "std", "tz-system"] }
@@ -84,7 +84,7 @@ tempfile.workspace = true
 
 [build-dependencies]
 cxx-qt-build = "0.10"
-hearth-linguist.workspace = true
+bathynomos-linguist.workspace = true
 pkg-config = "0.3"
 winresource = { version = "0.1", default-features = false }
 

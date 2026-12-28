@@ -2,7 +2,7 @@
 
 #include <QtCore/QObject>
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 // Carries libmpv's call for a new picture, which comes from any of its
 // threads, to the surface. Queued, it is dropped with the surface.
@@ -14,4 +14,4 @@ Q_SIGNALS:
     void due();
 };
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

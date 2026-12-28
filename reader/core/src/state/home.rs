@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use hearth_kit::menu::{self, Menu};
-use hearth_kit::rows::{self, Rows};
+use bathynomos_kit::menu::{self, Menu};
+use bathynomos_kit::rows::{self, Rows};
 
 use super::{DRIVES, HomeRows, Request};
 use crate::copies::Copied;

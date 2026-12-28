@@ -1,7 +1,7 @@
 //! The letters that a search is typed with, close to each other: what is found
 //! stays in sight beside them.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 /// How many letters are side by side.
 pub const COLUMNS: usize = 6;

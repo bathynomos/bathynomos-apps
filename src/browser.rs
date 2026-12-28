@@ -23,16 +23,16 @@ use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 use std::{fs, io, mem, thread};
 
+use bathynomos_controller::Change;
+use bathynomos_controller::buttons::{Button, Device};
+use bathynomos_kit::files;
+use bathynomos_kit::jellyfin::Account;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::worker::Worker;
+use bathynomos_kit_ui::confirm::Confirm;
+use bathynomos_kit_ui::described::{Describe, Described, number};
+use bathynomos_kit_ui::updates;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
-use hearth_controller::Change;
-use hearth_controller::buttons::{Button, Device};
-use hearth_kit::files;
-use hearth_kit::jellyfin::Account;
-use hearth_kit::notes::Notes;
-use hearth_kit::worker::Worker;
-use hearth_kit_ui::confirm::Confirm;
-use hearth_kit_ui::described::{Describe, Described, number};
-use hearth_kit_ui::updates;
 use jiff::{Timestamp, Zoned};
 use tracing::{error, warn};
 
@@ -88,7 +88,7 @@ pub struct BrowserRust {
     /// `None` until a server is linked, or once it refuses the last account.
     account: Option<Account>,
     /// The server of the last account.
-    known: Option<hearth_kit::jellyfin::Server>,
+    known: Option<bathynomos_kit::jellyfin::Server>,
     /// The voices and the subtitles chosen for each title.
     choices: Option<Choices>,
     /// Where each viewer is in the videos of the drives.

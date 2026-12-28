@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use hearth_cinema::thumbnails::{Event, Thumbnails, count, of_file};
+use bathynomos_cinema::thumbnails::{Event, Thumbnails, count, of_file};
 
 type Error = Box<dyn std::error::Error>;
 

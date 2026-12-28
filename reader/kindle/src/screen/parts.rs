@@ -1,13 +1,13 @@
 //! What several screens have.
 
-use hearth_ink::canvas::{BLACK, Rect, WHITE};
-use hearth_ink::text::Align;
-use hearth_kit::downloads::Progress;
-use hearth_reader_core::gallery::Subject;
-use hearth_reader_core::naming::Name;
-use hearth_reader_core::reading::Beside;
-use hearth_reader_core::shelf::{Book, Cover, Key, Series};
-use hearth_reader_core::state::{Notice, State};
+use bathynomos_ink::canvas::{BLACK, Rect, WHITE};
+use bathynomos_ink::text::Align;
+use bathynomos_kit::downloads::Progress;
+use bathynomos_reader_core::gallery::Subject;
+use bathynomos_reader_core::naming::Name;
+use bathynomos_reader_core::reading::Beside;
+use bathynomos_reader_core::shelf::{Book, Cover, Key, Series};
+use bathynomos_reader_core::state::{Notice, State};
 
 use super::{List, Scene};
 use crate::action::{Action, Side};

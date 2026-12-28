@@ -4,7 +4,7 @@ use std::pin::Pin;
 
 use cxx::UniquePtr;
 
-#[cxx_qt::bridge(namespace = "hearth::cinema")]
+#[cxx_qt::bridge(namespace = "bathynomos::cinema")]
 pub mod ffi {
     // SAFETY: types from cxx-qt-lib, declared with the headers that define
     // them.
@@ -20,25 +20,25 @@ pub mod ffi {
 
     // SAFETY: the QObject of the keyboard and an enum that it uses, declared
     // with the header that defines them.
-    #[namespace = "hearth"]
+    #[namespace = "bathynomos"]
     unsafe extern "C++" {
-        include!("hearth-design/src/text_entry_bridge.cxxqt.h");
-        type TextEntryView = hearth_design::text_entry::TextEntryView;
+        include!("bathynomos-design/src/text_entry_bridge.cxxqt.h");
+        type TextEntryView = bathynomos_design::text_entry::TextEntryView;
         #[namespace = "Qt"]
-        type Key = hearth_design::text_entry::HardwareKey;
+        type Key = bathynomos_design::text_entry::HardwareKey;
     }
 
     // SAFETY: an enum declared with the header that defines it.
-    #[namespace = "hearth::Controller"]
+    #[namespace = "bathynomos::Controller"]
     unsafe extern "C++" {
-        include!("hearth-design/src/bridge.cxxqt.h");
-        type Direction = hearth_design::bridge::Direction;
+        include!("bathynomos-design/src/bridge.cxxqt.h");
+        type Direction = bathynomos_design::bridge::Direction;
     }
 
     // SAFETY: the factory is defined in cpp/window.cpp with this signature; it
     // only constructs the object.
     unsafe extern "C++" {
-        include!("hearth-cinema/factories.h");
+        include!("bathynomos-cinema/factories.h");
         #[rust_name = "new_linker"]
         fn newLinker(setup: LinkerSetup) -> UniquePtr<Linker>;
     }
@@ -49,10 +49,10 @@ pub mod ffi {
     }
 
     #[qml_element]
-    qnamespace!("hearth::Linking");
+    qnamespace!("bathynomos::Linking");
 
     #[qenum]
-    #[namespace = "hearth::Linking"]
+    #[namespace = "bathynomos::Linking"]
     enum Step {
         Servers,
         Address,
@@ -64,7 +64,7 @@ pub mod ffi {
 
     /// What the viewer can do beside typing the code elsewhere.
     #[qenum]
-    #[namespace = "hearth::Linking"]
+    #[namespace = "bathynomos::Linking"]
     enum Instead {
         TypePassword,
         TryAgain,
@@ -72,7 +72,7 @@ pub mod ffi {
 
     /// Why the last thing asked of the server did not work.
     #[qenum]
-    #[namespace = "hearth::Linking"]
+    #[namespace = "bathynomos::Linking"]
     enum Trouble {
         NoTrouble,
         Unreachable,

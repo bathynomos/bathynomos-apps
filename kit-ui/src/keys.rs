@@ -1,7 +1,7 @@
 //! What the keys of Android do: those of the remote of a television, and the
 //! buttons of a controller, which Android tells as keys too.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 /// What a key of a remote asks of what plays, whatever has the focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the interface opens on a system that has nothing more than what
-# Hearth promises to the programs it runs. It needs Docker and Xvfb.
+# BathynomOS promises to the programs it runs. It needs Docker and Xvfb.
 # Usage: check.sh <file>
 set -euo pipefail
 
@@ -10,7 +10,7 @@ trap 'rm --recursive --force "$work"; if [ -n "$screen" ]; then kill "$screen"; 
 file=$(realpath "$1")
 (cd "$work" && "$file" --appimage-extract > /dev/null)
 
-docker build --tag hearth-check - <<'IMAGE'
+docker build --tag bathynomos-check - <<'IMAGE'
 FROM debian:13-slim
 RUN apt-get update --quiet && apt-get install --yes --quiet --no-install-recommends \
   libdrm2 libegl1 libfontconfig1 libfreetype6 libgbm1 libgl1 libgl1-mesa-dri \
@@ -19,7 +19,7 @@ RUN apt-get update --quiet && apt-get install --yes --quiet --no-install-recomme
   libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0
 IMAGE
 docker run --rm --network none --volume "$work/squashfs-root:/program:ro" \
-  --interactive hearth-check sh -eu <<'CHECK'
+  --interactive bathynomos-check sh -eu <<'CHECK'
 missing=$(find /program/usr/bin /program/usr/lib /program/usr/plugins /program/usr/qml -type f \
   \( -perm /111 -o -name '*.so*' \) -exec ldd {} + \
   | grep 'not found' | sort --unique || true)
@@ -38,5 +38,5 @@ read -r display < "$work/display"
 status=0
 docker run --rm --network none --volume "$work/squashfs-root:/program:ro" \
   --volume /tmp/.X11-unix:/tmp/.X11-unix --env "DISPLAY=:$display" --env HOME=/tmp \
-  hearth-check timeout 10 /program/AppRun || status=$?
+  bathynomos-check timeout 10 /program/AppRun || status=$?
 test "$status" = 124

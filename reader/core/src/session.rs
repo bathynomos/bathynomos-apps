@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use hearth_design::text_entry::Input;
-use hearth_kit::notes::Notes;
-use hearth_kit::servers::{Account as _, Servers};
+use bathynomos_design::text_entry::Input;
+use bathynomos_kit::notes::Notes;
+use bathynomos_kit::servers::{Account as _, Servers};
 use tracing::warn;
 
 use crate::gallery::{Gallery, Limits};

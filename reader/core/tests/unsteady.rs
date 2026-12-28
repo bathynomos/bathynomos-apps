@@ -12,25 +12,25 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hearth_design::text_entry::Arrangement;
-use hearth_kit::downloads::{Progress as Going, Underway};
-use hearth_kit::notes::Notes;
-use hearth_reader_core::copier::{Copier, Step};
-use hearth_reader_core::copies::{Copies, Copy, Store};
-use hearth_reader_core::drive::Drives;
-use hearth_reader_core::gallery::{Asked as Picture, Limits, Reply, Subject};
-use hearth_reader_core::library::Library;
-use hearth_reader_core::marks::{Choice, Marks, Owed};
-use hearth_reader_core::naming::Name;
-use hearth_reader_core::novel::text::Text;
-use hearth_reader_core::server::{self, Account, Places};
-use hearth_reader_core::session::Session;
-use hearth_reader_core::shelf::{
+use bathynomos_design::text_entry::Arrangement;
+use bathynomos_kit::downloads::{Progress as Going, Underway};
+use bathynomos_kit::notes::Notes;
+use bathynomos_reader_core::copier::{Copier, Step};
+use bathynomos_reader_core::copies::{Copies, Copy, Store};
+use bathynomos_reader_core::drive::Drives;
+use bathynomos_reader_core::gallery::{Asked as Picture, Limits, Reply, Subject};
+use bathynomos_reader_core::library::Library;
+use bathynomos_reader_core::marks::{Choice, Marks, Owed};
+use bathynomos_reader_core::naming::Name;
+use bathynomos_reader_core::novel::text::Text;
+use bathynomos_reader_core::server::{self, Account, Places};
+use bathynomos_reader_core::session::Session;
+use bathynomos_reader_core::shelf::{
     Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
 };
-use hearth_reader_core::shelves::Shelves;
-use hearth_reader_core::state::{DRIVES, News, Preferences};
-use hearth_reader_core::worker::Kept;
+use bathynomos_reader_core::shelves::Shelves;
+use bathynomos_reader_core::state::{DRIVES, News, Preferences};
+use bathynomos_reader_core::worker::Kept;
 
 use serde_json::json;
 
@@ -945,8 +945,8 @@ fn a_pdf_is_read_from_a_drive_and_from_a_server() -> TestResult {
     // Cargo builds the program that draws it beside the directory of this one.
     let tests = std::env::current_exe()?;
     let tests = tests.parent().ok_or("no directory")?;
-    let program = Path::new("..").join(hearth_reader_pdf::PROGRAM);
-    match std::os::unix::fs::symlink(program, tests.join(hearth_reader_pdf::PROGRAM)) {
+    let program = Path::new("..").join(bathynomos_reader_pdf::PROGRAM);
+    match std::os::unix::fs::symlink(program, tests.join(bathynomos_reader_pdf::PROGRAM)) {
         Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error.into()),
         _ => {}
     }

@@ -1,10 +1,10 @@
 //! The home screen: the libraries, the book that was read last, and the rows.
 
-use hearth_ink::canvas::{BLACK, Rect};
-use hearth_ink::text::Align;
-use hearth_kit::rows::Row as _;
-use hearth_reader_core::shelf::{Book, CategoryKind, Cover};
-use hearth_reader_core::state::{DRIVES, Row, Top};
+use bathynomos_ink::canvas::{BLACK, Rect};
+use bathynomos_ink::text::Align;
+use bathynomos_kit::rows::Row as _;
+use bathynomos_reader_core::shelf::{Book, CategoryKind, Cover};
+use bathynomos_reader_core::state::{DRIVES, Row, Top};
 
 use super::Scene;
 use super::parts::{

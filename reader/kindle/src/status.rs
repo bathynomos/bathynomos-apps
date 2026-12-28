@@ -1,8 +1,8 @@
 //! The battery, the network and the time, in one button at the top right, and what
 //! it opens: the light and airplane mode.
 
-use hearth_ink::canvas::{BLACK, Rect, WHITE};
-use hearth_ink::text::Align;
+use bathynomos_ink::canvas::{BLACK, Rect, WHITE};
+use bathynomos_ink::text::Align;
 
 use crate::action::{Action, Side};
 use crate::device::{Light, MOST_LIGHT, Network, Status};

@@ -2,8 +2,8 @@
 
 use std::pin::Pin;
 
+use bathynomos_kit_ui::confirm::ConfirmButton;
 use cxx_qt::{CxxQtType, Threading};
-use hearth_kit_ui::confirm::ConfirmButton;
 use tracing::warn;
 
 use super::{BrowserRust, Describe, Described, number};

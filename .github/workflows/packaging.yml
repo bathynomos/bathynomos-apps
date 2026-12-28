@@ -36,10 +36,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        application: [hearth-cinema, hearth-music, hearth-reader]
+        application: [bathynomos-cinema, bathynomos-music, bathynomos-reader]
         system: [x86_64]
         include:
-          - application: hearth-reader
+          - application: bathynomos-reader
             system: aarch64
     uses: ./.github/workflows/linux-package.yml
     with:
@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        application: [hearth-cinema, hearth-music, hearth-reader]
+        application: [bathynomos-cinema, bathynomos-music, bathynomos-reader]
     uses: ./.github/workflows/android-package.yml
     with:
       application: ${{ matrix.application }}

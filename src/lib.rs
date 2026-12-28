@@ -1,7 +1,7 @@
-//! hearth-cinema: films, series and live TV on a television, with a
+//! bathynomos-cinema: films, series and live TV on a television, with a
 //! controller.
 
-use hearth_controller::buttons::Button;
+use bathynomos_controller::buttons::Button;
 
 pub mod app;
 pub mod artwork;

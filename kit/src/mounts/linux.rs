@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 
 use rustix::event::{PollFd, PollFlags, poll};
 
-use crate::hearth;
+use crate::bathynomos;
 
 /// What the kernel tells of the mounts of this process.
 const MOUNTS: &str = "/proc/self/mountinfo";
-/// Where the drives are: in Hearth, or where udisks2 mounts them on the other
+/// Where the drives are: in BathynomOS, or where udisks2 mounts them on the other
 /// systems.
-const UNDER: [&str; 3] = [hearth::DRIVES, "/run/media", "/media"];
+const UNDER: [&str; 3] = [bathynomos::DRIVES, "/run/media", "/media"];
 
 /// The mounts of the drives, as they were last read.
 pub struct Mounts {
@@ -91,8 +91,8 @@ mod tests {
     fn only_the_drives_are_followed() -> io::Result<()> {
         let mounts = b"22 29 0:21 / /proc rw,relatime - proc proc rw\n\
             90 29 8:17 / /run/media/me/My\\040films ro,nosuid - exfat /dev/sdb1 ro\n\
-            93 29 0:27 /media /run/hearth/drives ro - tmpfs tmpfs rw\n\
-            94 93 8:65 / /run/hearth/drives/me/TV ro - exfat /dev/sde1 ro\n\
+            93 29 0:27 /media /run/bathynomos/drives ro - tmpfs tmpfs rw\n\
+            94 93 8:65 / /run/bathynomos/drives/me/TV ro - exfat /dev/sde1 ro\n\
             91 29 8:33 / /media/me/CAF\xc9 ro - vfat /dev/sdc1 ro\n\
             92 29 8:49 / /mediatheque rw - ext4 /dev/sdd1 rw\n";
         let drives = Mounts {
@@ -105,7 +105,7 @@ mod tests {
             drives,
             [
                 PathBuf::from("/run/media/me/My films"),
-                PathBuf::from("/run/hearth/drives/me/TV"),
+                PathBuf::from("/run/bathynomos/drives/me/TV"),
                 latin.into()
             ]
         );

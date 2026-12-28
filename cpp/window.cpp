@@ -1,13 +1,13 @@
-#include "hearth-cinema/window.h"
+#include "bathynomos-cinema/window.h"
 
-#include "hearth-cinema/factories.h"
-#include "hearth-cinema/src/bridge/browser.cxxqt.h"
-#include "hearth-cinema/src/bridge/linker.cxxqt.h"
-#include "hearth-cinema/src/bridge/player.cxxqt.h"
-#include "hearth-cinema/src/bridge/window.cxx.h"
-#include "hearth-cinema/video_surface.h"
-#include "hearth-kit-ui/memory.h"
-#include "hearth-kit-ui/touch.h"
+#include "bathynomos-cinema/factories.h"
+#include "bathynomos-cinema/src/bridge/browser.cxxqt.h"
+#include "bathynomos-cinema/src/bridge/linker.cxxqt.h"
+#include "bathynomos-cinema/src/bridge/player.cxxqt.h"
+#include "bathynomos-cinema/src/bridge/window.cxx.h"
+#include "bathynomos-cinema/video_surface.h"
+#include "bathynomos-kit-ui/memory.h"
+#include "bathynomos-kit-ui/touch.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QCoreApplication>
@@ -23,11 +23,11 @@
 #include <clocale>
 #include <utility>
 
-namespace hearth::cinema {
+namespace bathynomos::cinema {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcWindow, "hearth.cinema.window")
+Q_LOGGING_CATEGORY(lcWindow, "bathynomos.cinema.window")
 
 // `image://thumbnail/<index>`
 class ThumbnailProvider : public QQuickImageProvider {
@@ -84,7 +84,7 @@ bool Window::open() {
        {QStringLiteral("linker"), QVariant::fromValue(m_linker)}});
   // The pictures are read at their size on the screen.
   setGeometry(screen()->geometry());
-  loadFromModule("Hearth.Cinema", "Main");
+  loadFromModule("BathynomOS.Cinema", "Main");
   auto *surface =
       rootObject() ? rootObject()->findChild<VideoSurface *>() : nullptr;
   if (!surface) {
@@ -156,4 +156,4 @@ std::unique_ptr<Browser> newBrowser(BrowserSetup setup) {
   return std::make_unique<Browser>(std::move(setup));
 }
 
-} // namespace hearth::cinema
+} // namespace bathynomos::cinema

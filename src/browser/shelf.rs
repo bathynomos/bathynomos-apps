@@ -2,11 +2,11 @@
 
 use std::pin::Pin;
 
+use bathynomos_kit::shelf::{Entry, Line};
+use bathynomos_kit_ui::described::{Describe, Described, number};
+use bathynomos_kit_ui::downloads::put_progress;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use hearth_kit::shelf::{Entry, Line};
-use hearth_kit_ui::described::{Describe, Described, number};
-use hearth_kit_ui::downloads::put_progress;
 
 use super::BrowserRust;
 use crate::bridge::browser::ffi::Browser;

@@ -1,7 +1,7 @@
 //! All the series of a library, or those that a search found.
 
-use hearth_reader_core::shelf::Series;
-use hearth_reader_core::state::Subject;
+use bathynomos_reader_core::shelf::Series;
+use bathynomos_reader_core::state::Subject;
 
 use super::Scene;
 use super::parts::{COLUMNS, Card, alone, card, card_place, foot, head, pages, trouble};

@@ -1,5 +1,5 @@
 [package]
-name = "hearth-novel"
+name = "bathynomos-novel"
 description = "Reads novels and lays out their pages, without a window or a system"
 version.workspace = true
 edition.workspace = true

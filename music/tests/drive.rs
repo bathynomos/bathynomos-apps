@@ -7,9 +7,9 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+use bathynomos_music::drive::{self, Found};
+use bathynomos_music::library::{Library, Song};
 use common::make;
-use hearth_music::drive::{self, Found};
-use hearth_music::library::{Library, Song};
 
 const TONE: &str = "-f lavfi -i sine=d=1";
 const TONE_AND_COVER: &str = "-f lavfi -i sine=d=1 -f lavfi -i color=red:s=64x64:d=1:r=1 \

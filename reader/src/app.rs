@@ -5,24 +5,24 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::{Context, anyhow};
+use bathynomos_design::text_entry::Arrangement;
+#[cfg(not(target_os = "android"))]
+use bathynomos_kit::bathynomos;
+#[cfg(target_os = "android")]
+use bathynomos_kit_ui::android;
+use bathynomos_kit_ui::keyboard::BUTTONS;
+use bathynomos_kit_ui::language::{languages, speak};
+use bathynomos_kit_ui::updates::{self, Application};
+use bathynomos_reader_core::copies::Store;
+use bathynomos_reader_core::drive::Drives;
+use bathynomos_reader_core::files;
+use bathynomos_reader_core::library::Library;
+use bathynomos_reader_core::novel::text::Text;
+use bathynomos_reader_core::session::Session;
+use bathynomos_reader_core::state::{DRIVES, Preferences};
+use bathynomos_reader_core::worker::Kept;
 use clap::Parser;
 use cxx_qt_lib::QGuiApplication;
-use hearth_design::text_entry::Arrangement;
-#[cfg(not(target_os = "android"))]
-use hearth_kit::hearth;
-#[cfg(target_os = "android")]
-use hearth_kit_ui::android;
-use hearth_kit_ui::keyboard::BUTTONS;
-use hearth_kit_ui::language::{languages, speak};
-use hearth_kit_ui::updates::{self, Application};
-use hearth_reader_core::copies::Store;
-use hearth_reader_core::drive::Drives;
-use hearth_reader_core::files;
-use hearth_reader_core::library::Library;
-use hearth_reader_core::novel::text::Text;
-use hearth_reader_core::session::Session;
-use hearth_reader_core::state::{DRIVES, Preferences};
-use hearth_reader_core::worker::Kept;
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
@@ -88,7 +88,7 @@ fn log() -> BoxMakeWriter {
 /// Where to write what happens: Android shows the standard error to nobody.
 #[cfg(target_os = "android")]
 fn log() -> BoxMakeWriter {
-    BoxMakeWriter::new(|| android::Log(c"HearthReader"))
+    BoxMakeWriter::new(|| android::Log(c"BathynomosReader"))
 }
 
 /// Hears the controllers for the window.
@@ -97,8 +97,12 @@ fn listen(window: &Window) -> anyhow::Result<()> {
     let listener = window
         .listener()
         .ok_or_else(|| anyhow!("the window is gone"))?;
-    hearth_controller::listen(BUTTONS, !hearth::swaps_confirm(), updates::before(listener))
-        .context("cannot listen to the controllers")?;
+    bathynomos_controller::listen(
+        BUTTONS,
+        !bathynomos::swaps_confirm(),
+        updates::before(listener),
+    )
+    .context("cannot listen to the controllers")?;
     Ok(())
 }
 
@@ -175,8 +179,8 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     session.state.limit_drives(android::access_to_drives());
     if let Some(cache) = files::cache() {
         updates::start(Application {
-            name: "hearth-reader",
-            title: "Hearth Reader",
+            name: "bathynomos-reader",
+            title: "Reader",
             language,
             version: env!("CARGO_PKG_VERSION"),
             state: chosen_updates,

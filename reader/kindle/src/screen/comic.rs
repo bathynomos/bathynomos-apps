@@ -1,10 +1,10 @@
 //! The pages of a comic, and what a touch in its middle shows over them.
 
-use hearth_ink::canvas::{BLACK, Rect};
-use hearth_ink::text::Align;
-use hearth_reader_core::gallery::Subject;
-use hearth_reader_core::reading::{Control, Display, Reading};
-use hearth_reader_core::spread::USUAL;
+use bathynomos_ink::canvas::{BLACK, Rect};
+use bathynomos_ink::text::Align;
+use bathynomos_reader_core::gallery::Subject;
+use bathynomos_reader_core::reading::{Control, Display, Reading};
+use bathynomos_reader_core::spread::USUAL;
 
 use super::Scene;
 use super::parts::{
@@ -271,9 +271,9 @@ fn controls(paint: &mut Painter<'_, Action>, scene: &Scene<'_>, reading: &Readin
 
 #[cfg(test)]
 mod tests {
-    use hearth_reader_core::naming::Name;
-    use hearth_reader_core::reading::Habit;
-    use hearth_reader_core::shelf::{Book, Flow, Key, Pages, Progress, Size};
+    use bathynomos_reader_core::naming::Name;
+    use bathynomos_reader_core::reading::Habit;
+    use bathynomos_reader_core::shelf::{Book, Flow, Key, Pages, Progress, Size};
 
     use super::*;
 

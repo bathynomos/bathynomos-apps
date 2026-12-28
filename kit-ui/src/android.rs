@@ -1,4 +1,4 @@
-//! What goes between an application and its activity, `HearthActivity.java`: its
+//! What goes between an application and its activity, `BathynomosActivity.java`: its
 //! start and its end, the keys, the drives and the log.
 
 #![allow(unsafe_code)]
@@ -15,10 +15,10 @@ use std::path::PathBuf;
 use std::slice;
 use std::sync::{Mutex, PoisonError};
 
-use hearth_controller::buttons::{Button, Device};
-use hearth_controller::labels::{self, Labels};
-use hearth_controller::{Change, Hand, Heard};
-use hearth_kit::mounts::{self, Access};
+use bathynomos_controller::buttons::{Button, Device};
+use bathynomos_controller::labels::{self, Labels};
+use bathynomos_controller::{Change, Hand, Heard};
+use bathynomos_kit::mounts::{self, Access};
 
 use crate::keys::{self, Command, Down, Key};
 use crate::touch;
@@ -39,12 +39,12 @@ struct Listener {
 
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 
-#[cxx::bridge(namespace = "hearth::kit")]
+#[cxx::bridge(namespace = "bathynomos::kit")]
 pub(crate) mod ffi {
     // SAFETY: declared with the header that defines them; they only call the
     // methods of the activity, which any thread may do.
     unsafe extern "C++" {
-        include!("hearth-kit-ui/drives_android.h");
+        include!("bathynomos-kit-ui/drives_android.h");
         fn drives() -> Vec<String>;
         #[rust_name = "can_read_drives"]
         fn canReadDrives() -> bool;
@@ -53,14 +53,14 @@ pub(crate) mod ffi {
         #[rust_name = "ask_for_drives"]
         fn askForDrives();
 
-        include!("hearth-kit-ui/updates_android.h");
+        include!("bathynomos-kit-ui/updates_android.h");
         #[rust_name = "may_install"]
         fn mayInstall() -> bool;
         #[rust_name = "allow_installing"]
         fn allowInstalling();
         fn install(file: &str);
 
-        include!("hearth-kit-ui/transfers_android.h");
+        include!("bathynomos-kit-ui/transfers_android.h");
         #[rust_name = "keep_transferring"]
         fn keepTransferring(allows_metered: bool);
     }
@@ -95,8 +95,8 @@ pub unsafe fn run(
         .map(|value| unsafe { CStr::from_ptr(*value) })
         .map(|value| OsStr::from_bytes(value.to_bytes()).to_owned())
         .collect();
-    // `HearthActivity` tells whether the screen feels a finger.
-    touch::set_touched(env::var_os("HEARTH_TOUCH").is_some());
+    // `BathynomosActivity` tells whether the screen feels a finger.
+    touch::set_touched(env::var_os("BATHYNOMOS_TOUCH").is_some());
     let status = c_int::from(!application(arguments));
     // The last function given is the first that `exit`, which Qt calls next, runs.
     // SAFETY: `end` lasts as long as the process. Without room for it, the
@@ -160,7 +160,7 @@ pub fn access_to_drives() -> Access {
     }
 }
 
-/// Tells [`hearth_kit::mounts`] where the drives are.
+/// Tells [`bathynomos_kit::mounts`] where the drives are.
 pub(crate) fn tell_drives() {
     mounts::tell(|| ffi::drives().into_iter().map(PathBuf::from).collect());
 }
@@ -230,10 +230,10 @@ impl Listener {
     }
 }
 
-/// `HearthActivity.take`, as [`Listener::take`].
+/// `BathynomosActivity.take`, as [`Listener::take`].
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_HearthActivity_take(
+extern "system" fn Java_io_github_bathynomos_kit_BathynomosActivity_take(
     _: *mut c_void,
     _: *mut c_void,
     code: c_int,
@@ -263,20 +263,17 @@ extern "system" fn Java_io_github_hearth_1console_kit_HearthActivity_take(
 /// `Connection.changed`.
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_Connection_changed(
+extern "system" fn Java_io_github_bathynomos_kit_Connection_changed(
     _: *mut c_void,
     _: *mut c_void,
     is_metered: u8,
 ) {
-    hearth_kit::network::tell(is_metered != 0);
+    bathynomos_kit::network::tell(is_metered != 0);
 }
 
 /// `Drives.changed`.
 // SAFETY: the name that the Java virtual machine gives to that method alone.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_hearth_1console_kit_Drives_changed(
-    _: *mut c_void,
-    _: *mut c_void,
-) {
+extern "system" fn Java_io_github_bathynomos_kit_Drives_changed(_: *mut c_void, _: *mut c_void) {
     tell_drives();
 }

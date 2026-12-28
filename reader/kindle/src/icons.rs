@@ -1,7 +1,7 @@
-//! The Phosphor icons of the interface: those of Hearth, and those that its
+//! The Phosphor icons of the interface: those of BathynomOS, and those that its
 //! applications add.
 
-use hearth_design::icons;
+use bathynomos_design::icons;
 
 /// The side of the square that the path data is drawn in.
 pub const VIEW: f32 = icons::VIEW_BOX_SIZE as f32;

@@ -2,8 +2,8 @@
 
 use std::time::{Duration, SystemTime};
 
-use hearth_controller::buttons::Button;
-use hearth_kit::releases::{Release, Version};
+use bathynomos_controller::buttons::Button;
+use bathynomos_kit::releases::{Release, Version};
 use serde::{Deserialize, Serialize};
 
 /// How long after a look the next one comes, and after one that found nobody.
@@ -386,7 +386,7 @@ impl Page {
 
 #[cfg(test)]
 mod tests {
-    use hearth_kit::releases::Release;
+    use bathynomos_kit::releases::Release;
 
     use super::*;
 

@@ -45,7 +45,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  FILE: hearth-reader-kindle.zip
+  FILE: bathynomos-reader-kindle.zip
   TARGET: armv7-unknown-linux-musleabihf
 
 jobs:
@@ -76,7 +76,7 @@ jobs:
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm-static
           FBINK_SOURCE: ${{ runner.temp }}/fbink
-        run: cargo-zigbuild test --locked --target "$TARGET" --package hearth-ink --package hearth-reader-kindle
+        run: cargo-zigbuild test --locked --target "$TARGET" --package bathynomos-ink --package bathynomos-reader-kindle
       - run: packaging/kindle/package.sh "$RUNNER_TEMP/fbink" "$FILE"
       - run: packaging/kindle/check.sh "$FILE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

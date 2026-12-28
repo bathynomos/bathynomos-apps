@@ -3,9 +3,9 @@
 
 mod answers;
 
-use hearth_kit::address::{addresses, first};
-use hearth_kit::copying::Part;
-use hearth_kit::http;
+use bathynomos_kit::address::{addresses, first};
+use bathynomos_kit::copying::Part;
+use bathynomos_kit::http;
 use md5::{Digest, Md5};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ use crate::lyrics::Lyrics;
 
 /// The version of the protocol that brought the tokens.
 const PROTOCOL: &str = "1.13.0";
-const CLIENT: &str = "Hearth Music";
+const CLIENT: &str = "BathynomOS Music";
 /// The port of Navidrome when it was given none.
 const USUAL_PORT: u16 = 4533;
 const PING: &str = "/rest/ping";

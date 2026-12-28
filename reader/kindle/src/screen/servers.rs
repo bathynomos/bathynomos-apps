@@ -1,7 +1,7 @@
 //! The servers that the reader is signed in to.
 
-use hearth_kit::servers::Account as _;
-use hearth_reader_core::state::Notice;
+use bathynomos_kit::servers::Account as _;
+use bathynomos_reader_core::state::Notice;
 
 use super::Scene;
 use super::parts::{entry, head, label, pages};

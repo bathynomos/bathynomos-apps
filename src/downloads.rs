@@ -9,11 +9,11 @@ use std::sync::Arc;
 #[cfg(target_os = "android")]
 use std::sync::{Mutex, PoisonError};
 
-use hearth_kit::copying::{self, Halt, Part};
-pub use hearth_kit::downloads::Progress;
-use hearth_kit::downloads::{self, Content, Going, State, Underway};
-use hearth_kit::files;
-use hearth_kit::jellyfin::Account;
+use bathynomos_kit::copying::{self, Halt, Part};
+pub use bathynomos_kit::downloads::Progress;
+use bathynomos_kit::downloads::{self, Content, Going, State, Underway};
+use bathynomos_kit::files;
+use bathynomos_kit::jellyfin::Account;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 

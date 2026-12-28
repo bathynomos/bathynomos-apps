@@ -1,6 +1,6 @@
-#include "hearth-kit-ui/touch.h"
+#include "bathynomos-kit-ui/touch.h"
 
-#include "hearth-kit-ui/src/touch.cxxqt.h"
+#include "bathynomos-kit-ui/src/touch.cxxqt.h"
 
 #include <QtCore/QEvent>
 #include <QtCore/QObject>
@@ -10,7 +10,7 @@
 #include <QtGui/QPointerEvent>
 #include <QtGui/QStyleHints>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 namespace {
 
@@ -18,7 +18,7 @@ namespace {
 QPointer<Touch> view;
 
 #ifndef Q_OS_ANDROID
-// There, `HearthActivity` tells it, with the right times.
+// There, `BathynomosActivity` tells it, with the right times.
 void trace(const QPointerEvent &event, Step step)
 {
     if (event.pointCount() > 1)
@@ -81,7 +81,7 @@ public:
             press(static_cast<QPointerEvent &>(*event), false);
             break;
 #ifndef Q_OS_ANDROID
-        // There, `HearthActivity` tells the buttons, and these are what the
+        // There, `BathynomosActivity` tells the buttons, and these are what the
         // keyboard of the system types.
         case QEvent::KeyPress:
             setTouched(false);
@@ -109,4 +109,4 @@ void tellPresses(Touch &touch)
     view = &touch;
 }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

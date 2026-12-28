@@ -1,10 +1,10 @@
-#include "hearth-kit-ui/memory.h"
+#include "bathynomos-kit-ui/memory.h"
 
 #include <QtCore/QByteArrayView>
 #include <QtCore/QtEnvironmentVariables>
 
-namespace hearth::kit {
+namespace bathynomos::kit {
 
 void freeMemoryAtOnce() { qputenv("QV4_GC_TIMELIMIT", "0"); }
 
-} // namespace hearth::kit
+} // namespace bathynomos::kit

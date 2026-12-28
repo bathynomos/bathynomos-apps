@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use hearth_kit::covers::Covers;
-use hearth_kit::downloads::{Progress, Underway};
-use hearth_kit::network::{self, MobileData};
+use bathynomos_kit::covers::Covers;
+use bathynomos_kit::downloads::{Progress, Underway};
+use bathynomos_kit::network::{self, MobileData};
 use tracing::warn;
 
 use crate::copier::{Copier, Step};
