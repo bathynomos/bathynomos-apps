@@ -13,6 +13,8 @@ pub mod keyboard;
 pub mod keys;
 pub mod language;
 pub mod letter_pad;
+#[cfg(target_os = "android")]
+mod measure;
 pub mod pictures;
 pub mod safe_area;
 pub mod touch;

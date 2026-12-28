@@ -21,6 +21,7 @@ DialogLayer {
     property bool stacked: false
 
     signal tapped(int answer)
+    signal detailsTapped
 
     // Its scrim is over the bars of the system too.
     anchors.leftMargin: -SafeArea.left
@@ -71,6 +72,11 @@ DialogLayer {
         metrics: root.metrics
         color: Tokens.textSecondary
         text: root.details
+
+        Tap {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: root.detailsTapped()
+        }
     }
 
     Loader {

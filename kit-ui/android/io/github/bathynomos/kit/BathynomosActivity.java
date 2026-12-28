@@ -140,6 +140,7 @@ public class BathynomosActivity extends QtActivity {
                 trace(event, LOSE);
                 break;
         }
+        Measure.hear(event);
         return super.dispatchTouchEvent(event);
     }
 

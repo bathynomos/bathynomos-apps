@@ -32,6 +32,8 @@ QuestionDialog {
             return "";
         }
     }
+    // How many times the number of the version was tapped in a row.
+    property int taps: 0
     readonly property bool waits: act !== "" && [Updating.Available, Updating.Ready, Updating.Barred].includes(Updates.stage)
 
     shown: Updates.open
@@ -113,6 +115,22 @@ QuestionDialog {
         ];
     }
     onTapped: answer => Updates.choose(answer === 0 ? Updating.Leaving : Updating.Acting)
+
+    // As Android opens what is for its developers: see `docs/measuring.md`.
+    onDetailsTapped: {
+        taps = inRow.running ? taps + 1 : 1;
+        inRow.restart();
+        if (taps === 7) {
+            Touch.measure();
+            Updates.choose(Updating.Leaving);
+        }
+    }
+
+    Timer {
+        id: inRow
+
+        interval: 1000
+    }
 
     more: Updates.whatsNew.length === 0 ? null : whatsNew
 

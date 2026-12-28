@@ -176,6 +176,11 @@ impl ffi::Fling {
                     silence,
                 )
             {
+                #[cfg(target_os = "android")]
+                crate::measure::note(format_args!(
+                    "leave {:.0} {:.0}",
+                    traced.speed.x, traced.speed.y
+                ));
                 moving.way = Way::Thrown(way, side.of(traced.pressed));
                 return true;
             }
@@ -206,6 +211,12 @@ impl ffi::Fling {
                 *rate() = Some(told);
             }
             moving.look();
+            #[cfg(target_os = "android")]
+            crate::measure::note(format_args!(
+                "next {:.2} {:.2}",
+                moving.shown.as_secs_f64() * 1000.0,
+                moving.place
+            ));
         }
         self.now()
     }
