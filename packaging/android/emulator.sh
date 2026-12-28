@@ -16,23 +16,26 @@ connection() {
 }
 
 # adb <argument>...: the connection to an emulator breaks at times and comes back
-# alone. This waits for it, and asks again what was cut: what was only read, or what
-# did not succeed.
+# alone. This waits for it, and asks again what it cut: a key or a touch that the
+# device had already heard may then count twice, which is rarer than a lost check.
 adb() {
-  local answer before status
+  local answer before status attempt
   answer=$(mktemp "$work/XXXXXX")
   for ((attempt = 0; attempt < 5; attempt++)); do
-    timeout 60 adb wait-for-device || return
+    timeout 60 adb wait-for-device || break
     before=$(connection) || continue
     status=0
     command adb "$@" > "$answer" || status=$?
+    # Cut short, `exec-out` still succeeds.
     if [ "$(connection)" = "$before" ] || { [ "$status" -eq 0 ] && [ "$1" != exec-out ]; }; then
-      break
+      cat "$answer"
+      rm "$answer"
+      return "$status"
     fi
     echo "the device was lost during: adb $*" >&2
   done
-  cat "$answer"
-  return "${status:-1}"
+  rm "$answer"
+  return 1
 }
 
 # The system shows these over the application, which then hears no key: how to

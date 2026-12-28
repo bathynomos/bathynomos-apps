@@ -34,6 +34,7 @@ void trace(const QPointerEvent &event, Step step)
 
 void press(const QPointerEvent &event, bool isFinger)
 {
+    taker.clear();
     tellPress(isFinger);
     if (view != nullptr) {
         const QPointF place = event.points().constFirst().scenePosition();
@@ -68,14 +69,17 @@ public:
             const QEventPoint &point = finger.points().constFirst();
             const QPointF travel = point.globalPosition() - point.globalPressPosition();
             tellTravel(travel.x(), travel.y());
-            if (finger.pointCount() > 1)
-                taker.clear();
             if (taker != nullptr) {
-                // A view would take it from what is under it at this move.
-                if (finger.exclusiveGrabber(point) != taker)
-                    finger.setExclusiveGrabber(point, taker);
-                event->accept();
-                return true;
+                if (finger.pointCount() == 1) {
+                    // A view would take it from what is under it at this move.
+                    if (finger.exclusiveGrabber(point) != taker)
+                        finger.setExclusiveGrabber(point, taker);
+                    event->accept();
+                    return true;
+                }
+                taker.clear();
+                if (view != nullptr)
+                    Q_EMIT view->lost();
             }
             break;
         }
@@ -84,9 +88,11 @@ public:
 #ifndef Q_OS_ANDROID
             trace(static_cast<QPointerEvent &>(*event), Step::Release);
 #endif
+            taker.clear();
             tellRelease(false);
             break;
         case QEvent::TouchCancel:
+            taker.clear();
             tellRelease(true);
             break;
         case QEvent::MouseButtonPress:
@@ -125,6 +131,11 @@ void tellPresses(Touch &touch)
 void takeFinger(QQuickItem *view)
 {
     taker = view;
+}
+
+void letGo()
+{
+    taker.clear();
 }
 
 bool isTaken()

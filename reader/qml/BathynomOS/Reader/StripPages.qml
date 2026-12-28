@@ -17,6 +17,8 @@ ListView {
     // In screens by second, while a direction is held.
     readonly property real speed: 1.2
     readonly property real end: originY + contentHeight - height
+    // Nothing is over the pages: a finger there is meant for them.
+    readonly property bool bare: !view.controls && !view.ended
 
     // The page at the middle, and which share of it is above.
     property int middle: -1
@@ -77,8 +79,7 @@ ListView {
     }
 
     model: view.pages ?? 0
-    // Nothing is over the pages: a finger there is meant for them.
-    interactive: !view.controls && !view.ended
+    interactive: bare
     cacheBuffer: 2 * height
     boundsBehavior: Flickable.DragOverBounds
     onContentYChanged: follow()
@@ -186,7 +187,7 @@ ListView {
     PinchHandler {
         target: null
         acceptedDevices: PointerDevice.TouchScreen
-        enabled: root.interactive
+        enabled: root.bare
         onScaleChanged: delta => root.reader.zoomAt(root.view.zoom * delta, centroid.position.x, centroid.position.y)
     }
 }

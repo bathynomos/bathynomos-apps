@@ -13,9 +13,10 @@ void watchTouch(QObject &window);
 // Has the singleton of the view hear each press before the view does.
 void tellPresses(Touch &touch);
 
-// The view, or none, has the finger that is on the screen: the window does not hear
-// where it goes any more.
+// The view has the finger that is on the screen: the window does not hear where it
+// goes any more, until the view lets it go or another one comes, which `Touch` tells.
 void takeFinger(QQuickItem *view);
+void letGo();
 bool isTaken();
 
 } // namespace bathynomos::kit

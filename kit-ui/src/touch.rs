@@ -25,13 +25,11 @@ pub mod ffi {
         include!("bathynomos-kit-ui/touch.h");
         #[cxx_name = "tellPresses"]
         fn tell_presses(touch: Pin<&mut Touch>);
-        /// Null when no view takes the finger any more.
-        ///
-        /// # Safety
-        ///
-        /// The view is alive, or null.
+        #[allow(clippy::missing_safety_doc, reason = "the header says it")]
         #[cxx_name = "takeFinger"]
         unsafe fn take_finger(view: *mut QQuickItem);
+        #[cxx_name = "letGo"]
+        fn let_go();
         #[cxx_name = "isTaken"]
         fn is_taken() -> bool;
     }
@@ -66,13 +64,13 @@ pub mod ffi {
         /// QML gives a view that is alive.
         #[qinvokable]
         unsafe fn follow(self: Pin<&mut Touch>, view: *mut QQuickItem) -> bool;
-        /// The window hears the finger again.
+        /// Another finger came beside the one that a view followed.
+        #[qsignal]
+        fn lost(self: Pin<&mut Touch>);
+        /// The view does not follow the finger any more.
         #[qinvokable]
         #[cxx_name = "letGo"]
         fn let_go(self: &Touch);
-        #[qinvokable]
-        #[cxx_name = "isFollowed"]
-        fn is_followed(self: &Touch) -> bool;
         /// How far the finger is from where it touched the screen: on the next
         /// picture, for one that is followed.
         #[qinvokable]
@@ -196,11 +194,7 @@ impl ffi::Touch {
     }
 
     pub fn let_go(&self) {
-        let_go();
-    }
-
-    pub fn is_followed(&self) -> bool {
-        ffi::is_taken()
+        ffi::let_go();
     }
 
     pub fn travel(mut self: Pin<&mut Self>) -> QPointF {
@@ -267,13 +261,7 @@ fn held() -> MutexGuard<'static, Held> {
     HELD.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn let_go() {
-    // SAFETY: there is no view.
-    unsafe { ffi::take_finger(std::ptr::null_mut()) };
-}
-
 fn tell_press(is_finger: bool) {
-    let_go();
     *held() = Held {
         is_finger,
         ..Held::default()
@@ -285,7 +273,6 @@ fn tell_travel(x: f64, y: f64) {
 }
 
 fn tell_release(is_lost: bool) {
-    let_go();
     let speed = if is_lost {
         Point::default()
     } else {

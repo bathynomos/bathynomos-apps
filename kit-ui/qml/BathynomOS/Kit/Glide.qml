@@ -17,6 +17,8 @@ FrameAnimation {
     readonly property bool slides: view.moving || running || lift.running
     // It follows the finger that is on the screen, rather than go on alone.
     property bool follows: false
+    // The view lost that finger, and hears no other move of it.
+    property bool lost: false
     // How far it went already, in whole pixels of the screen.
     property real gone: 0
     // Where it left the view.
@@ -94,12 +96,22 @@ FrameAnimation {
         easing.type: Tokens.easingMove
     }
 
-    // The view hears the finger again, if it is still there.
+    // The view does not follow the finger any more, even if it is still there.
     function letGo(): void {
-        stop();
-        if (follows)
+        if (follows) {
+            follows = false;
+            lost = true;
             Touch.letGo();
-        follows = false;
+        }
+        stop();
+    }
+
+    // The view would start again from where the finger found it.
+    readonly property Binding deaf: Binding {
+        target: root.view
+        property: "interactive"
+        value: false
+        when: root.lost
     }
 
     // The view stays where it is, or at its end.
@@ -148,7 +160,7 @@ FrameAnimation {
     function pull(way: real): void {
         const to = pulledFrom + way;
         const over = past(to);
-        place(to - (view.boundsBehavior & Flickable.DragOverBounds ? over / 2 : over));
+        place(wholePixels(to - (view.boundsBehavior & Flickable.DragOverBounds ? over / 2 : over)));
         last = here();
     }
 
@@ -160,7 +172,8 @@ FrameAnimation {
 
     // The finger has left the view.
     function start(across: bool): void {
-        letGo();
+        follows = false;
+        stop();
         root.across = across;
         replaces = Touch.isFinger();
         if (!replaces)
@@ -186,13 +199,9 @@ FrameAnimation {
 
     onTriggered: {
         if (follows) {
-            if (!Touch.isFollowed()) {
-                letGo();
-                return;
-            }
             // What is before it changed its length.
             pulledFrom += here() - last;
-            pull(wholePixels(travel() - gone));
+            pull(travel() - gone);
             return;
         }
         // The view only rounds it.
@@ -259,6 +268,7 @@ FrameAnimation {
         function onPressed(x: real, y: real): void {
             root.replaces = false;
             root.caught = false;
+            root.lost = false;
             root.lift.stop();
             if (!root.running || !root.view.contains(root.view.mapFromItem(null, x, y)))
                 return;
@@ -269,6 +279,10 @@ FrameAnimation {
             root.view.flick(root.across ? speed : 0, root.across ? 0 : speed);
             root.caught = root.view.flicking;
             Qt.callLater(root.calm);
+        }
+
+        function onLost(): void {
+            root.letGo();
         }
 
         // The view follows the focus again.

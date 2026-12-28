@@ -125,8 +125,8 @@ Item {
         width: root.upright ? root.uprightWidth : Math.min(contentWidth, to - from)
         height: root.upright ? root.footHeight : start.height
         contentWidth: line.width
-        interactive: contentWidth > width
-        clip: interactive
+        interactive: clip
+        clip: contentWidth > width
         boundsBehavior: Flickable.DragOverBounds
         boundsMovement: Flickable.StopAtBounds
         contentItem.transform: Stretch {
