@@ -1,6 +1,6 @@
 # 0001: One application, given its content by Cinema, Reader and Music
 
-Status: accepted (2026-12-26). Follows BathynomOS's [0042](https://github.com/bathynomos/bathynomos/blob/main/docs/adr/0042-shared-interface-library.md), which gives the applications a base of their own.
+Status: accepted (2026-12-26). Follows BathynomOS's [0042](https://github.com/bathynomos/bathynomos/blob/main/docs/adr/0042-a-shared-interface-library.md), which gives the applications a base of their own.
 
 ## Context
 Cinema, Reader and Music are used in the same way: a menu, a home with rows, grids, the page of a title, a search, settings, downloads, and then something that plays or is read. The base grew one component at a time, each once a second application needed it. What it holds today is the parts of pages, and each application still puts them together by itself:

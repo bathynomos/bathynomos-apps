@@ -7,7 +7,7 @@ What a player notices in each version, the newest first.
 ### For all three
 
 - Hearth is now called BathynomOS, and its applications Cinema, Reader and Music.
-- The application does not replace the one you had under its old name. Install it, sign in to your server again, then remove the old one.
+- The application does not replace the one you had under its old name. Install it, sign in to your server again, then remove the old one. Your settings, your downloads and what is only kept on the device, such as the place in a book that no server knows, do not follow: finish with them first.
 
 ## 0.2.6
 
