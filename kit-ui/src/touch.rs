@@ -25,7 +25,10 @@ pub mod ffi {
         include!("bathynomos-kit-ui/touch.h");
         #[cxx_name = "tellPresses"]
         fn tell_presses(touch: Pin<&mut Touch>);
-        #[allow(clippy::missing_safety_doc, reason = "the header says it")]
+        /// # Safety
+        ///
+        /// The view is a living one, or null. It may be destroyed afterwards.
+        #[allow(clippy::missing_safety_doc, reason = "cxx-qt loses these lines")]
         #[cxx_name = "takeFinger"]
         unsafe fn take_finger(view: *mut QQuickItem);
         #[cxx_name = "letGo"]

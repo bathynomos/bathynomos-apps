@@ -97,7 +97,9 @@ public:
             break;
         case QEvent::MouseButtonPress:
         case QEvent::Wheel:
-            press(static_cast<QPointerEvent &>(*event), false);
+            // The finger that drags a view keeps it.
+            if (taker == nullptr)
+                press(static_cast<QPointerEvent &>(*event), false);
             break;
 #ifndef Q_OS_ANDROID
         // There, `BathynomosActivity` tells the buttons, and these are what the

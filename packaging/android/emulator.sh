@@ -28,7 +28,7 @@ adb() {
     command adb "$@" > "$answer" || status=$?
     # Cut short, `exec-out` still succeeds.
     if [ "$(connection)" = "$before" ] || { [ "$status" -eq 0 ] && [ "$1" != exec-out ]; }; then
-      cat "$answer"
+      cat "$answer" || status=$?
       rm "$answer"
       return "$status"
     fi
