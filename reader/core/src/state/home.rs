@@ -192,7 +192,7 @@ impl Home {
         started.sort_by_key(|book| std::cmp::Reverse(book.progress.at));
         let copied = shelves.iter().filter_map(|shelf| self.copied.get(shelf));
         let mut copied: Vec<Series> = copied.flat_map(|it| it.series.clone()).collect();
-        copied.sort_by(|a, b| naming::order(&a.title, &b.title));
+        copied.sort_by(|a, b| naming::title_order(&a.title, &b.title));
         let latest = |shelf: &ShelfId, rows: &[(Option<Category>, Part)]| {
             let rows = rows.iter().cloned();
             let shelf = *shelf;

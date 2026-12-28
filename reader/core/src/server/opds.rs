@@ -336,11 +336,7 @@ impl Opds {
             if entry.is_book() {
                 lock(&self.seen).insert(id.clone(), (id.clone(), entry));
             }
-            Series {
-                key: self.key(id),
-                title,
-                unread: None,
-            }
+            Series::named(self.key(id), &title)
         });
         entries.collect()
     }
@@ -384,11 +380,7 @@ impl Opds {
 
     /// A book that is not among others.
     fn alone(&self, id: &str, entry: Entry) -> Details {
-        let series = Series {
-            key: self.key(id.to_owned()),
-            title: entry.title.clone(),
-            unread: None,
-        };
+        let series = Series::named(self.key(id.to_owned()), &entry.title);
         Details {
             authors: shelf::once_each(entry.authors.iter().cloned()),
             genres: Vec::new(),
@@ -402,11 +394,7 @@ impl Opds {
     /// The books of a feed, as those of a series.
     fn describe(&self, id: &str, url: &Url, feed: Feed) -> Details {
         let authors = feed.authors();
-        let series = Series {
-            key: self.key(id.to_owned()),
-            title: feed.title,
-            unread: None,
-        };
+        let series = Series::named(self.key(id.to_owned()), &feed.title);
         let books = feed.entries.into_iter().filter(Entry::is_book);
         let books = books.map(|entry| {
             let spot = Spot {

@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 
 use crate::archive::Source;
-use crate::naming::Name;
+use crate::naming::{Heading, Name};
 use crate::server;
 
 /// Where something comes from: an index in the list of the shelves.
@@ -36,8 +36,33 @@ pub enum CategoryKind {
 pub struct Series {
     pub key: Key,
     pub title: String,
+    /// Those who wrote it, as far as is known without opening it.
+    pub authors: Vec<String>,
+    /// "Omnibus", where its name says it.
+    pub edition: Option<String>,
+    pub year: Option<i16>,
     /// How many books the reader has not finished, where it is known.
     pub unread: Option<usize>,
+}
+
+impl Series {
+    /// One of which nothing is known but this name.
+    pub fn named(key: Key, name: &str) -> Self {
+        let Heading {
+            title,
+            authors,
+            edition,
+            year,
+        } = Heading::read(name);
+        Self {
+            key,
+            title,
+            authors,
+            edition,
+            year,
+            unread: None,
+        }
+    }
 }
 
 /// A volume, an issue or a chapter: what is opened at once.
@@ -212,12 +237,13 @@ pub fn started(all: impl IntoIterator<Item = Details>) -> Vec<Book> {
     started
 }
 
-/// Those whose title has all these words.
+/// Those whose title and authors have all these words.
 pub fn with_words(all: impl IntoIterator<Item = Series>, words: &str) -> Vec<Series> {
     let words = words.to_lowercase();
     let has_all = |series: &Series| {
-        let title = series.title.to_lowercase();
-        words.split_whitespace().all(|word| title.contains(word))
+        let known = format!("{} {}", series.title, series.authors.join(" "));
+        let known = known.to_lowercase();
+        words.split_whitespace().all(|word| known.contains(word))
     };
     all.into_iter().filter(has_all).collect()
 }
@@ -371,11 +397,7 @@ mod tests {
             shelf: 0,
             id: id.to_owned(),
         };
-        let series = Series {
-            key: key("series"),
-            title: String::new(),
-            unread: None,
-        };
+        let series = Series::named(key("series"), "");
         let books = books.iter().map(|&(page, finished, at)| Book {
             key: key("book"),
             series: series.key.clone(),

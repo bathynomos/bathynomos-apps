@@ -1442,11 +1442,7 @@ impl State {
     }
 
     fn open_series_of(&mut self, book: &Book) {
-        self.open_series(Series {
-            key: book.series.clone(),
-            title: book.series_title.clone(),
-            unread: None,
-        });
+        self.open_series(Series::named(book.series.clone(), &book.series_title));
     }
 
     fn open_series(&mut self, series: Series) {

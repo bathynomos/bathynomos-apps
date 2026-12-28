@@ -24,11 +24,7 @@ fn id(shelf: ShelfId, id: &str) -> Id {
 }
 
 fn series(shelf: ShelfId, name: &str) -> Series {
-    Series {
-        key: id(shelf, name),
-        title: name.to_owned(),
-        unread: None,
-    }
+    Series::named(id(shelf, name), name)
 }
 
 fn book(number: usize) -> Book {

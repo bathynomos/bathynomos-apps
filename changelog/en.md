@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.3
+
+### Reader
+
+- A folder named “Lantern, The by Ada Morel Omnibus (Orchard, 2019)” is now “The Lantern”, with its author and its year under the cover. You can look for a comic by its author too, and the number of a volume is found wherever it is in the name of the file.
+
 ## 0.4.2
 
 ### For all three

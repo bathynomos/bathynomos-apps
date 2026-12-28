@@ -297,9 +297,8 @@ impl Jellyfin {
             Some(usize::from(!read.is_some_and(|read| read.played)))
         };
         Series {
-            key: self.key(&item.id),
-            title: item.name.clone(),
             unread,
+            ..Series::named(self.key(&item.id), &item.name)
         }
     }
 
@@ -513,7 +512,8 @@ impl Shelf for Jellyfin {
                         break;
                     }
                 }
-                all.series.sort_by(|a, b| naming::order(&a.title, &b.title));
+                all.series
+                    .sort_by(|a, b| naming::title_order(&a.title, &b.title));
             }
             Some(_) => return Err(shelf::Error::Gone),
             None => {

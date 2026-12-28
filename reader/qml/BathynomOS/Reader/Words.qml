@@ -58,6 +58,11 @@ QtObject {
         return Number(number).toLocaleString(Qt.locale(), "f", 0);
     }
 
+    // Who made a series, and when, under its title.
+    function signature(series: var): string {
+        return [series.authors?.[0] || series.edition, series.year].filter(Boolean).join(" · ");
+    }
+
     // The pages that are seen, from 1, of all of them: `last` may be the first too.
     function pages(first: int, last: int, all: int): string {
         const some = last > first ? `${number(first)}–${number(last)}` : number(first);

@@ -42,6 +42,7 @@ const HEADS: [u64; 2] = [16 << 10, 1 << 20];
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct About {
     pub authors: Vec<String>,
+    pub year: Option<i16>,
     pub genres: Vec<String>,
     pub summary: String,
     pub flow: Option<Flow>,
@@ -304,6 +305,7 @@ impl Archive {
                 authors: text.about.authors.clone(),
                 genres: text.about.genres.clone(),
                 summary: text.about.summary.clone(),
+                year: None,
                 flow: None,
             }),
         }
@@ -463,6 +465,7 @@ fn about(xml: &[u8]) -> About {
                         let names = value.split(',').map(|name| name.trim().to_owned());
                         about.genres = shelf::once_each(names);
                     }
+                    "Year" => about.year = value.parse().ok(),
                     "Summary" => about.summary = value.to_owned(),
                     "Manga" => {
                         about.flow = match value {
@@ -500,12 +503,13 @@ mod tests {
     #[test]
     fn a_book_tells_about_itself() {
         let xml = b"<?xml version=\"1.0\"?><ComicInfo><Writer>Ada, Bo</Writer>\
-            <Penciller>Bo</Penciller><Summary>Cats &amp; witches</Summary>\
+            <Penciller>Bo</Penciller><Year>1987</Year><Summary>Cats &amp; witches</Summary>\
             <Genre>Magic, Comedy</Genre><Manga>YesAndRightToLeft</Manga><Pages><Page Image=\"0\"/></Pages></ComicInfo>";
         let expected = About {
             authors: vec!["Ada".to_owned(), "Bo".to_owned()],
             genres: vec!["Magic".to_owned(), "Comedy".to_owned()],
             summary: "Cats & witches".to_owned(),
+            year: Some(1987),
             flow: Some(Flow::RightToLeft),
         };
         assert_eq!(about(xml), expected);

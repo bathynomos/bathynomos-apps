@@ -15,7 +15,7 @@ use tracing::{error, warn};
 use uuid::Uuid;
 
 use crate::archive::{self, Archive, Source};
-use crate::naming::{self, Name};
+use crate::naming::{self, Heading, Name};
 use crate::shelf::{
     self, Book, Category, Cover, Details, Error, Key, Pages, Part, Progress, Result, Series, Shelf,
     ShelfId,
@@ -29,7 +29,7 @@ const ROW: usize = 20;
 /// A directory with books, or a single one.
 #[derive(Debug, Clone)]
 struct Folder {
-    title: String,
+    heading: Heading,
     books: Vec<FileBook>,
 }
 
@@ -131,9 +131,18 @@ impl Drives {
     fn series(&self, id: &str, folder: &Folder) -> Series {
         let places = lock(&self.places);
         let is_unread = |book: &&FileBook| !places.of(&book.id).is_some_and(|it| it.finished);
+        let Heading {
+            title,
+            authors,
+            edition,
+            year,
+        } = folder.heading.clone();
         Series {
             key: self.key(id),
-            title: folder.title.clone(),
+            title,
+            authors,
+            edition,
+            year,
             unread: Some(folder.books.iter().filter(is_unread).count()),
         }
     }
@@ -145,7 +154,7 @@ impl Drives {
             Book {
                 key: self.key(&book.id),
                 series: self.key(id),
-                series_title: folder.title.clone(),
+                series_title: folder.heading.title.clone(),
                 name: book.name.clone(),
                 is_novel: archive::is_novel(&book.path),
                 pages: place.as_ref().map_or(0, |place| place.pages),
@@ -168,7 +177,7 @@ impl Drives {
             .iter()
             .map(|(id, folder)| self.series(id, folder))
             .collect();
-        series.sort_by(|a, b| naming::order(&a.title, &b.title));
+        series.sort_by(|a, b| naming::title_order(&a.title, &b.title).then(a.year.cmp(&b.year)));
         series
     }
 
@@ -277,19 +286,22 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
     if directory == root {
         // Beside one another, they have nothing in common.
         for path in books {
-            let title = title_of(&path);
+            let heading = Heading::read(&title_of(&path));
             let folder = Folder {
-                books: vec![book(path.clone(), &title)],
-                title,
+                books: vec![book(path.clone(), &heading.title)],
+                heading,
             };
             put(folders, format!("s-{}", id(&path)), folder);
         }
         return;
     }
-    let title = name_of(directory);
+    let mut heading = Heading::read(&name_of(directory));
+    let years = books.iter().map(|path| Heading::read(&title_of(path)).year);
+    heading.year = heading.year.or(years.flatten().min());
+    let books = books.into_iter().map(|path| book(path, &heading.title));
     let folder = Folder {
-        books: books.into_iter().map(|path| book(path, &title)).collect(),
-        title,
+        books: books.collect(),
+        heading,
     };
     put(folders, id(directory), folder);
 }
@@ -373,9 +385,15 @@ impl Shelf for Drives {
             warn!(%error, "a book tells nothing about itself");
             archive::About::default()
         });
+        let mut series = self.series(id, folder);
+        series.year = about.year.or(series.year);
         Ok(Details {
-            series: self.series(id, folder),
-            authors: about.authors,
+            authors: if about.authors.is_empty() {
+                series.authors.clone()
+            } else {
+                about.authors
+            },
+            series,
             genres: about.genres,
             summary: about.summary,
             flow: about.flow,
@@ -545,7 +563,7 @@ mod tests {
         let drives = drives(root, state.path())?;
         let series = drives.latest(None)?.series;
         let titles: Vec<&str> = series.iter().map(|it| it.title.as_str()).collect();
-        assert_eq!(titles, ["Alone (2020)", "Blake", "Scans"]);
+        assert_eq!(titles, ["Alone", "Blake", "Scans"]);
 
         let blake = drives.details(&series[1].key.id)?;
         let numbers: Vec<&str> = blake
@@ -566,6 +584,36 @@ mod tests {
         assert_eq!(drives.page(&blake.books[0].key.id, 1)?, picture(40, 30)?);
         assert!(drives.page(&blake.books[0].key.id, 3).is_err());
         assert_eq!(drives.search("bla")?.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn a_series_is_found_by_what_its_name_tells() -> TestResult {
+        let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        for directory in [
+            "Lantern, The by Ada Morel (Orchard, 2019)",
+            "Lantern, The by Bo Lin (Orchard, 2004)",
+            "Meridian",
+        ] {
+            let path = drive.path().join(directory).join("Lantern, The v02.cbz");
+            write_book(&path, &[("1.png", 20)])?;
+        }
+        let drives = drives(drive.path(), state.path())?;
+        let all = drives.all(None, 0)?.series;
+        let told: Vec<_> = all.iter().map(|it| (&*it.title, it.year)).collect();
+        assert_eq!(
+            told,
+            [
+                ("The Lantern", Some(2004)),
+                ("The Lantern", Some(2019)),
+                ("Meridian", None)
+            ]
+        );
+        let found = drives.search("lantern ada")?;
+        assert_eq!(found.len(), 1);
+        let details = drives.details(&found[0].key.id)?;
+        assert_eq!(details.authors, ["Ada Morel"]);
+        assert_eq!(details.books[0].name, Name::volume("2"));
         Ok(())
     }
 

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::file::Files;
 use super::{Error, Result, Site, probe, read};
 use crate::archive::Source;
-use crate::naming::{Kind, Name};
+use crate::naming::{Heading, Kind, Name};
 use crate::novel::PAGES;
 use crate::shelf::{
     self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Pages, Part, Progress, Series,
@@ -270,11 +270,7 @@ impl Kavita {
     }
 
     fn one(&self, id: u32, title: String) -> Series {
-        Series {
-            key: self.key(id.to_string()),
-            title,
-            unread: None,
-        }
+        Series::named(self.key(id.to_string()), &title)
     }
 
     fn series(&self, series: Vec<SeriesDto>) -> Vec<Series> {
@@ -332,7 +328,7 @@ impl Kavita {
                 .write(),
             ),
             series: self.key(id.clone()),
-            series_title: series.title(),
+            series_title: Heading::read(&series.title()).title,
             name,
             is_novel: chapter.is_novel(),
             pages: if chapter.is_novel() {

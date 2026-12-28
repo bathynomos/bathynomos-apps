@@ -38,7 +38,7 @@ ItemPage {
 
     item: ({
             name: view.title,
-            facts: [view.authors, view.genres].map(names => (names ?? []).join(", ")).filter(Boolean).join(" · "),
+            facts: [(view.authors ?? []).join(", "), view.year, (view.genres ?? []).join(", ")].filter(Boolean).join(" · "),
             summary: view.summary,
             covers: view.cover ? [view.cover] : [],
             trouble: view.lacksRoom === true ? qsTr("Not enough space") : view.awaitsWifi === true ? qsTr("Waiting for Wi-Fi") : Words.trouble(view.trouble ?? "", view.server)
