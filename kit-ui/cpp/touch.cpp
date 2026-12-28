@@ -9,6 +9,7 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QPointerEvent>
 #include <QtGui/QStyleHints>
+#include <QtQuick/QQuickItem>
 
 namespace bathynomos::kit {
 
@@ -16,6 +17,9 @@ namespace {
 
 // The singleton of the view, once it has asked for it.
 QPointer<Touch> view;
+
+// What moves with the finger, which the window does not hear.
+QPointer<QQuickItem> taker;
 
 #ifndef Q_OS_ANDROID
 // There, `BathynomosActivity` tells it, with the right times.
@@ -30,6 +34,7 @@ void trace(const QPointerEvent &event, Step step)
 
 void press(const QPointerEvent &event, bool isFinger)
 {
+    taker.clear();
     tellPress(isFinger);
     if (view != nullptr) {
         const QPointF place = event.points().constFirst().scenePosition();
@@ -57,13 +62,25 @@ public:
         }
         case QEvent::TouchUpdate:
         case QEvent::TabletMove: {
-            const auto &finger = static_cast<QPointerEvent &>(*event);
+            auto &finger = static_cast<QPointerEvent &>(*event);
 #ifndef Q_OS_ANDROID
             trace(finger, Step::Go);
 #endif
             const QEventPoint &point = finger.points().constFirst();
             const QPointF travel = point.globalPosition() - point.globalPressPosition();
             tellTravel(travel.x(), travel.y());
+            if (taker != nullptr) {
+                if (finger.pointCount() == 1) {
+                    // A view would take it from what is under it at this move.
+                    if (finger.exclusiveGrabber(point) != taker)
+                        finger.setExclusiveGrabber(point, taker);
+                    event->accept();
+                    return true;
+                }
+                taker.clear();
+                if (view != nullptr)
+                    Q_EMIT view->lost();
+            }
             break;
         }
         case QEvent::TouchEnd:
@@ -71,14 +88,18 @@ public:
 #ifndef Q_OS_ANDROID
             trace(static_cast<QPointerEvent &>(*event), Step::Release);
 #endif
+            taker.clear();
             tellRelease(false);
             break;
         case QEvent::TouchCancel:
+            taker.clear();
             tellRelease(true);
             break;
         case QEvent::MouseButtonPress:
         case QEvent::Wheel:
-            press(static_cast<QPointerEvent &>(*event), false);
+            // The finger that drags a view keeps it.
+            if (taker == nullptr)
+                press(static_cast<QPointerEvent &>(*event), false);
             break;
 #ifndef Q_OS_ANDROID
         // There, `BathynomosActivity` tells the buttons, and these are what the
@@ -107,6 +128,21 @@ void watchTouch(QObject &window)
 void tellPresses(Touch &touch)
 {
     view = &touch;
+}
+
+void takeFinger(QQuickItem *view)
+{
+    taker = view;
+}
+
+void letGo()
+{
+    taker.clear();
+}
+
+bool isTaken()
+{
+    return taker != nullptr;
 }
 
 } // namespace bathynomos::kit

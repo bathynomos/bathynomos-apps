@@ -7,6 +7,8 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 ### Pour les trois
 
 - L’interface parle quinze langues de plus : allemand, espagnol, italien, portugais du Brésil, néerlandais, polonais, tchèque, suédois, turc, russe, ukrainien, japonais, coréen, et chinois en caractères simplifiés et traditionnels. Elle suit la langue du système. Sur une Kindle, Reader reste en anglais et en français.
+- La page suit sans à-coups un doigt qui se déplace lentement. Elle restait immobile sur certaines images de l’écran, puis rattrapait son retard.
+- Une liste que vous tirez au-delà de son bord revient aussi doucement que sur Android.
 
 ## 0.3.0
 

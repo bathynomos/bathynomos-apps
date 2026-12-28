@@ -9,6 +9,35 @@ mkdir --parents "$pictures"
 work=$(mktemp --directory)
 trap 'rm --recursive "$work"' EXIT
 
+# connection: what adb says of the device, with a number that changes when it comes
+# back.
+connection() {
+  command adb devices -l | grep transport_id
+}
+
+# adb <argument>...: the connection to an emulator breaks at times and comes back
+# alone. This waits for it, and asks again what it cut: a key or a touch that the
+# device had already heard may then count twice, which is rarer than a lost check.
+adb() {
+  local answer before status attempt
+  answer=$(mktemp "$work/XXXXXX")
+  for ((attempt = 0; attempt < 5; attempt++)); do
+    timeout 60 adb wait-for-device || break
+    before=$(connection) || continue
+    status=0
+    command adb "$@" > "$answer" || status=$?
+    # Cut short, `exec-out` still succeeds.
+    if [ "$(connection)" = "$before" ] || { [ "$status" -eq 0 ] && [ "$1" != exec-out ]; }; then
+      cat "$answer" || status=$?
+      rm "$answer"
+      return "$status"
+    fi
+    echo "the device was lost during: adb $*" >&2
+  done
+  rm "$answer"
+  return 1
+}
+
 # The system shows these over the application, which then hears no key: how to
 # leave the whole screen, the first time, and what went wrong elsewhere.
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -173,9 +202,15 @@ hold() {
   adb shell settings put system user_rotation "$1"
 }
 
-# tap <percents of the width> <percents of the height>
+# tap (<percents of the width> <percents of the height>)...: one place after the
+# other, before what the first one shows hides again.
 tap() {
   local width height
   read -r width height < <(size)
-  adb shell input tap $((width * $1 / 100)) $((height * $2 / 100))
+  while true; do
+    adb shell input tap $((width * $1 / 100)) $((height * $2 / 100))
+    shift 2
+    [ $# -gt 0 ] || break
+    sleep 1
+  done
 }
