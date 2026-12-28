@@ -278,7 +278,7 @@ fn first_series(shelf: &dyn Shelf) -> Result<Details, Box<dyn std::error::Error>
         while let Some(series) = shelf.all(Some(&within), 0)?.series.into_iter().next() {
             match shelf.open(&series.key.id)? {
                 Inside::Books(details) if details.books.is_empty() => break,
-                Inside::Books(details) => return Ok(details),
+                Inside::Books(details) => return Ok(*details),
                 Inside::Series(_) => {
                     within = Category {
                         kind: CategoryKind::Library,

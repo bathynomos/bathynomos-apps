@@ -129,7 +129,7 @@ Fading {
                     return qsTr("See all");
                 return (started ? card.series : card.title) ?? "";
             }
-            subtitle: started ? Words.inSeries(card) : Words.signature(card)
+            subtitle: started ? Words.inSeries(card) : (card.signature ?? "")
             onChosen: root.reader.choose(line, index)
         }
 

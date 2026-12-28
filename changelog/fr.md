@@ -6,7 +6,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ### Reader
 
-- Un dossier nommé « Lantern, The by Ada Morel Omnibus (Orchard, 2019) » devient « The Lantern », avec son auteur et son année sous la couverture. La recherche trouve aussi un comic par son auteur, et le numéro d’un tome est reconnu où qu’il soit dans le nom du fichier.
+- Un dossier nommé « Lantern, The by Ada Morel Omnibus (Orchard, 2019) » devient « The Lantern », avec son année et son auteur à côté. Sur une clé ou parmi vos téléchargements, une série se cherche aussi par son auteur ou son année.
 
 ## 0.4.2
 

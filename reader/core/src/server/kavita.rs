@@ -438,9 +438,10 @@ impl Shelf for Kavita {
         let about: Metadata = self.site.get("api/Series/metadata", &[("seriesId", id)])?;
         let (books, library) = self.books(&series)?;
         let people = about.writers.into_iter().chain(about.pencillers);
+        let series = self.one(series.id, series.title());
         Ok(Details {
-            series: self.one(series.id, series.title()),
-            authors: shelf::once_each(people.map(|person| person.name)),
+            authors: series.made_by(people.map(|person| person.name)),
+            series,
             genres: about.genres.into_iter().map(|genre| genre.title).collect(),
             summary: about.summary.unwrap_or_default(),
             flow: (library == MANGA).then_some(Flow::RightToLeft),

@@ -357,7 +357,7 @@ impl Desk {
                 }
             },
             Order::About(key) => match shelf(key.shelf).and_then(|it| it.open(&key.id)) {
-                Ok(Inside::Books(details)) => News::About(key, details.into()),
+                Ok(Inside::Books(details)) => News::About(key, (*details).into()),
                 Ok(Inside::Series(_)) => return None,
                 Err(error) => {
                     warn!(%error, "nothing more is told about a series");

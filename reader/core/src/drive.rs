@@ -388,11 +388,7 @@ impl Shelf for Drives {
         let mut series = self.series(id, folder);
         series.year = about.year.or(series.year);
         Ok(Details {
-            authors: if about.authors.is_empty() {
-                series.authors.clone()
-            } else {
-                about.authors
-            },
+            authors: series.made_by(about.authors),
             series,
             genres: about.genres,
             summary: about.summary,
@@ -609,6 +605,7 @@ mod tests {
                 ("Meridian", None)
             ]
         );
+        assert_eq!(drives.search("lantern 2004")?.len(), 1);
         let found = drives.search("lantern ada")?;
         assert_eq!(found.len(), 1);
         let details = drives.details(&found[0].key.id)?;

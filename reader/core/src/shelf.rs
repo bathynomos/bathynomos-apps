@@ -63,6 +63,25 @@ impl Series {
             unread: None,
         }
     }
+
+    /// What tells it from another of the same title: its year, its authors and its
+    /// edition, as far as they are known.
+    pub fn signature(&self) -> String {
+        let year = self.year.map(|year| year.to_string());
+        let authors = (!self.authors.is_empty()).then(|| self.authors.join(", "));
+        let known = [year, authors, self.edition.clone()];
+        known.into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    }
+
+    /// Who made it, from those that are told, or else its name.
+    pub fn made_by(&self, told: impl IntoIterator<Item = String>) -> Vec<String> {
+        let told = once_each(told);
+        if told.is_empty() {
+            self.authors.clone()
+        } else {
+            told
+        }
+    }
 }
 
 /// A volume, an issue or a chapter: what is opened at once.
@@ -216,7 +235,7 @@ impl Details {
 /// What is found when a series is opened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Inside {
-    Books(Details),
+    Books(Box<Details>),
     /// It has this title, and holds other series, as a library does.
     Series(String),
 }
@@ -241,7 +260,7 @@ pub fn started(all: impl IntoIterator<Item = Details>) -> Vec<Book> {
 pub fn with_words(all: impl IntoIterator<Item = Series>, words: &str) -> Vec<Series> {
     let words = words.to_lowercase();
     let has_all = |series: &Series| {
-        let known = format!("{} {}", series.title, series.authors.join(" "));
+        let known = format!("{} {}", series.title, series.signature());
         let known = known.to_lowercase();
         words.split_whitespace().all(|word| known.contains(word))
     };
@@ -356,7 +375,7 @@ pub trait Shelf: Send + Sync {
     fn details(&self, series: &str) -> Result<Details>;
     /// The same, for a series that may hold others.
     fn open(&self, series: &str) -> Result<Inside> {
-        self.details(series).map(Inside::Books)
+        Ok(Inside::Books(self.details(series)?.into()))
     }
     fn pages(&self, book: &str) -> Result<Pages>;
     /// The file of a novel, which has no pages of its own.

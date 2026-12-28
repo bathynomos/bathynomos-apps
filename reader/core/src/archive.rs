@@ -465,7 +465,7 @@ fn about(xml: &[u8]) -> About {
                         let names = value.split(',').map(|name| name.trim().to_owned());
                         about.genres = shelf::once_each(names);
                     }
-                    "Year" => about.year = value.parse().ok(),
+                    "Year" => about.year = naming::year(value),
                     "Summary" => about.summary = value.to_owned(),
                     "Manga" => {
                         about.flow = match value {
@@ -514,6 +514,8 @@ mod tests {
         };
         assert_eq!(about(xml), expected);
         assert_eq!(about(b"<ComicInfo><Summary>Cut"), About::default());
+        // What the format says of a year that is not known.
+        assert_eq!(about(b"<ComicInfo><Year>-1</Year></ComicInfo>").year, None);
         assert_eq!(about(b"\xff\xfe"), About::default());
     }
 

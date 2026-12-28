@@ -332,11 +332,12 @@ impl Opds {
                 },
             };
             let id = spot.id();
-            let title = entry.title.clone();
+            let mut series = Series::named(self.key(id.clone()), &entry.title);
+            series.authors = series.made_by(entry.authors.iter().cloned());
             if entry.is_book() {
-                lock(&self.seen).insert(id.clone(), (id.clone(), entry));
+                lock(&self.seen).insert(id.clone(), (id, entry));
             }
-            Series::named(self.key(id), &title)
+            series
         });
         entries.collect()
     }
@@ -382,7 +383,7 @@ impl Opds {
     fn alone(&self, id: &str, entry: Entry) -> Details {
         let series = Series::named(self.key(id.to_owned()), &entry.title);
         Details {
-            authors: shelf::once_each(entry.authors.iter().cloned()),
+            authors: series.made_by(entry.authors.iter().cloned()),
             genres: Vec::new(),
             summary: String::new(),
             flow: None,
@@ -393,8 +394,8 @@ impl Opds {
 
     /// The books of a feed, as those of a series.
     fn describe(&self, id: &str, url: &Url, feed: Feed) -> Details {
-        let authors = feed.authors();
         let series = Series::named(self.key(id.to_owned()), &feed.title);
+        let authors = series.made_by(feed.authors());
         let books = feed.entries.into_iter().filter(Entry::is_book);
         let books = books.map(|entry| {
             let spot = Spot {
@@ -565,14 +566,14 @@ impl Shelf for Opds {
     fn open(&self, id: &str) -> shelf::Result<Inside> {
         let spot = Spot::of(id).ok_or(shelf::Error::Gone)?;
         if spot.entry.is_some() {
-            return Ok(Inside::Books(self.alone(id, self.find(id)?.1)));
+            return Ok(Inside::Books(self.alone(id, self.find(id)?.1).into()));
         }
         let first = self.client.feed(&spot.feed)?;
         if first.entries.iter().any(|entry| !entry.is_book()) {
             return Ok(Inside::Series(first.title));
         }
         let whole = self.complete(first)?;
-        Ok(Inside::Books(self.describe(id, &spot.feed, whole)))
+        Ok(Inside::Books(self.describe(id, &spot.feed, whole).into()))
     }
 
     fn details(&self, id: &str) -> shelf::Result<Details> {

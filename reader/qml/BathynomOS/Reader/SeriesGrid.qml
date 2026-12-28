@@ -37,7 +37,7 @@ PageGrid {
             card: root.reader.edition, root.reader.gridCardAt(root.grid, cell.index)
             focused: root.focused && !Touch.used && cell.index === root.focusAt
             title: card.title ?? ""
-            subtitle: card.server || Words.signature(card)
+            subtitle: [card.server, card.signature].filter(Boolean).join(" · ")
             onChosen: {
                 root.reader.leaveAt(cell.y - root.contentY);
                 root.reader.choose(root.row, cell.index);

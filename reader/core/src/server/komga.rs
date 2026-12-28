@@ -223,14 +223,9 @@ impl Komga {
         let named = Series::named(self.key(series.id), &series.metadata.title);
         let authors = series.books_metadata.authors.into_iter();
         let writers = authors.filter(|author| author.role == "writer");
-        let writers = shelf::once_each(writers.map(|author| author.name));
         Series {
             // What its books tell is more exact than its name.
-            authors: if writers.is_empty() {
-                named.authors
-            } else {
-                writers
-            },
+            authors: named.made_by(writers.map(|author| author.name)),
             year: series
                 .books_metadata
                 .release_date
@@ -471,7 +466,7 @@ impl Shelf for Komga {
             &json!({ "condition": is("seriesId", id) }),
         )?;
         let authors = series.books_metadata.authors.iter();
-        let authors = shelf::once_each(authors.map(|author| author.name.clone()));
+        let authors: Vec<String> = authors.map(|author| author.name.clone()).collect();
         let summary = if series.metadata.summary.is_empty() {
             series.books_metadata.summary.clone()
         } else {
@@ -481,11 +476,7 @@ impl Shelf for Komga {
         let flow = flow(&series.metadata.reading_direction);
         let series = self.series(series);
         Ok(Details {
-            authors: if authors.is_empty() {
-                series.authors.clone()
-            } else {
-                authors
-            },
+            authors: series.made_by(authors),
             summary,
             genres,
             flow,

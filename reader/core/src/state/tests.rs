@@ -90,7 +90,10 @@ fn home(state: &State) -> Order {
 /// The answer about the series that is open.
 fn describe(state: &mut State, details: shelf::Result<Details>) {
     let request = state.series.as_ref().map_or(0, |page| page.request);
-    state.learn(News::Details(request, details.map(Inside::Books)));
+    state.learn(News::Details(
+        request,
+        details.map(|it| Inside::Books(it.into())),
+    ));
 }
 
 /// A drive with two series, on the home screen.

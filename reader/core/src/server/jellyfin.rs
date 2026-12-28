@@ -353,7 +353,7 @@ impl Jellyfin {
         let summary = all().find_map(|it| it.overview.clone().filter(|it| !it.is_empty()));
         let series = self.series(item);
         Details {
-            authors: shelf::once_each(makers.map(|it| it.name.clone())),
+            authors: series.made_by(makers.map(|it| it.name.clone())),
             genres: shelf::once_each(all().flat_map(|it| it.genres.iter().cloned())),
             summary: summary.unwrap_or_default(),
             // Only the file of a book tells.
@@ -555,7 +555,7 @@ impl Shelf for Jellyfin {
         Ok(if inside.iter().any(Item::is_folder) {
             Inside::Series(item.name)
         } else {
-            Inside::Books(self.describe(&item, inside))
+            Inside::Books(self.describe(&item, inside).into())
         })
     }
 

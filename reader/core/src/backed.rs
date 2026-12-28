@@ -94,10 +94,10 @@ impl Shelf for Backed {
     fn open(&self, series: &str) -> Result<Inside> {
         let inside = self.ask(
             |server| server.open(series),
-            |copies| copies.details(series).map(Inside::Books),
+            |copies| Some(Inside::Books(copies.details(series)?.into())),
         )?;
         Ok(match inside {
-            Inside::Books(details) => Inside::Books(self.copies.complete(details)),
+            Inside::Books(details) => Inside::Books(self.copies.complete(*details).into()),
             other => other,
         })
     }

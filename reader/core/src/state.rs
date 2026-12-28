@@ -954,7 +954,7 @@ impl State {
                 page.focus.keep_place(place, details.books.len());
                 page.series = details.series.clone();
                 page.trouble = None;
-                page.details = Some(details);
+                page.details = Some(*details);
                 self.change_books();
                 self.link_books();
             }

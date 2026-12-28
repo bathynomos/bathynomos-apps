@@ -44,8 +44,10 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
         Subject::Search(_) => state.server_among(series.key.shelf),
         Subject::Category(..) => None,
     };
+    let is_told = |series: &Series| !series.signature().is_empty();
     let lines = match &grid.subject {
         Subject::Search(_) if state.servers().len() > 1 => 2,
+        _ if grid.series.iter().any(is_told) => 2,
         _ => 1,
     };
     let cards = grid.series.iter().enumerate().skip(first).take(seen);
@@ -54,7 +56,10 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
         let mut place = card_place(paint, place % COLUMNS, top);
         // What is left of the row is for the title.
         place.height = height - paint.px(12 + 44 * lines + 18);
-        let one = Card::Series(series, found_in(series).unwrap_or_default());
+        let one = Card::Series(
+            series,
+            found_in(series).unwrap_or_else(|| series.signature()),
+        );
         card(paint, scene, place, &one, lines, Action::Choose(0, index));
     }
     pages(paint, *scene.list, words);
