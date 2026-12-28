@@ -95,6 +95,9 @@ FrameAnimation {
 
     // The view does not follow the finger any more, even if it is still there.
     function letGo(): void {
+        // It does not follow it yet.
+        if (waits)
+            return;
         if (follows) {
             follows = false;
             lost = true;
@@ -282,7 +285,7 @@ FrameAnimation {
             root.lift.stop();
             if (!root.view.visible || !root.view.contains(root.view.mapFromItem(null, x, y)))
                 return;
-            if (root.running)
+            if (root.running && !root.waits)
                 root.stopUnder();
             if (Touch.isFinger()) {
                 root.fling.touch();

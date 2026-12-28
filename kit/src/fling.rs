@@ -90,6 +90,11 @@ impl Finger {
         self.place_at(self.moment(picture))
     }
 
+    /// Whether it tells nothing until the next one touches the screen.
+    pub fn is_lost(&self) -> bool {
+        self.is_lost
+    }
+
     /// How long the finger had not been told, for the picture of that time, in
     /// seconds: that one shows it where it last was.
     pub fn silence(&self, picture: Duration) -> f64 {
@@ -241,13 +246,22 @@ pub struct Throw {
 }
 
 impl Throw {
-    /// `silence` is that of the finger at the last picture, from which the way goes on.
-    /// None for a finger that was lost.
-    pub fn new(finger: Finger, side: Side, speed: Point, silence: f64) -> Option<Self> {
+    /// The way goes on from the last picture, of which these are the time and the
+    /// silence of the finger. None for a finger that was lost.
+    pub fn new(
+        finger: Finger,
+        side: Side,
+        speed: Point,
+        shown: Duration,
+        silence: f64,
+    ) -> Option<Self> {
         let &(left, last) = finger.samples.back()?;
+        let &(first, _) = finger.samples.front()?;
+        // One that rested before it was told again does not rest twice.
+        let most = (finger.moment(shown) - first.as_secs_f64()).max(0.0);
         Some(Self {
             left: left.as_secs_f64(),
-            silence,
+            silence: silence.min(most),
             last: side.of(last),
             fling: Fling::new(side.of(speed)),
             finger,
@@ -424,8 +438,8 @@ impl Beat {
         let usual = f64::midpoint(gaps[Self::GAPS - 4], gaps[Self::GAPS - 3]);
         // Nor do uneven calls.
         let mean = gaps.iter().sum::<f64>() / Self::GAPS as f64;
-        let is_longer = usual > 1.2 * self.pace && mean > 1.2 * self.pace;
-        let is_shorter = usual < 0.8 * self.pace && mean < 0.8 * self.pace;
+        let is_longer = usual > 1.1 * self.pace && mean > 1.1 * self.pace;
+        let is_shorter = usual < 0.9 * self.pace && mean < 0.9 * self.pace;
         (is_longer || is_shorter).then_some(usual)
     }
 }
@@ -504,7 +518,9 @@ mod tests {
         go(&mut finger, end + 8.0, 900.0);
         go(&mut finger, end + 16.0, 950.0);
         assert_eq!(finger.release(at(end + 17.0)), Point::default());
+        assert!(finger.is_lost());
         press(&mut finger, 500.0, 0.0);
+        assert!(!finger.is_lost());
         go(&mut finger, 510.0, 10.0);
         assert!(finger.release(at(511.0)).y > 900.0);
     }
@@ -570,7 +586,7 @@ mod tests {
                     shown += picture;
                     places.extend(finger.place(at(shown)).map(|place| side.of(place)));
                 }
-                let Some(way) = Throw::new(finger, side, left, 0.0) else {
+                let Some(way) = Throw::new(finger, side, left, at(shown), 0.0) else {
                     panic!("the finger was not lost");
                 };
                 while !way.is_over(at(shown)) {
@@ -607,12 +623,30 @@ mod tests {
         assert!((known.silence(shown) - 0.015).abs() < 1e-9);
         let side = Side { across: false };
         let left = finger.release(at(81.0));
-        let Some(way) = Throw::new(finger, side, left, known.silence(shown)) else {
+        let Some(way) = Throw::new(finger, side, left, shown, known.silence(shown)) else {
             panic!("the finger was not lost");
         };
         assert!((way.place(shown) - 64.0).abs() < 1e-6);
         assert!((way.place(at(99.0)) - 74.0).abs() < 1e-6);
         assert!((way.place(at(109.0)) - 84.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_finger_that_rested_before_it_left_does_not_hold_the_view() {
+        let mut finger = Finger::new();
+        press(&mut finger, 0.0, 0.0);
+        go(&mut finger, 20.0, -20.0);
+        let shown = at(3000.0);
+        let silence = finger.silence(shown);
+        assert!(silence > 2.9);
+        go(&mut finger, 3004.0, -20.5);
+        let side = Side { across: false };
+        let left = finger.release(at(3005.0));
+        let Some(way) = Throw::new(finger, side, left, shown, silence) else {
+            panic!("the finger was not lost");
+        };
+        assert_eq!(way.place(at(3014.1)), 20.5);
+        assert!(way.is_over(at(3014.1)));
     }
 
     #[test]
@@ -622,14 +656,14 @@ mod tests {
         go(&mut finger, 20.0, 0.5);
         let side = Side { across: false };
         let left = finger.release(at(21.0));
-        let Some(way) = Throw::new(finger, side, left, 0.0) else {
+        let Some(way) = Throw::new(finger, side, left, at(21.0), 0.0) else {
             panic!("the finger was not lost");
         };
         assert!(!way.is_over(at(21.0)) && way.is_over(at(31.0)));
         assert_eq!(way.place(at(31.0)), -0.5);
         let mut lost = Finger::new();
         lost.lose();
-        assert!(Throw::new(lost, side, Point::default(), 0.0).is_none());
+        assert!(Throw::new(lost, side, Point::default(), at(21.0), 0.0).is_none());
     }
 
     #[test]
@@ -687,7 +721,7 @@ mod tests {
     fn what_hits_the_end_comes_back() {
         let (finger, end) = throw(3000.0, 120.0);
         let speed = finger.release(at(end));
-        let Some(way) = Throw::new(finger, Side { across: false }, speed, 0.0) else {
+        let Some(way) = Throw::new(finger, Side { across: false }, speed, at(end), 0.0) else {
             panic!("the finger was not lost");
         };
         let bounce = Bounce::new(0.0, way.speed(at(end + 110.0)));

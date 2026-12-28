@@ -57,8 +57,9 @@ pub mod ffi {
         #[cxx_name = "isFinger"]
         fn is_finger(self: &Touch) -> bool;
         /// The view that starts to be dragged takes the finger, unless another one
-        /// has it. Until another finger comes, or this one leaves the screen, the
-        /// window does not hear where it goes: `Fling` tells it at each picture.
+        /// has it, or another finger came beside this one. Until another one comes, or
+        /// this one leaves the screen, the window does not hear where it goes: `Fling`
+        /// tells it at each picture.
         ///
         /// # Safety
         ///
@@ -152,7 +153,7 @@ impl ffi::Touch {
     ///
     /// The view is alive.
     pub unsafe fn follow(self: Pin<&mut Self>, view: *mut ffi::QQuickItem) -> bool {
-        if ffi::is_taken() {
+        if ffi::is_taken() || traced().finger.is_lost() {
             return false;
         }
         // SAFETY: that of this function.

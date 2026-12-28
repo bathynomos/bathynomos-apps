@@ -168,7 +168,13 @@ impl ffi::Fling {
         {
             let traced = traced();
             if traced.touches == touch
-                && let Some(way) = Throw::new(traced.finger.clone(), side, traced.speed, silence)
+                && let Some(way) = Throw::new(
+                    traced.finger.clone(),
+                    side,
+                    traced.speed,
+                    moving.shown,
+                    silence,
+                )
             {
                 moving.way = Way::Thrown(way, side.of(traced.pressed));
                 return true;
