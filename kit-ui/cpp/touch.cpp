@@ -8,6 +8,7 @@
 #include <QtGui/QEventPoint>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QPointerEvent>
+#include <QtGui/QScreen>
 #include <QtGui/QStyleHints>
 #include <QtQuick/QQuickItem>
 
@@ -42,6 +43,13 @@ void press(const QPointerEvent &event, bool isFinger)
     }
 }
 
+void release()
+{
+    taker.clear();
+    if (view != nullptr)
+        Q_EMIT view->released();
+}
+
 class Watcher : public QObject
 {
 public:
@@ -67,8 +75,6 @@ public:
             trace(finger, Step::Go);
 #endif
             const QEventPoint &point = finger.points().constFirst();
-            const QPointF travel = point.globalPosition() - point.globalPressPosition();
-            tellTravel(travel.x(), travel.y());
             if (taker != nullptr) {
                 if (finger.pointCount() == 1) {
                     // A view would take it from what is under it at this move.
@@ -88,12 +94,14 @@ public:
 #ifndef Q_OS_ANDROID
             trace(static_cast<QPointerEvent &>(*event), Step::Release);
 #endif
-            taker.clear();
-            tellRelease(false);
+            release();
             break;
         case QEvent::TouchCancel:
-            taker.clear();
-            tellRelease(true);
+#ifndef Q_OS_ANDROID
+            // It tells no place.
+            traceFinger(Step::Lose, 0, 0, 0);
+#endif
+            release();
             break;
         case QEvent::MouseButtonPress:
         case QEvent::Wheel:
@@ -143,6 +151,12 @@ void letGo()
 bool isTaken()
 {
     return taker != nullptr;
+}
+
+double refreshRate()
+{
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    return screen == nullptr ? 0 : screen->refreshRate();
 }
 
 } // namespace bathynomos::kit

@@ -9,16 +9,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use bathynomos_kit::fling::{Beat, Finger, Point};
+use bathynomos_kit::fling::{Finger, Point};
 use cxx_qt::{CxxQtThread, Threading};
-use cxx_qt_lib::QPointF;
 
 #[cxx_qt::bridge(namespace = "bathynomos::kit")]
 pub mod ffi {
     unsafe extern "C++" {
-        include!("cxx-qt-lib/qpointf.h");
-        #[namespace = ""]
-        type QPointF = cxx_qt_lib::QPointF;
         #[namespace = ""]
         type QQuickItem;
 
@@ -35,6 +31,8 @@ pub mod ffi {
         fn let_go();
         #[cxx_name = "isTaken"]
         fn is_taken() -> bool;
+        #[cxx_name = "refreshRate"]
+        fn refresh_rate() -> f64;
     }
 
     extern "RustQt" {
@@ -59,8 +57,9 @@ pub mod ffi {
         #[cxx_name = "isFinger"]
         fn is_finger(self: &Touch) -> bool;
         /// The view that starts to be dragged takes the finger, unless another one
-        /// has it. Until another finger comes, or this one leaves the screen, the
-        /// window does not hear where it goes: the view asks at each picture.
+        /// has it, or another finger came beside this one. Until another one comes, or
+        /// this one leaves the screen, the window does not hear where it goes: `Fling`
+        /// tells it at each picture.
         ///
         /// # Safety
         ///
@@ -74,13 +73,9 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "letGo"]
         fn let_go(self: &Touch);
-        /// How far the finger is from where it touched the screen: on the next
-        /// picture, for one that is followed.
-        #[qinvokable]
-        fn travel(self: Pin<&mut Touch>) -> QPointF;
-        /// How fast the finger left the screen, a second: nothing while it is there.
-        #[qinvokable]
-        fn speed(self: &Touch) -> QPointF;
+        /// The fingers have left the window, and nothing in it knows it yet.
+        #[qsignal]
+        fn released(self: Pin<&mut Touch>);
     }
 
     /// What a finger does. The numbers are those of `BathynomosActivity.java`.
@@ -103,10 +98,6 @@ pub mod ffi {
         fn trace_finger(step: Step, milliseconds: f64, x: f64, y: f64);
         #[cxx_name = "tellPress"]
         fn tell_press(is_finger: bool);
-        #[cxx_name = "tellTravel"]
-        fn tell_travel(x: f64, y: f64);
-        #[cxx_name = "tellRelease"]
-        fn tell_release(is_lost: bool);
     }
 }
 
@@ -121,43 +112,24 @@ static TRACED: Mutex<Traced> = Mutex::new(Traced {
 });
 /// The start of the times when a finger is told and drawn.
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
-/// What the window knows.
-static HELD: Mutex<Held> = Mutex::new(Held {
-    is_finger: false,
-    travel: Point { x: 0.0, y: 0.0 },
-    speed: Point { x: 0.0, y: 0.0 },
-});
+/// Whether what pressed the window last was one, as far as the window knows.
+static FINGER: AtomicBool = AtomicBool::new(false);
 /// The singleton of the view, once it has asked for it.
 static VIEW: Mutex<Option<CxxQtThread<ffi::Touch>>> = Mutex::new(None);
 
-struct Traced {
-    finger: Finger,
+pub(crate) struct Traced {
+    pub(crate) finger: Finger,
     /// How many times one touched the screen.
-    touches: u32,
+    pub(crate) touches: u32,
     /// Where this one did.
-    pressed: Point,
-    speed: Point,
-}
-
-#[derive(Default)]
-struct Held {
-    is_finger: bool,
-    travel: Point,
-    speed: Point,
+    pub(crate) pressed: Point,
+    /// Nothing while it is there.
+    pub(crate) speed: Point,
 }
 
 #[derive(Default)]
 pub struct TouchRust {
     used: bool,
-    followed: Option<Followed>,
-}
-
-/// The finger that a view follows.
-struct Followed {
-    /// Which one it is, of those that touched the screen.
-    touch: u32,
-    since: Instant,
-    beat: Beat,
 }
 
 impl cxx_qt::Initialize for ffi::Touch {
@@ -174,23 +146,16 @@ impl ffi::Touch {
     }
 
     pub fn is_finger(&self) -> bool {
-        held().is_finger
+        FINGER.load(Ordering::Relaxed)
     }
 
     /// # Safety
     ///
     /// The view is alive.
-    pub unsafe fn follow(mut self: Pin<&mut Self>, view: *mut ffi::QQuickItem) -> bool {
-        use cxx_qt::CxxQtType;
-
-        if ffi::is_taken() {
+    pub unsafe fn follow(self: Pin<&mut Self>, view: *mut ffi::QQuickItem) -> bool {
+        if ffi::is_taken() || traced().finger.is_lost() {
             return false;
         }
-        self.as_mut().rust_mut().followed = Some(Followed {
-            touch: traced().touches,
-            since: Instant::now(),
-            beat: Beat::default(),
-        });
         // SAFETY: that of this function.
         unsafe { ffi::take_finger(view) };
         true
@@ -198,34 +163,6 @@ impl ffi::Touch {
 
     pub fn let_go(&self) {
         ffi::let_go();
-    }
-
-    pub fn travel(mut self: Pin<&mut Self>) -> QPointF {
-        use cxx_qt::CxxQtType;
-
-        if ffi::is_taken()
-            && let Some(followed) = &mut self.as_mut().rust_mut().followed
-        {
-            let picture = followed.since.duration_since(*START)
-                + followed.beat.next(followed.since.elapsed());
-            let traced = traced();
-            // It may have left already, and another one come.
-            if traced.touches == followed.touch
-                && let Some(place) = traced.finger.place(picture)
-            {
-                held().travel = Point {
-                    x: place.x - traced.pressed.x,
-                    y: place.y - traced.pressed.y,
-                };
-            }
-        }
-        let Point { x, y } = held().travel;
-        QPointF::new(x, y)
-    }
-
-    pub fn speed(&self) -> QPointF {
-        let Point { x, y } = held().speed;
-        QPointF::new(x, y)
     }
 
     fn refresh(mut self: Pin<&mut Self>) {
@@ -256,45 +193,31 @@ pub fn set_touched(is_touched: bool) {
     }
 }
 
-fn traced() -> MutexGuard<'static, Traced> {
+/// The time since the start of those of the fingers.
+pub(crate) fn clock() -> Duration {
+    START.elapsed()
+}
+
+pub(crate) fn traced() -> MutexGuard<'static, Traced> {
     TRACED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn held() -> MutexGuard<'static, Held> {
-    HELD.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 fn tell_press(is_finger: bool) {
-    *held() = Held {
-        is_finger,
-        ..Held::default()
-    };
-}
-
-fn tell_travel(x: f64, y: f64) {
-    held().travel = Point { x, y };
-}
-
-fn tell_release(is_lost: bool) {
-    let speed = if is_lost {
-        Point::default()
-    } else {
-        traced().speed
-    };
-    held().speed = speed;
+    FINGER.store(is_finger, Ordering::Relaxed);
 }
 
 /// What the finger does and when, from any start and any thread.
 fn trace_finger(step: ffi::Step, milliseconds: f64, x: f64, y: f64) {
     let at = Duration::try_from_secs_f64(milliseconds / 1000.0).unwrap_or_default();
     let place = Point { x, y };
-    let told = START.elapsed();
+    let told = clock();
     let mut traced = traced();
     match step {
         ffi::Step::Press => {
             traced.finger.press(at, told, place);
             traced.touches = traced.touches.wrapping_add(1);
             traced.pressed = place;
+            traced.speed = Point::default();
         }
         ffi::Step::Go => traced.finger.go(at, told, place),
         ffi::Step::Release => traced.speed = traced.finger.release(at),

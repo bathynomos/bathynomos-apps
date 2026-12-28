@@ -40,7 +40,7 @@ Item {
         id: list
 
         // A finger moves it, or threw it.
-        readonly property bool slides: moving || glide.running
+        readonly property bool slides: glide.slides
 
         // Where the line that is sung is at its place.
         function wanted(): real {

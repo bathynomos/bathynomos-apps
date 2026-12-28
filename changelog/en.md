@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.1
+
+### For all three
+
+- A small flick goes on evenly when your finger leaves the screen. The page used to slow down, then speed up again.
+
 ## 0.4.0
 
 ### For all three

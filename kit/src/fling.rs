@@ -37,7 +37,7 @@ pub struct Point {
 }
 
 /// Where a finger that is on the screen went.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Finger {
     /// With the time of each, from any start.
     samples: VecDeque<(Duration, Point)>,
@@ -87,7 +87,28 @@ impl Finger {
     /// Where it was for the picture of that time, on the clock of the application:
     /// screens tell it neither as often as they are drawn, nor at the same times.
     pub fn place(&self, picture: Duration) -> Option<Point> {
-        let at = picture.as_secs_f64() - self.late - BEHIND.as_secs_f64();
+        self.place_at(self.moment(picture))
+    }
+
+    /// Whether it tells nothing until the next one touches the screen.
+    pub fn is_lost(&self) -> bool {
+        self.is_lost
+    }
+
+    /// How long the finger had not been told, for the picture of that time, in
+    /// seconds: that one shows it where it last was.
+    pub fn silence(&self, picture: Duration) -> f64 {
+        self.samples.back().map_or(0.0, |&(last, _)| {
+            (self.moment(picture) - last.as_secs_f64()).max(0.0)
+        })
+    }
+
+    /// The time of the finger that a picture shows, on its own clock, in seconds.
+    fn moment(&self, picture: Duration) -> f64 {
+        picture.as_secs_f64() - self.late - BEHIND.as_secs_f64()
+    }
+
+    fn place_at(&self, at: f64) -> Option<Point> {
         let next = self
             .samples
             .partition_point(|(sampled, _)| sampled.as_secs_f64() <= at);
@@ -192,14 +213,90 @@ impl Fling {
         self.distance * curve(after.as_secs_f64() / self.lasts.as_secs_f64())
     }
 
-    /// How fast it goes then, a second.
-    pub fn speed(&self, after: Duration) -> f64 {
-        const NEXT: Duration = Duration::from_millis(1);
-        (self.place(after + NEXT) - self.place(after)) / NEXT.as_secs_f64()
-    }
-
     pub fn is_over(&self, after: Duration) -> bool {
         after >= self.lasts
+    }
+}
+
+/// One side of the screen, where the content goes the other way than the finger, as
+/// a scrolling view tells it.
+#[derive(Clone, Copy, Debug)]
+pub struct Side {
+    pub across: bool,
+}
+
+impl Side {
+    pub fn of(self, point: Point) -> f64 {
+        -(if self.across { point.x } else { point.y })
+    }
+}
+
+/// The way of a view on one side once the finger that moved it has left: to where it
+/// left, which no picture showed yet, then alone.
+#[derive(Debug)]
+pub struct Throw {
+    finger: Finger,
+    side: Side,
+    last: f64,
+    /// When the finger left, on its clock, in seconds.
+    left: f64,
+    /// How much later than the finger the pictures show it, in seconds.
+    silence: f64,
+    fling: Option<Fling>,
+}
+
+impl Throw {
+    /// The way goes on from the last picture, of which these are the time and the
+    /// silence of the finger. None for a finger that was lost.
+    pub fn new(
+        finger: Finger,
+        side: Side,
+        speed: Point,
+        shown: Duration,
+        silence: f64,
+    ) -> Option<Self> {
+        let &(left, last) = finger.samples.back()?;
+        let &(first, _) = finger.samples.front()?;
+        // One that rested before it was told again does not rest twice.
+        let most = (finger.moment(shown) - first.as_secs_f64()).max(0.0);
+        Some(Self {
+            left: left.as_secs_f64(),
+            silence: silence.min(most),
+            last: side.of(last),
+            fling: Fling::new(side.of(speed)),
+            finger,
+            side,
+        })
+    }
+
+    /// Where it is on the picture of that time, as the finger tells it.
+    pub fn place(&self, picture: Duration) -> f64 {
+        match (self.fling, self.since_left(picture)) {
+            (Some(fling), Some(after)) => self.last + fling.place(after),
+            _ => self
+                .finger
+                .place_at(self.moment(picture))
+                .map_or(self.last, |place| self.side.of(place)),
+        }
+    }
+
+    /// How fast it goes then, a second.
+    pub fn speed(&self, picture: Duration) -> f64 {
+        const NEXT: Duration = Duration::from_millis(1);
+        (self.place(picture + NEXT) - self.place(picture)) / NEXT.as_secs_f64()
+    }
+
+    pub fn is_over(&self, picture: Duration) -> bool {
+        self.since_left(picture)
+            .is_some_and(|after| self.fling.is_none_or(|fling| fling.is_over(after)))
+    }
+
+    fn moment(&self, picture: Duration) -> f64 {
+        self.finger.moment(picture) - self.silence
+    }
+
+    fn since_left(&self, picture: Duration) -> Option<Duration> {
+        Duration::try_from_secs_f64(self.moment(picture) - self.left).ok()
     }
 }
 
@@ -252,42 +349,98 @@ fn curve(time: f64) -> f64 {
 
 /// The time of the pictures of the screen, which come evenly, from that of the
 /// calls that draw them, which do not.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Beat {
     shown: Duration,
     called: Duration,
-    /// Between two pictures, in seconds, from so many calls.
+    /// Between two pictures, in seconds.
     pace: f64,
+    /// Between the last calls, in seconds.
+    gaps: VecDeque<f64>,
+    /// How many calls came at the pace.
     calls: u32,
-    /// The last call was not when it was expected.
-    is_off: bool,
 }
 
 impl Beat {
     /// How far a call moves the pace and the time that is shown, at least.
     const TRUST: f64 = 0.1;
+    /// The first calls come sooner than the pictures, which wait to be shown: the pace
+    /// only moves after that many.
+    const GAPS: usize = 8;
 
-    /// The time to draw at a call. Both are from the same start.
+    /// `rate` is what the screen says of itself: how many pictures it shows a second.
+    pub fn new(rate: f64) -> Self {
+        let rate = if rate.is_finite() && rate >= 1.0 {
+            rate
+        } else {
+            60.0
+        };
+        Self {
+            shown: Duration::ZERO,
+            called: Duration::ZERO,
+            pace: rate.recip(),
+            gaps: VecDeque::with_capacity(Self::GAPS),
+            calls: 0,
+        }
+    }
+
+    /// The time to draw at a call. All are from the same start.
     pub fn next(&mut self, now: Duration) -> Duration {
-        let since = now.saturating_sub(self.called).as_secs_f64();
+        let gap = now.saturating_sub(self.called).as_secs_f64();
         self.called = now;
-        let expected = self.shown.as_secs_f64() + self.pace;
-        let late = now.as_secs_f64() - expected;
-        if self.calls > 0 && late.abs() > self.pace {
-            // Pictures were missed once, or else the screen changed its rate.
-            if self.is_off {
-                self.pace = since;
-            }
-            self.is_off = true;
+        if self.calls == 0 {
+            self.calls = 1;
+            self.shown = now;
+            return now;
+        }
+        if self.gaps.len() == Self::GAPS {
+            self.gaps.pop_front();
+        }
+        self.gaps.push_back(gap);
+        let other = self.other_pace();
+        if let Some(pace) = other {
+            self.pace = pace;
+        }
+        if other.is_some() || gap < 0.5 * self.pace {
+            self.calls = 1;
             self.shown = self.shown.max(now);
             return self.shown;
         }
-        self.is_off = false;
         self.calls += 1;
+        if self.gaps.len() == Self::GAPS && gap < 1.5 * self.pace {
+            self.pace += Self::TRUST * (gap - self.pace);
+        }
+        // Several when some were missed.
+        let pictures = ((now.as_secs_f64() - self.shown.as_secs_f64()) / self.pace)
+            .round()
+            .max(1.0);
+        let expected = self.shown.as_secs_f64() + pictures * self.pace;
         let trust = Self::TRUST.max(1.0 / f64::from(self.calls));
-        self.pace += trust * (since - self.pace);
-        self.shown = Duration::from_secs_f64((expected + trust * late).max(0.0)).max(self.shown);
+        let next = expected + trust * (now.as_secs_f64() - expected);
+        self.shown = Duration::from_secs_f64(next.max(0.0)).max(self.shown);
         self.shown
+    }
+
+    /// How many pictures the screen shows a second, once enough of them told it.
+    pub fn rate(&self) -> Option<f64> {
+        (self.gaps.len() == Self::GAPS).then(|| self.pace.recip())
+    }
+
+    /// The pace of the last calls, if it is another one: the screen changed its rate,
+    /// or told a wrong one.
+    fn other_pace(&self) -> Option<f64> {
+        if self.gaps.len() < Self::GAPS {
+            return None;
+        }
+        let mut gaps: Vec<f64> = self.gaps.iter().copied().collect();
+        gaps.sort_by(f64::total_cmp);
+        // Neither the first calls, too short, nor missed pictures, too long, make it.
+        let usual = f64::midpoint(gaps[Self::GAPS - 4], gaps[Self::GAPS - 3]);
+        // Nor do uneven calls.
+        let mean = gaps.iter().sum::<f64>() / Self::GAPS as f64;
+        let is_longer = usual > 1.2 * self.pace && mean > 1.2 * self.pace;
+        let is_shorter = usual < 0.8 * self.pace && mean < 0.8 * self.pace;
+        (is_longer || is_shorter).then_some(usual)
     }
 }
 
@@ -365,7 +518,9 @@ mod tests {
         go(&mut finger, end + 8.0, 900.0);
         go(&mut finger, end + 16.0, 950.0);
         assert_eq!(finger.release(at(end + 17.0)), Point::default());
+        assert!(finger.is_lost());
         press(&mut finger, 500.0, 0.0);
+        assert!(!finger.is_lost());
         go(&mut finger, 510.0, 10.0);
         assert!(finger.release(at(511.0)).y > 900.0);
     }
@@ -381,7 +536,7 @@ mod tests {
         for sample in [2.1, 4.167, 7.3, 8.333] {
             let mut finger = Finger::new();
             finger.press(at(0.0), at(1.0), down(0.0));
-            let mut beat = Beat::default();
+            let mut beat = Beat::new(120.0);
             let mut told = 1_u32;
             let mut places = Vec::new();
             for picture in 1..100_u32 {
@@ -408,6 +563,107 @@ mod tests {
                 "{sample}: {places:?}"
             );
         }
+    }
+
+    /// The view goes from the finger to its own way without a step that is shorter or
+    /// longer than those around it, whenever the finger leaves between two pictures.
+    #[test]
+    fn what_is_thrown_leaves_the_finger_evenly() {
+        for picture in [8.333, 11.111, 16.667] {
+            for (speed, leaves) in [(200.0, 90.0), (400.0, 93.0), (900.0, 97.0), (3000.0, 61.0)] {
+                let mut finger = Finger::new();
+                press(&mut finger, 0.0, 0.0);
+                let mut time = 0.0;
+                while time + 4.167 < leaves {
+                    time += 4.167;
+                    go(&mut finger, time, -speed * time / 1000.0);
+                }
+                let side = Side { across: false };
+                let left = finger.release(at(leaves));
+                let mut shown = 0.0;
+                let mut places = Vec::new();
+                while shown + picture < leaves {
+                    shown += picture;
+                    places.extend(finger.place(at(shown)).map(|place| side.of(place)));
+                }
+                let Some(way) = Throw::new(finger, side, left, at(shown), 0.0) else {
+                    panic!("the finger was not lost");
+                };
+                while !way.is_over(at(shown)) {
+                    shown += picture;
+                    places.push(way.place(at(shown)));
+                }
+                // Before, the first ones show the finger before it moved.
+                let steps: Vec<f64> = places[3..].windows(2).map(|two| two[1] - two[0]).collect();
+                let even = speed * picture / 1000.0;
+                assert!(
+                    steps
+                        .windows(2)
+                        .all(|two| two[1] < two[0] + 0.01 * even && two[0] - two[1] < 0.2 * even),
+                    "{picture} {speed}: {steps:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn what_is_thrown_does_not_catch_up_with_a_finger_told_late() {
+        let mut finger = Finger::new();
+        press(&mut finger, 0.0, 0.0);
+        for sample in 1..=20_u32 {
+            let time = f64::from(sample) * 4.0;
+            // By the millisecond.
+            finger.go(at(time), at(time + 15.0), down(-time));
+        }
+        // The last picture, before the four last samples were told.
+        let mut known = finger.clone();
+        known.samples.truncate(16);
+        let shown = at(89.0);
+        assert_eq!(known.place(shown), Some(down(-64.0)));
+        assert!((known.silence(shown) - 0.015).abs() < 1e-9);
+        let side = Side { across: false };
+        let left = finger.release(at(81.0));
+        let Some(way) = Throw::new(finger, side, left, shown, known.silence(shown)) else {
+            panic!("the finger was not lost");
+        };
+        assert!((way.place(shown) - 64.0).abs() < 1e-6);
+        assert!((way.place(at(99.0)) - 74.0).abs() < 1e-6);
+        assert!((way.place(at(109.0)) - 84.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_finger_that_rested_before_it_left_does_not_hold_the_view() {
+        let mut finger = Finger::new();
+        press(&mut finger, 0.0, 0.0);
+        go(&mut finger, 20.0, -20.0);
+        let shown = at(3000.0);
+        let silence = finger.silence(shown);
+        assert!(silence > 2.9);
+        go(&mut finger, 3004.0, -20.5);
+        let side = Side { across: false };
+        let left = finger.release(at(3005.0));
+        let Some(way) = Throw::new(finger, side, left, shown, silence) else {
+            panic!("the finger was not lost");
+        };
+        assert_eq!(way.place(at(3014.1)), 20.5);
+        assert!(way.is_over(at(3014.1)));
+    }
+
+    #[test]
+    fn a_view_ends_where_a_slow_finger_left_it() {
+        let mut finger = Finger::new();
+        press(&mut finger, 0.0, 0.0);
+        go(&mut finger, 20.0, 0.5);
+        let side = Side { across: false };
+        let left = finger.release(at(21.0));
+        let Some(way) = Throw::new(finger, side, left, at(21.0), 0.0) else {
+            panic!("the finger was not lost");
+        };
+        assert!(!way.is_over(at(21.0)) && way.is_over(at(31.0)));
+        assert_eq!(way.place(at(31.0)), -0.5);
+        let mut lost = Finger::new();
+        lost.lose();
+        assert!(Throw::new(lost, side, Point::default(), at(21.0), 0.0).is_none());
     }
 
     #[test]
@@ -463,8 +719,12 @@ mod tests {
 
     #[test]
     fn what_hits_the_end_comes_back() {
-        let fling = thrown(-3000.0);
-        let bounce = Bounce::new(0.0, fling.speed(at(100.0)));
+        let (finger, end) = throw(3000.0, 120.0);
+        let speed = finger.release(at(end));
+        let Some(way) = Throw::new(finger, Side { across: false }, speed, at(end), 0.0) else {
+            panic!("the finger was not lost");
+        };
+        let bounce = Bounce::new(0.0, way.speed(at(end + 110.0)));
         assert!((-2800.0..-2300.0).contains(&bounce.speed), "{bounce:?}");
         assert_eq!(bounce.place(at(0.0)), 0.0);
         assert!(!bounce.is_over(at(0.0)) && !bounce.is_over(at(100.0)));
@@ -494,7 +754,7 @@ mod tests {
 
     #[test]
     fn uneven_calls_make_even_pictures() {
-        let mut beat = Beat::default();
+        let mut beat = Beat::new(120.0);
         let late = [0.0, 2.0, 1.0, 3.0, 0.5, 2.5];
         let mut shown = Vec::new();
         for picture in 1..200_u32 {
@@ -508,10 +768,74 @@ mod tests {
         );
     }
 
+    /// The first pictures wait for the screen, and the next ones are asked at once.
+    #[test]
+    fn the_first_calls_do_not_change_the_pace() {
+        for rate in [60.0, 90.0, 120.0] {
+            let pace = 1000.0 / rate;
+            let mut beat = Beat::new(rate);
+            let mut now = 0.0;
+            for _ in 0..4 {
+                now += 5.7;
+                beat.next(at(now));
+            }
+            let mut shown = beat.next(at(now + pace));
+            for _ in 0..30 {
+                now += pace;
+                let next = beat.next(at(now + pace));
+                let step = (next - shown).as_secs_f64() * 1000.0;
+                assert!((step / pace - 1.0).abs() < 0.12, "{rate}: {step}");
+                shown = next;
+            }
+        }
+    }
+
+    #[test]
+    fn it_does_not_believe_a_screen_that_tells_another_rate() {
+        for (told, pace) in [
+            (60.0, 8.333),
+            (60.0, 11.111),
+            (120.0, 16.667),
+            (90.0, 8.333),
+        ] {
+            let mut beat = Beat::new(told);
+            let mut now = 0.0;
+            for _ in 0..12 {
+                now += pace;
+                beat.next(at(now));
+            }
+            let rate = beat.rate().unwrap_or_default();
+            assert!((rate * pace / 1000.0 - 1.0).abs() < 0.05, "{told}: {rate}");
+            let mut shown = beat.shown;
+            for _ in 0..30 {
+                now += pace;
+                let next = beat.next(at(now));
+                let step = (next - shown).as_secs_f64() * 1000.0;
+                assert!((step / pace - 1.0).abs() < 0.05, "{told} {pace}: {step}");
+                shown = next;
+            }
+        }
+    }
+
+    #[test]
+    fn a_missed_picture_among_uneven_calls_does_not_change_the_pace() {
+        let mut beat = Beat::new(120.0);
+        let mut now = 0.0;
+        for call in 0..200 {
+            now += if call % 2 == 0 { 7.333 } else { 9.333 };
+            if call % 20 == 19 {
+                now += 8.333;
+            }
+            beat.next(at(now));
+            let rate = beat.rate().unwrap_or(120.0);
+            assert!((rate / 120.0 - 1.0).abs() < 0.06, "{call}: {rate}");
+        }
+    }
+
     #[test]
     fn it_goes_on_evenly_after_missed_pictures() {
         for gap in [25.0, 50.0, 300.0] {
-            let mut beat = Beat::default();
+            let mut beat = Beat::new(120.0);
             let mut now = 0.0;
             for _ in 0..20 {
                 now += 8.333;
@@ -532,7 +856,7 @@ mod tests {
 
     #[test]
     fn it_follows_a_screen_that_changes_its_rate() {
-        let mut beat = Beat::default();
+        let mut beat = Beat::new(120.0);
         let mut now = 0.0;
         let mut shown = Duration::ZERO;
         let mut step = 0.0;

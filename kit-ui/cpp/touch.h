@@ -19,4 +19,7 @@ void takeFinger(QQuickItem *view);
 void letGo();
 bool isTaken();
 
+// How many pictures a second the screen says that it shows.
+double refreshRate();
+
 } // namespace bathynomos::kit
