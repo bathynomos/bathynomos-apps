@@ -9,6 +9,32 @@ mkdir --parents "$pictures"
 work=$(mktemp --directory)
 trap 'rm --recursive "$work"' EXIT
 
+# connection: what adb says of the device, with a number that changes when it comes
+# back.
+connection() {
+  command adb devices -l | grep transport_id
+}
+
+# adb <argument>...: the connection to an emulator breaks at times and comes back
+# alone. This waits for it, and asks again what was cut: what was only read, or what
+# did not succeed.
+adb() {
+  local answer before status
+  answer=$(mktemp "$work/XXXXXX")
+  for ((attempt = 0; attempt < 5; attempt++)); do
+    timeout 60 adb wait-for-device || return
+    before=$(connection) || continue
+    status=0
+    command adb "$@" > "$answer" || status=$?
+    if [ "$(connection)" = "$before" ] || { [ "$status" -eq 0 ] && [ "$1" != exec-out ]; }; then
+      break
+    fi
+    echo "the device was lost during: adb $*" >&2
+  done
+  cat "$answer"
+  return "${status:-1}"
+}
+
 # The system shows these over the application, which then hears no key: how to
 # leave the whole screen, the first time, and what went wrong elsewhere.
 adb shell settings put secure immersive_mode_confirmations confirmed

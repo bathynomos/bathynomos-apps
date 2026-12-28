@@ -1,4 +1,5 @@
-//! How what a finger throws goes on, as in the applications of Android.
+//! How a view follows a finger, and goes on after it, as in the applications of
+//! Android.
 //!
 //! Speeds and distances are in logical pixels: 160 to an inch.
 
@@ -10,6 +11,10 @@ const HORIZON: Duration = Duration::from_millis(100);
 const MOST_SAMPLES: usize = 20;
 /// A finger that tells nothing for so long has stopped.
 const STOPPED: Duration = Duration::from_millis(40);
+
+/// How long before a picture its finger is taken: long enough for the screen to have
+/// told where it was, on both sides of that time.
+const BEHIND: Duration = Duration::from_millis(10);
 
 /// The speeds that throw something, a second.
 const LEAST_SPEED: f64 = 50.0;
@@ -36,6 +41,8 @@ pub struct Point {
 pub struct Finger {
     /// With the time of each, from any start.
     samples: VecDeque<(Duration, Point)>,
+    /// How late each is told, at least, in seconds.
+    late: f64,
     /// Until the next one touches the screen.
     is_lost: bool,
 }
@@ -44,12 +51,15 @@ impl Finger {
     pub const fn new() -> Self {
         Self {
             samples: VecDeque::new(),
+            late: 0.0,
             is_lost: false,
         }
     }
 
-    pub fn press(&mut self, at: Duration, place: Point) {
+    /// `told` is when the application heard it, from a start of its own.
+    pub fn press(&mut self, at: Duration, told: Duration, place: Point) {
         self.is_lost = false;
+        self.late = lateness(at, told);
         self.samples.clear();
         self.samples.push_back((at, place));
     }
@@ -60,10 +70,11 @@ impl Finger {
         self.is_lost = true;
     }
 
-    pub fn go(&mut self, at: Duration, place: Point) {
+    pub fn go(&mut self, at: Duration, told: Duration, place: Point) {
         if self.is_lost {
             return;
         }
+        self.late = self.late.min(lateness(at, told));
         if self.has_stopped(at) {
             self.samples.clear();
         }
@@ -71,6 +82,27 @@ impl Finger {
             self.samples.pop_front();
         }
         self.samples.push_back((at, place));
+    }
+
+    /// Where it was for the picture of that time, on the clock of the application:
+    /// screens tell it neither as often as they are drawn, nor at the same times.
+    pub fn place(&self, picture: Duration) -> Option<Point> {
+        let at = picture.as_secs_f64() - self.late - BEHIND.as_secs_f64();
+        let next = self
+            .samples
+            .partition_point(|(sampled, _)| sampled.as_secs_f64() <= at);
+        let Some(&(end, to)) = self.samples.get(next) else {
+            return self.samples.back().map(|&(_, last)| last);
+        };
+        let Some(&(start, from)) = next.checked_sub(1).and_then(|last| self.samples.get(last))
+        else {
+            return Some(to);
+        };
+        let part = (at - start.as_secs_f64()) / end.saturating_sub(start).as_secs_f64();
+        Some(Point {
+            x: from.x + (to.x - from.x) * part,
+            y: from.y + (to.y - from.y) * part,
+        })
     }
 
     /// Its speed as it leaves the screen, a second.
@@ -130,6 +162,10 @@ impl Finger {
     }
 }
 
+fn lateness(at: Duration, told: Duration) -> f64 {
+    told.as_secs_f64() - at.as_secs_f64()
+}
+
 /// What goes on alone, on one line, once the finger has left it.
 #[derive(Clone, Copy, Debug)]
 pub struct Fling {
@@ -167,20 +203,22 @@ impl Fling {
     }
 }
 
-/// How far the end of the view is pulled by what hits it, until it is back.
+/// How far the end of the view is pulled, by what hits it or by a finger that has
+/// left it, until it is back.
 #[derive(Clone, Copy, Debug)]
 pub struct Bounce {
+    from: f64,
     speed: f64,
 }
 
 impl Bounce {
-    pub fn new(speed: f64) -> Self {
-        Self { speed }
+    pub fn new(from: f64, speed: f64) -> Self {
+        Self { from, speed }
     }
 
     pub fn place(&self, after: Duration) -> f64 {
         let time = after.as_secs_f64();
-        self.speed * time * (-STIFFNESS * time).exp()
+        (self.from + (self.speed + STIFFNESS * self.from) * time) * (-STIFFNESS * time).exp()
     }
 
     pub fn is_over(&self, after: Duration) -> bool {
@@ -272,14 +310,26 @@ mod tests {
         Point { x: 0.0, y }
     }
 
+    fn press(finger: &mut Finger, time: f64, y: f64) {
+        finger.press(at(time), at(time), down(y));
+    }
+
+    fn go(finger: &mut Finger, time: f64, y: f64) {
+        finger.go(at(time), at(time), down(y));
+    }
+
     /// A finger that ends at a speed after an even start, told 120 times a second.
     fn throw(speed: f64, lasts: f64) -> (Finger, f64) {
         let mut finger = Finger::new();
-        finger.press(at(0.0), down(0.0));
+        press(&mut finger, 0.0, 0.0);
         let mut time = 0.0;
         while time + 8.333 <= lasts {
             time += 8.333;
-            finger.go(at(time), down(speed / 1000.0 * time * time / (2.0 * lasts)));
+            go(
+                &mut finger,
+                time,
+                speed / 1000.0 * time * time / (2.0 * lasts),
+            );
         }
         (finger, time)
     }
@@ -302,8 +352,8 @@ mod tests {
     #[test]
     fn what_was_before_a_stop_is_forgotten() {
         let (mut finger, end) = throw(3000.0, 120.0);
-        finger.go(at(end + 60.0), down(200.0));
-        finger.go(at(end + 70.0), down(201.0));
+        go(&mut finger, end + 60.0, 200.0);
+        go(&mut finger, end + 70.0, 201.0);
         let told = finger.release(at(end + 71.0)).y;
         assert!((told - 100.0).abs() < 1.0, "{told}");
     }
@@ -312,20 +362,70 @@ mod tests {
     fn a_lost_finger_throws_nothing_until_the_next_one() {
         let (mut finger, end) = throw(3000.0, 120.0);
         finger.lose();
-        finger.go(at(end + 8.0), down(900.0));
-        finger.go(at(end + 16.0), down(950.0));
+        go(&mut finger, end + 8.0, 900.0);
+        go(&mut finger, end + 16.0, 950.0);
         assert_eq!(finger.release(at(end + 17.0)), Point::default());
-        finger.press(at(500.0), down(0.0));
-        finger.go(at(510.0), down(10.0));
+        press(&mut finger, 500.0, 0.0);
+        go(&mut finger, 510.0, 10.0);
         assert!(finger.release(at(511.0)).y > 900.0);
+    }
+
+    /// The screen of a phone tells a finger as often as it likes, late, and the
+    /// calls that draw are late too.
+    #[test]
+    fn a_slow_finger_moves_a_view_evenly() {
+        const PICTURE: f64 = 8.333;
+        let late = [0.4, 1.9, 0.9, 1.4, 0.2];
+        // By the second, so 1.67 a picture.
+        let speed = 200.0;
+        for sample in [2.1, 4.167, 7.3, 8.333] {
+            let mut finger = Finger::new();
+            finger.press(at(0.0), at(1.0), down(0.0));
+            let mut beat = Beat::default();
+            let mut told = 1_u32;
+            let mut places = Vec::new();
+            for picture in 1..100_u32 {
+                let call = f64::from(picture) * PICTURE + late[picture as usize % 5];
+                loop {
+                    let time = f64::from(told) * sample;
+                    let heard = time + 1.0 + late[(told as usize + 2) % 5];
+                    if heard > call {
+                        break;
+                    }
+                    finger.go(at(time), at(heard), down(speed * time / 1000.0));
+                    told += 1;
+                }
+                let Some(place) = finger.place(beat.next(at(call))) else {
+                    panic!("the finger is on the screen");
+                };
+                places.push(place.y);
+            }
+            let step = speed * PICTURE / 1000.0;
+            assert!(
+                places[30..]
+                    .windows(2)
+                    .all(|two| (two[1] - two[0] - step).abs() < 0.25 * step),
+                "{sample}: {places:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_finger_that_is_not_told_any_more_stays_where_it_was() {
+        let (mut finger, end) = throw(600.0, 120.0);
+        let last = finger.place(at(end + 50.0));
+        assert_eq!(last, finger.place(at(end + 500.0)));
+        assert!(last.is_some());
+        finger.lose();
+        assert_eq!(finger.place(at(end + 501.0)), None);
     }
 
     #[test]
     fn samples_of_one_time_have_no_speed() {
         let mut finger = Finger::new();
         assert_eq!(finger.release(at(0.0)), Point::default());
-        finger.press(at(5.0), down(0.0));
-        finger.go(at(5.0), down(10.0));
+        press(&mut finger, 5.0, 0.0);
+        go(&mut finger, 5.0, 10.0);
         assert_eq!(finger.release(at(5.0)), Point::default());
     }
 
@@ -364,12 +464,23 @@ mod tests {
     #[test]
     fn what_hits_the_end_comes_back() {
         let fling = thrown(-3000.0);
-        let bounce = Bounce::new(fling.speed(at(100.0)));
+        let bounce = Bounce::new(0.0, fling.speed(at(100.0)));
         assert!((-2800.0..-2300.0).contains(&bounce.speed), "{bounce:?}");
         assert_eq!(bounce.place(at(0.0)), 0.0);
         assert!(!bounce.is_over(at(0.0)) && !bounce.is_over(at(100.0)));
         assert!(bounce.place(at(41.0)) < -30.0);
         assert!(bounce.is_over(at(400.0)));
+    }
+
+    #[test]
+    fn what_a_finger_pulled_comes_back_without_going_past() {
+        let bounce = Bounce::new(-90.0, 0.0);
+        assert_eq!(bounce.place(at(0.0)), -90.0);
+        let places: Vec<f64> = (0..60)
+            .map(|step| bounce.place(at(f64::from(step) * 8.333)))
+            .collect();
+        assert!(places.windows(2).all(|two| two[0] < two[1] && two[1] < 0.0));
+        assert!(!bounce.is_over(at(100.0)) && bounce.is_over(at(400.0)));
     }
 
     #[test]

@@ -9,6 +9,7 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QPointerEvent>
 #include <QtGui/QStyleHints>
+#include <QtQuick/QQuickItem>
 
 namespace bathynomos::kit {
 
@@ -16,6 +17,9 @@ namespace {
 
 // The singleton of the view, once it has asked for it.
 QPointer<Touch> view;
+
+// What moves with the finger, which the window does not hear.
+QPointer<QQuickItem> taker;
 
 #ifndef Q_OS_ANDROID
 // There, `BathynomosActivity` tells it, with the right times.
@@ -57,13 +61,22 @@ public:
         }
         case QEvent::TouchUpdate:
         case QEvent::TabletMove: {
-            const auto &finger = static_cast<QPointerEvent &>(*event);
+            auto &finger = static_cast<QPointerEvent &>(*event);
 #ifndef Q_OS_ANDROID
             trace(finger, Step::Go);
 #endif
             const QEventPoint &point = finger.points().constFirst();
             const QPointF travel = point.globalPosition() - point.globalPressPosition();
             tellTravel(travel.x(), travel.y());
+            if (finger.pointCount() > 1)
+                taker.clear();
+            if (taker != nullptr) {
+                // A view would take it from what is under it at this move.
+                if (finger.exclusiveGrabber(point) != taker)
+                    finger.setExclusiveGrabber(point, taker);
+                event->accept();
+                return true;
+            }
             break;
         }
         case QEvent::TouchEnd:
@@ -107,6 +120,16 @@ void watchTouch(QObject &window)
 void tellPresses(Touch &touch)
 {
     view = &touch;
+}
+
+void takeFinger(QQuickItem *view)
+{
+    taker = view;
+}
+
+bool isTaken()
+{
+    return taker != nullptr;
 }
 
 } // namespace bathynomos::kit

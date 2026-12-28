@@ -2,6 +2,13 @@
 
 What a player notices in each version, the newest first.
 
+## 0.3.1
+
+### For all three
+
+- A page follows a finger that moves slowly without a jerk. It used to stand still on some pictures of the screen, then catch up.
+- A list that you pull past its end comes back as gently as on Android.
+
 ## 0.3.0
 
 ### For all three

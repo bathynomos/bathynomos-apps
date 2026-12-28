@@ -22,6 +22,10 @@ pub mod ffi {
         /// It hits the end of the view: from now on, tells how far it pulls it.
         #[qinvokable]
         fn hit(self: Pin<&mut Fling>);
+        /// A finger left the view so far past its end, which comes back as well.
+        #[qinvokable]
+        #[cxx_name = "comeBack"]
+        fn come_back(self: Pin<&mut Fling>, from: f64);
         /// Where it is on the next picture, from where it started.
         #[qinvokable]
         fn next(self: Pin<&mut Fling>) -> f64;
@@ -69,8 +73,12 @@ impl ffi::Fling {
         if let Some(thrown) = &mut self.as_mut().rust_mut().0
             && let Way::Free(way) = thrown.way
         {
-            *thrown = Thrown::new(Way::Back(Bounce::new(way.speed(thrown.shown))));
+            *thrown = Thrown::new(Way::Back(Bounce::new(0.0, way.speed(thrown.shown))));
         }
+    }
+
+    pub fn come_back(mut self: Pin<&mut Self>, from: f64) {
+        self.as_mut().rust_mut().0 = Some(Thrown::new(Way::Back(Bounce::new(from, 0.0))));
     }
 
     pub fn next(mut self: Pin<&mut Self>) -> f64 {

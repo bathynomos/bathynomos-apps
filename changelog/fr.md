@@ -2,6 +2,13 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.3.1
+
+### Pour les trois
+
+- La page suit sans à-coups un doigt qui se déplace lentement. Elle restait immobile sur certaines images de l’écran, puis rattrapait son retard.
+- Une liste que vous tirez au-delà de son bord revient aussi doucement que sur Android.
+
 ## 0.3.0
 
 ### Pour les trois

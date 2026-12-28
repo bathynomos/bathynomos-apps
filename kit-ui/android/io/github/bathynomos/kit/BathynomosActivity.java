@@ -1,6 +1,7 @@
 package io.github.bathynomos.kit;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.SystemClock;
@@ -123,6 +124,9 @@ public class BathynomosActivity extends QtActivity {
     public boolean dispatchTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                // Its moves come as the screen tells them, not once a picture: those
+                // of Qt are not at the times of Android's.
+                getWindow().getDecorView().requestUnbufferedDispatch(event);
                 trace(event, PRESS);
                 break;
             case MotionEvent.ACTION_MOVE:
@@ -140,15 +144,20 @@ public class BathynomosActivity extends QtActivity {
     }
 
     private void trace(MotionEvent event, int step) {
+        final boolean isExact = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
         final float density = getResources().getDisplayMetrics().density;
         for (int past = 0; past < event.getHistorySize(); ++past) {
             trace(
                     step,
-                    event.getHistoricalEventTime(past),
+                    isExact ? event.getHistoricalEventTimeNanos(past) / 1e6 : event.getHistoricalEventTime(past),
                     event.getHistoricalX(past) / density,
                     event.getHistoricalY(past) / density);
         }
-        trace(step, event.getEventTime(), event.getX() / density, event.getY() / density);
+        trace(
+                step,
+                isExact ? event.getEventTimeNanos() / 1e6 : event.getEventTime(),
+                event.getX() / density,
+                event.getY() / density);
     }
 
     /** Before Qt, which does not know the buttons of a controller. */
