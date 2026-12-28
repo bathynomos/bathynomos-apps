@@ -35,7 +35,7 @@ impl Heading {
         let name = name.trim();
         let (named, publisher, year, note) = match dated(name) {
             Some((named, publisher, year, note)) => (named, publisher, Some(year), note),
-            None => (without_range(name), "", None, ""),
+            None => (without_range(name), "", None, String::new()),
         };
         let whole = upright(named.trim_end_matches([' ', ',', '-']));
         let (title, edition) = without_edition(&whole);
@@ -46,7 +46,7 @@ impl Heading {
             .unwrap_or((title, Vec::new()));
         let (title, before) = without_edition(title);
         Self {
-            title: [&upright(title), note].join(" ").trim_end().to_owned(),
+            title: upright(title) + &note,
             authors: names,
             edition: edition.or(before).map(str::to_owned),
             year,
@@ -56,16 +56,17 @@ impl Heading {
 
 /// What comes before the brackets that hold a year at the end of a name, what they
 /// say before it, the year, and what other brackets add: "(Orchard, 2019) (Colour)".
-fn dated(name: &str) -> Option<(&str, &str, i16, &str)> {
+fn dated(name: &str) -> Option<(&str, &str, i16, String)> {
     let mut rest = name;
-    let mut note = "";
+    let mut notes = Vec::new();
     while let Some((before, within)) = last_brackets(rest) {
         if let Some((publisher, year)) = published(within) {
-            return Some((before, publisher, year, note));
+            notes.reverse();
+            return Some((before, publisher, year, notes.concat()));
         }
         // Square ones tell who made the file.
         if rest.ends_with(')') && !is_range(within) {
-            note = name.get(before.len()..)?.trim();
+            notes.push(format!(" ({within})"));
         }
         rest = before;
     }
@@ -270,7 +271,7 @@ impl Name {
     pub fn told(title: &str, series: &str, number: &str) -> Self {
         let name = Self::read(title, series);
         let is_number = number.starts_with(|c: char| c.is_ascii_digit());
-        if is_number && name.number.is_empty() && tidy(title) != tidy(series) {
+        if is_number && name.number.is_empty() && title != series {
             return Self {
                 title: name.title,
                 ..Self::volume(number)
@@ -313,11 +314,9 @@ fn is_same(a: &str, b: &str) -> bool {
 
 /// What follows the name of the series, or its title whatever the place of its article.
 fn after_series<'a>(name: &'a str, series: &str, of: &Heading) -> &'a str {
-    if let Some(rest) = after(name, &tidy(series)) {
-        return apart(rest);
-    }
     let title = tidy(&of.title);
-    let Some(rest) = after(sorted(name), sorted(&title)) else {
+    let rest = after(name, &tidy(series)).or_else(|| after(sorted(name), sorted(&title)));
+    let Some(rest) = rest else {
         return name;
     };
     // "Lantern, The 2", and not "Lantern, The Beginning"
@@ -404,7 +403,7 @@ fn numbered_within(name: &str, of: &Heading) -> Option<Name> {
         .find_map(|(at, part)| Some((at, numbered_last(part)?)))?;
     let (first, rest) = parts.split_at(at);
     // The name of a collection may come first: "Orchard Classics - The Lantern v02".
-    let first = if is_same(before, &of.title) {
+    let first = if is_same(before, &tidy(&of.title)) {
         &[]
     } else {
         first
@@ -423,13 +422,14 @@ fn numbered_within(name: &str, of: &Heading) -> Option<Name> {
 /// Whether this only tells what the name of the series does: who made it, and its
 /// edition.
 fn is_known(text: &str, of: &Heading) -> bool {
-    let whole = format!("{} {text}", of.title);
+    let of_title = tidy(&of.title);
+    let whole = format!("{of_title} {text}");
     let (title, _) = without_edition(&whole);
     let title = match credited(title) {
         Some((title, names)) if names == of.authors => title,
         _ => title,
     };
-    text.is_empty() || is_same(text, &of.title) || is_same(title, &of.title)
+    text.is_empty() || is_same(text, &of_title) || is_same(title, &of_title)
 }
 
 /// The number that a name ends with, after a word that says what it counts.
@@ -593,6 +593,14 @@ mod tests {
                 Other,
                 "",
                 "Blake",
+            ),
+            ("Lantern, The v02", "Lantern", Volume, "2", ""),
+            (
+                "Classics - Blake v02 - Seed",
+                "Blake (2019) (Colour)",
+                Volume,
+                "2",
+                "Seed",
             ),
             ("Blake - The 100", "Blake", Other, "", "The 100"),
             ("A 01", "A", Volume, "1", ""),
@@ -804,6 +812,13 @@ mod tests {
                 None,
                 Some(2019),
             ),
+            (
+                "Blake (2019) (Colour) (01-03) [Scan]",
+                "Blake (Colour)",
+                &[],
+                None,
+                Some(2019),
+            ),
             ("Blake (Orchard (US), 2019)", "Blake", &[], None, Some(2019)),
             ("Blake (Issue 1900)", "Blake (Issue 1900)", &[], None, None),
             ("Blake (2019) v01", "Blake (2019) v01", &[], None, None),
@@ -841,6 +856,8 @@ mod tests {
         assert_eq!(name.title, "By Moonlight");
         let name = Name::told("Blake", "Blake Omnibus", "2");
         assert_eq!((name.kind, name.number.as_str()), (Kind::Volume, "2"));
+        let name = Name::told("Blake", "Blake (2019)", "3");
+        assert_eq!((name.kind, name.number.as_str()), (Kind::Volume, "3"));
         for one in ["Blake", "Blake Omnibus", "Lantern, The"] {
             assert_eq!(Name::told(one, one, "1").kind, Kind::Other, "{one}");
         }
