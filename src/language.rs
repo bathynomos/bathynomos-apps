@@ -186,7 +186,7 @@ impl Names {
             .map(|locale| locale.locale_display_names.languages)
             .unwrap_or_default();
         Self {
-            order: Locale::try_from_str(interface.language).map_or_else(
+            order: Locale::try_from_str(&interface.language.replace('_', "-")).map_or_else(
                 |_| CollatorPreferences::default(),
                 |locale| (&locale).into(),
             ),
@@ -293,6 +293,18 @@ mod tests {
             (List::Subtitles, "br", "br"),
         ] {
             assert_eq!(read(code)?.offered_as(list), read(closest)?, "{code}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn languages_are_sorted_as_the_interface_does() -> Result<(), Unknown> {
+        for (interface, sorted) in [("fr", ["de", "fr", "ja"]), ("zh_CN", ["de", "fr", "ja"])] {
+            let found = INTERFACES.iter().find(|it| it.language == interface);
+            let names = Names::of(found.unwrap_or(&INTERFACES[0]));
+            let mut languages = [read("ja")?, read("fr")?, read("de")?];
+            names.sort(&mut languages);
+            assert_eq!(languages.map(String::from), sorted, "{interface}");
         }
         Ok(())
     }
