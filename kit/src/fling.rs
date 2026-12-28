@@ -364,8 +364,8 @@ pub struct Beat {
 impl Beat {
     /// How far a call moves the pace and the time that is shown, at least.
     const TRUST: f64 = 0.1;
-    /// The first calls come sooner than the pictures, which wait to be shown.
-    const EARLY: u32 = 5;
+    /// The first calls come sooner than the pictures, which wait to be shown: the pace
+    /// only moves after that many.
     const GAPS: usize = 8;
 
     /// `rate` is what the screen says of itself: how many pictures it shows a second.
@@ -407,7 +407,7 @@ impl Beat {
             return self.shown;
         }
         self.calls += 1;
-        if self.calls > Self::EARLY && gap < 1.5 * self.pace {
+        if self.gaps.len() == Self::GAPS && gap < 1.5 * self.pace {
             self.pace += Self::TRUST * (gap - self.pace);
         }
         // Several when some were missed.
@@ -438,8 +438,8 @@ impl Beat {
         let usual = f64::midpoint(gaps[Self::GAPS - 4], gaps[Self::GAPS - 3]);
         // Nor do uneven calls.
         let mean = gaps.iter().sum::<f64>() / Self::GAPS as f64;
-        let is_longer = usual > 1.1 * self.pace && mean > 1.1 * self.pace;
-        let is_shorter = usual < 0.9 * self.pace && mean < 0.9 * self.pace;
+        let is_longer = usual > 1.2 * self.pace && mean > 1.2 * self.pace;
+        let is_shorter = usual < 0.8 * self.pace && mean < 0.8 * self.pace;
         (is_longer || is_shorter).then_some(usual)
     }
 }
@@ -814,6 +814,21 @@ mod tests {
                 assert!((step / pace - 1.0).abs() < 0.05, "{told} {pace}: {step}");
                 shown = next;
             }
+        }
+    }
+
+    #[test]
+    fn a_missed_picture_among_uneven_calls_does_not_change_the_pace() {
+        let mut beat = Beat::new(120.0);
+        let mut now = 0.0;
+        for call in 0..200 {
+            now += if call % 2 == 0 { 7.333 } else { 9.333 };
+            if call % 20 == 19 {
+                now += 8.333;
+            }
+            beat.next(at(now));
+            let rate = beat.rate().unwrap_or(120.0);
+            assert!((rate / 120.0 - 1.0).abs() < 0.06, "{call}: {rate}");
         }
     }
 
