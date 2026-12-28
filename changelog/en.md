@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.3
+
+### For all three
+
+- A page moves evenly under your finger and after it, even when the application is busy for an instant. It used to jump ahead, then almost stop, several times in one flick.
+
 ## 0.4.2
 
 ### For all three

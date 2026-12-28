@@ -98,7 +98,7 @@ impl Moving {
         Self {
             way: way(since),
             since,
-            beat: Beat::new(rate().unwrap_or_else(refresh_rate)),
+            beat: Beat::new(refresh_rate(), *rate()),
             shown: since,
             place: 0.0,
         }
@@ -206,7 +206,11 @@ impl ffi::Fling {
     pub fn next(mut self: Pin<&mut Self>) -> f64 {
         if let Some(moving) = &mut self.as_mut().rust_mut().0 {
             let now = clock().saturating_sub(moving.since);
-            moving.shown = moving.since + moving.beat.next(now);
+            let picture = match moving.way {
+                Way::Waits { .. } | Way::Follows { .. } => moving.beat.follow(now),
+                Way::Thrown(..) | Way::Alone(..) | Way::Back(..) => moving.beat.next(now),
+            };
+            moving.shown = moving.since + picture;
             if let Some(told) = moving.beat.rate() {
                 *rate() = Some(told);
             }

@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.3
+
+### Pour les trois
+
+- La page avance régulièrement sous le doigt et après lui, même quand l’application est occupée un instant. Elle sautait en avant puis se figeait presque, plusieurs fois par geste.
+
 ## 0.4.2
 
 ### Pour les trois

@@ -140,10 +140,18 @@ final class Measure implements DisplayManager.DisplayListener {
         } catch (IOException | RuntimeException error) {
             // A provider refuses with any of them.
             Log.e(TAG, "what was measured is not written", error);
-            if (file != null) {
-                files.delete(file, null, null);
-            }
             say("✗");
+            if (file != null) {
+                forget(files, file);
+            }
+        }
+    }
+
+    private static void forget(ContentResolver files, Uri file) {
+        try {
+            files.delete(file, null, null);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "a file that is not whole stays in the downloads", error);
         }
     }
 

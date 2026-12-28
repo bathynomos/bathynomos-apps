@@ -349,98 +349,120 @@ fn curve(time: f64) -> f64 {
 
 /// The time of the pictures of the screen, which come evenly, from that of the
 /// calls that draw them, which do not.
+///
+/// A screen has some pictures ahead. When a call comes late, it goes on showing those,
+/// and the next calls come early until it has them again: each call is for one picture
+/// after the last, however far apart they come.
 #[derive(Clone, Debug)]
 pub struct Beat {
-    shown: Duration,
-    called: Duration,
+    /// Of the last picture, in seconds.
+    shown: f64,
+    /// Of the last call, in seconds.
+    called: Option<f64>,
+    /// Between two pictures, as the screen tells it, in seconds.
+    told: f64,
     /// Between two pictures, in seconds.
     pace: f64,
     /// Between the last calls, in seconds.
-    gaps: VecDeque<f64>,
-    /// How many calls came at the pace.
-    calls: u32,
+    gaps: Vec<f64>,
+    /// How many of the first calls are still to come.
+    first: usize,
+    /// The calls have told the pace.
+    is_sure: bool,
 }
 
 impl Beat {
-    /// How far a call moves the pace and the time that is shown, at least.
-    const TRUST: f64 = 0.1;
-    /// The first calls come sooner than the pictures, which wait to be shown: the pace
-    /// only moves after that many.
-    const GAPS: usize = 8;
+    /// The first calls come at once, one for each picture that the screen has ahead.
+    const FIRST: usize = 8;
+    /// How many of the next ones tell the pace.
+    const GAPS: usize = 24;
+    /// How far from what the screen tells the calls must be for it to be wrong: screens
+    /// have no closer rates.
+    const OTHER: f64 = 1.17;
+    /// The part of its delay on the calls that each picture makes up for: too little to
+    /// be seen.
+    const CATCH_UP: f64 = 0.03;
+    /// How far a picture may be from its call, in pictures. Farther, the screen had none
+    /// left to show.
+    const APART: f64 = 6.0;
 
-    /// `rate` is what the screen says of itself: how many pictures it shows a second.
-    pub fn new(rate: f64) -> Self {
-        let rate = if rate.is_finite() && rate >= 1.0 {
-            rate
+    /// How many pictures the screen shows a second: as it tells it, and as the calls of
+    /// another one did.
+    pub fn new(told: f64, found: Option<f64>) -> Self {
+        let told = if told.is_finite() && told >= 1.0 {
+            told.recip()
         } else {
-            60.0
+            1.0 / 60.0
         };
         Self {
-            shown: Duration::ZERO,
-            called: Duration::ZERO,
-            pace: rate.recip(),
-            gaps: VecDeque::with_capacity(Self::GAPS),
-            calls: 0,
+            shown: 0.0,
+            called: None,
+            told,
+            pace: found.map_or(told, f64::recip),
+            gaps: Vec::with_capacity(Self::GAPS),
+            first: Self::FIRST,
+            is_sure: false,
         }
     }
 
-    /// The time to draw at a call. All are from the same start.
+    /// The time to draw at a call, for what goes alone. All are from the same start.
     pub fn next(&mut self, now: Duration) -> Duration {
-        let gap = now.saturating_sub(self.called).as_secs_f64();
-        self.called = now;
-        if self.calls == 0 {
-            self.calls = 1;
+        self.draw(now.as_secs_f64(), Self::APART)
+    }
+
+    /// The same for what follows a finger, whose next moves are not known: never after
+    /// the call.
+    pub fn follow(&mut self, now: Duration) -> Duration {
+        self.draw(now.as_secs_f64(), 0.0)
+    }
+
+    fn draw(&mut self, now: f64, before: f64) -> Duration {
+        if let Some(called) = self.called {
+            self.hear(now - called);
+            let next = self.shown + self.pace;
+            let late = now - next;
+            let next = if late > Self::APART * self.pace {
+                now
+            } else {
+                (next + Self::CATCH_UP * late).min(now + before * self.pace)
+            };
+            self.shown = self.shown.max(next);
+        } else {
             self.shown = now;
-            return now;
         }
-        if self.gaps.len() == Self::GAPS {
-            self.gaps.pop_front();
-        }
-        self.gaps.push_back(gap);
-        let other = self.other_pace();
-        if let Some(pace) = other {
-            self.pace = pace;
-        }
-        if other.is_some() || gap < 0.5 * self.pace {
-            self.calls = 1;
-            self.shown = self.shown.max(now);
-            return self.shown;
-        }
-        self.calls += 1;
-        if self.gaps.len() == Self::GAPS && gap < 1.5 * self.pace {
-            self.pace += Self::TRUST * (gap - self.pace);
-        }
-        // Several when some were missed.
-        let pictures = ((now.as_secs_f64() - self.shown.as_secs_f64()) / self.pace)
-            .round()
-            .max(1.0);
-        let expected = self.shown.as_secs_f64() + pictures * self.pace;
-        let trust = Self::TRUST.max(1.0 / f64::from(self.calls));
-        let next = expected + trust * (now.as_secs_f64() - expected);
-        self.shown = Duration::from_secs_f64(next.max(0.0)).max(self.shown);
-        self.shown
+        self.called = Some(now);
+        Duration::from_secs_f64(self.shown)
     }
 
-    /// How many pictures the screen shows a second, once enough of them told it.
+    /// How many pictures the screen shows a second, once enough calls told it.
     pub fn rate(&self) -> Option<f64> {
-        (self.gaps.len() == Self::GAPS).then(|| self.pace.recip())
+        self.is_sure.then(|| self.pace.recip())
     }
 
-    /// The pace of the last calls, if it is another one: the screen changed its rate,
-    /// or told a wrong one.
-    fn other_pace(&self) -> Option<f64> {
-        if self.gaps.len() < Self::GAPS {
-            return None;
+    /// Finds the pace from the calls.
+    fn hear(&mut self, gap: f64) {
+        if self.first > 0 {
+            self.first -= 1;
+            return;
         }
-        let mut gaps: Vec<f64> = self.gaps.iter().copied().collect();
-        gaps.sort_by(f64::total_cmp);
-        // Neither the first calls, too short, nor missed pictures, too long, make it.
-        let usual = f64::midpoint(gaps[Self::GAPS - 4], gaps[Self::GAPS - 3]);
-        // Nor do uneven calls.
-        let mean = gaps.iter().sum::<f64>() / Self::GAPS as f64;
-        let is_longer = usual > 1.2 * self.pace && mean > 1.2 * self.pace;
-        let is_shorter = usual < 0.8 * self.pace && mean < 0.8 * self.pace;
-        (is_longer || is_shorter).then_some(usual)
+        self.gaps.push(gap);
+        if self.gaps.len() < Self::GAPS {
+            return;
+        }
+        self.gaps.sort_by(f64::total_cmp);
+        let middle = Self::GAPS / 2;
+        let usual = f64::midpoint(self.gaps[middle - 1], self.gaps[middle]);
+        let mean = self.gaps.iter().sum::<f64>() / Self::GAPS as f64;
+        self.gaps.clear();
+        // Late calls move one of them, and those that make up for them the other.
+        self.pace = if usual.min(mean) > self.told * Self::OTHER {
+            usual.min(mean)
+        } else if usual.max(mean) < self.told / Self::OTHER {
+            usual.max(mean)
+        } else {
+            self.told
+        };
+        self.is_sure = true;
     }
 }
 
@@ -536,7 +558,7 @@ mod tests {
         for sample in [2.1, 4.167, 7.3, 8.333] {
             let mut finger = Finger::new();
             finger.press(at(0.0), at(1.0), down(0.0));
-            let mut beat = Beat::new(120.0);
+            let mut beat = Beat::new(120.0, None);
             let mut told = 1_u32;
             let mut places = Vec::new();
             for picture in 1..100_u32 {
@@ -550,7 +572,7 @@ mod tests {
                     finger.go(at(time), at(heard), down(speed * time / 1000.0));
                     told += 1;
                 }
-                let Some(place) = finger.place(beat.next(at(call))) else {
+                let Some(place) = finger.place(beat.follow(at(call))) else {
                     panic!("the finger is on the screen");
                 };
                 places.push(place.y);
@@ -754,39 +776,52 @@ mod tests {
 
     #[test]
     fn uneven_calls_make_even_pictures() {
-        let mut beat = Beat::new(120.0);
+        let mut beat = Beat::new(120.0, None);
         let late = [0.0, 2.0, 1.0, 3.0, 0.5, 2.5];
         let mut shown = Vec::new();
         for picture in 1..200_u32 {
             let call = f64::from(picture) * 8.333 + late[picture as usize % late.len()];
             shown.push(beat.next(at(call)).as_secs_f64() * 1000.0);
         }
-        let steps: Vec<f64> = shown[50..].windows(2).map(|two| two[1] - two[0]).collect();
+        let steps: Vec<f64> = shown.windows(2).map(|two| two[1] - two[0]).collect();
         assert!(
-            steps.iter().all(|step| (step - 8.333).abs() < 0.6),
+            steps.iter().all(|step| (step - 8.333).abs() < 0.2),
             "{steps:?}"
         );
     }
 
-    /// The first pictures wait for the screen, and the next ones are asked at once.
+    /// The screen has pictures ahead, which hide the late calls: the early ones that
+    /// follow must not show them.
     #[test]
-    fn the_first_calls_do_not_change_the_pace() {
+    fn late_calls_that_the_screen_hides_do_not_show() {
+        const AHEAD: usize = 6;
         for rate in [60.0, 90.0, 120.0] {
             let pace = 1000.0 / rate;
-            let mut beat = Beat::new(rate);
-            let mut now = 0.0;
-            for _ in 0..4 {
-                now += 5.7;
-                beat.next(at(now));
+            let mut beat = Beat::new(rate, None);
+            let mut calls: Vec<f64> = Vec::new();
+            let mut shown = Vec::new();
+            for picture in 0..200_usize {
+                let work = if picture % 20 == 19 { 4.0 * pace } else { 2.0 };
+                let ready = calls.last().map_or(0.0, |last| last + work);
+                // Until the screen has shown one of those that it has.
+                let room = picture.saturating_sub(AHEAD) as f64 * pace;
+                calls.push(ready.max(room));
+                shown.push(beat.next(at(calls[picture])).as_secs_f64() * 1000.0);
             }
-            let mut shown = beat.next(at(now + pace));
-            for _ in 0..30 {
-                now += pace;
-                let next = beat.next(at(now + pace));
-                let step = (next - shown).as_secs_f64() * 1000.0;
-                assert!((step / pace - 1.0).abs() < 0.12, "{rate}: {step}");
-                shown = next;
-            }
+            let is_uneven = |two: &[f64]| (two[1] - two[0] - pace).abs() > 0.2 * pace;
+            assert!(calls.windows(2).filter(|two| is_uneven(two)).count() > 30);
+            assert!(!shown.windows(2).any(is_uneven), "{rate}: {shown:?}");
+        }
+    }
+
+    /// Where the finger will be is not known.
+    #[test]
+    fn a_picture_that_follows_a_finger_is_not_ahead_of_it() {
+        let mut beat = Beat::new(120.0, None);
+        let mut now = 0.0;
+        for _ in 0..50 {
+            now += 2.0;
+            assert!(beat.follow(at(now)) <= at(now));
         }
     }
 
@@ -798,20 +833,21 @@ mod tests {
             (120.0, 16.667),
             (90.0, 8.333),
         ] {
-            let mut beat = Beat::new(told);
+            let mut beat = Beat::new(told, None);
             let mut now = 0.0;
-            for _ in 0..12 {
+            for _ in 0..40 {
                 now += pace;
                 beat.next(at(now));
             }
             let rate = beat.rate().unwrap_or_default();
-            assert!((rate * pace / 1000.0 - 1.0).abs() < 0.05, "{told}: {rate}");
-            let mut shown = beat.shown;
-            for _ in 0..30 {
-                now += pace;
-                let next = beat.next(at(now));
+            assert!((rate * pace / 1000.0 - 1.0).abs() < 0.01, "{told}: {rate}");
+            // The next one knows it from the start.
+            let mut beat = Beat::new(told, Some(rate));
+            let mut shown = beat.next(at(0.0));
+            for picture in 1..100_u32 {
+                let next = beat.next(at(f64::from(picture) * pace));
                 let step = (next - shown).as_secs_f64() * 1000.0;
-                assert!((step / pace - 1.0).abs() < 0.05, "{told} {pace}: {step}");
+                assert!((step / pace - 1.0).abs() < 0.01, "{told} {pace}: {step}");
                 shown = next;
             }
         }
@@ -819,7 +855,7 @@ mod tests {
 
     #[test]
     fn a_missed_picture_among_uneven_calls_does_not_change_the_pace() {
-        let mut beat = Beat::new(120.0);
+        let mut beat = Beat::new(120.0, None);
         let mut now = 0.0;
         for call in 0..200 {
             now += if call % 2 == 0 { 7.333 } else { 9.333 };
@@ -828,35 +864,41 @@ mod tests {
             }
             beat.next(at(now));
             let rate = beat.rate().unwrap_or(120.0);
-            assert!((rate / 120.0 - 1.0).abs() < 0.06, "{call}: {rate}");
+            assert!((rate - 120.0).abs() < 1e-6, "{call}: {rate}");
         }
     }
 
     #[test]
     fn it_goes_on_evenly_after_missed_pictures() {
         for gap in [25.0, 50.0, 300.0] {
-            let mut beat = Beat::new(120.0);
+            let mut beat = Beat::new(120.0, None);
             let mut now = 0.0;
+            let mut shown = Duration::ZERO;
             for _ in 0..20 {
                 now += 8.333;
-                beat.next(at(now));
+                shown = beat.next(at(now));
             }
             now += gap;
-            let mut shown = beat.next(at(now));
-            assert!(shown.abs_diff(at(now)) < at(8.333), "{shown:?}");
-            for _ in 0..10 {
+            let next = beat.next(at(now));
+            // The screen had none left for so long.
+            if gap > 100.0 {
+                assert_eq!(next, at(now));
+                shown = next;
+            }
+            for _ in 0..200 {
                 now += 8.333;
                 let next = beat.next(at(now));
                 let step = (next - shown).as_secs_f64() * 1000.0;
-                assert!((step - 8.333).abs() < 1.5, "{gap}: {step}");
+                assert!(step > 8.3 && step < 20.0, "{gap}: {step}");
                 shown = next;
             }
+            assert!(shown.abs_diff(at(now)) < at(1.0), "{gap}: {shown:?}");
         }
     }
 
     #[test]
     fn it_follows_a_screen_that_changes_its_rate() {
-        let mut beat = Beat::new(120.0);
+        let mut beat = Beat::new(120.0, None);
         let mut now = 0.0;
         let mut shown = Duration::ZERO;
         let mut step = 0.0;
@@ -867,8 +909,8 @@ mod tests {
                 step = (next - shown).as_secs_f64() * 1000.0;
                 shown = next;
             }
-            assert!((step - pace).abs() < 0.5, "{pace}: {step}");
-            assert!(shown.abs_diff(at(now)) < at(pace));
+            assert!((step / pace - 1.0).abs() < 0.15, "{pace}: {step}");
+            assert!(shown.abs_diff(at(now)) < at(6.0 * pace));
         }
     }
 }
