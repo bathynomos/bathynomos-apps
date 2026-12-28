@@ -379,6 +379,8 @@ impl Beat {
     /// How many calls come before their pictures when the screen is faster: more than any
     /// screen has pictures ahead.
     const EARLY: f64 = 8.0;
+    /// Between two pictures of the fastest screens, at least, in seconds.
+    const LEAST: f64 = 0.0015;
     /// How many calls in a row, all too long, tell that the device is slow.
     const SLOW: usize = 5;
     /// The same, all too short, that it is not any more.
@@ -412,7 +414,7 @@ impl Beat {
             gaps: VecDeque::with_capacity(Self::GAPS),
             delays: VecDeque::with_capacity(Self::LASTS),
             early: 0.0,
-            is_faster: false,
+            is_faster: found.is_some_and(|found| found > told),
         }
     }
 
@@ -462,9 +464,10 @@ impl Beat {
         Self::CATCH_UP * least.max(0.0) + Self::FALL_BACK * most.min(0.0)
     }
 
-    /// How many pictures the screen shows a second, when it is more than it told.
+    /// How many pictures the screen shows a second, when it is more than it told, and as
+    /// long as the calls keep that pace.
     pub fn faster_rate(&self) -> Option<f64> {
-        self.is_faster.then(|| self.screen.recip())
+        (self.is_faster && self.pace <= self.screen).then(|| self.screen.recip())
     }
 
     /// Finds the pace from the calls.
@@ -487,7 +490,7 @@ impl Beat {
             gaps.sort_by(f64::total_cmp);
             // Not the mean: some may have come at once.
             let usual = f64::midpoint(gaps[Self::GAPS / 2 - 1], gaps[Self::GAPS / 2]);
-            if usual < self.screen / Self::OTHER {
+            if usual > Self::LEAST && usual < self.screen / Self::OTHER {
                 self.screen = usual;
                 self.pace = usual;
                 self.is_faster = true;
@@ -863,6 +866,14 @@ mod tests {
             _ => 8.333,
         });
         steps(&mut beat, gaps);
+        assert_eq!(beat.faster_rate(), None);
+    }
+
+    #[test]
+    fn it_forgets_a_faster_screen_that_is_not_any_more() {
+        let mut beat = Beat::new(60.0, Some(120.0));
+        assert!(beat.faster_rate().is_some());
+        steps(&mut beat, [16.667; 10]);
         assert_eq!(beat.faster_rate(), None);
     }
 

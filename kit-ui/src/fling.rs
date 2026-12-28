@@ -211,9 +211,7 @@ impl ffi::Fling {
                 Way::Thrown(..) | Way::Alone(..) | Way::Back(..) => moving.beat.next(now),
             };
             moving.shown = moving.since + picture;
-            if let Some(told) = moving.beat.faster_rate() {
-                *rate() = Some(told);
-            }
+            *rate() = moving.beat.faster_rate();
             moving.look();
             #[cfg(target_os = "android")]
             crate::measure::note(format_args!(
