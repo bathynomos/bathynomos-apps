@@ -11,6 +11,8 @@ PageGrid {
     required property var view
     // A cover has the focus.
     required property bool focused
+    // No page is over it.
+    property bool seen: true
     // The one of the covers, among what a finger can choose on the page.
     property int row: 0
 
@@ -22,6 +24,11 @@ PageGrid {
     place: focusAt
     leftAt: view.leftAt ?? NaN
     onArranged: columns => reader.setColumns(columns)
+    // The page that was over it has as many as it needed.
+    onSeenChanged: {
+        if (seen)
+            reader.setColumns(columns);
+    }
 
     delegate: Item {
         id: cell

@@ -12,6 +12,31 @@ FocusList {
     // As Reader has the grids.
     required property var view
 
+    // Others take the place of these.
+    function reset(): void {
+        positionViewAtBeginning();
+        contentY -= topMargin;
+        follow();
+    }
+
+    function fill(): void {
+        if (entries < lines.count)
+            lines.remove(entries, lines.count - entries);
+        else if (entries > lines.count)
+            lines.append(Array.from({
+                length: entries - lines.count
+            }, () => ({})));
+        // It refuses a place that it does not have yet.
+        follow();
+    }
+
+    // It grows without going back to its start under a finger.
+    model: ListModel {
+        id: lines
+    }
+    onEntriesChanged: fill()
+    Component.onCompleted: fill()
+
     entries: view.groups ?? 0
     place: view.group ?? 0
     spacing: metrics.space1

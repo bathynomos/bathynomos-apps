@@ -1299,7 +1299,9 @@ impl State {
         if self.is_home_seen() {
             self.has_left = true;
         } else if self.above() == 0 && self.dialog.is_none() {
-            self.go_home();
+            if !self.leave_covers() {
+                self.go_home();
+            }
         } else {
             self.press(Button::Back);
         }
@@ -1640,8 +1642,25 @@ impl State {
         request
     }
 
+    /// In an upright window, goes from the covers back to the groups, which they hide.
+    fn leave_covers(&mut self) -> bool {
+        let is_upright = self.is_upright();
+        let Some(grid) = self.grids.last_mut() else {
+            return false;
+        };
+        let has_groups = !grid.sorted.groups().is_empty();
+        let leaves = is_upright && has_groups && grid.sorted.zone == Zone::Cards;
+        if leaves {
+            grid.sorted.zone = Zone::Groups;
+        }
+        leaves
+    }
+
     fn press_grid(&mut self, button: Button) {
-        let (columns, is_upright) = (self.columns, self.is_upright());
+        if button == Button::Back && self.leave_covers() {
+            return;
+        }
+        let columns = self.columns;
         let Some(grid) = self.grids.last_mut() else {
             return;
         };
@@ -1684,11 +1703,6 @@ impl State {
                 if let Some(series) = grid.shown(grid.focus).cloned() {
                     self.open_series(series);
                 }
-                return;
-            }
-            // The groups are not beside the cards.
-            (Zone::Cards, Button::Back) if has_groups && is_upright => {
-                grid.sorted.zone = Zone::Groups;
                 return;
             }
             (Zone::Cards, _) => {

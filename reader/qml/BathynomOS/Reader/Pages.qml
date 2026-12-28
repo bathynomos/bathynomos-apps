@@ -18,6 +18,10 @@ Navigation {
     readonly property real footHeight: menu.footHeight
 
     function back(): string {
+        const library = reader.library;
+        const overGroups = reader.root === Reading.Library && metrics.upright && library.groups > 0 && library.zone === "cards";
+        if (!inMenu && overGroups)
+            return qsTr("Back");
         if (!inMenu)
             //: Goes to the menu.
             return qsTr("Menu");
@@ -122,8 +126,9 @@ Navigation {
         scrolled: {
             if (home.shown)
                 return home.scrolled;
-            // The covers of a search never go under the menu.
-            return root.reader.root === Reading.Library ? library.scrolled : 0;
+            // The covers of a search never go under the menu, nor those that are sorted.
+            const under = root.reader.root === Reading.Library && !root.reader.library.sortings?.length;
+            return under ? library.scrolled : 0;
         }
     }
 

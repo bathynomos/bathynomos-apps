@@ -114,7 +114,7 @@
     </message>
     <message>
         <source>Years</source>
-        <translation>年</translation>
+        <translation>発行年</translation>
     </message>
     <message>
         <source>Series</source>

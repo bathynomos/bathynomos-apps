@@ -1915,6 +1915,9 @@ fn a_library_is_sorted_by_its_authors_with_a_controller() {
     assert_eq!(seen(&state), is(Zone::Cards, 2, "Blake"));
     press(&mut state, &[Button::Back]);
     assert_eq!(seen(&state), is(Zone::Groups, 2, "Blake"));
+    state.choose(2, 0);
+    state.go_back_or_leave();
+    assert_eq!(seen(&state), is(Zone::Groups, 2, "Blake"));
     state.choose(0, 1);
     let open = state.series().map(|page| page.series.title.as_str());
     assert_eq!(open, Some("Citadel"));

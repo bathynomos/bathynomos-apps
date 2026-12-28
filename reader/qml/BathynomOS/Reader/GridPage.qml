@@ -23,8 +23,17 @@ Item {
     readonly property bool grouped: (view.groups ?? 0) > 0
     // In an upright window, the groups and their covers take each other's place.
     readonly property bool inGroups: grouped && metrics.upright && view.zone !== "cards"
-    // Under what sorts them, the covers do not go under the menu.
-    readonly property Flickable scroller: sorted ? null : covers
+    // The library starts by its titles when it is opened again.
+    readonly property Flickable scroller: grouped ? null : covers
+    // Whose covers these are.
+    readonly property string sorting: view.sortings?.[view.sorting] ?? ""
+    readonly property string group: (reader.edition, reader.groupAt(view.place ?? 0, view.group ?? 0)).name ?? ""
+
+    onSortingChanged: {
+        Qt.callLater(groups.reset);
+        Qt.callLater(covers.reset);
+    }
+    onGroupChanged: Qt.callLater(covers.reset)
     readonly property string name: view.category ?? Words.onDrives()
 
     Waiting {
@@ -53,7 +62,10 @@ Item {
         enabled: root.ofMenu
 
         function onReturned() {
-            covers.rise();
+            if (root.inGroups)
+                groups.rise();
+            else
+                covers.rise();
         }
     }
 
@@ -72,6 +84,8 @@ Item {
     LibraryGroups {
         id: groups
 
+        // The margin of the covers is under its end.
+        z: 1
         x: root.metrics.marginX
         width: root.metrics.upright ? root.width - 2 * root.metrics.marginX : 420 * root.metrics.unit
         anchors.top: sortings.bottom
@@ -87,9 +101,7 @@ Item {
 
     // The way back to the groups, which says whose covers these are.
     ActionPill {
-        id: group
-
-        readonly property var shown: root.reader.edition, root.reader.groupAt(root.view.place ?? 0, root.view.group ?? 0)
+        id: whose
 
         x: root.metrics.marginX
         anchors.top: sortings.bottom
@@ -98,7 +110,7 @@ Item {
         metrics: root.metrics
         focused: false
         icon: Icons.path("caret-left")
-        label: shown.name || Words.unknown(root.view)
+        label: root.group || Words.unknown(root.view)
         onTapped: root.reader.choose(1, root.view.sorting)
     }
 
@@ -108,8 +120,8 @@ Item {
         anchors.topMargin: {
             if (!root.sorted)
                 return 0;
-            const over = group.visible ? group : sortings;
-            return over.y + over.height + (group.visible ? root.metrics.space2 : 0);
+            const over = whose.visible ? whose : sortings;
+            return over.y + over.height + (whose.visible ? root.metrics.space2 : 0);
         }
         visible: !root.inGroups
         clip: root.sorted
@@ -117,6 +129,7 @@ Item {
         SeriesGrid {
             id: covers
 
+            seen: !root.ofMenu || root.reader.above === ""
             headHeight: root.sorted ? root.metrics.space4 : 150 * root.metrics.unit
             footHeight: root.footHeight
             reader: root.reader

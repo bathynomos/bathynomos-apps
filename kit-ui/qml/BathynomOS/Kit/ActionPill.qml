@@ -83,13 +83,15 @@ Rectangle {
         Label {
             id: name
 
-            width: Math.min(implicitWidth, root.width - 2 * root.padding - x)
+            width: Math.min(implicitWidth, root.width - 2 * root.padding - x - (root.value !== "" ? end.width + root.metrics.space3 : 0))
             elide: Text.ElideRight
             text: root.label
         }
     }
 
     Label {
+        id: end
+
         anchors.right: parent.right
         anchors.rightMargin: root.padding
         text: root.value
