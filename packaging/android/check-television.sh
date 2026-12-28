@@ -17,8 +17,12 @@ in_system() {
 
 # reach: goes down the applications of the page of the system to this one.
 reach() {
-  row=$(adb exec-out uiautomator dump /dev/tty | tr '>' '\n' |
-    grep --after-context 10 'focused="true"' | grep --max-count 1 --only-matching ' text="[^"]\+"')
+  local screen row
+  screen=$(adb exec-out uiautomator dump /dev/tty | tr '>' '\n')
+  # It may be on it, when the screen could not be read.
+  [[ $screen == *'<hierarchy'* ]] || return 1
+  row=$(grep --after-context 10 'focused="true"' <<< "$screen" |
+    grep --max-count 1 --only-matching ' text="[^"]\+"')
   [ "$row" != ' text="Cinema"' ] || return 0
   adb shell input keyevent KEYCODE_DPAD_DOWN
   return 1
