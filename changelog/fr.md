@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.1
+
+### Pour les trois
+
+- Un petit geste du doigt se prolonge régulièrement quand le doigt quitte l’écran. La page freinait, puis réaccélérait.
+
 ## 0.4.0
 
 ### Pour les trois
