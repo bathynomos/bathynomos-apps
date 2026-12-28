@@ -319,7 +319,8 @@ impl Jellyfin {
         Ok(series.map(|it| self.series(it)).collect())
     }
 
-    fn book(&self, series: &Series, item: &Item) -> Book {
+    /// A book of `series`, which has this name for the server.
+    fn book(&self, series: &Series, named: &str, item: &Item) -> Book {
         // What tells about the book is counted among its pages until it is open.
         let told = item.run_time_ticks.unwrap_or_default() / PAGE;
         let known = lock(&self.lengths).get(&item.id).copied();
@@ -328,7 +329,7 @@ impl Jellyfin {
             key: self.key(&item.id),
             series: series.key.clone(),
             series_title: series.title.clone(),
-            name: Name::told(&item.name, &series.title, &number.unwrap_or_default()),
+            name: Name::told(&item.name, named, &number.unwrap_or_default()),
             is_novel: item.is_novel(),
             pages: if item.is_novel() {
                 PAGES
@@ -358,7 +359,10 @@ impl Jellyfin {
             summary: summary.unwrap_or_default(),
             // Only the file of a book tells.
             flow: None,
-            books: books.iter().map(|it| self.book(&series, it)).collect(),
+            books: books
+                .iter()
+                .map(|it| self.book(&series, &item.name, it))
+                .collect(),
             series,
         }
     }

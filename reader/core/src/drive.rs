@@ -286,19 +286,20 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
     if directory == root {
         // Beside one another, they have nothing in common.
         for path in books {
-            let heading = Heading::read(&title_of(&path));
+            let title = title_of(&path);
             let folder = Folder {
-                books: vec![book(path.clone(), &heading.title)],
-                heading,
+                books: vec![book(path.clone(), &title)],
+                heading: Heading::read(&title),
             };
             put(folders, format!("s-{}", id(&path)), folder);
         }
         return;
     }
-    let mut heading = Heading::read(&name_of(directory));
+    let name = name_of(directory);
+    let mut heading = Heading::read(&name);
     let years = books.iter().map(|path| Heading::read(&title_of(path)).year);
     heading.year = heading.year.or(years.flatten().min());
-    let books = books.into_iter().map(|path| book(path, &heading.title));
+    let books = books.into_iter().map(|path| book(path, &name));
     let folder = Folder {
         books: books.collect(),
         heading,

@@ -237,8 +237,12 @@ impl Komga {
     }
 
     fn book(&self, book: BookDto) -> Book {
+        let name = Name::told(
+            &book.metadata.title,
+            &book.series_title,
+            &book.metadata.number,
+        );
         let series_title = Heading::read(&book.series_title).title;
-        let name = Name::told(&book.metadata.title, &series_title, &book.metadata.number);
         let is_novel = book.is_novel();
         let count = book.media.pages_count;
         let page = |read: &ReadProgress| {

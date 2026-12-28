@@ -44,11 +44,16 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
         Subject::Search(_) => state.server_among(series.key.shelf),
         Subject::Category(..) => None,
     };
-    let is_told = |series: &Series| !series.signature().is_empty();
-    let lines = match &grid.subject {
-        Subject::Search(_) if state.servers().len() > 1 => 2,
-        _ if grid.series.iter().any(is_told) => 2,
-        _ => 1,
+    let told = |series: &Series| {
+        let known = [found_in(series).unwrap_or_default(), series.signature()];
+        let known: Vec<String> = known.into_iter().filter(|it| !it.is_empty()).collect();
+        known.join(" · ")
+    };
+    let is_told = |series: &Series| !told(series).is_empty();
+    let lines = if grid.series.iter().any(is_told) {
+        2
+    } else {
+        1
     };
     let cards = grid.series.iter().enumerate().skip(first).take(seen);
     for (place, (index, series)) in cards.enumerate() {
@@ -56,10 +61,7 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
         let mut place = card_place(paint, place % COLUMNS, top);
         // What is left of the row is for the title.
         place.height = height - paint.px(12 + 44 * lines + 18);
-        let one = Card::Series(
-            series,
-            found_in(series).unwrap_or_else(|| series.signature()),
-        );
+        let one = Card::Series(series, told(series));
         card(paint, scene, place, &one, lines, Action::Choose(0, index));
     }
     pages(paint, *scene.list, words);

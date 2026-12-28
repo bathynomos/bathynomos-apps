@@ -256,7 +256,7 @@ pub fn started(all: impl IntoIterator<Item = Details>) -> Vec<Book> {
     started
 }
 
-/// Those whose title and authors have all these words.
+/// Those whose title and signature have all these words.
 pub fn with_words(all: impl IntoIterator<Item = Series>, words: &str) -> Vec<Series> {
     let words = words.to_lowercase();
     let has_all = |series: &Series| {
@@ -410,6 +410,20 @@ pub trait Shelf: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_series_is_told_from_another_of_the_same_title() {
+        let key = Key {
+            shelf: 0,
+            id: String::new(),
+        };
+        let series = Series::named(key.clone(), "Blake by Ada Morel Omnibus (2019)");
+        assert_eq!(series.title, "Blake");
+        assert_eq!(series.signature(), "2019 · Ada Morel · Omnibus");
+        assert_eq!(series.made_by([]), ["Ada Morel"]);
+        assert_eq!(series.made_by(["Bo Lin".to_owned()]), ["Bo Lin"]);
+        assert_eq!(Series::named(key, "Blake").signature(), "");
+    }
 
     fn details(books: &[(usize, bool, i64)]) -> Details {
         let key = |id: &str| Key {

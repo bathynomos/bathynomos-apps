@@ -7,6 +7,9 @@ const CHAPTER: [&str; 9] = [
     "chapter", "chapitre", "episode", "épisode", "chap", "ch", "ep", "c", "#",
 ];
 
+/// What else is counted between brackets, beside the volumes and the chapters.
+const COUNTED: [&str; 4] = ["issue", "page", "no", "n°"];
+
 /// The articles that are put after a title to sort it by its first word.
 const ARTICLES: [&str; 6] = ["The", "An", "A", "Les", "Le", "La"];
 /// The small words of a name: "Hugo de la Tour and Ada Morel".
@@ -30,9 +33,9 @@ pub struct Heading {
 impl Heading {
     pub fn read(name: &str) -> Self {
         let name = name.trim();
-        let (named, publisher, year) = match dated(name) {
-            Some((named, publisher, year)) => (named, publisher, Some(year)),
-            None => (without_range(name), "", None),
+        let (named, publisher, year, note) = match dated(name) {
+            Some((named, publisher, year, note)) => (named, publisher, Some(year), note),
+            None => (without_range(name), "", None, ""),
         };
         let whole = upright(named.trim_end_matches([' ', ',', '-']));
         let (title, edition) = without_edition(&whole);
@@ -43,7 +46,7 @@ impl Heading {
             .unwrap_or((title, Vec::new()));
         let (title, before) = without_edition(title);
         Self {
-            title: upright(title),
+            title: [&upright(title), note].join(" ").trim_end().to_owned(),
             authors: names,
             edition: edition.or(before).map(str::to_owned),
             year,
@@ -51,13 +54,18 @@ impl Heading {
     }
 }
 
-/// What comes before the brackets that end a name and hold a year, what they say
-/// before it, and the year: "(Orchard, 2019-2021)".
-fn dated(name: &str) -> Option<(&str, &str, i16)> {
+/// What comes before the brackets that hold a year at the end of a name, what they
+/// say before it, the year, and what other brackets add: "(Orchard, 2019) (Colour)".
+fn dated(name: &str) -> Option<(&str, &str, i16, &str)> {
     let mut rest = name;
+    let mut note = "";
     while let Some((before, within)) = last_brackets(rest) {
         if let Some((publisher, year)) = published(within) {
-            return Some((before, publisher, year));
+            return Some((before, publisher, year, note));
+        }
+        // Square ones tell who made the file.
+        if rest.ends_with(')') && !is_range(within) {
+            note = name.get(before.len()..)?.trim();
         }
         rest = before;
     }
@@ -66,14 +74,30 @@ fn dated(name: &str) -> Option<(&str, &str, i16)> {
 
 /// What the brackets that end a name hold, and what is before them.
 fn last_brackets(name: &str) -> Option<(&str, &str)> {
-    let (open, inside) = match name.chars().last()? {
-        ')' => ('(', name.strip_suffix(')')?),
-        ']' => ('[', name.strip_suffix(']')?),
+    let (open, close) = match name.chars().last()? {
+        ')' => ('(', ')'),
+        ']' => ('[', ']'),
         _ => return None,
     };
-    let (before, within) = inside.rsplit_once(open)?;
+    let mut depth = 0_usize;
+    let start = name.char_indices().rev().find_map(|(at, c)| {
+        if c == close {
+            depth += 1;
+        } else if c == open {
+            depth -= 1;
+        }
+        (depth == 0).then_some(at)
+    })?;
+    let (before, brackets) = name.split_at(start);
+    let within = brackets.strip_prefix(open)?.strip_suffix(close)?;
     let before = before.trim_end();
     (!before.is_empty()).then_some((before, within))
+}
+
+/// Which books there are: "01-03".
+fn is_range(text: &str) -> bool {
+    text.chars()
+        .all(|c| c.is_ascii_digit() || "-–.".contains(c))
 }
 
 /// Who published a series, and the first of its years, if only that is said.
@@ -89,7 +113,8 @@ fn published(text: &str) -> Option<(&str, i16)> {
     // "(Chapters 1900-1950)"
     let counted = publisher.to_lowercase();
     let counted = counted.trim_end_matches(['s', '.']);
-    let is_count = VOLUME.contains(&counted) || CHAPTER.contains(&counted);
+    let mut counts = VOLUME.iter().chain(&CHAPTER).chain(&COUNTED);
+    let is_count = counts.any(|it| *it == counted);
     let is_apart = start == 0 || text.get(start..)?.starts_with(' ');
     (is_apart && !is_count).then_some((publisher, year))
 }
@@ -114,9 +139,8 @@ fn without_edition(title: &str) -> (&str, Option<&str>) {
 
 /// A name without which books it has, at the end: "(01-03)".
 fn without_range(name: &str) -> &str {
-    let is_range = |c: char| c.is_ascii_digit() || "-–.".contains(c);
     match last_brackets(name) {
-        Some((before, range)) if range.chars().all(is_range) => before,
+        Some((before, range)) if is_range(range) => before,
         _ => name,
     }
 }
@@ -215,27 +239,27 @@ impl Name {
         }
     }
 
-    /// The name of a file without its extension, or a title made from it, among
-    /// those of `series`.
+    /// The name of a file without its extension, or a title made from it, among those
+    /// of the series that has this name.
     pub fn read(name: &str, series: &str) -> Self {
         let tidy = tidy(name);
-        let rest = after_series(&tidy, series);
+        let of = Heading::read(series);
+        let rest = after_series(&tidy, series, &of);
         if let Some((kind, number, title)) =
             numbered(rest).or_else(|| numbered(after_edition(rest)))
         {
             return Self {
                 kind,
                 number: plain(number),
-                title: title
-                    .trim_start_matches([' ', '-', '–', ':', '.', ','])
-                    .trim()
-                    .to_owned(),
+                title: apart(title).trim().to_owned(),
             };
         }
-        numbered_within(rest, series).unwrap_or_else(|| {
-            let is_series = is_same(&Heading::read(name).title, series);
+        numbered_within(rest, &of).unwrap_or_else(|| {
+            let heading = Heading::read(name);
+            let is_series = is_same(&self::tidy(&heading.title), &self::tidy(&of.title))
+                && heading.edition == of.edition;
             Self::titled(match rest {
-                _ if is_series => series,
+                _ if is_series => &of.title,
                 "" => &tidy,
                 rest => rest,
             })
@@ -246,7 +270,7 @@ impl Name {
     pub fn told(title: &str, series: &str, number: &str) -> Self {
         let name = Self::read(title, series);
         let is_number = number.starts_with(|c: char| c.is_ascii_digit());
-        if is_number && name.number.is_empty() && title != series {
+        if is_number && name.number.is_empty() && tidy(title) != tidy(series) {
             return Self {
                 title: name.title,
                 ..Self::volume(number)
@@ -287,47 +311,53 @@ fn is_same(a: &str, b: &str) -> bool {
     sorted(a).to_lowercase() == sorted(b).to_lowercase()
 }
 
-/// What follows the title of the series, whatever the place of its article.
-fn after_series<'a>(name: &'a str, series: &str) -> &'a str {
-    let series = tidy(series);
-    let title = sorted(name);
-    let rest = after(title, sorted(&series));
-    if rest == title {
-        return name;
+/// What follows the name of the series, or its title whatever the place of its article.
+fn after_series<'a>(name: &'a str, series: &str, of: &Heading) -> &'a str {
+    if let Some(rest) = after(name, &tidy(series)) {
+        return apart(rest);
     }
+    let title = tidy(&of.title);
+    let Some(rest) = after(sorted(name), sorted(&title)) else {
+        return name;
+    };
     // "Lantern, The 2", and not "Lantern, The Beginning"
-    let article = ARTICLES.iter().find_map(|article| {
-        let rest = rest.strip_prefix(article)?;
-        let next = rest.trim_start();
-        let is_apart = next.is_empty() || next.len() < rest.len();
-        let ends = next.is_empty() || next.starts_with("by ") || numbered(next).is_some();
-        (is_apart && ends).then_some(next)
+    let article = rest.strip_prefix(", ").and_then(|rest| {
+        let (first, next) = rest.split_once(' ').unwrap_or((rest, ""));
+        let ends = next.is_empty()
+            || next.starts_with(['-', '–'])
+            || next.starts_with("by ")
+            || numbered(next).is_some();
+        (ARTICLES.contains(&first) && ends).then_some(next)
     });
-    article.unwrap_or(rest)
+    apart(article.unwrap_or(rest))
 }
 
 /// What follows the word for the edition: "Omnibus 2".
 fn after_edition(name: &str) -> &str {
     let edition = EDITIONS.iter().find_map(|edition| {
         let (first, rest) = name.split_at_checked(edition.len())?;
-        (first.eq_ignore_ascii_case(edition) && rest.starts_with(' ')).then_some(rest)
+        (first.eq_ignore_ascii_case(edition) && !rest.starts_with(char::is_alphanumeric))
+            .then_some(rest)
     });
-    edition.map_or(name, str::trim_start)
+    edition.map_or(name, apart)
 }
 
-fn after<'a>(name: &'a str, series: &str) -> &'a str {
+/// What follows the title that a name starts with.
+fn after<'a>(name: &'a str, title: &str) -> Option<&'a str> {
     let mut rest = name.chars();
-    for expected in series.chars() {
-        let found = rest.next();
-        if !found.is_some_and(|c| c.to_lowercase().eq(expected.to_lowercase())) {
-            return name;
+    for expected in title.chars() {
+        let found = rest.next()?;
+        if !found.to_lowercase().eq(expected.to_lowercase()) {
+            return None;
         }
     }
     let rest = rest.as_str();
     // "Bones" is not in the series "Bone".
-    if rest.starts_with(char::is_alphanumeric) {
-        return name;
-    }
+    (!rest.starts_with(char::is_alphanumeric)).then_some(rest)
+}
+
+/// Without the signs between the parts of a name.
+fn apart(rest: &str) -> &str {
     rest.trim_start_matches([' ', '-', '–', ':', '.', ','])
 }
 
@@ -366,7 +396,7 @@ fn numbered(name: &str) -> Option<(Kind, &str, &str)> {
 }
 
 /// The number after a title, which another may follow: "Tower v02 - The Fall".
-fn numbered_within(name: &str, series: &str) -> Option<Name> {
+fn numbered_within(name: &str, of: &Heading) -> Option<Name> {
     let parts: Vec<&str> = name.split(" - ").collect();
     let (at, (kind, number, before)) = parts
         .iter()
@@ -374,12 +404,12 @@ fn numbered_within(name: &str, series: &str) -> Option<Name> {
         .find_map(|(at, part)| Some((at, numbered_last(part)?)))?;
     let (first, rest) = parts.split_at(at);
     // The name of a collection may come first: "Orchard Classics - The Lantern v02".
-    let first = if is_same(before, &tidy(series)) {
+    let first = if is_same(before, &of.title) {
         &[]
     } else {
         first
     };
-    let before = [before].into_iter().filter(|it| !is_known(it, series));
+    let before = [before].into_iter().filter(|it| !is_known(it, of));
     let titles = first.iter().copied().chain(before);
     let titles = titles.chain(rest.iter().skip(1).copied());
     let titles: Vec<&str> = titles.collect();
@@ -392,11 +422,14 @@ fn numbered_within(name: &str, series: &str) -> Option<Name> {
 
 /// Whether this only tells what the name of the series does: who made it, and its
 /// edition.
-fn is_known(text: &str, series: &str) -> bool {
-    let whole = format!("{series} {text}");
+fn is_known(text: &str, of: &Heading) -> bool {
+    let whole = format!("{} {text}", of.title);
     let (title, _) = without_edition(&whole);
-    let title = credited(title).map_or(title, |(title, _)| title);
-    text.is_empty() || is_same(text, &tidy(series)) || is_same(title, series)
+    let title = match credited(title) {
+        Some((title, names)) if names == of.authors => title,
+        _ => title,
+    };
+    text.is_empty() || is_same(text, &of.title) || is_same(title, &of.title)
 }
 
 /// The number that a name ends with, after a word that says what it counts.
@@ -514,13 +547,62 @@ mod tests {
             ("Blake Omnibus v01 (2019)", "Blake", Volume, "1", ""),
             (
                 "Blake By Lin & Morel Omnibus v02 - (2019)",
-                "Blake",
+                "Blake by Lin & Morel Omnibus (2019)",
                 Volume,
                 "2",
                 "",
             ),
             ("Blake Omnibus 003 (2019)", "Blake", Volume, "3", ""),
             ("Blake Omnibus 1 - Seed", "Blake", Volume, "1", "Seed"),
+            (
+                "Blake Omnibus - 03 - Seed",
+                "Blake Omnibus",
+                Volume,
+                "3",
+                "Seed",
+            ),
+            ("Blake Omnibus - Vol. 3", "Blake Omnibus", Volume, "3", ""),
+            ("Blake Omnibus - Vol. 3", "Blake", Volume, "3", ""),
+            ("Blake Omnibus: Seed", "Blake Omnibus", Other, "", "Seed"),
+            ("Blake Omnibus", "Blake", Other, "", "Omnibus"),
+            ("Blake Omnibus", "Blake Omnibus (2019)", Other, "", "Blake"),
+            (
+                "Lantern, The - 03 - Seed",
+                "Lantern, The",
+                Volume,
+                "3",
+                "Seed",
+            ),
+            (
+                "Lantern, The - 03 - Seed",
+                "The Lantern",
+                Volume,
+                "3",
+                "Seed",
+            ),
+            (
+                "Lantern Omnibus, The 3",
+                "Lantern Omnibus, The",
+                Volume,
+                "3",
+                "",
+            ),
+            (
+                "Blake Omnibus (2019) (Digital)",
+                "Blake Omnibus",
+                Other,
+                "",
+                "Blake",
+            ),
+            ("Blake - The 100", "Blake", Other, "", "The 100"),
+            ("A 01", "A", Volume, "1", ""),
+            (
+                "Blake - By Red Moon v03",
+                "Blake",
+                Volume,
+                "3",
+                "By Red Moon",
+            ),
             (
                 "01 - Blake in the Snow",
                 "Blake",
@@ -586,7 +668,7 @@ mod tests {
             ),
             (
                 "Blake by Ada Morel v03 (Orchard, 2019)",
-                "Blake",
+                "Blake by Ada Morel (Orchard, 2019)",
                 Volume,
                 "3",
                 "",
@@ -715,6 +797,15 @@ mod tests {
             ("Blake (Colour)", "Blake (Colour)", &[], None, None),
             ("(2020)", "(2020)", &[], None, None),
             ("Hall (Room 9999)", "Hall (Room 9999)", &[], None, None),
+            (
+                "Blake (2019) (Tome 1) (Colour)",
+                "Blake (Tome 1) (Colour)",
+                &[],
+                None,
+                Some(2019),
+            ),
+            ("Blake (Orchard (US), 2019)", "Blake", &[], None, Some(2019)),
+            ("Blake (Issue 1900)", "Blake (Issue 1900)", &[], None, None),
             ("Blake (2019) v01", "Blake (2019) v01", &[], None, None),
             ("Blake (1920px)", "Blake (1920px)", &[], None, None),
             (
@@ -748,7 +839,11 @@ mod tests {
         assert_eq!((name.kind, name.number.as_str()), (Kind::Volume, "3"));
         let name = Name::told("By Moonlight", "Blake", "3");
         assert_eq!(name.title, "By Moonlight");
-        assert_eq!(Name::told("Blake", "Blake", "1"), Name::titled("Blake"));
+        let name = Name::told("Blake", "Blake Omnibus", "2");
+        assert_eq!((name.kind, name.number.as_str()), (Kind::Volume, "2"));
+        for one in ["Blake", "Blake Omnibus", "Lantern, The"] {
+            assert_eq!(Name::told(one, one, "1").kind, Kind::Other, "{one}");
+        }
     }
 
     #[test]

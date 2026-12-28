@@ -342,8 +342,9 @@ impl Opds {
         entries.collect()
     }
 
-    /// A book of a series, where the reader left it.
-    fn book(&self, series: &Series, id: String, entry: Entry) -> Book {
+    /// A book of `series`, which has this name in the catalogue, where the reader left
+    /// it.
+    fn book(&self, series: &Series, named: &str, id: String, entry: Entry) -> Book {
         let place = self.note(&entry);
         let place = place.and_then(|note| lock(&self.places).as_ref()?.lock().of(&note));
         let known = lock(&self.lengths).get(&id).copied();
@@ -364,7 +365,7 @@ impl Opds {
             key: self.key(id.clone()),
             series: series.key.clone(),
             series_title: series.title.clone(),
-            name: Name::read(&entry.title, &series.title),
+            name: Name::read(&entry.title, named),
             is_novel,
             pages: match stream {
                 Some(stream) => stream.count,
@@ -387,7 +388,7 @@ impl Opds {
             genres: Vec::new(),
             summary: String::new(),
             flow: None,
-            books: vec![self.book(&series, id.to_owned(), entry)],
+            books: vec![self.book(&series, &entry.title.clone(), id.to_owned(), entry)],
             series,
         }
     }
@@ -402,7 +403,7 @@ impl Opds {
                 feed: url.clone(),
                 entry: Some(entry.id.clone()),
             };
-            self.book(&series, spot.id(), entry)
+            self.book(&series, &feed.title, spot.id(), entry)
         });
         Details {
             books: books.collect(),
