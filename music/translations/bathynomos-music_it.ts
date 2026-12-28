@@ -1,0 +1,617 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="it" sourcelanguage="en">
+<context>
+    <name>AlbumPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an album.</extracomment>
+        <translation>Scaricato</translation>
+    </message>
+</context>
+<context>
+    <name>ArtistsPage</name>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>%n album</numerusform>
+            <numerusform>%n album</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>AskingView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin o un altro server musicale, ad esempio 192.168.1.5 o music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>Nessun server musicale a questo indirizzo.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>BrowseHints</name>
+    <message>
+        <source>Choose</source>
+        <translation>Scegli</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ascolta</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Casuale</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Scarica</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Altro</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Esci</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <extracomment>The bar at the top of the pages.</extracomment>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <extracomment>What can be done with an album or a song.</extracomment>
+        <translation>Opzioni</translation>
+    </message>
+</context>
+<context>
+    <name>CoverFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>A seguire</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <extracomment>Where a song is among those that play.</extracomment>
+        <translation>%1 di %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <extracomment>%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Testo</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Coda</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadsView</name>
+    <message>
+        <source>%1. %2</source>
+        <extracomment>The number of a song in its album, and its title.</extracomment>
+        <translation>%1. %2</translation>
+    </message>
+</context>
+<context>
+    <name>Hints</name>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ascolta</translation>
+    </message>
+</context>
+<context>
+    <name>HomeMenu</name>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artisti</translation>
+    </message>
+    <message>
+        <source>Playlists</source>
+        <translation>Playlist</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Scaricati</translation>
+    </message>
+</context>
+<context>
+    <name>HomePage</name>
+    <message>
+        <source>Recently played</source>
+        <translation>Ascoltati di recente</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>Scaricati</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Aggiunti di recente</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Quit Music?</source>
+        <translation>Uscire da Music?</translation>
+    </message>
+    <message>
+        <source>The music stops.</source>
+        <translation>La musica si fermerà.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Esci</translation>
+    </message>
+    <message>
+        <source>Play the music of this USB drive?</source>
+        <translation>Riprodurre la musica di questa unità USB?</translation>
+    </message>
+    <message>
+        <source>Then allow Music to access files, in the settings that open.</source>
+        <translation>Poi consenti a Music di accedere ai file, nelle impostazioni che si aprono.</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Non ora</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <extracomment>Lets the application read the drive.</extracomment>
+        <translation>Consenti</translation>
+    </message>
+    <message>
+        <source>Sign out of your server?</source>
+        <translation>Disconnettersi dal server?</translation>
+    </message>
+    <message>
+        <source>The music stops. It stays on the server.</source>
+        <translation>La musica si fermerà. Resta sul server.</translation>
+    </message>
+    <message>
+        <source>Your music stays on the server.</source>
+        <translation>La tua musica resta sul server.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Disconnetti</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove the download of %n song(s)?</source>
+        <translation>
+            <numerusform>Rimuovere il download di %n brano?</numerusform>
+            <numerusform>Rimuovere il download di %n brani?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>To listen away from home, download again.</source>
+        <translation>Per ascoltare fuori casa, scarica di nuovo.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Rimuovi</translation>
+    </message>
+</context>
+<context>
+    <name>NoMusic</name>
+    <message>
+        <source>You can also plug in a USB drive with your music.</source>
+        <translation>Puoi anche collegare un’unità USB con la tua musica.</translation>
+    </message>
+    <message>
+        <source>Your server has none. You can also plug in a USB drive with your music.</source>
+        <translation>Il server non ne ha. Puoi anche collegare un’unità USB con la tua musica.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music, or link your Navidrome or Jellyfin server.</source>
+        <translation>Collega un’unità USB con la tua musica o il tuo server Navidrome o Jellyfin.</translation>
+    </message>
+    <message>
+        <source>There is no music here yet.</source>
+        <translation>Qui non c’è ancora musica.</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Collega un server musicale</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Accedi</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+</context>
+<context>
+    <name>Notice</name>
+    <message>
+        <source>Added to the queue</source>
+        <translation>Aggiunto alla coda</translation>
+    </message>
+    <message>
+        <source>Added to my list</source>
+        <translation>Aggiunto alla mia lista</translation>
+    </message>
+    <message>
+        <source>Removed from my list</source>
+        <translation>Rimosso dalla mia lista</translation>
+    </message>
+    <message>
+        <source>Download started</source>
+        <translation>Download avviato</translation>
+    </message>
+    <message>
+        <source>Download cancelled</source>
+        <translation>Download annullato</translation>
+    </message>
+</context>
+<context>
+    <name>OptionsView</name>
+    <message>
+        <source>Play next</source>
+        <extracomment>Plays an album or a song after the one that plays.</extracomment>
+        <translation>Ascolta a seguire</translation>
+    </message>
+    <message>
+        <source>Add to the queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>Aggiungi alla mia lista</translation>
+    </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>Rimuovi dalla mia lista</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Scarica</translation>
+    </message>
+    <message>
+        <source>Cancel the download</source>
+        <translation>Annulla il download</translation>
+    </message>
+    <message>
+        <source>Remove the download</source>
+        <translation>Rimuovi il download</translation>
+    </message>
+    <message>
+        <source>See the album</source>
+        <translation>Vai all’album</translation>
+    </message>
+    <message>
+        <source>See the artist</source>
+        <translation>Vai all’artista</translation>
+    </message>
+</context>
+<context>
+    <name>PlayerPage</name>
+    <message>
+        <source>Play in order</source>
+        <extracomment>Plays the songs in the order of the album again.</extracomment>
+        <translation>In ordine</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Casuale</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <extracomment>The song before.</extracomment>
+        <translation>Precedente</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <extracomment>The song after.</extracomment>
+        <translation>Successivo</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Ripeti</translation>
+    </message>
+    <message>
+        <source>Repeat one</source>
+        <extracomment>Repeats a single song.</extracomment>
+        <translation>Ripeti brano</translation>
+    </message>
+    <message>
+        <source>Stop repeating</source>
+        <translation>Non ripetere</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>Copertina</translation>
+    </message>
+    <message>
+        <source>Listen from here</source>
+        <extracomment>Goes on from the line of the song that is chosen.</extracomment>
+        <translation>Ascolta da qui</translation>
+    </message>
+    <message>
+        <source>Remove from the queue</source>
+        <translation>Rimuovi dalla coda</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ascolta</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Testo</translation>
+    </message>
+</context>
+<context>
+    <name>PlaylistPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a playlist.</extracomment>
+        <translation>Scaricata</translation>
+    </message>
+</context>
+<context>
+    <name>QueueFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>A seguire</translation>
+    </message>
+    <message>
+        <source>The queue is empty.</source>
+        <translation>La coda è vuota.</translation>
+    </message>
+</context>
+<context>
+    <name>SearchView</name>
+    <message>
+        <source>Artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Artista, album o brano</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Ascoltati di recente</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>Scaricati</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artisti</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Brani</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Aggiunti di recente</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin o un altro server musicale, su un computer a casa o altrove.</translation>
+    </message>
+    <message>
+        <source>Signed in as %1, at %2.</source>
+        <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
+        <translation>Accesso effettuato come %1, su %2.</translation>
+    </message>
+    <message>
+        <source>Music server</source>
+        <translation>Server musicale</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <extracomment>No server is linked yet.</extracomment>
+        <translation>Collega</translation>
+    </message>
+    <message>
+        <source>USB drives</source>
+        <translation>Unità USB</translation>
+    </message>
+    <message>
+        <source>The system decides whether Music can play the music of a drive.</source>
+        <translation>Il sistema decide se Music può riprodurre la musica di un’unità.</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>Consentito</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>Non consentito</translation>
+    </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>Download su rete mobile</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Sì</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>No</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <extracomment>The newer versions of the application.</extracomment>
+        <translation>Aggiornamenti</translation>
+    </message>
+</context>
+<context>
+    <name>SongsPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Ascolta</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Casuale</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Opens what else can be done with an album.</extracomment>
+        <translation>Altro</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Scarica</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>Words</name>
+    <message>
+        <source>Other songs</source>
+        <extracomment>Songs that belong to no album.</extracomment>
+        <translation>Altri brani</translation>
+    </message>
+    <message>
+        <source>My list</source>
+        <extracomment>The songs that the listener added to their list.</extracomment>
+        <translation>La mia lista</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n song(s)</source>
+        <translation>
+            <numerusform>%n brano</numerusform>
+            <numerusform>%n brani</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Various artists</source>
+        <translation>Artisti vari</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long an album is, in minutes.</extracomment>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 h %2</source>
+        <extracomment>How long an album is, in hours and minutes.</extracomment>
+        <translation>%1 h %2</translation>
+    </message>
+    <message>
+        <source>The certificate of this server cannot be trusted.</source>
+        <translation>Il certificato del server non è attendibile.</translation>
+    </message>
+    <message>
+        <source>The server is starting. Try again in a moment.</source>
+        <translation>Il server si sta avviando. Riprova tra un attimo.</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>Nessun server musicale a questo indirizzo.</translation>
+    </message>
+    <message>
+        <source>The music server asks you to sign in again.</source>
+        <translation>Il server musicale chiede di accedere di nuovo.</translation>
+    </message>
+    <message>
+        <source>The server doesn&apos;t let applications in with this account.</source>
+        <translation>Il server non consente l’accesso alle app con questo account.</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the server. Try again.</source>
+        <translation>Si è verificato un problema sul server. Riprova.</translation>
+    </message>
+    <message>
+        <source>The music server isn&apos;t answering.</source>
+        <translation>Il server musicale non risponde.</translation>
+    </message>
+</context>
+<context>
+    <name>WordsFace</name>
+    <message>
+        <source>This song has no lyrics.</source>
+        <translation>Questo brano non ha testo.</translation>
+    </message>
+</context>
+</TS>

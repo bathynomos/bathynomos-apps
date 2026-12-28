@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playing">Aktuelle Wiedergabe</string>
+    <string name="play">Wiedergabe</string>
+    <string name="pause">Pause</string>
+    <string name="previous">Zurück</string>
+    <string name="next">Weiter</string>
+</resources>

@@ -27,7 +27,7 @@ It is made for [BathynomOS](https://github.com/bathynomos/bathynomos), a console
 - **Each kind as it is meant to be read.** One page or two side by side, from left to right or from right to left, or one long strip. It is chosen for you where the book tells, and remembered for each series.
 - **Close enough to read.** Enlarge a page with the triggers, and the next button goes from one part of it to the next.
 - **A controller or a finger.** Either is enough for everything, and no gesture on a page closes the book.
-- **English and French.**
+- **Seventeen languages,** those of BathynomOS; English and French on a Kindle.
 
 <img src="docs/images/series.jpg" alt="The page of a series: its cover, a button to continue the first volume, and the covers of the volumes">
 

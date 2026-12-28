@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">Завантаження</string>
+    <string name="downloading">Триває завантаження</string>
+    <string name="waiting">Очікування</string>
+    <string name="waiting_for_wifi">Очікування Wi-Fi</string>
+    <string name="downloads_left">Залишилося: %1$d</string>
+    <string name="cancel">Скасувати</string>
+    <string name="cancel_all">Скасувати все</string>
+</resources>

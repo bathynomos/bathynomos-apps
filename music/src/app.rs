@@ -13,7 +13,7 @@ use bathynomos_kit::network::MobileData;
 #[cfg(target_os = "android")]
 use bathynomos_kit_ui::android;
 use bathynomos_kit_ui::keyboard::BUTTONS;
-use bathynomos_kit_ui::language::{languages, speak};
+use bathynomos_kit_ui::language::{choose, languages, speak};
 use bathynomos_kit_ui::updates::{self, Application};
 use clap::Parser;
 use cxx_qt_lib::QGuiApplication;
@@ -118,12 +118,8 @@ fn listen(window: &Window) -> anyhow::Result<()> {
 
 /// The first of these languages that the interface speaks, and its translation.
 fn interface(preferred: &[String]) -> (&'static str, &'static [u8]) {
-    preferred
-        .iter()
-        .map(|tag| tag.split('-').next().unwrap_or(tag))
-        .find_map(|language| TRANSLATIONS.iter().find(|(name, _)| *name == language))
-        .copied()
-        .unwrap_or(TRANSLATIONS[SOURCE])
+    let offered: Vec<_> = TRANSLATIONS.iter().map(|(name, _)| *name).collect();
+    TRANSLATIONS[choose(preferred, &offered).unwrap_or(SOURCE)]
 }
 
 fn run(cli: Cli) -> anyhow::Result<i32> {

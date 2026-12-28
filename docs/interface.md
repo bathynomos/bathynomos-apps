@@ -94,6 +94,7 @@ The same action or state has the same words in every application, and those of B
 - **No machine is named.** An application also runs on a phone or a computer, so it says neither “console” nor “device”: “Downloaded” is enough.
 - **A dialog asks a question that names its object**, and its buttons say what they do: “Remove the download?”, with “Cancel” and “Remove”. The safe button is on the left and has the focus. “Keep”, “Stay”, “Yes” and “No” are never buttons of a dialog.
 - **The viewer, reader or listener is addressed** as “vous” in French.
+- **The other languages** follow the same words: before translating a string, look for how `translations/` already says it, in BathynomOS first.
 - **French typography**: the apostrophe is ’, and a no-break space comes before `:`, `?`, `!`, `;`, `%` and `»`, and after `«`.
 - **The on-screen keyboard** has the words of BathynomOS's: “Done” is « OK ».
 

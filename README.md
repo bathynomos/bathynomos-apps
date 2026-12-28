@@ -31,7 +31,7 @@ It is made for [BathynomOS](https://github.com/bathynomos/bathynomos), a console
 - **Voices you can follow.** One choice raises them over the music and the loud scenes.
 - **A film for two.** Say who you watch with, and find films that neither of you has seen.
 - **You never lose your place.** Brushing a direction only shows the controls, and a film resumes where you left it.
-- **English and French.**
+- **Seventeen languages,** those of BathynomOS. All but English and French were translated by machine: corrections are welcome.
 
 <img src="docs/images/player.jpg" alt="A film being played: thumbnails above the seek bar show the scenes around the chosen moment">
 

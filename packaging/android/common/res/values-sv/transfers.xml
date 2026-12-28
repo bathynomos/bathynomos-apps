@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">Nedladdningar</string>
+    <string name="downloading">Laddar ned</string>
+    <string name="waiting">Väntar</string>
+    <string name="waiting_for_wifi">Väntar på Wi-Fi</string>
+    <string name="downloads_left">%1$d kvar</string>
+    <string name="cancel">Avbryt</string>
+    <string name="cancel_all">Avbryt alla</string>
+</resources>
