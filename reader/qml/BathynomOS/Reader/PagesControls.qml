@@ -13,6 +13,8 @@ Appearing {
     required property WindowMetrics metrics
 
     readonly property var view: reader.reading
+    // The focus is on where the reader is in the book.
+    readonly property bool seeking: !Touch.used && root.view.control < 0
 
     function label(control: string): string {
         switch (control) {
@@ -105,15 +107,29 @@ Appearing {
                 text: root.visible && root.view.pages ? root.pages() : ""
             }
 
+            SmallPages {
+                id: small
+
+                x: -column.x
+                width: root.width + SafeArea.left + SafeArea.right
+                height: (root.metrics.upright ? 200 : 180) * root.metrics.unit
+                visible: root.view.small === true
+                reader: root.reader
+                metrics: root.metrics
+                focused: root.seeking
+                sought: bar.sought
+            }
+
             SeekBar {
                 id: bar
 
+                room: small.visible ? column.spacing : Infinity
                 width: parent.width
                 metrics: root.metrics
                 goesLeft: root.view.goesLeft === true
                 value: root.view.spread ?? 0
                 last: Math.max(1, (root.view.spreads ?? 1) - 1)
-                focused: !Touch.used && root.view.control < 0
+                focused: root.seeking && !small.visible
                 onChosen: place => root.reader.seekTo(place)
             }
 

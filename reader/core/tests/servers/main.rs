@@ -92,6 +92,7 @@ fn read(shelf: &dyn Shelf, kind: server::Kind) -> TestResult {
     assert_eq!(pages.flow.or(details.flow), Some(Flow::RightToLeft));
     picture::decode(&shelf.page(id, 0)?, &room)?;
     picture::decode(&shelf.page(id, count - 1)?, &room)?;
+    picture::decode(&shelf.small_page(id, count - 1)?, &room)?;
     shelf.close(id);
     assert!(!shelf.cover(&Cover::Book(id.clone()))?.is_empty());
 

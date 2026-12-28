@@ -141,6 +141,7 @@ fn open(state: &mut State, number: usize) {
         sizes: vec![Some(size); 4],
         flow: None,
         version: None,
+        in_order: false,
     };
     learn_pages(state, number, Ok((pages, Habit::default())));
 }
@@ -485,6 +486,7 @@ fn a_book_that_cannot_be_read_says_so() {
         sizes: Vec::new(),
         flow: None,
         version: None,
+        in_order: false,
     };
     learn_pages(&mut state, 2, Ok((damaged, Habit::default())));
     let dialog = Dialog::Unreadable(Unreadable::Damaged);

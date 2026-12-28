@@ -421,6 +421,7 @@ pub fn reading(state: &State) -> Described {
         .number("pages", reading.page_count())
         .number("spread", reading.spread())
         .number("spreads", reading.spread_count())
+        .with("small", &reading.shows_small_pages())
         .text("display", display(reading.display()))
         .with("rightToLeft", &reading.is_right_to_left())
         .with("goesLeft", &reading.goes_left())
@@ -448,8 +449,8 @@ pub fn reading(state: &State) -> Described {
 }
 
 /// The `pages` of a spread: where each of them is on the screen before it is
-/// enlarged, and the address of its picture, without its width. The corner of the
-/// screen is at `x` and `y` when the spread comes to be read.
+/// enlarged, and the addresses of its picture and of a `small` one, without their
+/// width. The corner of the screen is at `x` and `y` when the spread comes to be read.
 pub fn spread(state: &State, spread: usize) -> Described {
     if let Some(novel) = state.novel() {
         return text_spread(novel, spread);
@@ -460,9 +461,11 @@ pub fn spread(state: &State, spread: usize) -> Described {
     let pages = reading.placed(spread).into_iter();
     let pages = pages.map(|Placed { page, at }| {
         let picture = Shown::Page(reading.book.key.clone(), page);
+        let small = Shown::SmallPage(reading.book.key.clone(), page);
         Described::default()
             .number("page", page)
             .text("picture", &gallery::address(&picture))
+            .text("small", &gallery::address(&small))
             .with("x", &at.x)
             .with("y", &at.y)
             .with("width", &at.width)

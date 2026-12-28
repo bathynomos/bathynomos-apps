@@ -60,6 +60,8 @@ impl Default for Limits {
 pub enum Subject {
     Cover(ShelfId, Cover),
     Page(Key, usize),
+    /// A page shown small among its neighbours, to find a place in the book.
+    SmallPage(Key, usize),
     /// A page of a novel, which is drawn at one size.
     Text(Key, Sight),
 }
@@ -68,7 +70,7 @@ impl Subject {
     fn shelf(&self) -> ShelfId {
         match self {
             Self::Cover(shelf, _) => *shelf,
-            Self::Page(book, _) | Self::Text(book, _) => book.shelf,
+            Self::Page(book, _) | Self::SmallPage(book, _) | Self::Text(book, _) => book.shelf,
         }
     }
 }
@@ -93,6 +95,7 @@ pub fn address(subject: &Subject) -> String {
         Subject::Cover(shelf, Cover::Series(id)) => format!("series/{shelf}/{id}/0/"),
         Subject::Cover(shelf, Cover::Book(id)) => format!("book/{shelf}/{id}/0/"),
         Subject::Page(key, page) => format!("page/{}/{}/{page}/", key.shelf, key.id),
+        Subject::SmallPage(key, page) => format!("small/{}/{}/{page}/", key.shelf, key.id),
         Subject::Text(key, Sight { layout, part, page }) => {
             format!("text/{}/{}/{layout}-{part}-{page}/", key.shelf, key.id)
         }
@@ -131,6 +134,9 @@ impl FromStr for Asked {
                 "series" => Subject::Cover(shelf, Cover::Series(id)),
                 "book" => Subject::Cover(shelf, Cover::Book(id)),
                 "page" => Subject::Page(Key { shelf, id }, page.parse().map_err(|_| NotAddress)?),
+                "small" => {
+                    Subject::SmallPage(Key { shelf, id }, page.parse().map_err(|_| NotAddress)?)
+                }
                 "text" => {
                     let mut parts = page.split('-');
                     let mut next = || parts.next().ok_or(NotAddress);
@@ -189,6 +195,9 @@ struct Inner {
     covers: Memo<(ShelfId, Cover), Vec<u8>>,
     pages: Memo<(Key, usize), DynamicImage>,
     fitted: Memo<(Subject, u32), Picture>,
+    /// Held to read a small page. One at a time, they leave the drive and the
+    /// processor to the pages that are read.
+    small: Mutex<()>,
     room: Room,
     /// Told the size of each page that is read.
     learn: Learn,
@@ -208,6 +217,7 @@ impl Gallery {
             covers: Memo::new(limits.covers, Vec::len),
             pages: Memo::new(limits.pages, |page| page.as_bytes().len()),
             fitted: Memo::new(limits.fitted, |picture| picture.pixels.len()),
+            small: Mutex::default(),
             // One of the processors is left to the view.
             room: Room::new(limits.decoded, processors.saturating_sub(1), limits.largest),
             learn,
@@ -281,7 +291,7 @@ impl Read for Reading {
     type Ahead = (Key, usize, u32);
 
     fn is_first((asked, _): &Self::Asked) -> bool {
-        !matches!(asked.subject, Subject::Cover(..))
+        !matches!(asked.subject, Subject::Cover(..) | Subject::SmallPage(..))
     }
 
     fn is_wanted((_, reply): &Self::Asked) -> bool {
@@ -289,6 +299,12 @@ impl Read for Reading {
     }
 
     fn answer(&self, (asked, reply): Self::Asked) {
+        let _turn = matches!(asked.subject, Subject::SmallPage(..))
+            .then(|| self.0.small.lock().unwrap_or_else(PoisonError::into_inner));
+        // The view may have gone on while others had their turn.
+        if !reply.is_wanted() {
+            return;
+        }
         match self.0.fitted(&asked) {
             Ok(picture) => {
                 let (top, height) = asked.rows.unwrap_or((0, picture.height));
@@ -340,6 +356,11 @@ impl Inner {
                 let whole = self
                     .pages
                     .get(&key, || self.read(book, *page).map(|(whole, _)| whole))?;
+                Ok(picture::fit(&whole, asked.width)?)
+            }),
+            Subject::SmallPage(book, page) => self.fitted.get(&key, || {
+                let file = self.shelves.of(book.shelf)?.small_page(&book.id, *page)?;
+                let (whole, _place) = picture::decode(&file, &self.room)?;
                 Ok(picture::fit(&whole, asked.width)?)
             }),
             Subject::Cover(shelf, cover) => self.fitted.get(&key, || {
@@ -435,7 +456,8 @@ mod tests {
             id: "1f-2".to_owned(),
         };
         let subjects = [
-            Subject::Page(key, 12),
+            Subject::Page(key.clone(), 12),
+            Subject::SmallPage(key, 12),
             Subject::Cover(0, Cover::Series("a".to_owned())),
             Subject::Cover(1, Cover::Book("b".to_owned())),
         ];

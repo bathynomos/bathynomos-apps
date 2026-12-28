@@ -26,6 +26,8 @@ const STRIP_SHAPE: f64 = 2.4;
 const STRIP_WIDTH: f64 = 0.9;
 /// How many spreads a direction held for long goes through at once.
 const LONG_STEP: usize = 5;
+/// A trip through a long book takes this many presses of a shoulder button.
+const FAR_STEPS: usize = 20;
 
 /// How the pages are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,6 +323,12 @@ impl Reading {
             .clone()
             .filter(|size| f64::from(size.height) > STRIP_SHAPE * f64::from(size.width));
         2 * high.count() > known.count()
+    }
+
+    /// Whether the pages around are shown small, to find one: not the pieces of a
+    /// strip, which tell nothing by themselves.
+    pub fn shows_small_pages(&self) -> bool {
+        self.spread_count() > 1 && self.display() != Display::Strip && !self.pages.in_order
     }
 
     /// The controls that have something to do, but the first, in their order.
@@ -676,8 +684,8 @@ impl Reading {
                     }
                 }
             }
-            Button::Next => self.seek(true, LONG_STEP),
-            Button::Previous => self.seek(false, LONG_STEP),
+            Button::Next => self.seek(true, self.far_step()),
+            Button::Previous => self.seek(false, self.far_step()),
             Button::Confirm => self.act(control),
             Button::LeftTrigger | Button::RightTrigger => {}
         }
@@ -686,6 +694,10 @@ impl Reading {
     /// Whether the end of the book is on the left of the controls.
     pub fn goes_left(&self) -> bool {
         self.display() != Display::Strip && self.is_right_to_left()
+    }
+
+    fn far_step(&self) -> usize {
+        self.spreads.len().div_ceil(FAR_STEPS).max(LONG_STEP)
     }
 
     fn seek(&mut self, forward: bool, step: usize) {
@@ -897,6 +909,7 @@ mod tests {
             sizes: vec![Some(size); count],
             flow: None,
             version: None,
+            in_order: false,
         };
         let mut reading = Reading::new(book, pages, flow, Habit::default(), true, TELEVISION);
         reading.take_wishes();
@@ -1151,6 +1164,28 @@ mod tests {
         assert!(manga.take_wishes().contains(&Wish::Keep(kept)));
         manga.act(Control::Display);
         assert_eq!((manga.display(), manga.page()), (Display::One, 3));
+    }
+
+    #[test]
+    fn a_shoulder_button_goes_far_in_a_long_book() {
+        let mut long = read(1200, UPRIGHT, None, Progress::default());
+        long.press(Button::Menu);
+        for _ in 0..FAR_STEPS {
+            assert_ne!(long.spread(), long.spread_count() - 1);
+            long.press(Button::Next);
+        }
+        assert_eq!(long.spread(), long.spread_count() - 1);
+    }
+
+    #[test]
+    fn small_pages_are_shown_where_any_page_can_be_reached() {
+        let mut comic = read(40, UPRIGHT, None, Progress::default());
+        assert!(comic.shows_small_pages());
+        comic.pages.in_order = true;
+        assert!(!comic.shows_small_pages());
+        let strip = read(40, UPRIGHT, Some(Flow::Down), Progress::default());
+        assert!(!strip.shows_small_pages());
+        assert!(!read(1, UPRIGHT, None, Progress::default()).shows_small_pages());
     }
 
     #[test]

@@ -458,6 +458,7 @@ impl Shelf for Kavita {
             sizes: sizes.into_iter().map(size).collect(),
             flow: None,
             version: None,
+            in_order: false,
         })
     }
 

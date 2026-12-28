@@ -182,7 +182,9 @@ impl Pictures {
     pub fn forget(&mut self, shelf: ShelfId) {
         self.held.retain(|wanted, _| match &wanted.subject {
             Subject::Cover(of, _) => *of != shelf,
-            Subject::Page(book, _) | Subject::Text(book, _) => book.shelf != shelf,
+            Subject::Page(book, _) | Subject::SmallPage(book, _) | Subject::Text(book, _) => {
+                book.shelf != shelf
+            }
         });
     }
 

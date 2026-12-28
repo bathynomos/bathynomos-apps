@@ -260,6 +260,7 @@ impl Archive {
 
     /// The same without the sizes of the pages where they take a part of each file.
     pub fn outline(&mut self) -> Result<Pages> {
+        let in_order = matches!(self, Self::Pictures(pictures) if pictures.is_solid());
         let (sizes, flow) = match self {
             Self::Pictures(pictures) => (vec![None; pictures.pages.len()], pictures.about()?.flow),
             Self::Pdf(pdf) => (pdf.sizes()?.to_vec(), None),
@@ -272,6 +273,7 @@ impl Archive {
             sizes,
             flow,
             version: None,
+            in_order,
         })
     }
 
@@ -326,6 +328,10 @@ impl Pdf {
 }
 
 impl Pictures {
+    fn is_solid(&self) -> bool {
+        matches!(&self.inside, Inside::Rar(archive, _) if archive.is_solid())
+    }
+
     fn of_rar(file: Bytes) -> Result<Self> {
         let mut limits = Limits::default();
         limits.max_entry_size = LARGEST_FILE;
@@ -376,7 +382,7 @@ impl Pictures {
     /// The size of each page, from the start of its file. Not in a solid RAR,
     /// where a file is only read after all those before it.
     fn sizes(&mut self) -> Vec<Option<Size>> {
-        if matches!(&self.inside, Inside::Rar(archive, _) if archive.is_solid()) {
+        if self.is_solid() {
             return vec![None; self.pages.len()];
         }
         let pages = self.pages.clone();

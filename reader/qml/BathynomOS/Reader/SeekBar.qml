@@ -15,6 +15,8 @@ Item {
     property bool goesLeft: false
     // The place under the finger that looks for one, or -1.
     property int sought: -1
+    // How far above it a finger is still meant for it.
+    property real room: Infinity
 
     readonly property real share: (sought < 0 ? value : sought) / Math.max(1, last)
     // How far the knob is from the start: it stays between the ends of the bar.
@@ -68,7 +70,7 @@ Item {
 
         anchors.fill: parent
         // Mostly above it: there are buttons below.
-        anchors.topMargin: -1.5 * reach
+        anchors.topMargin: -Math.min(root.room, 1.5 * reach)
         anchors.bottomMargin: -0.5 * reach
         maximumTouchPoints: 1
         mouseEnabled: false

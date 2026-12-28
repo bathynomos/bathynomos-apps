@@ -306,6 +306,7 @@ mod tests {
             sizes: heights.iter().map(size).collect(),
             flow: Some(Flow::Down),
             version: None,
+            in_order: false,
         };
         Reading::new(book, pages, None, Habit::default(), false, SCREEN)
     }

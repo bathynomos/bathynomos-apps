@@ -231,7 +231,11 @@ fn checked(picture: Vec<u8>) -> Result<Vec<u8>> {
 }
 
 fn pages(server: &dyn Shelf, book: &str) -> Result<Pages> {
-    let pages = server.pages(book)?;
+    let pages = Pages {
+        // Each page is in a file of its own once it is copied.
+        in_order: false,
+        ..server.pages(book)?
+    };
     if pages.sizes.is_empty() {
         return Err(Error::Damaged("there is no page in it".to_owned()));
     }
