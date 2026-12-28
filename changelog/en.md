@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.2
+
+### For all three
+
+- An application can note how its pages move under your finger, to find out what is not smooth on your device. It keeps the notes in a file, and sends nothing.
+
 ## 0.4.1
 
 ### For all three

@@ -73,6 +73,9 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "letGo"]
         fn let_go(self: &Touch);
+        /// Notes the next gestures on Android, in a file for whoever looks into them.
+        #[qinvokable]
+        fn measure(self: &Touch);
         /// The fingers have left the window, and nothing in it knows it yet.
         #[qsignal]
         fn released(self: Pin<&mut Touch>);
@@ -165,6 +168,11 @@ impl ffi::Touch {
         ffi::let_go();
     }
 
+    pub fn measure(&self) {
+        #[cfg(target_os = "android")]
+        crate::measure::ffi::measure();
+    }
+
     fn refresh(mut self: Pin<&mut Self>) {
         use cxx_qt::CxxQtType;
 
@@ -211,6 +219,11 @@ fn trace_finger(step: ffi::Step, milliseconds: f64, x: f64, y: f64) {
     let at = Duration::try_from_secs_f64(milliseconds / 1000.0).unwrap_or_default();
     let place = Point { x, y };
     let told = clock();
+    #[cfg(target_os = "android")]
+    crate::measure::note(format_args!(
+        "touch {} {milliseconds:.2} {x:.2} {y:.2}",
+        step.repr
+    ));
     let mut traced = traced();
     match step {
         ffi::Step::Press => {

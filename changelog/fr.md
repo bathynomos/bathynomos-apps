@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.2
+
+### Pour les trois
+
+- Une application peut noter comment ses pages bougent sous le doigt, pour trouver ce qui accroche sur votre appareil. Elle garde ces notes dans un fichier, et n’envoie rien.
+
 ## 0.4.1
 
 ### Pour les trois
