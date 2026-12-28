@@ -86,7 +86,9 @@ waits plays || fail 'the film does not go on'
 tap 50 30
 sleep 1
 picture buttons
-tap 20 70
+# On a slow emulator, they are hidden by now: they are, for sure, after this.
+sleep 5
+tap 50 30 20 70
 waits is_small || fail 'the button of the player does not open the small window'
 waits plays || fail 'the film does not go on in the window of the button'
 open

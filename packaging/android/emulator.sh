@@ -202,9 +202,15 @@ hold() {
   adb shell settings put system user_rotation "$1"
 }
 
-# tap <percents of the width> <percents of the height>
+# tap (<percents of the width> <percents of the height>)...: one place after the
+# other, before what the first one shows hides again.
 tap() {
   local width height
   read -r width height < <(size)
-  adb shell input tap $((width * $1 / 100)) $((height * $2 / 100))
+  while true; do
+    adb shell input tap $((width * $1 / 100)) $((height * $2 / 100))
+    shift 2
+    [ $# -gt 0 ] || break
+    sleep 1
+  done
 }
