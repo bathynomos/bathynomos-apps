@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playing">再生中</string>
+    <string name="play">再生</string>
+    <string name="pause">一時停止</string>
+    <string name="previous">前へ</string>
+    <string name="next">次へ</string>
+</resources>

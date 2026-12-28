@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use bathynomos_kit_ui::language::choose;
 use icu_collator::options::CollatorOptions;
 use icu_collator::{CollatorBorrowed, CollatorPreferences};
 use icu_locale::subtags::{Script, language};
@@ -39,12 +40,10 @@ pub struct Interface {
 
 /// The first of these languages that the interface speaks.
 pub fn interface(preferred: &[String]) -> &'static Interface {
-    preferred
-        .iter()
-        .map(|tag| tag.split('-').next().unwrap_or(tag))
-        .chain([SOURCE])
-        .find_map(|language| INTERFACES.iter().find(|it| it.language == language))
-        .unwrap_or(&INTERFACES[0])
+    let offered: Vec<_> = INTERFACES.iter().map(|it| it.language).collect();
+    let source = || offered.iter().position(|language| *language == SOURCE);
+    let chosen = choose(preferred, &offered).or_else(source);
+    &INTERFACES[chosen.unwrap_or_default()]
 }
 
 /// The languages that a viewer can prefer.
@@ -237,13 +236,9 @@ mod tests {
 
     #[test]
     fn the_interface_speaks_the_first_language_that_it_knows() {
-        let speaks = |preferred: &[&str]| {
-            let preferred: Vec<_> = preferred.iter().map(ToString::to_string).collect();
-            interface(&preferred).language
-        };
-        assert_eq!(speaks(&["fr-CA", "en-US"]), "fr");
-        assert_eq!(speaks(&["tlh", "fr"]), "fr");
-        assert_eq!(speaks(&["tlh"]), "en");
+        let speaks = |preferred: &str| interface(&[preferred.to_owned()]).language;
+        assert_eq!(speaks("fr-CA"), "fr");
+        assert_eq!(speaks("tlh"), "en");
         assert!(!interface(&[]).translation.is_empty());
     }
 

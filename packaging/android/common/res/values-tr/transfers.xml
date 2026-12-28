@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">İndirmeler</string>
+    <string name="downloading">İndiriliyor</string>
+    <string name="waiting">Bekliyor</string>
+    <string name="waiting_for_wifi">Wi-Fi bekleniyor</string>
+    <string name="downloads_left">%1$d kaldı</string>
+    <string name="cancel">İptal</string>
+    <string name="cancel_all">Tümünü iptal et</string>
+</resources>

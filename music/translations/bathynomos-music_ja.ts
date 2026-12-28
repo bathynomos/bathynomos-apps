@@ -1,0 +1,614 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ja" sourcelanguage="en">
+<context>
+    <name>AlbumPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an album.</extracomment>
+        <translation>ダウンロード済み</translation>
+    </message>
+</context>
+<context>
+    <name>ArtistsPage</name>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>アルバム%n枚</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>AskingView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome、Jellyfinなどの音楽サーバー（例：192.168.1.5、music.example.org）</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>このアドレスに音楽サーバーはありません。</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
+    <name>BrowseHints</name>
+    <message>
+        <source>Choose</source>
+        <translation>選ぶ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>聴く</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>シャッフル</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>ダウンロード</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>その他</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>ホーム</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <extracomment>The bar at the top of the pages.</extracomment>
+        <translation>メニュー</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <extracomment>What can be done with an album or a song.</extracomment>
+        <translation>オプション</translation>
+    </message>
+</context>
+<context>
+    <name>CoverFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>次の曲</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <extracomment>Where a song is among those that play.</extracomment>
+        <translation>%1／%2</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <extracomment>%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>歌詞</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>再生待ち</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadsView</name>
+    <message>
+        <source>%1. %2</source>
+        <extracomment>The number of a song in its album, and its title.</extracomment>
+        <translation>%1. %2</translation>
+    </message>
+</context>
+<context>
+    <name>Hints</name>
+    <message>
+        <source>Pause</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>聴く</translation>
+    </message>
+</context>
+<context>
+    <name>HomeMenu</name>
+    <message>
+        <source>Home</source>
+        <translation>ホーム</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>アルバム</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>アーティスト</translation>
+    </message>
+    <message>
+        <source>Playlists</source>
+        <translation>プレイリスト</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>ダウンロード済み</translation>
+    </message>
+</context>
+<context>
+    <name>HomePage</name>
+    <message>
+        <source>Recently played</source>
+        <translation>最近聴いた曲</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>ダウンロード済み</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>最近追加</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Quit Music?</source>
+        <translation>Musicを終了しますか？</translation>
+    </message>
+    <message>
+        <source>The music stops.</source>
+        <translation>音楽が停止します。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>Play the music of this USB drive?</source>
+        <translation>このUSBメモリーの音楽を再生しますか？</translation>
+    </message>
+    <message>
+        <source>Then allow Music to access files, in the settings that open.</source>
+        <translation>開いた設定で、Musicにファイルへのアクセスを許可してください。</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>今はしない</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <extracomment>Lets the application read the drive.</extracomment>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <source>Sign out of your server?</source>
+        <translation>サーバーからサインアウトしますか？</translation>
+    </message>
+    <message>
+        <source>The music stops. It stays on the server.</source>
+        <translation>音楽が停止します。サーバーには残ります。</translation>
+    </message>
+    <message>
+        <source>Your music stays on the server.</source>
+        <translation>音楽はサーバーに残ります。</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>サインアウト</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove the download of %n song(s)?</source>
+        <translation>
+            <numerusform>%n曲のダウンロードを削除しますか？</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>To listen away from home, download again.</source>
+        <translation>外出先で聴くには、もう一度ダウンロードしてください。</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>削除</translation>
+    </message>
+</context>
+<context>
+    <name>NoMusic</name>
+    <message>
+        <source>You can also plug in a USB drive with your music.</source>
+        <translation>音楽が入ったUSBメモリーを接続することもできます。</translation>
+    </message>
+    <message>
+        <source>Your server has none. You can also plug in a USB drive with your music.</source>
+        <translation>サーバーに音楽がありません。音楽が入ったUSBメモリーを接続することもできます。</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music, or link your Navidrome or Jellyfin server.</source>
+        <translation>音楽が入ったUSBメモリーを接続するか、NavidromeまたはJellyfinのサーバーを登録してください。</translation>
+    </message>
+    <message>
+        <source>There is no music here yet.</source>
+        <translation>ここにはまだ音楽がありません。</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>音楽サーバーを登録</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>サインイン</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>やり直す</translation>
+    </message>
+</context>
+<context>
+    <name>Notice</name>
+    <message>
+        <source>Added to the queue</source>
+        <translation>再生待ちに追加しました</translation>
+    </message>
+    <message>
+        <source>Added to my list</source>
+        <translation>マイリストに追加しました</translation>
+    </message>
+    <message>
+        <source>Removed from my list</source>
+        <translation>マイリストから削除しました</translation>
+    </message>
+    <message>
+        <source>Download started</source>
+        <translation>ダウンロードを開始しました</translation>
+    </message>
+    <message>
+        <source>Download cancelled</source>
+        <translation>ダウンロードをキャンセルしました</translation>
+    </message>
+</context>
+<context>
+    <name>OptionsView</name>
+    <message>
+        <source>Play next</source>
+        <extracomment>Plays an album or a song after the one that plays.</extracomment>
+        <translation>次に再生</translation>
+    </message>
+    <message>
+        <source>Add to the queue</source>
+        <translation>再生待ちに追加</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>マイリストに追加</translation>
+    </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>マイリストから削除</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>ダウンロード</translation>
+    </message>
+    <message>
+        <source>Cancel the download</source>
+        <translation>ダウンロードをキャンセル</translation>
+    </message>
+    <message>
+        <source>Remove the download</source>
+        <translation>ダウンロードを削除</translation>
+    </message>
+    <message>
+        <source>See the album</source>
+        <translation>アルバムを表示</translation>
+    </message>
+    <message>
+        <source>See the artist</source>
+        <translation>アーティストを表示</translation>
+    </message>
+</context>
+<context>
+    <name>PlayerPage</name>
+    <message>
+        <source>Play in order</source>
+        <extracomment>Plays the songs in the order of the album again.</extracomment>
+        <translation>順番に再生</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>シャッフル</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <extracomment>The song before.</extracomment>
+        <translation>前へ</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <extracomment>The song after.</extracomment>
+        <translation>次へ</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>リピート</translation>
+    </message>
+    <message>
+        <source>Repeat one</source>
+        <extracomment>Repeats a single song.</extracomment>
+        <translation>1曲リピート</translation>
+    </message>
+    <message>
+        <source>Stop repeating</source>
+        <translation>リピート解除</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>ジャケット</translation>
+    </message>
+    <message>
+        <source>Listen from here</source>
+        <extracomment>Goes on from the line of the song that is chosen.</extracomment>
+        <translation>ここから聴く</translation>
+    </message>
+    <message>
+        <source>Remove from the queue</source>
+        <translation>再生待ちから削除</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>聴く</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>歌詞</translation>
+    </message>
+</context>
+<context>
+    <name>PlaylistPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a playlist.</extracomment>
+        <translation>ダウンロード済み</translation>
+    </message>
+</context>
+<context>
+    <name>QueueFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>次の曲</translation>
+    </message>
+    <message>
+        <source>The queue is empty.</source>
+        <translation>再生待ちはありません。</translation>
+    </message>
+</context>
+<context>
+    <name>SearchView</name>
+    <message>
+        <source>Artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>アーティスト、アルバム、曲</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>最近聴いた曲</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>ダウンロード済み</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>アーティスト</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>アルバム</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>曲</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>最近追加</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
+        <translation>自宅などのパソコンで動く、Navidrome、Jellyfinなどの音楽サーバーです。</translation>
+    </message>
+    <message>
+        <source>Signed in as %1, at %2.</source>
+        <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
+        <translation>%1でサインイン中（%2）</translation>
+    </message>
+    <message>
+        <source>Music server</source>
+        <translation>音楽サーバー</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <extracomment>No server is linked yet.</extracomment>
+        <translation>登録</translation>
+    </message>
+    <message>
+        <source>USB drives</source>
+        <translation>USBメモリー</translation>
+    </message>
+    <message>
+        <source>The system decides whether Music can play the music of a drive.</source>
+        <translation>MusicがUSBメモリーの音楽を再生できるかは、システム側で決まります。</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>未許可</translation>
+    </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>モバイル通信でダウンロード</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>する</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>しない</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <extracomment>The newer versions of the application.</extracomment>
+        <translation>更新</translation>
+    </message>
+</context>
+<context>
+    <name>SongsPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>聴く</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>シャッフル</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Opens what else can be done with an album.</extracomment>
+        <translation>その他</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>ダウンロード</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
+    <name>Words</name>
+    <message>
+        <source>Other songs</source>
+        <extracomment>Songs that belong to no album.</extracomment>
+        <translation>その他の曲</translation>
+    </message>
+    <message>
+        <source>My list</source>
+        <extracomment>The songs that the listener added to their list.</extracomment>
+        <translation>マイリスト</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n song(s)</source>
+        <translation>
+            <numerusform>%n曲</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Various artists</source>
+        <translation>さまざまなアーティスト</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long an album is, in minutes.</extracomment>
+        <translation>%1分</translation>
+    </message>
+    <message>
+        <source>%1 h %2</source>
+        <extracomment>How long an album is, in hours and minutes.</extracomment>
+        <translation>%1時間%2分</translation>
+    </message>
+    <message>
+        <source>The certificate of this server cannot be trusted.</source>
+        <translation>このサーバーの証明書は信頼できません。</translation>
+    </message>
+    <message>
+        <source>The server is starting. Try again in a moment.</source>
+        <translation>サーバーを起動中です。しばらくしてからやり直してください。</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>このアドレスに音楽サーバーはありません。</translation>
+    </message>
+    <message>
+        <source>The music server asks you to sign in again.</source>
+        <translation>音楽サーバーへの再サインインが必要です。</translation>
+    </message>
+    <message>
+        <source>The server doesn&apos;t let applications in with this account.</source>
+        <translation>このアカウントでは、サーバーがアプリの接続を許可していません。</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the server. Try again.</source>
+        <translation>サーバーで問題が発生しました。やり直してください。</translation>
+    </message>
+    <message>
+        <source>The music server isn&apos;t answering.</source>
+        <translation>音楽サーバーが応答しません。</translation>
+    </message>
+</context>
+<context>
+    <name>WordsFace</name>
+    <message>
+        <source>This song has no lyrics.</source>
+        <translation>この曲には歌詞がありません。</translation>
+    </message>
+</context>
+</TS>
