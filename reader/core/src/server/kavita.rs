@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::file::Files;
 use super::{Error, Result, Site, probe, read};
 use crate::archive::Source;
-use crate::naming::{Kind, Name};
+use crate::naming::{Heading, Kind, Name};
 use crate::novel::PAGES;
 use crate::shelf::{
     self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Pages, Part, Progress, Series,
@@ -270,11 +270,7 @@ impl Kavita {
     }
 
     fn one(&self, id: u32, title: String) -> Series {
-        Series {
-            key: self.key(id.to_string()),
-            title,
-            unread: None,
-        }
+        Series::named(self.key(id.to_string()), &title)
     }
 
     fn series(&self, series: Vec<SeriesDto>) -> Vec<Series> {
@@ -332,7 +328,7 @@ impl Kavita {
                 .write(),
             ),
             series: self.key(id.clone()),
-            series_title: series.title(),
+            series_title: Heading::read(&series.title()).title,
             name,
             is_novel: chapter.is_novel(),
             pages: if chapter.is_novel() {
@@ -442,9 +438,10 @@ impl Shelf for Kavita {
         let about: Metadata = self.site.get("api/Series/metadata", &[("seriesId", id)])?;
         let (books, library) = self.books(&series)?;
         let people = about.writers.into_iter().chain(about.pencillers);
+        let series = self.one(series.id, series.title());
         Ok(Details {
-            series: self.one(series.id, series.title()),
-            authors: shelf::once_each(people.map(|person| person.name)),
+            authors: series.made_by(people.map(|person| person.name)),
+            series,
             genres: about.genres.into_iter().map(|genre| genre.title).collect(),
             summary: about.summary.unwrap_or_default(),
             flow: (library == MANGA).then_some(Flow::RightToLeft),

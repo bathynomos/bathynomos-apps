@@ -85,7 +85,9 @@ fn about(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>, top: i32) {
     } else {
         &details.authors
     };
+    told.extend(page.series.year.map(|year| year.to_string()));
     told.extend((!told_by.is_empty()).then(|| told_by.join(", ")));
+    told.extend(page.series.edition.clone());
     row.height = line;
     paint.line(&told.join(" · "), Size::Body, FADED, row, Align::Left);
     row.y += line + paint.px(12);

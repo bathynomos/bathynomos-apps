@@ -715,12 +715,20 @@ fn display(display: Display) -> &'static str {
     }
 }
 
-/// A series: its `title`, the address of its cover without its width, and how
-/// many books are `unread`, where it is known.
+/// A series: its `title`, its `authors`, its `edition` and its `year` where they are
+/// known, the `signature` that tells it from another of the same title, the address of
+/// its cover without its width, and how many books are `unread`, where it is known.
 fn series(series: &Series) -> Described {
     let cover = Shown::Cover(series.key.shelf, Cover::Series(series.key.id.clone()));
     let described = Described::default()
         .text("title", &series.title)
+        .texts("authors", &series.authors)
+        .text_if("edition", series.edition.as_deref())
+        .text("signature", &series.signature())
+        .text(
+            "year",
+            &series.year.map(|it| it.to_string()).unwrap_or_default(),
+        )
         .text("cover", &gallery::address(&cover));
     match series.unread {
         Some(unread) => described.number("unread", unread),

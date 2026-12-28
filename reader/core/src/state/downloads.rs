@@ -97,7 +97,7 @@ impl State {
             .cloned()
             .collect();
         // The shelf starts with the last.
-        books.sort_by(|a, b| naming::order(&b.book.series_title, &a.book.series_title));
+        books.sort_by(|a, b| naming::title_order(&b.book.series_title, &a.book.series_title));
         let entries = books.iter().zip(0..).map(|(it, order)| Entry {
             id: name(&it.book.key),
             set: Some(name(&it.book.series)),

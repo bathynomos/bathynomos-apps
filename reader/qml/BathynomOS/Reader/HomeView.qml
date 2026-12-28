@@ -56,7 +56,7 @@ Fading {
         const books = !about.name && about.books ? qsTr("%n book(s)", "", about.books) : "";
         const genres = (about.genres ?? []).slice(0, 3).join(", ");
         const authors = (about.authors ?? []).slice(0, 2).join(", ");
-        return [book || books, Words.place(about), genres, authors].filter(Boolean).join(" · ");
+        return [book || books, Words.place(about), genres, authors, about.year].filter(Boolean).join(" · ");
     }
 
     Connections {
@@ -129,7 +129,7 @@ Fading {
                     return qsTr("See all");
                 return (started ? card.series : card.title) ?? "";
             }
-            subtitle: started ? Words.inSeries(card) : ""
+            subtitle: started ? Words.inSeries(card) : (card.signature ?? "")
             onChosen: root.reader.choose(line, index)
         }
 

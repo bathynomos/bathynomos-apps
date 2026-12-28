@@ -95,6 +95,10 @@ struct KeptSeries {
     title: String,
     authors: Vec<String>,
     #[serde(default)]
+    edition: Option<String>,
+    #[serde(default)]
+    year: Option<i16>,
+    #[serde(default)]
     genres: Vec<String>,
     summary: String,
     flow: Option<Flow>,
@@ -320,6 +324,8 @@ impl Copies {
         let series = KeptSeries {
             title: details.series.title.clone(),
             authors: details.authors.clone(),
+            edition: details.series.edition.clone(),
+            year: details.series.year,
             genres: details.genres.clone(),
             summary: details.summary.clone(),
             flow: details.flow,
@@ -661,6 +667,9 @@ impl Copies {
             series: Series {
                 key,
                 title: series.title.clone(),
+                authors: series.authors.clone(),
+                edition: series.edition.clone(),
+                year: series.year,
                 unread: Some(unread),
             },
             authors: series.authors.clone(),
@@ -692,7 +701,7 @@ impl Copies {
             .map(|(id, series)| self.describe(id, series))
             .filter(|details| !details.books.is_empty())
             .collect();
-        all.sort_by(|a, b| naming::order(&a.series.title, &b.series.title));
+        all.sort_by(|a, b| naming::title_order(&a.series.title, &b.series.title));
         all
     }
 

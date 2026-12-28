@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -17,7 +18,7 @@ use uuid::Uuid;
 use super::file::Files;
 use super::{Error, NAME, Result, Site, answered, probe, read};
 use crate::archive::Source;
-use crate::naming::Name;
+use crate::naming::{Heading, Name};
 use crate::novel::PAGES;
 use crate::shelf::{
     self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Pages, Part, Progress, Series,
@@ -103,14 +104,17 @@ struct SeriesMetadata {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct BooksMetadata {
     authors: Vec<Author>,
     summary: String,
+    release_date: Option<Date>,
 }
 
 #[derive(Deserialize)]
 struct Author {
     name: String,
+    role: String,
 }
 
 #[derive(Deserialize)]
@@ -216,10 +220,19 @@ impl Komga {
     }
 
     fn series(&self, series: SeriesDto) -> Series {
+        let named = Series::named(self.key(series.id), &series.metadata.title);
+        let authors = series.books_metadata.authors.into_iter();
+        let writers = authors.filter(|author| author.role == "writer");
         Series {
-            key: self.key(series.id),
-            title: series.metadata.title,
+            // What its books tell is more exact than its name.
+            authors: named.made_by(writers.map(|author| author.name)),
+            year: series
+                .books_metadata
+                .release_date
+                .map(Date::year)
+                .or(named.year),
             unread: Some(series.books_count.saturating_sub(series.books_read_count)),
+            ..named
         }
     }
 
@@ -229,6 +242,7 @@ impl Komga {
             &book.series_title,
             &book.metadata.number,
         );
+        let series_title = Heading::read(&book.series_title).title;
         let is_novel = book.is_novel();
         let count = book.media.pages_count;
         let page = |read: &ReadProgress| {
@@ -248,7 +262,7 @@ impl Komga {
         Book {
             key: self.key(book.id),
             series: self.key(book.series_id),
-            series_title: book.series_title,
+            series_title,
             name,
             is_novel,
             pages: if is_novel { PAGES } else { count },
@@ -456,17 +470,21 @@ impl Shelf for Komga {
             &json!({ "condition": is("seriesId", id) }),
         )?;
         let authors = series.books_metadata.authors.iter();
+        let authors: Vec<String> = authors.map(|author| author.name.clone()).collect();
         let summary = if series.metadata.summary.is_empty() {
             series.books_metadata.summary.clone()
         } else {
             series.metadata.summary.clone()
         };
+        let genres = series.metadata.genres.iter().map(|it| named(it)).collect();
+        let flow = flow(&series.metadata.reading_direction);
+        let series = self.series(series);
         Ok(Details {
-            authors: shelf::once_each(authors.map(|author| author.name.clone())),
+            authors: series.made_by(authors),
             summary,
-            genres: series.metadata.genres.iter().map(|it| named(it)).collect(),
-            flow: flow(&series.metadata.reading_direction),
-            series: self.series(series),
+            genres,
+            flow,
+            series,
             books: self.books(listed),
         })
     }

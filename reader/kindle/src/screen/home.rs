@@ -174,11 +174,13 @@ fn draw_strip(
     for (at, &column) in strip.columns.iter().enumerate() {
         let one = match row {
             Row::Started(books) => books.get(column).map(Card::Book),
-            Row::Copies(series) => series.get(column).map(|it| Card::Series(it, String::new())),
+            Row::Copies(series) => series
+                .get(column)
+                .map(|it| Card::Series(it, it.signature())),
             Row::Latest(.., part) => part
                 .series
                 .get(column)
-                .map(|it| Card::Series(it, String::new())),
+                .map(|it| Card::Series(it, it.signature())),
             Row::Link | Row::Notice(..) => None,
         };
         let place = card_place(paint, at, top + paint.px(HEADING));

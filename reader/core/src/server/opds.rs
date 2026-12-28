@@ -332,21 +332,19 @@ impl Opds {
                 },
             };
             let id = spot.id();
-            let title = entry.title.clone();
+            let mut series = Series::named(self.key(id.clone()), &entry.title);
+            series.authors = series.made_by(entry.authors.iter().cloned());
             if entry.is_book() {
-                lock(&self.seen).insert(id.clone(), (id.clone(), entry));
+                lock(&self.seen).insert(id.clone(), (id, entry));
             }
-            Series {
-                key: self.key(id),
-                title,
-                unread: None,
-            }
+            series
         });
         entries.collect()
     }
 
-    /// A book of a series, where the reader left it.
-    fn book(&self, series: &Series, id: String, entry: Entry) -> Book {
+    /// A book of `series`, which has this name in the catalogue, where the reader left
+    /// it.
+    fn book(&self, series: &Series, named: &str, id: String, entry: Entry) -> Book {
         let place = self.note(&entry);
         let place = place.and_then(|note| lock(&self.places).as_ref()?.lock().of(&note));
         let known = lock(&self.lengths).get(&id).copied();
@@ -367,7 +365,7 @@ impl Opds {
             key: self.key(id.clone()),
             series: series.key.clone(),
             series_title: series.title.clone(),
-            name: Name::read(&entry.title, &series.title),
+            name: Name::read(&entry.title, named),
             is_novel,
             pages: match stream {
                 Some(stream) => stream.count,
@@ -384,36 +382,28 @@ impl Opds {
 
     /// A book that is not among others.
     fn alone(&self, id: &str, entry: Entry) -> Details {
-        let series = Series {
-            key: self.key(id.to_owned()),
-            title: entry.title.clone(),
-            unread: None,
-        };
+        let series = Series::named(self.key(id.to_owned()), &entry.title);
         Details {
-            authors: shelf::once_each(entry.authors.iter().cloned()),
+            authors: series.made_by(entry.authors.iter().cloned()),
             genres: Vec::new(),
             summary: String::new(),
             flow: None,
-            books: vec![self.book(&series, id.to_owned(), entry)],
+            books: vec![self.book(&series, &entry.title.clone(), id.to_owned(), entry)],
             series,
         }
     }
 
     /// The books of a feed, as those of a series.
     fn describe(&self, id: &str, url: &Url, feed: Feed) -> Details {
-        let authors = feed.authors();
-        let series = Series {
-            key: self.key(id.to_owned()),
-            title: feed.title,
-            unread: None,
-        };
+        let series = Series::named(self.key(id.to_owned()), &feed.title);
+        let authors = series.made_by(feed.authors());
         let books = feed.entries.into_iter().filter(Entry::is_book);
         let books = books.map(|entry| {
             let spot = Spot {
                 feed: url.clone(),
                 entry: Some(entry.id.clone()),
             };
-            self.book(&series, spot.id(), entry)
+            self.book(&series, &feed.title, spot.id(), entry)
         });
         Details {
             books: books.collect(),
@@ -577,14 +567,14 @@ impl Shelf for Opds {
     fn open(&self, id: &str) -> shelf::Result<Inside> {
         let spot = Spot::of(id).ok_or(shelf::Error::Gone)?;
         if spot.entry.is_some() {
-            return Ok(Inside::Books(self.alone(id, self.find(id)?.1)));
+            return Ok(Inside::Books(self.alone(id, self.find(id)?.1).into()));
         }
         let first = self.client.feed(&spot.feed)?;
         if first.entries.iter().any(|entry| !entry.is_book()) {
             return Ok(Inside::Series(first.title));
         }
         let whole = self.complete(first)?;
-        Ok(Inside::Books(self.describe(id, &spot.feed, whole)))
+        Ok(Inside::Books(self.describe(id, &spot.feed, whole).into()))
     }
 
     fn details(&self, id: &str) -> shelf::Result<Details> {
