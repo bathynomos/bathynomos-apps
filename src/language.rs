@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use bathynomos_kit_ui::language::choose;
 use icu_collator::options::CollatorOptions;
 use icu_collator::{CollatorBorrowed, CollatorPreferences};
 use icu_locale::subtags::{Script, language};
@@ -39,12 +40,10 @@ pub struct Interface {
 
 /// The first of these languages that the interface speaks.
 pub fn interface(preferred: &[String]) -> &'static Interface {
-    preferred
-        .iter()
-        .map(|tag| tag.split('-').next().unwrap_or(tag))
-        .chain([SOURCE])
-        .find_map(|language| INTERFACES.iter().find(|it| it.language == language))
-        .unwrap_or(&INTERFACES[0])
+    let offered: Vec<_> = INTERFACES.iter().map(|it| it.language).collect();
+    let source = || offered.iter().position(|language| *language == SOURCE);
+    let chosen = choose(preferred, &offered).or_else(source);
+    &INTERFACES[chosen.unwrap_or_default()]
 }
 
 /// The languages that a viewer can prefer.
@@ -187,7 +186,7 @@ impl Names {
             .map(|locale| locale.locale_display_names.languages)
             .unwrap_or_default();
         Self {
-            order: Locale::try_from_str(interface.language).map_or_else(
+            order: Locale::try_from_str(&interface.language.replace('_', "-")).map_or_else(
                 |_| CollatorPreferences::default(),
                 |locale| (&locale).into(),
             ),
@@ -237,13 +236,9 @@ mod tests {
 
     #[test]
     fn the_interface_speaks_the_first_language_that_it_knows() {
-        let speaks = |preferred: &[&str]| {
-            let preferred: Vec<_> = preferred.iter().map(ToString::to_string).collect();
-            interface(&preferred).language
-        };
-        assert_eq!(speaks(&["fr-CA", "en-US"]), "fr");
-        assert_eq!(speaks(&["tlh", "fr"]), "fr");
-        assert_eq!(speaks(&["tlh"]), "en");
+        let speaks = |preferred: &str| interface(&[preferred.to_owned()]).language;
+        assert_eq!(speaks("fr-CA"), "fr");
+        assert_eq!(speaks("tlh"), "en");
         assert!(!interface(&[]).translation.is_empty());
     }
 
@@ -298,6 +293,18 @@ mod tests {
             (List::Subtitles, "br", "br"),
         ] {
             assert_eq!(read(code)?.offered_as(list), read(closest)?, "{code}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn languages_are_sorted_as_the_interface_does() -> Result<(), Unknown> {
+        for (interface, sorted) in [("fr", ["de", "fr", "ja"]), ("zh_CN", ["de", "fr", "ja"])] {
+            let found = INTERFACES.iter().find(|it| it.language == interface);
+            let names = Names::of(found.unwrap_or(&INTERFACES[0]));
+            let mut languages = [read("ja")?, read("fr")?, read("de")?];
+            names.sort(&mut languages);
+            assert_eq!(languages.map(String::from), sorted, "{interface}");
         }
         Ok(())
     }

@@ -1,0 +1,617 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="nl" sourcelanguage="en">
+<context>
+    <name>AlbumPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an album.</extracomment>
+        <translation>Gedownload</translation>
+    </message>
+</context>
+<context>
+    <name>ArtistsPage</name>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>%n album</numerusform>
+            <numerusform>%n albums</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>AskingView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin of een andere muziekserver, zoals 192.168.1.5 of music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>Op dit adres staat geen muziekserver.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Terug</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+</context>
+<context>
+    <name>BrowseHints</name>
+    <message>
+        <source>Choose</source>
+        <translation>Kiezen</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Openen</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Luisteren</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Shuffle</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Downloaden</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Verwijderen</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Meer</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Terug</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Afsluiten</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <extracomment>The bar at the top of the pages.</extracomment>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <extracomment>What can be done with an album or a song.</extracomment>
+        <translation>Opties</translation>
+    </message>
+</context>
+<context>
+    <name>CoverFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>Hierna</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <extracomment>Where a song is among those that play.</extracomment>
+        <translation>%1 van %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <extracomment>%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Songtekst</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Wachtrij</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadsView</name>
+    <message>
+        <source>%1. %2</source>
+        <extracomment>The number of a song in its album, and its title.</extracomment>
+        <translation>%1. %2</translation>
+    </message>
+</context>
+<context>
+    <name>Hints</name>
+    <message>
+        <source>Pause</source>
+        <translation>Pauze</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Luisteren</translation>
+    </message>
+</context>
+<context>
+    <name>HomeMenu</name>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Albums</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artiesten</translation>
+    </message>
+    <message>
+        <source>Playlists</source>
+        <translation>Afspeellijsten</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Gedownload</translation>
+    </message>
+</context>
+<context>
+    <name>HomePage</name>
+    <message>
+        <source>Recently played</source>
+        <translation>Onlangs afgespeeld</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>Gedownload</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Onlangs toegevoegd</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Quit Music?</source>
+        <translation>Music afsluiten?</translation>
+    </message>
+    <message>
+        <source>The music stops.</source>
+        <translation>De muziek stopt.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Afsluiten</translation>
+    </message>
+    <message>
+        <source>Play the music of this USB drive?</source>
+        <translation>Muziek van deze USB-stick afspelen?</translation>
+    </message>
+    <message>
+        <source>Then allow Music to access files, in the settings that open.</source>
+        <translation>Geef Music daarna toegang tot bestanden in de instellingen die openen.</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Niet nu</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <extracomment>Lets the application read the drive.</extracomment>
+        <translation>Toestaan</translation>
+    </message>
+    <message>
+        <source>Sign out of your server?</source>
+        <translation>Uitloggen bij je server?</translation>
+    </message>
+    <message>
+        <source>The music stops. It stays on the server.</source>
+        <translation>De muziek stopt, maar blijft op de server.</translation>
+    </message>
+    <message>
+        <source>Your music stays on the server.</source>
+        <translation>Je muziek blijft op de server.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Uitloggen</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove the download of %n song(s)?</source>
+        <translation>
+            <numerusform>Download van %n nummer verwijderen?</numerusform>
+            <numerusform>Download van %n nummers verwijderen?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>To listen away from home, download again.</source>
+        <translation>Om onderweg te luisteren moet je opnieuw downloaden.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Verwijderen</translation>
+    </message>
+</context>
+<context>
+    <name>NoMusic</name>
+    <message>
+        <source>You can also plug in a USB drive with your music.</source>
+        <translation>Je kunt ook een USB-stick met je muziek aansluiten.</translation>
+    </message>
+    <message>
+        <source>Your server has none. You can also plug in a USB drive with your music.</source>
+        <translation>Je server heeft er geen. Je kunt ook een USB-stick met je muziek aansluiten.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music, or link your Navidrome or Jellyfin server.</source>
+        <translation>Sluit een USB-stick met je muziek aan, of koppel je Navidrome- of Jellyfin-server.</translation>
+    </message>
+    <message>
+        <source>There is no music here yet.</source>
+        <translation>Hier is nog geen muziek.</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Muziekserver koppelen</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Inloggen</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Opnieuw</translation>
+    </message>
+</context>
+<context>
+    <name>Notice</name>
+    <message>
+        <source>Added to the queue</source>
+        <translation>Toegevoegd aan wachtrij</translation>
+    </message>
+    <message>
+        <source>Added to my list</source>
+        <translation>Toegevoegd aan mijn lijst</translation>
+    </message>
+    <message>
+        <source>Removed from my list</source>
+        <translation>Verwijderd uit mijn lijst</translation>
+    </message>
+    <message>
+        <source>Download started</source>
+        <translation>Download gestart</translation>
+    </message>
+    <message>
+        <source>Download cancelled</source>
+        <translation>Download geannuleerd</translation>
+    </message>
+</context>
+<context>
+    <name>OptionsView</name>
+    <message>
+        <source>Play next</source>
+        <extracomment>Plays an album or a song after the one that plays.</extracomment>
+        <translation>Hierna afspelen</translation>
+    </message>
+    <message>
+        <source>Add to the queue</source>
+        <translation>Aan wachtrij toevoegen</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>Aan mijn lijst toevoegen</translation>
+    </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>Uit mijn lijst verwijderen</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Downloaden</translation>
+    </message>
+    <message>
+        <source>Cancel the download</source>
+        <translation>Download annuleren</translation>
+    </message>
+    <message>
+        <source>Remove the download</source>
+        <translation>Download verwijderen</translation>
+    </message>
+    <message>
+        <source>See the album</source>
+        <translation>Album bekijken</translation>
+    </message>
+    <message>
+        <source>See the artist</source>
+        <translation>Artiest bekijken</translation>
+    </message>
+</context>
+<context>
+    <name>PlayerPage</name>
+    <message>
+        <source>Play in order</source>
+        <extracomment>Plays the songs in the order of the album again.</extracomment>
+        <translation>Op volgorde</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Shuffle</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <extracomment>The song before.</extracomment>
+        <translation>Vorige</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <extracomment>The song after.</extracomment>
+        <translation>Volgende</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Herhalen</translation>
+    </message>
+    <message>
+        <source>Repeat one</source>
+        <extracomment>Repeats a single song.</extracomment>
+        <translation>Nummer herhalen</translation>
+    </message>
+    <message>
+        <source>Stop repeating</source>
+        <translation>Herhalen uit</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Openen</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Terug</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>Cover</translation>
+    </message>
+    <message>
+        <source>Listen from here</source>
+        <extracomment>Goes on from the line of the song that is chosen.</extracomment>
+        <translation>Vanaf hier luisteren</translation>
+    </message>
+    <message>
+        <source>Remove from the queue</source>
+        <translation>Uit wachtrij verwijderen</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Luisteren</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Songtekst</translation>
+    </message>
+</context>
+<context>
+    <name>PlaylistPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a playlist.</extracomment>
+        <translation>Gedownload</translation>
+    </message>
+</context>
+<context>
+    <name>QueueFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>Hierna</translation>
+    </message>
+    <message>
+        <source>The queue is empty.</source>
+        <translation>De wachtrij is leeg.</translation>
+    </message>
+</context>
+<context>
+    <name>SearchView</name>
+    <message>
+        <source>Artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Artiest, album of nummer</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Onlangs afgespeeld</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>Gedownload</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artiesten</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Albums</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Nummers</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Onlangs toegevoegd</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin of een andere muziekserver, op een computer thuis of elders.</translation>
+    </message>
+    <message>
+        <source>Signed in as %1, at %2.</source>
+        <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
+        <translation>Ingelogd als %1, op %2.</translation>
+    </message>
+    <message>
+        <source>Music server</source>
+        <translation>Muziekserver</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <extracomment>No server is linked yet.</extracomment>
+        <translation>Koppelen</translation>
+    </message>
+    <message>
+        <source>USB drives</source>
+        <translation>USB-sticks</translation>
+    </message>
+    <message>
+        <source>The system decides whether Music can play the music of a drive.</source>
+        <translation>Het systeem bepaalt of Music de muziek op een stick mag afspelen.</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>Toegestaan</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>Niet toegestaan</translation>
+    </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>Mobiel downloaden</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Ja</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>Nee</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <extracomment>The newer versions of the application.</extracomment>
+        <translation>Updates</translation>
+    </message>
+</context>
+<context>
+    <name>SongsPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Luisteren</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Shuffle</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Opens what else can be done with an album.</extracomment>
+        <translation>Meer</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Downloaden</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+</context>
+<context>
+    <name>Words</name>
+    <message>
+        <source>Other songs</source>
+        <extracomment>Songs that belong to no album.</extracomment>
+        <translation>Overige nummers</translation>
+    </message>
+    <message>
+        <source>My list</source>
+        <extracomment>The songs that the listener added to their list.</extracomment>
+        <translation>Mijn lijst</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n song(s)</source>
+        <translation>
+            <numerusform>%n nummer</numerusform>
+            <numerusform>%n nummers</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Various artists</source>
+        <translation>Diverse artiesten</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long an album is, in minutes.</extracomment>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 h %2</source>
+        <extracomment>How long an album is, in hours and minutes.</extracomment>
+        <translation>%1 u %2</translation>
+    </message>
+    <message>
+        <source>The certificate of this server cannot be trusted.</source>
+        <translation>Het certificaat van deze server is niet te vertrouwen.</translation>
+    </message>
+    <message>
+        <source>The server is starting. Try again in a moment.</source>
+        <translation>De server start nog. Probeer het zo weer.</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>Op dit adres staat geen muziekserver.</translation>
+    </message>
+    <message>
+        <source>The music server asks you to sign in again.</source>
+        <translation>De muziekserver vraagt je opnieuw in te loggen.</translation>
+    </message>
+    <message>
+        <source>The server doesn&apos;t let applications in with this account.</source>
+        <translation>De server laat geen apps toe met dit account.</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the server. Try again.</source>
+        <translation>Er ging iets mis op de server. Probeer het opnieuw.</translation>
+    </message>
+    <message>
+        <source>The music server isn&apos;t answering.</source>
+        <translation>De muziekserver reageert niet.</translation>
+    </message>
+</context>
+<context>
+    <name>WordsFace</name>
+    <message>
+        <source>This song has no lyrics.</source>
+        <translation>Dit nummer heeft geen songtekst.</translation>
+    </message>
+</context>
+</TS>

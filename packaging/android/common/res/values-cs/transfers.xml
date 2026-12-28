@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">Stahování</string>
+    <string name="downloading">Stahování</string>
+    <string name="waiting">Čeká</string>
+    <string name="waiting_for_wifi">Čeká na Wi-Fi</string>
+    <string name="downloads_left">Zbývá: %1$d</string>
+    <string name="cancel">Zrušit</string>
+    <string name="cancel_all">Zrušit vše</string>
+</resources>

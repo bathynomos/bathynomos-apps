@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.0
+
+### For all three
+
+- The interface speaks fifteen more languages: German, Spanish, Italian, Brazilian Portuguese, Dutch, Polish, Czech, Swedish, Turkish, Russian, Ukrainian, Japanese, Korean, and Chinese in simplified and in traditional characters. It follows the language of the system. On a Kindle, Reader stays in English and French.
+
 ## 0.3.0
 
 ### For all three

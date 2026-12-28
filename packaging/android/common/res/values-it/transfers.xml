@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">Download</string>
+    <string name="downloading">Download in corso</string>
+    <string name="waiting">In attesa</string>
+    <string name="waiting_for_wifi">In attesa del Wi-Fi</string>
+    <string name="downloads_left">%1$d rimanenti</string>
+    <string name="cancel">Annulla</string>
+    <string name="cancel_all">Annulla tutto</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playing">재생 중</string>
+    <string name="play">재생</string>
+    <string name="pause">일시 정지</string>
+    <string name="previous">이전</string>
+    <string name="next">다음</string>
+</resources>

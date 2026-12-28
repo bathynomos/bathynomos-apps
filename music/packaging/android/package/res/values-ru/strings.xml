@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playing">Сейчас играет</string>
+    <string name="play">Слушать</string>
+    <string name="pause">Пауза</string>
+    <string name="previous">Назад</string>
+    <string name="next">Далее</string>
+</resources>

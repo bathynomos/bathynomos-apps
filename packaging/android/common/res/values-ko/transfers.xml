@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">다운로드</string>
+    <string name="downloading">다운로드 중</string>
+    <string name="waiting">대기 중</string>
+    <string name="waiting_for_wifi">Wi-Fi 대기 중</string>
+    <string name="downloads_left">%1$d개 남음</string>
+    <string name="cancel">취소</string>
+    <string name="cancel_all">모두 취소</string>
+</resources>
