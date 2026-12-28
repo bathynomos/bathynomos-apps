@@ -58,6 +58,11 @@ QtObject {
         return Number(number).toLocaleString(Qt.locale(), "f", 0);
     }
 
+    // The name of the group of those whose author, or year, is not known.
+    function unknown(grid: var): string {
+        return grid.sortings?.[grid.sorting] === "years" ? qsTr("Unknown year") : qsTr("Unknown author");
+    }
+
     // The pages that are seen, from 1, of all of them: `last` may be the first too.
     function pages(first: int, last: int, all: int): string {
         const some = last > first ? `${number(first)}–${number(last)}` : number(first);

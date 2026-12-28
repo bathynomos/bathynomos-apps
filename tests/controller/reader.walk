@@ -24,11 +24,22 @@ see Resume Volume 1
 b
 see On the USB drive
 
-# The pages of the menu.
+# The pages of the menu, and a library by author and by year.
 b
 right
 a
 see Open
+up
+see Choose
+right
+see Ada Morel
+down 2
+right
+see Open
+left
+up 2
+right
+see 2021
 b
 see Home
 

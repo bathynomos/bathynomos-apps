@@ -52,6 +52,10 @@
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
+    <message>
+        <source>Choose</source>
+        <translation>Escolher</translation>
+    </message>
 </context>
 <context>
     <name>HomeMenu</name>
@@ -102,6 +106,22 @@
         <source>See all</source>
         <extracomment>The last card of a row, which opens all the others.</extracomment>
         <translation>Ver tudo</translation>
+    </message>
+</context>
+<context>
+    <name>LibrarySortings</name>
+    <message>
+        <source>Authors</source>
+        <translation>Autores</translation>
+    </message>
+    <message>
+        <source>Years</source>
+        <translation>Anos</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <extracomment>All of them, in alphabetical order.</extracomment>
+        <translation>Séries</translation>
     </message>
 </context>
 <context>
@@ -767,6 +787,14 @@
     <message>
         <source>Something went wrong with your comics.</source>
         <translation>Algo deu errado com suas HQs.</translation>
+    </message>
+    <message>
+        <source>Unknown year</source>
+        <translation>Ano desconhecido</translation>
+    </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>Autor desconhecido</translation>
     </message>
 </context>
 </TS>

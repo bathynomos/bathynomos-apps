@@ -190,6 +190,10 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "gridCardAt"]
         fn grid_card_at(self: &Reader, place: i32, index: i32) -> QMap_QString_QVariant;
+        /// The authors, or the years, by which a grid is sorted.
+        #[qinvokable]
+        #[cxx_name = "groupAt"]
+        fn group_at(self: &Reader, place: i32, index: i32) -> QMap_QString_QVariant;
         /// The downloads, or those of the series that is open among them.
         #[qinvokable]
         #[cxx_name = "downloadCount"]
@@ -483,6 +487,10 @@ impl Reader {
 
     pub fn grid_card_at(&self, place: i32, card: i32) -> Object {
         view::grid_card(self.state(), index(place), index(card))
+    }
+
+    pub fn group_at(&self, place: i32, group: i32) -> Object {
+        view::group(self.state(), index(place), index(group))
     }
 
     pub fn download_count(&self, is_open: bool) -> i32 {

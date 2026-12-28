@@ -31,7 +31,8 @@ Navigation {
         const onLetters = !inMenu && reader.root === Reading.Search && !reader.search.onFound;
         if (!inMenu && reader.root === Reading.Downloads)
             return Words.onDownload(reader, false);
-        return inMenu || inSettings || onLetters ? qsTr("Choose") : qsTr("Open");
+        const onSortings = !inMenu && reader.root === Reading.Library && reader.library.zone !== "cards";
+        return inMenu || inSettings || onLetters || onSortings ? qsTr("Choose") : qsTr("Open");
     }
 
     above: reader.above

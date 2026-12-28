@@ -52,6 +52,10 @@
         <source>There is nothing to read here yet.</source>
         <translation>Il n’y a encore rien à lire ici.</translation>
     </message>
+    <message>
+        <source>Choose</source>
+        <translation>Choisir</translation>
+    </message>
 </context>
 <context>
     <name>HomeMenu</name>
@@ -102,6 +106,22 @@
             <numerusform>%n livre</numerusform>
             <numerusform>%n livres</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>LibrarySortings</name>
+    <message>
+        <source>Authors</source>
+        <translation>Auteurs</translation>
+    </message>
+    <message>
+        <source>Years</source>
+        <translation>Années</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <extracomment>All of them, in alphabetical order.</extracomment>
+        <translation>Séries</translation>
     </message>
 </context>
 <context>
@@ -767,6 +787,14 @@
     <message>
         <source>Open</source>
         <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Unknown year</source>
+        <translation>Année inconnue</translation>
+    </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>Auteur inconnu</translation>
     </message>
 </context>
 </TS>

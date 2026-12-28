@@ -1862,3 +1862,60 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     assert!(!state.home.rows.all().iter().any(is_left));
     Ok(())
 }
+
+#[test]
+fn a_library_is_sorted_by_its_authors_with_a_controller() {
+    let mut state = State::new(Vec::new(), PREFERENCES);
+    let all = vec![
+        series(DRIVES, "Alone by Bo Lin (Orchard, 2019)"),
+        series(DRIVES, "Blake by Ada Morel (Orchard, 2019)"),
+        series(DRIVES, "Citadel by Ada Morel (Orchard, 2021)"),
+    ];
+    let part = |all: &[Series]| Part {
+        series: all.to_vec(),
+        more: false,
+    };
+    let latest = vec![(None, part(&all))];
+    let started = Vec::new();
+    bring(&mut state, DRIVES, Ok(HomeRows { started, latest }));
+    state.choose_top(3);
+    state.learn(News::Part(state.request, 0, Ok(part(&all))));
+    state.set_columns(2);
+    let seen = |state: &State| {
+        let grid = state.grid()?;
+        let title = grid.shown(grid.focus).map(|it| it.title.clone());
+        Some((grid.sorted.zone(), grid.count(), title?))
+    };
+    let is = |zone, count, title: &str| Some((zone, count, title.to_owned()));
+    let press = |state: &mut State, buttons: &[Button]| {
+        for &button in buttons {
+            state.press(button);
+        }
+    };
+    state.home.menu.enter();
+    assert_eq!(seen(&state), is(Zone::Cards, 3, "Alone"));
+    press(&mut state, &[Button::Up, Button::Right]);
+    assert_eq!(seen(&state), is(Zone::Sortings, 2, "Blake"));
+    press(&mut state, &[Button::Down, Button::Right, Button::Right]);
+    assert_eq!(seen(&state), is(Zone::Cards, 2, "Citadel"));
+    press(&mut state, &[Button::Left, Button::Left, Button::Down]);
+    assert_eq!(seen(&state), is(Zone::Groups, 1, "Alone"));
+    // The drive is read again: what was chosen stays.
+    state.learn(News::Drives { is_plugged: true });
+    state.learn(News::Part(state.request, 0, Ok(part(&all))));
+    assert_eq!(seen(&state), is(Zone::Groups, 1, "Alone"));
+    press(&mut state, &[Button::Up, Button::Up]);
+    assert_eq!(seen(&state), is(Zone::Sortings, 2, "Blake"));
+
+    // A finger, and a window where the groups are not beside the covers.
+    state.choose(2, 1);
+    assert_eq!(seen(&state), is(Zone::Groups, 1, "Alone"));
+    state.resize((900.0, 1600.0), 1.0);
+    state.choose(2, 0);
+    assert_eq!(seen(&state), is(Zone::Cards, 2, "Blake"));
+    press(&mut state, &[Button::Back]);
+    assert_eq!(seen(&state), is(Zone::Groups, 2, "Blake"));
+    state.choose(0, 1);
+    let open = state.series().map(|page| page.series.title.as_str());
+    assert_eq!(open, Some("Citadel"));
+}

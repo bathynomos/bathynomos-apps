@@ -6,6 +6,7 @@ What a player notices in each version, the newest first.
 
 ### Reader
 
+- A library that tells who made its series, or when, can be looked through by author or by year: go up from the first covers, or touch Authors or Years.
 - A folder named “Lantern, The by Ada Morel Omnibus (Orchard, 2019)” is now “The Lantern”, with its year and its author beside it. On a drive or among your downloads, you can look for a series by its author or its year too.
 
 ## 0.4.3
