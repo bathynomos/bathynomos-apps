@@ -54,8 +54,8 @@ pub mod ffi {
     }
 }
 
-/// How many pictures the screen showed a second when something last moved, which some
-/// screens tell wrong.
+/// How many pictures the screen showed a second when something last moved, if it was
+/// more than it tells.
 static RATE: Mutex<Option<f64>> = Mutex::new(None);
 
 fn rate() -> MutexGuard<'static, Option<f64>> {
@@ -211,7 +211,7 @@ impl ffi::Fling {
                 Way::Thrown(..) | Way::Alone(..) | Way::Back(..) => moving.beat.next(now),
             };
             moving.shown = moving.since + picture;
-            if let Some(told) = moving.beat.rate() {
+            if let Some(told) = moving.beat.faster_rate() {
                 *rate() = Some(told);
             }
             moving.look();
