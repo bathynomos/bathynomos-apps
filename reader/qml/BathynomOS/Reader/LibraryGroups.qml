@@ -26,8 +26,9 @@ FocusList {
             lines.append(Array.from({
                 length: entries - lines.count
             }, () => ({})));
-        // It refuses a place that it does not have yet.
-        currentIndex = Touch.used ? place : Qt.binding(() => root.place);
+        // It refuses a place that it does not have yet, and stays under a finger.
+        if (!Touch.used)
+            currentIndex = Qt.binding(() => root.place);
     }
 
     // It grows without going back to its start under a finger.
