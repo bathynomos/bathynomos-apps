@@ -1,86 +1,62 @@
 <div align="center">
 
-# BathynomOS Cinema
+# BathynomOS apps
 
-**Your films, your series and live TV, made for a television.**
+**Cinema, Reader and Music: your films, your books and your songs, on a television or in your hands.**
 
-Pick up a controller, choose something, watch.
+[Cinema](docs/cinema.md) · [Reader](reader/README.md) · [Music](music/README.md) · [Download](#download) · [What is new](changelog/en.md)
 
-[What it does](#what-it-does) · [Project status](#project-status) · [Use it](#use-it) · [Build](#build)
-
-<img src="docs/images/home.jpg" width="860" alt="The home screen of BathynomOS Cinema: the name of the film Sintel over a picture from it, and a row of posters below">
+<p><a href="docs/cinema.md"><img src="docs/images/home.jpg" width="860" alt="The home screen of Cinema: the film Spring over a picture from it, and a row of posters below"></a></p>
 
 </div>
 
-BathynomOS Cinema plays what you already have: the videos on a USB drive, and the library of a [Jellyfin](https://jellyfin.org) server at home. Everything is done with a controller, from the first start to the last episode.
+They play what you already have, on a USB drive or on a server at home. A controller, a remote or a finger is enough for everything.
 
-It is made for [BathynomOS](https://github.com/bathynomos/bathynomos), a console system for the PC, and also runs on its own on Linux, Windows and Android.
+They are made for [BathynomOS](https://github.com/bathynomos/bathynomos), which turns a PC into a game console, and also run without it.
 
-> [!IMPORTANT]
-> BathynomOS Cinema is young, and has not been tried on a real television yet. [Download the latest version](https://github.com/bathynomos/bathynomos-apps/releases/latest) for Linux, Windows or Android.
+<table>
+<tr>
+<td width="50%"><a href="reader/README.md"><img src="reader/docs/images/series.jpg" alt="The page of a series in Reader: its cover, and those of its volumes"></a></td>
+<td width="50%"><a href="music/README.md"><img src="music/docs/images/player.jpg" alt="A song playing in Music, beside the cover of its album"></a></td>
+</tr>
+<tr>
+<td valign="top"><b><a href="reader/README.md">Reader</a>,</b> for comics, manga, webtoons and novels.</td>
+<td valign="top"><b><a href="music/README.md">Music</a>,</b> for albums and playlists.</td>
+</tr>
+</table>
 
-[BathynomOS Reader](reader/README.md), for comics and novels, is made here too.
+## Download
 
-## What it does
+| | Android | Windows | Linux |
+|---|---|---|---|
+| **Cinema** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-cinema-android.apk) | [Installer](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-cinema-x86_64-setup.exe) | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-cinema-x86_64.AppImage) |
+| **Reader** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-android.apk) | | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-x86_64.AppImage), [64-bit ARM](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-aarch64.AppImage) |
+| **Music** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-music-android.apk) | | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-music-x86_64.AppImage) |
 
-- **Plug in a drive and watch.** Films and series are recognised from their file names, with no server or network. What is on your server too is shown once.
-- **Your whole server on the television.** Link a Jellyfin account with a code typed on your phone, and pick up every film and series where you stopped.
-- **Live TV,** with a programme guide, when your server has channels.
-- **Films for the road.** Copy a film or a season from the server, and watch it later without a connection.
-- **Your languages, set once.** Choose the languages of the voices and subtitles once, and change them in any film. Subtitles can show two languages together.
-- **Voices you can follow.** One choice raises them over the music and the loud scenes.
-- **A film for two.** Say who you watch with, and find films that neither of you has seen.
-- **You never lose your place.** Brushing a direction only shows the controls, and a film resumes where you left it.
-- **Seventeen languages,** those of BathynomOS. All but English and French were translated by machine: corrections are welcome.
+Reader also has a [file for a jailbroken Kindle](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-kindle.zip) with a touch screen ([how to install it](packaging/kindle/README.md)).
 
-<img src="docs/images/player.jpg" alt="A film being played: thumbnails above the seek bar show the scenes around the chosen moment">
+> [!NOTE]
+> These are early versions: some things may not work as they should on your device. If so, [tell us](https://github.com/bathynomos/bathynomos-apps/issues).
 
-While you look for a scene, thumbnails show the film around that moment. For films streamed from a server, they are those that the server has made.
-
-## Project status
-
-| Stage | What |
-|---|---|
-| **Works today** | Drives, Jellyfin servers, live TV, downloads, search, and packages for Linux, Windows and Android, on televisions, phones and tablets |
-| **Next** | Installing it from BathynomOS |
-
-It is tested on computers without a graphics card.
-
-## Use it
-
-### Controls
-
-| Button | Everywhere | In a film |
-|---|---|---|
-| Directions | Move | Show the controls, then move in the film or between the buttons |
-| A | Open | Pause or play |
-| B | Go back | Hide the controls, or leave the film |
-
-A keyboard works too: the arrows, Enter and Escape. On the remote of an Android TV, A is the centre and B the back button.
-
-### Files on a drive
-
-| What | Name |
-|---|---|
-| A film | `Film (2019).mkv` |
-| An episode | `Series/Season 1/Series S01E02.mkv` |
-| Pictures of a film alone in its directory, or of a series in the directory with its name | `poster.jpg`, `fanart.jpg`, `logo.png` |
-| Pictures beside a file | `Film (2019)-poster.jpg`, `Series S01E02-thumb.jpg` |
-| Descriptions, as Jellyfin and Kodi write them | `Film (2019).nfo`, `movie.nfo`, `tvshow.nfo`, `Series S01E02.nfo` |
+Android 9 or later, on a phone, a tablet or a television. On Linux, a system as recent as Ubuntu 24.04. The interface is in English and French. The next version adds fifteen languages, translated by machine: corrections are welcome.
 
 ## Build
 
 It needs Rust, Qt 6.8 with its Linguist tools, libclang, and the development files of libmpv, FFmpeg, OpenGL and libudev. The tests also run the `ffmpeg` command.
 
 ```sh
-cargo run                # open the application
-cargo run -- film.mkv    # play one film
+cargo run                                   # Cinema
+cargo run -- film.mkv                       # Cinema, to play one film
+cargo build -p bathynomos-reader-pdf        # the program that draws PDF files for Reader
+cargo run -p bathynomos-reader              # Reader
+cargo run -p bathynomos-reader -- comics    # Reader, with a directory in the place of the drives
+cargo run -p bathynomos-music               # Music
 ```
 
-To build a package, follow the instructions for [Linux](packaging/linux/README.md), [Windows](packaging/windows/README.md), [Android](packaging/android/README.md) or, for BathynomOS Reader, a [Kindle](packaging/kindle/README.md). Before changing the code, read the [working rules](AGENTS.md).
+To build a package, follow the instructions for [Linux](packaging/linux/README.md), [Windows](packaging/windows/README.md), [Android](packaging/android/README.md) or a [Kindle](packaging/kindle/README.md). Before changing the code, read the [working rules](AGENTS.md).
 
 ## Licence
 
-BathynomOS Cinema is free software under the [GPL-3.0-or-later](LICENSE). Third-party parts keep their own licences, recorded in [REUSE.toml](REUSE.toml). The pictures show open films by the Blender Foundation, [credited here](docs/images/README.md).
+The apps are free software under the [GPL-3.0-or-later](LICENSE). Third-party parts keep their own licences, recorded in [REUSE.toml](REUSE.toml). The works in the pictures are free, and credited for [Cinema](docs/images/README.md), [Reader](reader/docs/images/README.md) and [Music](music/docs/images/README.md).
 
-BathynomOS Cinema comes without films or channels, and is not affiliated with Jellyfin.
+They come without films, books or music, and are not affiliated with the media servers they connect to.
