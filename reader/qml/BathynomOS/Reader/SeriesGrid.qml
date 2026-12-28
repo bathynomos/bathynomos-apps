@@ -23,7 +23,10 @@ PageGrid {
     entries: view.count
     place: focusAt
     leftAt: view.leftAt ?? NaN
-    onArranged: columns => reader.setColumns(columns)
+    onArranged: columns => {
+        if (seen)
+            reader.setColumns(columns);
+    }
     // The page that was over it has as many as it needed.
     onSeenChanged: {
         if (seen)

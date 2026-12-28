@@ -37,7 +37,9 @@ Row {
             text: root.name(modelData)
             current: root.view.sorting === index
             focused: root.focused && current
-            reach: root.metrics.touchReach(height)
+            height: Math.max(implicitHeight, root.metrics.leastTouch)
+            // The next one is there.
+            reach: root.spacing / 2
             onChosen: root.reader.choose(1, index)
         }
     }

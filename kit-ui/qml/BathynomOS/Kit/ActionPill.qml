@@ -19,6 +19,8 @@ Rectangle {
     property bool overFilm: false
     // What one comes for: a finger, which has no focus, sees it first.
     property bool primary: false
+    // How far around it a finger may be, where nothing else is.
+    property real reach: metrics.touchReach(height)
 
     // In the middle of a button that is wider than what it says.
     property bool centered: false
@@ -46,7 +48,7 @@ Rectangle {
     Tap {
         id: tap
 
-        margin: root.metrics.touchReach(root.height)
+        margin: root.reach
         gesturePolicy: root.overFilm ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold
         onTapped: root.tapped()
     }

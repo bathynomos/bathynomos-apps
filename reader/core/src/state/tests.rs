@@ -1922,3 +1922,33 @@ fn a_library_is_sorted_by_its_authors_with_a_controller() {
     let open = state.series().map(|page| page.series.title.as_str());
     assert_eq!(open, Some("Citadel"));
 }
+
+#[test]
+fn an_author_stays_chosen_while_a_library_comes_in_parts() {
+    let mut state = State::new(Vec::new(), PREFERENCES);
+    let part = |names: &[&str], more| Part {
+        series: names.iter().map(|name| series(DRIVES, name)).collect(),
+        more,
+    };
+    let first = [
+        "Blake by Bo Lin (Orchard, 2019)",
+        "Citadel by Hugo Lantz (Orchard, 2021)",
+    ];
+    let latest = vec![(None, part(&first, false))];
+    let started = Vec::new();
+    bring(&mut state, DRIVES, Ok(HomeRows { started, latest }));
+    state.choose_top(3);
+    state.learn(News::Part(state.request, 0, Ok(part(&first, true))));
+    state.choose(1, 1);
+    state.choose(2, 1);
+    let rest = [
+        "Dunes by Ada Morel (Orchard, 2019)",
+        "Ember by Hugo Lantz (Orchard, 2022)",
+    ];
+    state.learn(News::Part(state.request, 1, Ok(part(&rest, false))));
+    let chosen = state.grid().map(|grid| {
+        let title = grid.shown(grid.focus).map(|it| it.title.as_str());
+        (grid.sorted.group(), grid.count(), title)
+    });
+    assert_eq!(chosen, Some((2, 2, Some("Citadel"))));
+}

@@ -16,8 +16,9 @@ Item {
     required property string above
     // How a page of each kind is made. Such a page may say that it is not `ready` to
     // be seen, the `name` to read beside its way back, what its `scroller` is and
-    // whether it goes `behind` that in any window, that it `leads` back by itself, or
-    // that it is itself `overPicture`, and be told when it is `seen`.
+    // whether it goes `behind` that in any window, or stays `apart` from it, that it
+    // `leads` back by itself, or that it is itself `overPicture`, and be told when it
+    // is `seen`.
     required property var kinds
     default property alias pages: under.data
 
@@ -93,7 +94,7 @@ Item {
                 TopShade {
                     visible: root.metrics.upright || (loader.item?.behind ?? false)
                     metrics: root.metrics
-                    scrolled: scene.scroller === null ? 0 : scene.scroller.contentY - scene.scroller.originY + scene.scroller.topMargin
+                    scrolled: scene.scroller === null || (loader.item?.apart ?? false) ? 0 : scene.scroller.contentY - scene.scroller.originY + scene.scroller.topMargin
                 }
 
                 PageTitle {

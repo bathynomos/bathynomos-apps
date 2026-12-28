@@ -27,7 +27,7 @@ FocusList {
                 length: entries - lines.count
             }, () => ({})));
         // It refuses a place that it does not have yet.
-        follow();
+        currentIndex = Touch.used ? place : Qt.binding(() => root.place);
     }
 
     // It grows without going back to its start under a finger.
@@ -52,6 +52,9 @@ FocusList {
         readonly property var group: root.reader.edition, root.reader.groupAt(root.view.place, index)
 
         width: ListView.view.width
+        height: Math.max(implicitHeight, root.metrics.leastTouch)
+        // The next one is there.
+        reach: root.spacing / 2
         metrics: root.metrics
         focused: root.focused && index === root.place
         current: index === root.place && !root.metrics.upright

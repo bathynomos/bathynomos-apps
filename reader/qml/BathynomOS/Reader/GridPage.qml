@@ -25,16 +25,24 @@ Item {
     readonly property bool inGroups: grouped && metrics.upright && view.zone !== "cards"
     // The library starts by its titles when it is opened again.
     readonly property Flickable scroller: grouped ? null : covers
-    // Whose covers these are.
+    readonly property string name: view.category ?? Words.onDrives()
+    // Nothing goes under what is at its top.
+    readonly property bool apart: sorted
     readonly property string sorting: view.sortings?.[view.sorting] ?? ""
+    // Whose covers these are.
     readonly property string group: (reader.edition, reader.groupAt(view.place ?? 0, view.group ?? 0)).name ?? ""
 
+    // Empty until a choice is offered, which changes no cover.
+    property string sortedBefore: ""
+
     onSortingChanged: {
-        Qt.callLater(groups.reset);
-        Qt.callLater(covers.reset);
+        if (sortedBefore !== "") {
+            Qt.callLater(groups.reset);
+            Qt.callLater(covers.reset);
+        }
+        sortedBefore = sorting;
     }
     onGroupChanged: Qt.callLater(covers.reset)
-    readonly property string name: view.category ?? Words.onDrives()
 
     Waiting {
         anchors.centerIn: parent
