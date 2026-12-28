@@ -38,17 +38,19 @@ Reader also has a [file for a jailbroken Kindle](https://github.com/bathynomos/b
 > [!NOTE]
 > These are early versions: some things may not work as they should on your device. If so, [tell us](https://github.com/bathynomos/bathynomos-apps/issues).
 
-Android 9 or later, on a phone, a tablet or a television. On Linux, a system as recent as Ubuntu 24.04. The interface is in English and French; version 0.4.0 adds fifteen languages, translated by machine: corrections are welcome.
+Android 9 or later, on a phone, a tablet or a television. On Linux, a system as recent as Ubuntu 24.04. The interface is in English and French. The next version adds fifteen languages, translated by machine: corrections are welcome.
 
 ## Build
 
 It needs Rust, Qt 6.8 with its Linguist tools, libclang, and the development files of libmpv, FFmpeg, OpenGL and libudev. The tests also run the `ffmpeg` command.
 
 ```sh
-cargo run                            # Cinema
-cargo build -p bathynomos-reader-pdf # the program that draws PDF files for Reader
-cargo run -p bathynomos-reader       # Reader
-cargo run -p bathynomos-music        # Music
+cargo run                                   # Cinema
+cargo run -- film.mkv                       # Cinema, to play one film
+cargo build -p bathynomos-reader-pdf        # the program that draws PDF files for Reader
+cargo run -p bathynomos-reader              # Reader
+cargo run -p bathynomos-reader -- comics    # Reader, with a directory in the place of the drives
+cargo run -p bathynomos-music               # Music
 ```
 
 To build a package, follow the instructions for [Linux](packaging/linux/README.md), [Windows](packaging/windows/README.md), [Android](packaging/android/README.md) or a [Kindle](packaging/kindle/README.md). Before changing the code, read the [working rules](AGENTS.md).

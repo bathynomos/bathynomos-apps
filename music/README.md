@@ -12,7 +12,7 @@
 
 Music plays the songs on a USB drive, and the library of a [Navidrome](https://www.navidrome.org) or [Jellyfin](https://jellyfin.org) server at home. It runs on Android and Linux.
 
-- **Plug in a drive and listen.** Albums are put together from what is written in the files, or from their names.
+- **Plug in a drive and listen.** Albums are put together from what is written in the files, or from their names. FLAC, MP3, M4A, Ogg, Opus and WAV files play, among others.
 - **Your server too,** with its playlists, and one search for everything.
 - **No gap between the songs** of an album.
 - **The words of a song,** line after line, when it comes with them.
@@ -24,11 +24,12 @@ Music plays the songs on a USB drive, and the library of a [Navidrome](https://w
 
 ## Files on a drive
 
-Songs whose files say nothing of themselves are sorted by their names, with the words of a song beside it:
+Songs without tags are sorted by their directories and names. The words of a song, and the cover of an album, can be beside the songs:
 
 ```
 Artist/Album/01 Title.flac
 Artist/Album/01 Title.lrc
+Artist/Album/cover.jpg
 ```
 
 The cover shown is [credited here](docs/images/README.md). Music comes without songs, and is not affiliated with Navidrome or Jellyfin.
