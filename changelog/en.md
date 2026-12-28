@@ -2,11 +2,17 @@
 
 What a player notices in each version, the newest first.
 
-## 0.4.3
+## 0.4.4
 
 ### Reader
 
 - A folder named “Lantern, The by Ada Morel Omnibus (Orchard, 2019)” is now “The Lantern”, with its year and its author beside it. On a drive or among your downloads, you can look for a series by its author or its year too.
+
+## 0.4.3
+
+### For all three
+
+- A page moves evenly under your finger and after it, even when the application is busy for an instant. It used to jump ahead, then almost stop, several times in one flick.
 
 ## 0.4.2
 
