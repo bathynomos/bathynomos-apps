@@ -459,7 +459,7 @@ fn last_number(name: &str) -> Option<usize> {
 }
 
 fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Folders) {
-    books.sort_by(|a, b| in_order(a, b));
+    books.sort_by(|a, b| archive::in_order(a, b));
     let id = |path: &Path| {
         // The same on any console, wherever the drive is.
         let within = path.strip_prefix(root).unwrap_or(path);
@@ -521,12 +521,9 @@ fn put(folders: &mut Folders, id: String, folder: Folder) {
             known.push(book);
         }
     }
-    known.sort_by(|a, b| in_order(&a.path, &b.path));
-}
-
-/// "10.5" comes after "10", whose name ends there.
-fn in_order(a: &Path, b: &Path) -> std::cmp::Ordering {
-    naming::order(&title_of(a), &title_of(b)).then_with(|| a.cmp(b))
+    known.sort_by(|a, b| {
+        archive::in_order(Path::new(&name_of(&a.path)), Path::new(&name_of(&b.path)))
+    });
 }
 
 fn name_of(path: &Path) -> String {

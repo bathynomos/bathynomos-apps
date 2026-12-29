@@ -97,6 +97,20 @@ impl Source for File {
     }
 }
 
+/// Puts the files of books in the order of their names: "T10.5.cbz" comes after
+/// "T10.cbz", whose name ends there.
+pub fn in_order(a: &Path, b: &Path) -> std::cmp::Ordering {
+    let name = |path: &Path| {
+        let name = if is_book(path) {
+            path.with_extension("")
+        } else {
+            path.to_owned()
+        };
+        name.to_string_lossy().into_owned()
+    };
+    naming::order(&name(a), &name(b)).then_with(|| a.cmp(b))
+}
+
 pub fn is_book(file: &Path) -> bool {
     has_extension(file, &COMICS) || is_novel(file)
 }

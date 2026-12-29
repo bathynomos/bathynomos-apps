@@ -414,8 +414,7 @@ impl Shelf for Kavita {
                 flow: None,
                 books,
             };
-            let next = details.next();
-            started.extend(next.and_then(|next| details.books.into_iter().nth(next)));
+            started.extend(details.into_next());
         }
         Ok(started)
     }
