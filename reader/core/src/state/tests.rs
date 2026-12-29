@@ -5,7 +5,7 @@ use serde_json::json;
 use super::*;
 use crate::copies::Downloaded;
 use crate::naming::{Kind, Name};
-use crate::shelf::Key as Id;
+use crate::shelf::{Flow, Key as Id};
 
 type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
 
@@ -164,6 +164,25 @@ fn press(state: &mut State, buttons: &[Button]) {
     for button in buttons {
         state.press(*button);
     }
+}
+
+#[test]
+fn a_book_that_is_open_learns_how_its_series_is_read() {
+    let mut state = reading();
+    let right_to_left = |state: &State| state.reading().map(Reading::is_right_to_left);
+    assert_eq!(right_to_left(&state), Some(false));
+    describe(
+        &mut state,
+        Ok(Details {
+            series: series(DRIVES, "Blake"),
+            authors: Vec::new(),
+            genres: Vec::new(),
+            summary: String::new(),
+            flow: Some(Flow::RightToLeft),
+            books: (1..=3).map(book).collect(),
+        }),
+    );
+    assert_eq!(right_to_left(&state), Some(true));
 }
 
 #[test]
@@ -1979,4 +1998,68 @@ fn an_author_stays_chosen_while_a_library_comes_in_parts() {
         (grid.sorted.group(), grid.count(), title)
     });
     assert_eq!(chosen, Some((2, 2, Some("Citadel"))));
+}
+
+#[test]
+fn the_downloads_to_come_are_put_in_order_and_paused() -> TestResult {
+    let mut state = State::new(vec![(SERVER, linked()?)], PREFERENCES);
+    let key = |number: usize| id(SERVER, &format!("Asterix {number}"));
+    let books = (1..=4).map(|number| Downloaded {
+        book: Book {
+            key: key(number),
+            series: id(SERVER, "Asterix"),
+            ..book(number)
+        },
+        size: None,
+    });
+    let copied = Copied {
+        books: books.collect(),
+        states: HashMap::from([
+            (key(1), Copy::Whole),
+            (key(2), Copy::Part(3, 10)),
+            (key(3), Copy::Waiting),
+            (key(4), Copy::Waiting),
+        ]),
+        queue: vec![key(2), key(3), key(4)],
+        ..Copied::default()
+    };
+    state.learn(News::Copies(SERVER, copied));
+    let queue = |state: &State| -> Vec<Id> {
+        let queue = state.queue().into_iter();
+        queue.map(|it| it.book.key.clone()).collect()
+    };
+    state.take_orders();
+
+    state.move_up(&key(4));
+    state.move_up(&key(2));
+    assert_eq!(queue(&state), [key(2), key(4), key(3)]);
+    state.put_first(&key(3));
+    let order = vec![key(3), key(2), key(4)];
+    assert_eq!(queue(&state), order);
+    let first = Order::Arrange(SERVER, vec![key(2), key(4), key(3)]);
+    assert_eq!(state.take_orders(), [first, Order::Arrange(SERVER, order)]);
+
+    // Only those that are to come, and that are not paused yet.
+    let all: Vec<Id> = (1..=4).map(key).collect();
+    state.pause(&all[1..2], true);
+    assert_eq!(state.copy(&key(2)), Some(Copy::Paused(3, 10)));
+    state.pause(&all, true);
+    state.pause(&all[1..2], false);
+    let pause = |books: &[Id], is_paused| Order::Pause(SERVER, books.to_vec(), is_paused);
+    let orders = [
+        pause(&all[1..2], true),
+        pause(&all[2..], true),
+        pause(&all[1..2], false),
+    ];
+    assert_eq!(state.take_orders(), orders);
+    assert_eq!(state.copy(&key(1)), Some(Copy::Whole));
+
+    state.open_series_of_download(&key(1));
+    assert_eq!(state.page(), Page::Series);
+    state.take_orders();
+    state.give_up(&key(4));
+    let uncopy = Order::Uncopy(id(SERVER, "Asterix"), vec![key(4)]);
+    assert_eq!(state.take_orders(), [uncopy]);
+    assert_eq!(queue(&state), [key(3), key(2)]);
+    Ok(())
 }

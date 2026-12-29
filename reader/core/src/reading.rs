@@ -366,6 +366,14 @@ impl Reading {
         .collect()
     }
 
+    /// How its series is read, which may be told once the book is open.
+    pub(crate) fn follow(&mut self, flow: Option<Flow>) {
+        if self.flow != flow {
+            self.flow = flow;
+            self.arrange();
+        }
+    }
+
     /// Cuts the book in spreads anew, and stays on the same page.
     fn arrange(&mut self) {
         self.spreads = match self.display() {

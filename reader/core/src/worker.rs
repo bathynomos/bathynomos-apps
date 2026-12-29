@@ -668,6 +668,12 @@ impl Desk {
                 Order::Uncopy(series, books) => {
                     self.change_copies(series.shelf, |it| it.drop_books(&series.id, &books))
                 }
+                Order::Arrange(server, order) => {
+                    self.change_copies(server, |it| it.arrange(&order))
+                }
+                Order::Pause(server, books, is_paused) => {
+                    self.change_copies(server, |it| it.pause(&books, is_paused))
+                }
                 Order::UncopySeries(series) => {
                     self.change_copies(series.shelf, |it| it.drop_series(&series.id))
                 }
