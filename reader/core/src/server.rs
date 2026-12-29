@@ -11,6 +11,7 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use bathynomos_kit::http::{self, ANSWER_WITHIN};
 use bathynomos_kit::notes::Notes;
@@ -19,6 +20,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ureq::http::Response;
 use ureq::http::header::CONTENT_TYPE;
+use ureq::typestate::WithoutBody;
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
@@ -30,6 +32,9 @@ const NAME: &str = "BathynomOS Reader";
 const MOST_REDIRECTS: u32 = 5;
 /// Larger than any page of a book, in bytes.
 const LARGEST_ANSWER: u64 = 128 * 1024 * 1024;
+/// How long a picture may stop on its way. A server also makes some of them before it
+/// answers.
+const SILENT_FOR: Duration = Duration::from_secs(30);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -413,9 +418,15 @@ impl Site {
         read(self.ask(path, query)?)
     }
 
-    /// The file of a picture.
+    /// The file of a picture, for as long as it comes: a page may take minutes on a
+    /// slow network.
     fn picture(&self, path: &str, query: &[(&str, &str)]) -> Result<Vec<u8>> {
-        bytes(self.ask(path, query)?, LARGEST_ANSWER)
+        let request = self.asked(path, query).config();
+        let request = request
+            .timeout_global(None)
+            .timeout_per_read(Some(SILENT_FOR))
+            .build();
+        bytes(answered(request.call())?, LARGEST_ANSWER)
     }
 
     /// How the file of a book is asked for.
@@ -432,14 +443,17 @@ impl Site {
     }
 
     fn ask(&self, path: &str, query: &[(&str, &str)]) -> Result<Response<Body>> {
+        answered(self.asked(path, query).call())
+    }
+
+    fn asked(&self, path: &str, query: &[(&str, &str)]) -> RequestBuilder<WithoutBody> {
         let request = self.signed(self.agent.get(self.url(path)));
         // Servers convert to these what the application could not show.
         let accepted =
             "application/json, application/*+json, image/jpeg, image/png, image/webp, image/gif";
-        let request = request
+        request
             .header("Accept", accepted)
-            .query_pairs(query.iter().copied());
-        answered(request.call())
+            .query_pairs(query.iter().copied())
     }
 
     fn post<T: DeserializeOwned>(

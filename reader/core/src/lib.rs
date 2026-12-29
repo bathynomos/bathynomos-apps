@@ -22,6 +22,7 @@ pub mod shelf;
 pub mod shelves;
 pub mod spread;
 pub mod state;
+mod way;
 pub mod worker;
 
 /// That of Reader, which the servers are told.

@@ -14,6 +14,7 @@ use crate::track::{self, Track};
 const READERS: Count = Count {
     threads: 2,
     others: 2,
+    ahead: 2,
 };
 /// As wide as a cover is ever shown. A server gives none wider.
 pub const WIDEST: u32 = 1440;

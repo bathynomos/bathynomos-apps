@@ -18,10 +18,11 @@ use bathynomos_kit::notes::Notes;
 use bathynomos_reader_core::copier::{Copier, Step};
 use bathynomos_reader_core::copies::{Copies, Copy, Store};
 use bathynomos_reader_core::drive::Drives;
-use bathynomos_reader_core::gallery::{Asked as Picture, Limits, Reply, Subject};
+use bathynomos_reader_core::gallery::{Asked as Picture, Gallery, Limits, Reply, Subject};
 use bathynomos_reader_core::library::Library;
 use bathynomos_reader_core::marks::{Choice, Marks, Owed};
 use bathynomos_reader_core::naming::Name;
+use bathynomos_reader_core::novel::Novels;
 use bathynomos_reader_core::novel::text::Text;
 use bathynomos_reader_core::server::{self, Account, Places};
 use bathynomos_reader_core::session::Session;
@@ -1215,6 +1216,55 @@ impl Reply for Waiting {
     fn finish(self: Box<Self>, _: u32, _: u32, _: &[u8]) {
         let _ = self.1.send(self.0);
     }
+}
+
+/// Tells whether the picture that is missing may come later.
+struct Missed(Sender<bool>);
+
+impl Reply for Missed {
+    fn is_wanted(&self) -> bool {
+        true
+    }
+
+    fn finish(self: Box<Self>, _: u32, _: u32, _: &[u8]) {}
+
+    fn miss(self: Box<Self>, is_passing: bool) {
+        let _ = self.0.send(is_passing);
+    }
+}
+
+#[test]
+fn a_page_may_come_later_unless_the_server_answered() -> TestResult {
+    let (server, _asked) = serve(|first| match first {
+        first if first.contains("/pages/1") => plain(AWAY, ""),
+        first if first.contains("/pages/2") => plain(404, ""),
+        // It starts as a picture, and is none.
+        first => blake(first),
+    })?;
+    let owing = Owing::new()?;
+    let shelf = owing.shelves.link(&sign_in(server)?)?;
+    let novels = Arc::new(Novels::new(Arc::clone(&owing.shelves)));
+    let shelves = Arc::clone(&owing.shelves);
+    let gallery = Gallery::open(shelves, novels, Limits::default(), Box::new(|_, _, _| {}))?;
+    let id = "book-1".to_owned();
+    for (page, is_passing) in [(0, true), (1, false), (2, false)] {
+        let (tells, told) = mpsc::channel();
+        let asked = Picture {
+            subject: Subject::Page(
+                Key {
+                    shelf,
+                    id: id.clone(),
+                },
+                page,
+            ),
+            width: 100,
+            rows: None,
+            ink: [0; 3],
+        };
+        gallery.show(asked, Box::new(Missed(tells)));
+        assert_eq!(told.recv_timeout(Duration::from_secs(10))?, is_passing);
+    }
+    Ok(())
 }
 
 /// The server that was linked before there could be several is still there, and one

@@ -21,10 +21,12 @@ use crate::shelf::{self, Cover, Key, ShelfId, Size};
 use crate::shelves::Shelves;
 
 /// For each shelf: one that does not answer keeps none of the others waiting. Most of
-/// the time goes in waiting for the server. Two are left to the pages.
+/// the time goes in waiting for the server. Two are left to the pages. Those that come
+/// next are read one by one: the first is there sooner on a slow network.
 const READERS: Count = Count {
     threads: 6,
     others: 4,
+    ahead: 1,
 };
 
 /// How much memory the pictures may take, in bytes.
@@ -167,6 +169,11 @@ pub trait Reply: Send {
     /// Takes the pixels, as [`Picture::rows`] gives them; none when the picture
     /// is missing.
     fn finish(self: Box<Self>, width: u32, height: u32, pixels: &[u8]);
+    /// The picture is missing. It may be there later when this is passing: its
+    /// server did not answer.
+    fn miss(self: Box<Self>, _is_passing: bool) {
+        self.finish(0, 0, &[]);
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -238,7 +245,7 @@ impl Gallery {
             Ok(readers) => readers.ask((asked, reply)),
             Err(error) => {
                 warn!(%error, "a picture is missing");
-                reply.finish(0, 0, &[]);
+                reply.miss(false);
             }
         }
     }
@@ -315,7 +322,7 @@ impl Read for Reading {
                 if !matches!(error, Error::Shelf(shelf::Error::Unwanted)) {
                     warn!(%error, "a picture is missing");
                 }
-                reply.finish(0, 0, &[]);
+                reply.miss(self.0.is_passing(asked.subject.shelf(), &error));
             }
         }
     }
@@ -333,6 +340,16 @@ impl Read for Reading {
 }
 
 impl Inner {
+    fn is_passing(&self, shelf: ShelfId, error: &Error) -> bool {
+        match error {
+            Error::Shelf(error) => {
+                let shelf = self.shelves.of(shelf);
+                shelf.is_ok_and(|shelf| error.is_passing(&*shelf))
+            }
+            Error::Picture(_) => false,
+        }
+    }
+
     fn read(&self, book: &Key, page: usize) -> Result<(DynamicImage, Place<'_>), Error> {
         let file = self.shelves.of(book.shelf)?.page(&book.id, page)?;
         let (picture, place) = picture::decode(&file, &self.room)?;

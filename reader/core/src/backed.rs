@@ -127,7 +127,10 @@ impl Shelf for Backed {
     fn page(&self, book: &str, index: usize) -> Result<Vec<u8>> {
         match self.copies.page(book, index) {
             Some(page) => Ok(page),
-            None => self.server.page(book, index),
+            None => {
+                let _coming = self.copies.way.take();
+                self.server.page(book, index)
+            }
         }
     }
 

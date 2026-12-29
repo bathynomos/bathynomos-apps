@@ -19,6 +19,7 @@ use crate::naming::{self, Name};
 use crate::shelf::{
     self, Book, Cover, Details, Error, Flow, Key, Mark, Pages, Progress, Result, Series, ShelfId,
 };
+use crate::way::Way;
 
 const NOTES: &str = "series.json";
 const COVER: &str = "cover";
@@ -70,6 +71,8 @@ pub struct Copies {
     shelf: ShelfId,
     directory: PathBuf,
     kept: Mutex<Kept>,
+    /// The pages of the server that are read come first.
+    pub(crate) way: Way,
 }
 
 /// What is free where the copies are, and in the cache, which the files that hold
@@ -160,6 +163,7 @@ impl Store {
         let directory = self.own(name);
         let copies = Copies {
             shelf,
+            way: Way::default(),
             kept: Mutex::new(Kept {
                 series: Notes::open(directory.join(NOTES))?,
                 under_way: None,
