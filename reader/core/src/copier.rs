@@ -106,7 +106,7 @@ impl Work {
         let mut put_off = None;
         let (server, copies) = (Arc::clone(&self.server), Arc::clone(&self.copies));
         loop {
-            if let Some(book) = self.begun.take_if(|book| !copies.wants(book)) {
+            if let Some(book) = self.begun.take_if(|book| !copies.awaits(book)) {
                 server.close(&book);
             }
             let Some(next) = copies.next() else {

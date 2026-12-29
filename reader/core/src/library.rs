@@ -185,7 +185,7 @@ impl Library {
         Some(Underway { left, ..shown })
     }
 
-    /// Gives up all the books that are not whole.
+    /// Gives up all the books that are not whole, but for those that are paused.
     pub fn cancel(&self) {
         for (server, copies) in self.all() {
             if let Err(error) = copies.give_up() {

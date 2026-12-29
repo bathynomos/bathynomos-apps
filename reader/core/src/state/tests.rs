@@ -2061,5 +2061,8 @@ fn the_downloads_to_come_are_put_in_order_and_paused() -> TestResult {
     let uncopy = Order::Uncopy(id(SERVER, "Asterix"), vec![key(4)]);
     assert_eq!(state.take_orders(), [uncopy]);
     assert_eq!(queue(&state), [key(3), key(2)]);
+    state.move_up(&key(2));
+    let order = Order::Arrange(SERVER, vec![key(2), key(3)]);
+    assert_eq!(state.take_orders(), [order]);
     Ok(())
 }

@@ -759,8 +759,18 @@ fn books_are_copied_in_the_order_of_the_reader() -> TestResult {
     assert_eq!(next().as_deref(), Some("book-1"));
     assert!(!copies.may_copy("book-2") && !copies.reach("book-2", 3));
 
-    assert!(copies.reach("book-1", 1));
+    // One that the server did not give, once it is tried again, does not stop for one
+    // that comes after it.
+    copies.pause(&keys[1..], true)?;
+    copies.put_off("book-1");
+    assert!(copies.reach("book-1", 0));
+    copies.pause(&keys[1..], false)?;
+    assert!(copies.may_copy("book-1"));
+
+    copies.put_page("book-1", 0, &picture("page"))?;
+    copies.stop_for_room();
     copies.pause(&keys[..1], true)?;
+    assert!(!copies.lacks_room() && !copies.awaits("book-1"));
     assert_eq!(next().as_deref(), Some("book-2"));
     assert_eq!(copies.states()[&keys[0]], Copy::Paused(1, 3));
     assert_eq!(copies.underway().ok_or("nothing is left")?.left, 1);

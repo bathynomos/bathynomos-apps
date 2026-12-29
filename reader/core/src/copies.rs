@@ -383,12 +383,13 @@ impl Copies {
         self.drop_books(series, &books.collect::<Vec<_>>())
     }
 
-    /// Gives up all the books that are not whole.
+    /// Gives up all the books that are not whole, but for those that are paused.
     pub fn give_up(&self) -> Result<()> {
         let all = self.kept().series.all();
         for (id, series) in all {
             let books = series.books.iter();
-            let awaited = books.filter(|book| book.stage == Stage::Awaited);
+            let awaited =
+                books.filter(|book| book.stage == Stage::Awaited && book.paused.is_none());
             let awaited: Vec<Key> = awaited.map(|book| self.key(&book.id)).collect();
             if !awaited.is_empty() {
                 self.drop_books(&id, &awaited)?;
@@ -406,6 +407,7 @@ impl Copies {
         ids.sort_by_key(|id| turn_of(id).unwrap_or(order.len()));
         // The server is asked again even for those that it did not give.
         kept.later.clear();
+        kept.room_left = None;
         Self::change_books(&mut kept, |book| {
             if let Some(turn) = ids.iter().position(|id| *id == book.id) {
                 book.turn = turn;
@@ -416,17 +418,23 @@ impl Copies {
     /// Has these books wait until the reader says otherwise, or go on.
     pub fn pause(&self, books: &[Key], is_paused: bool) -> Result<()> {
         let mut kept = self.change()?;
-        let under_way = kept.under_way.clone();
-        let there = |id: &str| match &under_way {
-            Some((book, there)) if book == id => *there,
-            _ => 0,
-        };
+        kept.room_left = None;
         Self::change_books(&mut kept, |book| {
             if books.iter().any(|it| it.id == book.id) {
-                let before = book.paused.unwrap_or_else(|| there(&book.id));
+                let before = book.paused.unwrap_or_else(|| self.count_pages(&book.id));
                 book.paused = is_paused.then_some(before);
             }
         })
+    }
+
+    /// How many of the pages of a book are there.
+    fn count_pages(&self, book: &str) -> usize {
+        let files = fs::read_dir(self.place(book))
+            .into_iter()
+            .flatten()
+            .flatten();
+        let names = files.filter_map(|file| file.file_name().into_string().ok());
+        names.filter(|name| name.parse::<usize>().is_ok()).count()
     }
 
     /// Whether the books wait for another network.
@@ -467,7 +475,9 @@ impl Copies {
         }
         let queue = Self::queue(kept).into_iter();
         let going = queue.filter(|(_, book)| book.paused.is_none());
-        going.min_by_key(|(_, book)| kept.later.contains(&book.id))
+        let under_way = kept.under_way.as_ref().map(|(book, _)| book);
+        // One that is tried again keeps its turn while it is copied.
+        going.min_by_key(|(_, book)| kept.later.contains(&book.id) && under_way != Some(&book.id))
     }
 
     fn is_due(kept: &Kept, book: &str) -> bool {
@@ -544,8 +554,11 @@ impl Copies {
             .is_some_and(|before| !is_gained(before))
     }
 
-    pub fn wants(&self, book: &str) -> bool {
-        Self::is_wanted(&self.kept(), book)
+    /// Whether it is to be copied, now or in its turn.
+    pub fn awaits(&self, book: &str) -> bool {
+        let kept = self.kept();
+        let mut queue = Self::queue(&kept).into_iter();
+        !kept.is_closed && queue.any(|(_, it)| it.id == book && it.paused.is_none())
     }
 
     /// Whether it is the one to copy, over the network that there is.

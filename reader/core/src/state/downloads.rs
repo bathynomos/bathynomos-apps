@@ -137,6 +137,9 @@ impl State {
         let Some(copied) = self.home.copied.get_mut(&book.shelf) else {
             return;
         };
+        let states = &copied.states;
+        let is_left = |book: &Key| states.get(book).copied().is_some_and(is_awaited);
+        copied.queue.retain(is_left);
         let place = copied.queue.iter().position(|it| it == book);
         if let Some(place) = place.filter(|place| to(*place) != *place) {
             copied.queue[to(place)..=place].rotate_right(1);
