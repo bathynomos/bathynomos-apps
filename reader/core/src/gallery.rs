@@ -318,12 +318,20 @@ impl Read for Reading {
         if !reply.is_wanted() {
             return;
         }
-        match self.0.fitted(&asked, &|| reply.is_wanted()) {
+        // The view asks again for another part of a page that it goes on showing.
+        let is_wanted = || {
+            let is_next = |book: &Key, page: usize| self.0.is_next(book, page);
+            reply.is_wanted()
+                || matches!(&asked.subject, Subject::Page(book, page) if is_next(book, *page))
+        };
+        match self.0.fitted(&asked, &is_wanted) {
             Ok(picture) => {
                 let (top, height) = asked.rows.unwrap_or((0, picture.height));
                 let height = height.min(picture.height.saturating_sub(top));
                 reply.finish(picture.width, height, &picture.rows(top, height));
             }
+            // The view may wait for the same one again by now.
+            Err(_) if !reply.is_wanted() => {}
             Err(error) => {
                 if !matches!(error, Error::Shelf(shelf::Error::Unwanted)) {
                     warn!(%error, "a picture is missing");
@@ -335,10 +343,9 @@ impl Read for Reading {
 
     fn prepare(&self, (book, page, width): Self::Ahead) {
         let key = (Subject::Page(book.clone(), page), width);
-        let read = (book, page);
-        let is_wanted = || self.0.ahead().contains(&read);
+        let is_wanted = || self.0.is_next(&book, page);
         let ready = self.0.fitted.get(&key, || {
-            let (whole, _place) = self.0.read(&read.0, page, &is_wanted)?;
+            let (whole, _place) = self.0.read(&book, page, &is_wanted)?;
             Ok::<_, Error>(picture::fit(&whole, width)?)
         });
         match ready {
@@ -351,6 +358,12 @@ impl Read for Reading {
 impl Inner {
     fn ahead(&self) -> MutexGuard<'_, Vec<(Key, usize)>> {
         self.ahead.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether it is seen or comes next in the book that is read.
+    fn is_next(&self, book: &Key, page: usize) -> bool {
+        let ahead = self.ahead();
+        ahead.iter().any(|(of, it)| (of, *it) == (book, page))
     }
 
     fn is_passing(&self, shelf: ShelfId, error: &Error) -> bool {
