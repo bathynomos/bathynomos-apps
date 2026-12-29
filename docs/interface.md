@@ -103,7 +103,7 @@ The same action or state has the same words in every application, and those of B
 An application that a finger can use does all of it by touch, and nothing less with a controller.
 
 - **A tap does what A does** on what it touches, whatever had the focus. A tap beside what covers the screen closes nothing by surprise: a dialog waits for one of its buttons. The options (`OptionsPanel`), which ask nothing, close.
-- **A light veil shows what a finger presses** (`Veil`), once it has stayed a little, or for a moment after a shorter tap. It goes as soon as the finger scrolls: what one only touches to scroll changes nothing.
+- **A light veil shows what a finger presses** (`Veil`), once it has stayed a little, or as a shorter tap ends. It is there at once, and fades from the moment the finger leaves, in `durationFast`. It goes as soon as the finger scrolls: what one only touches to scroll changes nothing.
 - **The first touch hides the focus and the hints**, and the first button pressed brings both back, on what a finger used last.
 - **A finger that stays** on a card, an episode or a season does what ≡ does on it: it opens its options.
 - **What does not fit scrolls** under the finger, and only there: no other gesture does anything that a button on the screen does not. The one exception is a film: two taps on one of its sides go back or on ten seconds, and each further tap ten more, as every player of films does.

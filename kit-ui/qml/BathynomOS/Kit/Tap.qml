@@ -7,21 +7,19 @@ TapHandler {
     id: root
 
     // What it touches shows it: once it has stayed a little, as it may be about to
-    // scroll, or for a moment after a shorter tap.
-    readonly property bool felt: stayed || answer.running
-    property bool stayed: false
+    // scroll. A shorter tap is only felt as it ends, for the veil to go from there.
+    property bool felt: false
 
     acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
-    onPressedChanged: stayed = false
-    onTapped: answer.restart()
+    onPressedChanged: felt = false
+    onTapped: {
+        felt = true;
+        felt = false;
+    }
 
     readonly property Timer stay: Timer {
         interval: Tokens.durationFast
         running: root.pressed
-        onTriggered: root.stayed = true
-    }
-
-    readonly property Timer answer: Timer {
-        interval: Tokens.durationFast
+        onTriggered: root.felt = true
     }
 }

@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.6
+
+### Pour les trois
+
+- Au doigt, la lumière sur un bouton disparaît deux fois plus vite une fois que vous l’avez touché.
+
 ## 0.4.5
 
 ### Pour les trois
