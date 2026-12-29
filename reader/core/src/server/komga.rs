@@ -497,11 +497,17 @@ impl Shelf for Komga {
             sizes: pages.into_iter().map(size).collect(),
             flow: None,
             version: None,
+            in_order: false,
         })
     }
 
     fn page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
         let path = format!("api/v1/books/{book}/pages/{}", index + 1);
+        Ok(self.site.picture(&path, &[])?)
+    }
+
+    fn small_page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
+        let path = format!("api/v1/books/{book}/pages/{}/thumbnail", index + 1);
         Ok(self.site.picture(&path, &[])?)
     }
 

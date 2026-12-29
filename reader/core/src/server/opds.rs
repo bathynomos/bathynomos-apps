@@ -593,6 +593,7 @@ impl Shelf for Opds {
                 sizes: vec![None; stream.count],
                 flow: None,
                 version: None,
+                in_order: false,
             }),
             (None, Some((_, url))) => {
                 let pages = self.files.pages(book, self.ask(url))?;

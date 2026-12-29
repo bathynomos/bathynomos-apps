@@ -8,6 +8,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 - Partout sauf sur Kindle, une bibliothèque qui dit qui a fait ses séries, ou quand, se parcourt aussi par auteur ou par année : montez depuis les premières couvertures, ou touchez Auteurs ou Années.
 - Un dossier nommé « Lantern, The by Ada Morel Omnibus (Orchard, 2019) » devient « The Lantern », avec son année et son auteur à côté. Sur une clé ou parmi vos téléchargements, une série se cherche aussi par son auteur ou son année.
+- Partout sauf sur Kindle, au-dessus de la barre d’une BD, les pages voisines s’affichent en petit, sauf en bande : avancez avec la croix, faites glisser la barre, ou touchez une page pour y aller. L et R traversent un long livre en vingt pressions au plus.
 
 ## 0.4.3
 

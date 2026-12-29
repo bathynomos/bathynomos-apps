@@ -131,6 +131,13 @@ impl Shelf for Backed {
         }
     }
 
+    fn small_page(&self, book: &str, index: usize) -> Result<Vec<u8>> {
+        match self.copies.page(book, index) {
+            Some(page) => Ok(page),
+            None => self.server.small_page(book, index),
+        }
+    }
+
     fn cover(&self, of: &Cover) -> Result<Vec<u8>> {
         match self.copies.cover(of) {
             Some(cover) => Ok(cover),
