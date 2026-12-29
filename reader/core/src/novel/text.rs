@@ -11,10 +11,6 @@ const SIZES: [f64; 9] = [0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0];
 const USUAL: f64 = 1.0 / 30.0;
 /// The space between two pages, as a share of the width of the screen.
 const GAP: f64 = 0.07;
-/// Above and below the text, as shares of the shorter side of the screen. The number
-/// of the page is below.
-const TOP: f64 = 0.08;
-const BOTTOM: f64 = 0.12;
 /// Longer lines are hard to follow, and in shorter ones the spaces are too wide; as
 /// many times the size of the text.
 const LONGEST_LINE: f64 = 38.0;
@@ -28,6 +24,16 @@ pub enum Step {
     #[default]
     Usual,
     More,
+}
+
+impl Step {
+    fn of(self, [less, usual, more]: [f64; 3]) -> f64 {
+        match self {
+            Self::Less => less,
+            Self::Usual => usual,
+            Self::More => more,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +65,9 @@ pub struct Text {
     pub theme: Theme,
     /// Whether the number of the page is on it.
     pub is_counted: bool,
+    /// Whether that number is the one of the printed book, the same for every size of
+    /// the text.
+    pub is_printed: bool,
 }
 
 impl Default for Text {
@@ -107,6 +116,7 @@ impl Text {
         spacing: Step::Usual,
         theme: Theme::Dark,
         is_counted: true,
+        is_printed: false,
     };
 
     /// How large the text is, from 0 to 1.
@@ -133,6 +143,31 @@ impl Text {
     }
 }
 
+/// What is around the text, for a kind of screen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Frame {
+    /// The width of the lines of a page that is alone, as shares of that of the screen,
+    /// from the narrowest margins to the widest.
+    pub lines: [f64; 3],
+    /// The height of the lines, as many times the size of the text.
+    pub spacing: [f64; 3],
+    /// Above and below the text, as shares of the shorter side of the screen. The
+    /// number of the page is below.
+    pub top: f64,
+    pub bottom: f64,
+}
+
+impl Default for Frame {
+    fn default() -> Self {
+        Self {
+            lines: [0.86, 0.78, 0.68],
+            spacing: [1.3, 1.5, 1.75],
+            top: 0.08,
+            bottom: 0.12,
+        }
+    }
+}
+
 /// How the pages stand on the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Sheets {
@@ -155,25 +190,26 @@ pub struct Sheets {
 
 impl Sheets {
     /// Those of a view of this size, with so many pixels of the screen in each of its
-    /// own; two of them when they are to be in `pairs` and
-    /// there is room.
-    pub fn new(text: &Text, (width, height): (f64, f64), density: f64, pairs: bool) -> Self {
+    /// own; two of them when they are to be in `pairs` and there is room.
+    pub fn new(
+        text: &Text,
+        (width, height): (f64, f64),
+        density: f64,
+        pairs: bool,
+        frame: &Frame,
+    ) -> Self {
         let shorter = width.min(height);
         let size = (shorter * USUAL * SIZES[text.size.min(SIZES.len() - 1)]).max(8.0);
-        let margins = |less, usual, more| match text.margins {
-            Step::Less => less,
-            Step::Usual => usual,
-            Step::More => more,
-        };
-        let half = width * margins(0.42, 0.37, 0.31);
+        let half = width * text.margins.of([0.42, 0.37, 0.31]);
         let has_two = pairs && width > 1.2 * height && half >= SHORTEST_LINE * size;
         let (columns, line) = if has_two {
             (2, half)
         } else {
-            (1, width * margins(0.86, 0.78, 0.68))
+            (1, width * text.margins.of(frame.lines))
         };
-        let sides = width * GAP / 2.0;
-        let page = (line.min(LONGEST_LINE * size) + 2.0 * sides).min(width);
+        let line = line.min(LONGEST_LINE * size);
+        let sides = (width * GAP).min(width - line) / 2.0;
+        let page = line + 2.0 * sides;
         // Whole pixels, for the letters to be as they were drawn.
         let page = page.round().max(1.0);
         Self {
@@ -184,14 +220,10 @@ impl Sheets {
             height: height.round().max(1.0),
             x: ((width - page * columns as f64) / 2.0).round(),
             size,
-            line: match text.spacing {
-                Step::Less => 1.3,
-                Step::Usual => 1.5,
-                Step::More => 1.75,
-            },
+            line: text.spacing.of(frame.spacing),
             sides,
-            top: shorter * TOP,
-            bottom: shorter * BOTTOM,
+            top: shorter * frame.top,
+            bottom: shorter * frame.bottom,
         }
     }
 
@@ -234,7 +266,9 @@ mod tests {
     #[test]
     fn two_pages_are_side_by_side_where_there_is_room() {
         let text = Text::default();
-        let columns = |text: &Text, screen, pairs| Sheets::new(text, screen, 1.0, pairs).columns;
+        let columns = |text: &Text, screen, pairs| {
+            Sheets::new(text, screen, 1.0, pairs, &Frame::default()).columns
+        };
         assert_eq!(columns(&text, (1920.0, 1080.0), true), 2);
         assert_eq!(columns(&text, (1920.0, 1080.0), false), 1);
         assert_eq!(columns(&text, (1080.0, 1920.0), true), 1);
@@ -243,9 +277,36 @@ mod tests {
         // What was kept by another version may be anything.
         let odd = Text { size: 99, ..text };
         for screen in [(1920.0, 1080.0), (320.0, 240.0), (1.0, 1.0)] {
-            let sheets = Sheets::new(&odd, screen, 1.0, true);
+            let sheets = Sheets::new(&odd, screen, 1.0, true, &Frame::default());
             assert!(sheets.x >= 0.0 && sheets.width >= 1.0);
         }
+    }
+
+    #[test]
+    fn a_frame_leaves_more_of_the_screen_to_the_text() {
+        let paper = Frame {
+            lines: [0.95, 0.91, 0.82],
+            top: 0.09,
+            bottom: 0.07,
+            ..Frame::default()
+        };
+        let screen = (1236.0, 1648.0);
+        let narrow = Text {
+            margins: Step::Less,
+            ..Text::default()
+        };
+        let sheet = |frame: &Frame| {
+            Sheets::new(&narrow, screen, 1.0, false, frame)
+                .layout()
+                .sheet
+        };
+        let (usual, paper) = (sheet(&Frame::default()), sheet(&paper));
+        let room = |sheet: Sheet| {
+            let width = sheet.width as f32 - 2.0 * sheet.sides;
+            (width, sheet.height as f32 - sheet.top - sheet.bottom)
+        };
+        assert!(room(paper).0 > room(usual).0 && room(paper).1 > room(usual).1);
+        assert!((room(paper).0 - 0.95 * 1236.0).abs() < 1.0);
     }
 
     #[test]

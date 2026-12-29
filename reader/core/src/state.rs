@@ -23,7 +23,7 @@ use crate::copies::{Copied, Copy};
 use crate::marks::Choice;
 use crate::novel;
 use crate::novel::reading::Novel;
-use crate::novel::text::{Sheets, Text};
+use crate::novel::text::{Frame, Sheets, Text};
 use crate::reading::{Beside, Control, Habit, Paged, Reading, Wish};
 use crate::server::{self, Account, Found, Password};
 use crate::shelf::{
@@ -476,6 +476,8 @@ pub struct State {
     screen: (f64, f64),
     /// How many pixels of the screen there are in each of the view.
     density: f64,
+    /// Around the text of the novels.
+    frame: Frame,
     has_left: bool,
     orders: Vec<Order>,
     signs: Vec<Sign>,
@@ -512,6 +514,7 @@ impl State {
             columns: 1,
             screen: (1920.0, 1080.0),
             density: 1.0,
+            frame: Frame::default(),
             has_left: false,
             orders: Vec::new(),
             signs: Vec::new(),
@@ -1044,7 +1047,13 @@ impl State {
             Opened::Novel(outline, spot) => {
                 let mut book = book;
                 book.progress.spot = book.progress.spot.or(spot);
-                let novel = Novel::new(book, outline, text, pairs, (self.screen, self.density));
+                let novel = Novel::new(
+                    book,
+                    outline,
+                    text,
+                    (pairs, self.frame),
+                    (self.screen, self.density),
+                );
                 (None, Some(novel))
             }
         };
@@ -1145,6 +1154,11 @@ impl State {
             reading.resize(screen, density);
         }
         self.obey_reading();
+    }
+
+    /// Gives the novels that are opened from now on what suits the screen.
+    pub fn frame_novels(&mut self, frame: Frame) {
+        self.frame = frame;
     }
 
     pub fn set_columns(&mut self, columns: usize) {

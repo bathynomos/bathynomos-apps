@@ -74,7 +74,7 @@ pub struct About {
     pub language: String,
 }
 
-/// A line of the table of contents.
+/// A line of the table of contents, or of the list of pages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub title: String,
@@ -96,6 +96,9 @@ pub struct Epub<R> {
     /// are only reached from a link. Servers count them too.
     pub numbers: Vec<usize>,
     pub contents: Vec<Entry>,
+    /// Where each page of the printed book starts, when it tells: their titles are the
+    /// numbers.
+    pub pages: Vec<Entry>,
     cover: Option<String>,
     styles: HashMap<String, Sheet>,
     /// The sizes of the pictures that were met, in pixels.
@@ -307,17 +310,29 @@ impl<R: Read + Seek> Epub<R> {
         let cover = with("cover-image").or_else(|| file_of(old_cover?));
         let old_contents = package.old_contents.as_ref().and_then(file_of);
         let contents = [with("nav"), old_contents].into_iter().flatten();
-        let mut contents = contents.map(|name| {
+        let lists = contents.map(|name| {
             let xml = read_text(&mut files, &name).unwrap_or_default();
-            read_contents(&xml, &name, &parts)
+            (name, xml)
         });
-        let contents = contents.find(|contents| !contents.is_empty());
+        let lists: Vec<_> = lists.collect();
+        let first = |list| {
+            let mut all = lists.iter();
+            let found = all.find_map(|(name, xml)| {
+                let entries = read_list(xml, name, &parts, list);
+                (!entries.is_empty()).then_some(entries)
+            });
+            found.unwrap_or_default()
+        };
+        let (contents, mut pages) = (first(List::Contents), first(List::Pages));
+        // Some lists have the plates or the foreword at their end.
+        pages.sort_by_key(|page| page.part);
         Ok(Self {
             files,
             about: package.about,
             parts,
             numbers,
-            contents: contents.unwrap_or_default(),
+            contents,
+            pages,
             cover,
             styles: HashMap::new(),
             pictures: HashMap::new(),
@@ -445,11 +460,37 @@ fn package_name(container: &str) -> Option<String> {
     })
 }
 
-/// The table of contents: a list of links in XHTML, or an NCX before EPUB 3.
-fn read_contents(xml: &str, name: &str, parts: &[String]) -> Vec<Entry> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum List {
+    /// The table of contents.
+    Contents,
+    /// The pages of the printed book.
+    Pages,
+}
+
+impl List {
+    /// Whether a `nav` of this type is the list.
+    fn is_nav(self, kind: Option<&str>) -> bool {
+        match self {
+            Self::Contents => kind.is_none_or(|kind| kind == "toc"),
+            Self::Pages => kind == Some("page-list"),
+        }
+    }
+
+    /// Its name in an NCX.
+    fn old_name(self) -> &'static str {
+        match self {
+            Self::Contents => "navMap",
+            Self::Pages => "pageList",
+        }
+    }
+}
+
+/// A list of links in XHTML, or in an NCX before EPUB 3.
+fn read_list(xml: &str, name: &str, parts: &[String], list: List) -> Vec<Entry> {
     let mut contents = Vec::new();
     let mut depth = 0_usize;
-    // There are other lists: of pages, and of landmarks.
+    // The same file has others, such as that of the landmarks.
     let mut is_within = false;
     let mut title = String::new();
     let mut link = None;
@@ -471,9 +512,9 @@ fn read_contents(xml: &str, name: &str, parts: &[String]) -> Vec<Entry> {
     for event in Events::of(xml) {
         match event {
             Event::Start(tag) => match tag.local_name().as_ref() {
-                "nav" => is_within = attribute(&tag, "type").is_none_or(|kind| kind == "toc"),
-                "navMap" => is_within = true,
-                "ol" | "navPoint" if is_within => {
+                "nav" => is_within = list.is_nav(attribute(&tag, "type").as_deref()),
+                name if name == list.old_name() => is_within = true,
+                "ol" | "navPoint" | "pageTarget" if is_within => {
                     depth += 1;
                     title.clear();
                 }
@@ -490,8 +531,9 @@ fn read_contents(xml: &str, name: &str, parts: &[String]) -> Vec<Entry> {
                 _ => {}
             },
             Event::End(tag) => match tag.local_name().as_ref() {
-                "nav" | "navMap" => is_within = false,
-                "ol" | "navPoint" if is_within => depth = depth.saturating_sub(1),
+                "nav" => is_within = false,
+                name if name == list.old_name() => is_within = false,
+                "ol" | "navPoint" | "pageTarget" if is_within => depth = depth.saturating_sub(1),
                 "a" => {
                     if let Some(link) = link.take() {
                         keep(&title, link, depth.saturating_sub(1));
