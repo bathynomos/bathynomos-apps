@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use bathynomos_novel::draw::{self, Pen};
 use bathynomos_novel::epub::{self, Entry, Epub};
@@ -40,6 +41,8 @@ pub static MANROPE: &[u8] = include_bytes!("../../../kit-ui/assets/manrope/Manro
 
 /// How many parts stay laid out: the one that is read, and those beside it.
 const MOST_LAID: usize = 3;
+/// A long novel takes a slow device minutes to count.
+const KEPT_EVERY: Duration = Duration::from_secs(10);
 
 pub type Text = Epub<BufReader<Box<dyn Source>>>;
 
@@ -172,7 +175,7 @@ impl Novels {
     pub fn new(shelves: Arc<Shelves>, counts: PathBuf) -> Self {
         Self {
             shelves,
-            counts: Counts(counts),
+            counts: Counts::new(counts),
             held: Mutex::default(),
         }
     }
@@ -293,7 +296,8 @@ impl Novels {
         let size = file.seek(SeekFrom::End(0))?;
         file.rewind()?;
         let text = open(file)?;
-        let mut counted = self.counts.of(book, size, layout, text.numbers.len());
+        let name = self.shelves.lasting_name(book).ok_or(Error::Gone)?;
+        let mut counted = self.counts.of(&name, size, layout, text.numbers.len());
         // The first ones are about to be read: they are laid out in any case.
         let rest = parts.split_off(parts.len().min(MOST_LAID));
         for part in parts.iter().chain(&rest) {
@@ -312,19 +316,28 @@ impl Novels {
                 parts.push(part);
             }
         }
-        let before = counted.clone();
+        let mut is_kept = true;
+        let mut last = Instant::now();
         let done = desk.lay_all(
             text,
             (request, layout),
             &parts,
             is_wanted,
             &mut |part, laid| {
-                counted.learn(part, &laid);
+                if counted.part(part).as_ref() != Some(&laid) {
+                    counted.learn(part, &laid);
+                    is_kept = false;
+                }
+                // The application may end at any time.
+                if !is_kept && last.elapsed() > KEPT_EVERY {
+                    self.counts.keep(&name, &mut counted);
+                    (is_kept, last) = (true, Instant::now());
+                }
                 tell(Told::Part(part, laid))
             },
         );
-        if counted != before {
-            self.counts.keep(book, &counted);
+        if !is_kept {
+            self.counts.keep(&name, &mut counted);
         }
         done
     }
@@ -622,7 +635,7 @@ mod tests {
         // Counted once, it is known at once the next time, in another layout too.
         let known = |layout: Layout| {
             let size = fs::metadata(&path)?.len();
-            let counted = novels.counts.of(&book, size, layout, 3);
+            let counted = novels.counts.of(&book.id, size, layout, 3);
             let parts: Vec<_> = (0..3).map(|it| counted.part(it)).collect();
             TestResult::Ok((parts, counted.measure(1).cloned()))
         };
