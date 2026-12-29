@@ -1473,8 +1473,10 @@ fn a_novel_is_laid_out_before_it_is_read() -> TestResult {
     for part in 0..2 {
         let laid = novel::Part {
             starts: vec![0],
-            length: 10,
-            ..novel::Part::default()
+            measure: novel::Measure {
+                length: 10,
+                ..novel::Measure::default()
+            },
         };
         state.learn(News::Laid(*request, novel::Told::Part(part, laid)));
     }

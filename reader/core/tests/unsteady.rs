@@ -777,8 +777,14 @@ fn books_are_copied_in_the_order_of_the_reader() -> TestResult {
     copies.pause(&keys, true)?;
     assert!(next().is_none() && copies.underway().is_none());
     // What the reader chose stays when they ask for more.
-    copies.want(&details, &keys)?;
+    let mut unread = shelf.details("blake")?;
+    for book in &mut unread.books {
+        book.pages = 0;
+    }
+    copies.want(&unread, &keys)?;
     assert_eq!(next(), None);
+    // Nor is how many pages there are forgotten, by a server that does not tell any more.
+    assert_eq!(copies.states()[&keys[0]], Copy::Paused(1, 3));
 
     copies.pause(&keys[1..], false)?;
     copy_until(&owing.shelves, &copies, |it| {
@@ -1346,8 +1352,12 @@ fn a_page_may_come_later_unless_the_server_answered() -> TestResult {
         first => blake(first),
     })?;
     let owing = Owing::new()?;
+    let counts = tempfile::tempdir()?;
     let shelf = owing.shelves.link(&sign_in(server)?)?;
-    let novels = Arc::new(Novels::new(Arc::clone(&owing.shelves)));
+    let novels = Arc::new(Novels::new(
+        Arc::clone(&owing.shelves),
+        counts.path().to_owned(),
+    ));
     let shelves = Arc::clone(&owing.shelves);
     let gallery = Gallery::open(shelves, novels, Limits::default(), Box::new(|_, _, _| {}))?;
     let id = "book-1".to_owned();

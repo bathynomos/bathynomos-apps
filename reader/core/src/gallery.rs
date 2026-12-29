@@ -515,7 +515,7 @@ mod tests {
         ));
         let gallery = Gallery::open(
             Arc::clone(&shelves),
-            Arc::new(Novels::new(shelves)),
+            Arc::new(Novels::new(shelves, state.path().join("counts"))),
             Limits::default(),
             Box::new(move |_, page, _| {
                 let _ = learns.send(page);

@@ -42,10 +42,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
         match error.kind() {
-            // What unpacks a file says so of one that is damaged.
-            ErrorKind::InvalidData | ErrorKind::InvalidInput | ErrorKind::UnexpectedEof => {
-                Self::Damaged(error.to_string())
-            }
+            // What unpacks a file says so of one that is damaged, or packed as no book is.
+            ErrorKind::InvalidData
+            | ErrorKind::InvalidInput
+            | ErrorKind::UnexpectedEof
+            | ErrorKind::Unsupported => Self::Damaged(error.to_string()),
             _ => Self::File(error),
         }
     }
@@ -371,25 +372,36 @@ impl<R: Read + Seek> Epub<R> {
                 continue;
             };
             if !self.styles.contains_key(&link) {
-                let css = read_text(&mut self.files, &link).unwrap_or_default();
+                let css = if_readable(read_text(&mut self.files, &link))?.unwrap_or_default();
                 self.styles.insert(link.clone(), Sheet::read(&css));
             }
             if let Some(style) = self.styles.get(&link) {
                 sheet.add(style);
             }
         }
+        let mut gone = None;
         let chapter = Chapter::read(&xml, sheet, &mut |address| {
             let name = resolve(&name, address)?;
             let size = match self.pictures.get(&name) {
                 Some(known) => *known,
                 None => {
-                    let size = picture_size(&mut self.files, &name);
+                    let read = read(&mut self.files, &name, LARGEST_FILE);
+                    let picture = if_readable(read).unwrap_or_else(|error| {
+                        gone = Some(error);
+                        None
+                    });
+                    let size = picture.and_then(picture_size);
                     self.pictures.insert(name.clone(), size);
                     size
                 }
             };
             Some((name, size?))
         });
+        // It would be laid out as if it had no pictures.
+        if let Some(error) = gone {
+            self.pictures.clear();
+            return Err(error);
+        }
         chapter.ok_or_else(|| Error::Damaged("a part of it is too long".to_owned()))
     }
 }
@@ -403,8 +415,16 @@ fn read<R: Read + Seek>(files: &mut ZipArchive<R>, name: &str, most: u64) -> Res
     Ok(content)
 }
 
-fn picture_size<R: Read + Seek>(files: &mut ZipArchive<R>, name: &str) -> Option<(u32, u32)> {
-    let file = read(files, name, LARGEST_FILE).ok()?;
+/// None when a book does without it: it is damaged, or not there. The error is that of
+/// the whole file, which may be on a drive that is gone.
+fn if_readable<T>(read: Result<T>) -> Result<Option<T>> {
+    match read {
+        Err(Error::File(error)) => Err(Error::File(error)),
+        read => Ok(read.ok()),
+    }
+}
+
+fn picture_size(file: Vec<u8>) -> Option<(u32, u32)> {
     let picture = ImageReader::new(Cursor::new(file)).with_guessed_format();
     picture.ok()?.into_dimensions().ok()
 }

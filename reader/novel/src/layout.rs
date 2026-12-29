@@ -4,6 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use hypher::Lang;
+use serde::{Deserialize, Serialize};
 use unicode_linebreak::{BreakOpportunity, linebreaks};
 
 use crate::fonts::{Fonts, Shaped, Style};
@@ -11,7 +12,7 @@ use crate::style::{Align, Length};
 use crate::text::{Block, Chapter, Content, Look, Run};
 
 /// How the reader likes the text.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     /// That of the letters, in pixels.
     pub size: f32,
@@ -26,7 +27,7 @@ pub struct Settings {
 }
 
 /// A page, in pixels, and the space around its text.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Sheet {
     pub width: u32,
     pub height: u32,
