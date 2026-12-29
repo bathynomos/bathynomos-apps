@@ -8,7 +8,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::UNIX_EPOCH;
 
+use bathynomos_kit::covers::AccountCovers;
 use bathynomos_kit::mounts::Mounts;
 use bathynomos_kit::notes::Notes;
 use tracing::{error, warn};
@@ -53,6 +55,8 @@ pub struct Drives {
     held: Mutex<Held>,
     /// Where the reader is in each book.
     places: Mutex<Notes<Place>>,
+    /// Where the covers are kept, if they are.
+    covers: Option<Arc<AccountCovers>>,
 }
 
 /// As [`Progress`], in the file that keeps it.
@@ -78,7 +82,12 @@ impl Drives {
             folders: Mutex::default(),
             held: Mutex::default(),
             places: Mutex::new(places),
+            covers: None,
         }
+    }
+
+    pub fn keeping(self, covers: Option<Arc<AccountCovers>>) -> Self {
+        Self { covers, ..self }
     }
 
     /// Shows what is in these directories, and nothing else.
@@ -188,6 +197,44 @@ impl Drives {
         Ok(book.path.clone())
     }
 
+    /// The book whose first page is this cover.
+    fn path_of_cover(&self, of: &Cover) -> Result<PathBuf> {
+        match of {
+            Cover::Book(id) => self.path(id),
+            Cover::Series(id) => {
+                let folders = self.folders();
+                let folder = folders.get(id).ok_or(Error::Gone)?;
+                let first = folder.books.first().ok_or(Error::Gone)?;
+                Ok(first.path.clone())
+            }
+        }
+    }
+
+    /// The file of a cover, which is kept as `lighten` makes it smaller; without that
+    /// it is not kept.
+    pub fn kept_cover(
+        &self,
+        of: &Cover,
+        lighten: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+    ) -> Result<Vec<u8>> {
+        let path = self.path_of_cover(of)?;
+        let Some((covers, name)) = self.covers.as_ref().zip(version(&path)?) else {
+            return first_page(&path);
+        };
+        if let Some(cover) = covers.kept(&name) {
+            return Ok(cover);
+        }
+        let page = first_page(&path)?;
+        let Some(cover) = lighten(&page) else {
+            return Ok(page);
+        };
+        // The book may have been replaced while it was read.
+        if version(&path)?.is_some_and(|now| now == name) {
+            covers.put(&name, &cover);
+        }
+        Ok(cover)
+    }
+
     /// Does something with a book. Only the one that is read stays open: a drive
     /// that nobody reads from can be unmounted.
     fn with<T>(&self, id: &str, act: impl FnOnce(&mut Archive) -> Result<T>) -> Result<T> {
@@ -201,6 +248,23 @@ impl Drives {
             }
         }
     }
+}
+
+/// Tells the file of a book from another that takes its place. Not a directory of
+/// pictures, which may change without a sign.
+fn version(book: &Path) -> Result<Option<String>> {
+    let about = fs::metadata(book)?;
+    if about.is_dir() {
+        return Ok(None);
+    }
+    let written = about.modified()?.duration_since(UNIX_EPOCH);
+    let written = written.unwrap_or_default().as_nanos();
+    let path = book.display();
+    Ok(Some(format!("{path} {} {written}", about.len())))
+}
+
+fn first_page(book: &Path) -> Result<Vec<u8>> {
+    Archive::open(book)?.page(0)?.picture()
 }
 
 /// Adds the books under `directory`, on the drive at `root`.
@@ -421,17 +485,7 @@ impl Shelf for Drives {
     }
 
     fn cover(&self, of: &Cover) -> Result<Vec<u8>> {
-        match of {
-            Cover::Book(id) => self.page(id, 0),
-            Cover::Series(id) => {
-                let first = {
-                    let folders = self.folders();
-                    let folder = folders.get(id).ok_or(Error::Gone)?;
-                    folder.books.first().ok_or(Error::Gone)?.path.clone()
-                };
-                Archive::open(&first)?.page(0)?.picture()
-            }
-        }
+        first_page(&self.path_of_cover(of)?)
     }
 
     fn mark(&self, book: &str, progress: Progress) -> Result<()> {
@@ -466,6 +520,7 @@ mod tests {
     use std::io::Write;
 
     use super::*;
+    use crate::files;
     use crate::naming::Kind;
 
     type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
@@ -492,6 +547,26 @@ mod tests {
         let drives = Drives::new(0, Notes::open(state.join("places.json"))?);
         drives.show(&[root.to_owned()]);
         Ok(drives)
+    }
+
+    #[test]
+    fn the_cover_of_a_directory_is_not_kept() -> TestResult {
+        let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        let chapter = drive.path().join("Blake/Chapter 1");
+        fs::create_dir_all(&chapter)?;
+        for page in ["1.png", "2.png"] {
+            fs::write(chapter.join(page), picture(20, 30)?)?;
+        }
+        let kept = state.path().join("covers");
+        let drives = drives(drive.path(), state.path())?;
+        let drives = drives.keeping(files::covers_of_drives(kept.clone()));
+        let series = drives.latest(None)?.series.remove(0).key.id;
+        let cover = || drives.kept_cover(&Cover::Series(series.clone()), |file| Some(file.into()));
+        assert_eq!(cover()?, picture(20, 30)?);
+        fs::write(chapter.join("1.png"), picture(40, 30)?)?;
+        assert_eq!(cover()?, picture(40, 30)?);
+        assert_eq!(fs::read_dir(kept)?.count(), 0);
+        Ok(())
     }
 
     #[test]

@@ -365,7 +365,10 @@ impl Inner {
             }),
             Subject::Cover(shelf, cover) => self.fitted.get(&key, || {
                 let file = self.covers.get(&(*shelf, cover.clone()), || {
-                    self.shelves.cover(*shelf, cover)
+                    self.shelves.cover(*shelf, cover, |file| {
+                        // What cannot be decoded is told below.
+                        picture::lighter(file, &self.room).ok().flatten()
+                    })
                 })?;
                 let (whole, _place) = picture::decode(&file, &self.room)?;
                 Ok(picture::fit(&whole, asked.width)?)
@@ -377,12 +380,14 @@ impl Inner {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::io::{Cursor, Write};
     use std::sync::mpsc::{self, RecvTimeoutError, Sender};
     use std::time::Duration;
 
     use super::*;
     use crate::copies::Store;
     use crate::drive::Drives;
+    use crate::files;
     use crate::server::Places;
     use crate::shelf::Shelf;
     use crate::state::DRIVES;
@@ -398,6 +403,47 @@ mod tests {
         fn finish(self: Box<Self>, width: u32, height: u32, _: &[u8]) {
             let _ = self.0.send((width, height));
         }
+    }
+
+    #[test]
+    fn the_cover_of_a_drive_is_kept_small_until_its_book_is_replaced()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        let book = drive.path().join("Blake/Blake T1.cbz");
+        fs::create_dir(drive.path().join("Blake"))?;
+        let write = |height| -> Result<(), Box<dyn std::error::Error>> {
+            let mut page = Cursor::new(Vec::new());
+            image::RgbImage::new(1440, height).write_to(&mut page, image::ImageFormat::Png)?;
+            let mut file = zip::ZipWriter::new(fs::File::create(&book)?);
+            file.start_file("1.png", zip::write::SimpleFileOptions::default())?;
+            file.write_all(page.get_ref())?;
+            file.finish()?;
+            Ok(())
+        };
+        write(2160)?;
+        let drives = Drives::new(DRIVES, Notes::open(state.path().join("places.json"))?);
+        drives.show(&[drive.path().to_owned()]);
+        let series = drives.latest(None)?.series.remove(0).key.id;
+        let places = Places::open(state.path().join("read.json"))?;
+        let store = Store::new(state.path().join("books"));
+        let drives = drives.keeping(files::covers_of_drives(state.path().join("covers")));
+        let shelves = Shelves::new(Arc::new(drives), store, places);
+
+        let room = Room::new(0, 1, 1 << 30);
+        let mut read = 0;
+        let mut size = || -> Result<_, Box<dyn std::error::Error>> {
+            let cover = shelves.cover(DRIVES, &Cover::Series(series.clone()), |file| {
+                read += 1;
+                picture::lighter(file, &room).ok().flatten()
+            })?;
+            let (cover, _place) = picture::decode(&cover, &room)?;
+            Ok((cover.width(), cover.height(), read))
+        };
+        assert_eq!(size()?, (720, 1080, 1));
+        assert_eq!(size()?, (720, 1080, 1));
+        write(1440)?;
+        assert_eq!(size()?, (720, 720, 2));
+        Ok(())
     }
 
     #[test]

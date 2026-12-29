@@ -168,6 +168,17 @@ impl AccountCovers {
         Ok(cover)
     }
 
+    /// The one that is kept under this name, however old: for covers whose names
+    /// change with them.
+    pub fn kept(&self, name: &str) -> Option<Vec<u8>> {
+        fs::read(self.file(name)).ok()
+    }
+
+    /// Keeps a cover for [`Self::kept`].
+    pub fn put(&self, name: &str, cover: &[u8]) {
+        self.keep(&self.file(name), cover);
+    }
+
     /// The names come from a server, and could lead out of the directory, or be
     /// too long for it.
     fn file(&self, name: &str) -> PathBuf {

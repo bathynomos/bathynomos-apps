@@ -6,10 +6,16 @@ use std::io::Cursor;
 
 use fast_image_resize::images::Image;
 use fast_image_resize::{IntoImageView, PixelType, ResizeAlg, ResizeOptions, Resizer};
-use image::{DynamicImage, ImageDecoder, ImageReader, Limits};
+use image::codecs::jpeg::JpegEncoder;
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageReader, Limits};
 
 use crate::room::{Place, Room};
 use crate::shelf::Size;
+
+/// In pixels, for the covers that are kept.
+const COVER_WIDTH: u32 = 720;
+/// Out of 100.
+const COVER_QUALITY: u8 = 85;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -141,6 +147,34 @@ pub fn fit(picture: &DynamicImage, width: u32) -> Result<Picture, Error> {
     resized(picture, (width, height))
 }
 
+/// The file of a cover, about as large as the largest screens show it, to be kept. None
+/// for a picture that is not opaque.
+pub fn lighter(file: &[u8], room: &Room) -> Result<Option<Vec<u8>>, Error> {
+    let (picture, _place) = decode(file, room)?;
+    if let DynamicImage::ImageRgba8(pixels) = &picture
+        && pixels.pixels().any(|pixel| pixel.0[3] < u8::MAX)
+    {
+        return Ok(None);
+    }
+    let mut small = fit(&picture, COVER_WIDTH)?;
+    let mut colour = picture.color().into();
+    if small.pixel == PixelType::U8x4 {
+        let pixels = small.pixels.as_chunks::<4>().0.iter();
+        small.pixels = pixels
+            .flat_map(|&[red, green, blue, _]| [red, green, blue])
+            .collect();
+        colour = ExtendedColorType::Rgb8;
+    }
+    let mut light = Vec::new();
+    JpegEncoder::new_with_quality(&mut light, COVER_QUALITY).encode(
+        &small.pixels,
+        small.width,
+        small.height,
+        colour,
+    )?;
+    Ok(Some(light))
+}
+
 /// The picture at this size, whatever its own is.
 pub fn resized(picture: &DynamicImage, (width, height): (u32, u32)) -> Result<Picture, Error> {
     let pixel = picture.pixel_type().unwrap_or(PixelType::U8x4);
@@ -195,6 +229,33 @@ mod tests {
         let half = Rgba([200, 10, 20, 128]);
         let clear = DynamicImage::from(RgbaImage::from_pixel(40, 40, half));
         assert_eq!(fit(&clear, 10)?.rows(0, 1)[..4], [100, 5, 10, 128]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_cover_is_kept_small_and_in_its_colours() -> TestResult {
+        let room = Room::new(0, 1, 1 << 30);
+        let light = |picture: DynamicImage| -> Result<_, Box<dyn std::error::Error>> {
+            let mut file = Cursor::new(Vec::new());
+            picture.write_to(&mut file, ImageFormat::Png)?;
+            let Some(light) = lighter(file.get_ref(), &room)? else {
+                return Ok(None);
+            };
+            let (light, _place) = decode(&light, &room)?;
+            Ok(Some((light.width(), fit(&light, 1)?.rows(0, 1))))
+        };
+        let near = |pixel: &[u8], wanted: [u8; 3]| {
+            let mut both = pixel.iter().zip(wanted);
+            both.all(|(is, wanted)| is.abs_diff(wanted) < 4)
+        };
+        let red = Rgba([200, 10, 20, 255]);
+        let (width, pixel) = light(RgbaImage::from_pixel(1440, 90, red).into())?.ok_or("red")?;
+        assert!(width == 720 && near(&pixel, [200, 10, 20]));
+        let (width, pixel) =
+            light(GrayImage::from_pixel(300, 90, Luma([90])).into())?.ok_or("grey")?;
+        assert!(width == 300 && near(&pixel, [90; 3]));
+        let clear = Rgba([200, 10, 20, 100]);
+        assert_eq!(light(RgbaImage::from_pixel(90, 90, clear).into())?, None);
         Ok(())
     }
 
