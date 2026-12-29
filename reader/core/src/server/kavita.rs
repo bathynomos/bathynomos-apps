@@ -339,6 +339,7 @@ impl Kavita {
             progress: chapter.progress(),
             mark: chapter.progress().mark(),
             left_here: None,
+            series_read: None,
         });
         Ok((books.collect(), kind))
     }

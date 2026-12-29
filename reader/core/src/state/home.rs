@@ -190,8 +190,8 @@ impl Home {
                     .map_or(Vec::new(), |it| it.started.clone()),
             })
             .collect();
-        // Those that were never opened stay after the others, in their order.
-        started.sort_by_key(|book| std::cmp::Reverse(book.progress.at));
+        // Those that nothing dates stay after the others, in their order.
+        started.sort_by_key(|book| std::cmp::Reverse(book.last_read()));
         let copied = shelves.iter().filter_map(|shelf| self.copied.get(shelf));
         let mut copied: Vec<Series> = copied.flat_map(|it| it.series.clone()).collect();
         copied.sort_by(|a, b| naming::title_order(&a.title, &b.title));

@@ -42,6 +42,7 @@ fn book(number: usize) -> Book {
         progress: Progress::default(),
         mark: None,
         left_here: None,
+        series_read: None,
     }
 }
 

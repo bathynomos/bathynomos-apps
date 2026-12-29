@@ -1167,7 +1167,7 @@ impl State {
         self.frame = frame;
     }
 
-    /// Changes how novels look, that which is read included.
+    /// Changes how novels look, including the one that is open.
     pub fn change_text(&mut self, change: impl FnOnce(&mut Text)) {
         let mut text = self.preferences.text;
         change(&mut text);

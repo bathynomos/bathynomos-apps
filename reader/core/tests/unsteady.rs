@@ -283,6 +283,7 @@ impl Owing {
             progress: told,
             mark: told.mark(),
             left_here: None,
+            series_read: None,
         }];
         self.owed()?.recall(&self.shelves, &mut books);
         let [book] = books;

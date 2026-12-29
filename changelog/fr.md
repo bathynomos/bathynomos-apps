@@ -11,6 +11,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 ### Reader
 
 - Les titres qui commencent par « L’ » sont rangés sans cet article, et un auteur qu’un livre nomme « Morel, Ada » est désormais Ada Morel.
+- Un volume terminé, le suivant de sa série passe en premier dans vos lectures. Un volume abandonné avant d’avoir fini les suivants n’est plus proposé à leur place, et le volume 10.5 vient entre le 10 et le 11.
 
 ## 0.4.5
 

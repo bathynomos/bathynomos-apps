@@ -998,6 +998,7 @@ mod tests {
             progress,
             mark: None,
             left_here: None,
+            series_read: None,
         };
         let pages = Pages {
             sizes: vec![Some(size); count],

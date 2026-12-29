@@ -281,6 +281,7 @@ impl Drives {
                 }),
                 mark: None,
                 left_here: None,
+                series_read: None,
             }
         });
         books.collect()
@@ -458,7 +459,7 @@ fn last_number(name: &str) -> Option<usize> {
 }
 
 fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Folders) {
-    books.sort_by(|a, b| naming::order(&name_of(a), &name_of(b)));
+    books.sort_by(|a, b| in_order(a, b));
     let id = |path: &Path| {
         // The same on any console, wherever the drive is.
         let within = path.strip_prefix(root).unwrap_or(path);
@@ -520,7 +521,12 @@ fn put(folders: &mut Folders, id: String, folder: Folder) {
             known.push(book);
         }
     }
-    known.sort_by(|a, b| naming::order(&name_of(&a.path), &name_of(&b.path)));
+    known.sort_by(|a, b| in_order(&a.path, &b.path));
+}
+
+/// "10.5" comes after "10", whose name ends there.
+fn in_order(a: &Path, b: &Path) -> std::cmp::Ordering {
+    naming::order(&title_of(a), &title_of(b)).then_with(|| a.cmp(b))
 }
 
 fn name_of(path: &Path) -> String {
@@ -947,6 +953,27 @@ mod tests {
             told(&drives)?[7],
             "Nine lives / Ada Morel / Some(Novel) / 1"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_volume_between_two_others_is_read_between_them() -> TestResult {
+        let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        for name in [
+            "Blake T10",
+            "Blake T10.5",
+            "Blake T11",
+            "Blake T2",
+            "Blake Guide",
+        ] {
+            let file = drive.path().join(format!("Blake/{name}.cbz"));
+            write_book(&file, &[("1.png", 20)])?;
+        }
+        let drives = drives(drive.path(), state.path())?;
+        let series = drives.latest(None)?.series.remove(0);
+        let books = drives.details(&series.key.id)?.books;
+        let numbers: Vec<_> = books.iter().map(|book| &*book.name.number).collect();
+        assert_eq!(numbers, ["", "2", "10", "10.5", "11"]);
         Ok(())
     }
 

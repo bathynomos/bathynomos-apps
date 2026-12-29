@@ -339,6 +339,7 @@ impl Jellyfin {
             progress: item.progress(),
             mark: item.progress().mark(),
             left_here: None,
+            series_read: None,
         }
     }
 

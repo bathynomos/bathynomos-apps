@@ -375,6 +375,7 @@ impl Opds {
             progress: progress.unwrap_or_default(),
             mark: None,
             left_here: None,
+            series_read: None,
         };
         lock(&self.seen).insert(id, (series.key.id.clone(), entry));
         book
