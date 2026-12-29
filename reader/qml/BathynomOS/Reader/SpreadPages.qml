@@ -181,7 +181,7 @@ Item {
             height: root.height
             visible: Math.abs(spread - root.position) < 1
             // An enlarged one is larger than its place.
-            clip: root.zoom > 1
+            clip: root.zoom > 1 || root.view.large === true
 
             Repeater {
                 model: 2
@@ -275,7 +275,7 @@ Item {
             touched = last;
             const way = now.minus(touched);
             const goesOn = way.x > 0 ? root.view.goesOnLeft : root.view.goesOnRight;
-            turns = root.view.zoom === 1 || !goesOn && Math.abs(way.x) > Math.abs(way.y);
+            turns = !root.view.large || !goesOn && Math.abs(way.x) > Math.abs(way.y);
             start = now;
             if (turns) {
                 slide.stop();

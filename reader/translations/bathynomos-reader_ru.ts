@@ -416,6 +416,11 @@
         <extracomment>%1 is a series, and %2 one of its books.</extracomment>
         <translation>%1 · %2</translation>
     </message>
+    <message>
+        <source>Full width</source>
+        <extracomment>One page as wide as the screen, read from its top to its bottom.</extracomment>
+        <translation>По ширине экрана</translation>
+    </message>
 </context>
 <context>
     <name>PagesEnd</name>

@@ -27,6 +27,9 @@ Appearing {
         case "display":
             if (view.display === "two")
                 return qsTr("Two pages");
+            if (view.display === "across")
+                //: One page as wide as the screen, read from its top to its bottom.
+                return qsTr("Full width");
             //: The pages one under the other, as webtoons are read.
             return view.display === "one" ? qsTr("One page") : qsTr("Strip");
         case "direction":
@@ -46,7 +49,16 @@ Appearing {
         case "next":
             return "skip-forward-bold";
         case "display":
-            return view.display === "two" ? "book-open" : view.display === "one" ? "file" : "scroll";
+            switch (view.display) {
+            case "two":
+                return "book-open";
+            case "across":
+                return "arrows-out-line-horizontal";
+            case "one":
+                return "file";
+            default:
+                return "scroll";
+            }
         case "direction":
             return view.rightToLeft ? "arrow-left" : "arrow-right";
         default:

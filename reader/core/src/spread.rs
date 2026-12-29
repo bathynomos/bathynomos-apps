@@ -60,11 +60,12 @@ pub fn has_room_for_two(screen: (f64, f64)) -> bool {
 }
 
 /// Places the pages of a spread, as large as the screen allows and equally
-/// high, in its middle.
+/// high, in its middle; or `across` all of its width, whatever goes under it.
 pub fn place(
     spread: &[usize],
     sizes: &[Option<Size>],
     right_to_left: bool,
+    across: bool,
     (width, height): (f64, f64),
 ) -> Vec<Placed> {
     let shape = |page: &usize| {
@@ -75,9 +76,10 @@ pub fn place(
     if total <= 0.0 {
         return Vec::new();
     }
-    let page_height = height.min(width / total);
+    let widest = width / total;
+    let page_height = if across { widest } else { widest.min(height) };
     let mut x = (width - total * page_height) / 2.0;
-    let y = (height - page_height) / 2.0;
+    let y = ((height - page_height) / 2.0).max(0.0);
     let mut placed = Vec::new();
     let mut put = |page: &usize| {
         let at = Rect {
@@ -140,14 +142,14 @@ mod tests {
     #[test]
     fn the_first_page_of_a_manga_is_on_the_right() {
         let sizes = [UPRIGHT, UPRIGHT];
-        let placed = place(&[0, 1], &sizes, true, (1920.0, 1080.0));
+        let placed = place(&[0, 1], &sizes, true, false, (1920.0, 1080.0));
         assert_eq!(placed[0].page, 0);
         assert!((placed[0].at.x - 960.0).abs() < 1e-6);
         assert!((placed[1].at.x - 240.0).abs() < 1e-6);
-        let placed = place(&[0, 1], &sizes, false, (1920.0, 1080.0));
+        let placed = place(&[0, 1], &sizes, false, false, (1920.0, 1080.0));
         assert!((placed[0].at.x - 240.0).abs() < 1e-6);
         // On a narrow screen, the width decides.
-        let placed = place(&[0, 1], &sizes, false, (1200.0, 1080.0));
+        let placed = place(&[0, 1], &sizes, false, false, (1200.0, 1080.0));
         assert!((placed[0].at.height - 900.0).abs() < 1e-6);
         assert!((placed[0].at.y - 90.0).abs() < 1e-6);
     }
