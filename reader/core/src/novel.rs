@@ -44,6 +44,9 @@ pub struct Outline {
     /// The place of each of its parts among all those that the file lists.
     pub parts: Vec<u32>,
     pub contents: Vec<Entry>,
+    /// Where the pages of the printed book start, when the file tells.
+    pub pages: Vec<Entry>,
+    pub authors: Vec<String>,
 }
 
 /// How the text is laid out.
@@ -63,6 +66,8 @@ pub struct Part {
     pub length: usize,
     /// Where the entries of the contents lead in it, by their index.
     pub entries: Vec<(usize, usize)>,
+    /// The same for the pages of the printed book.
+    pub pages: Vec<(usize, usize)>,
 }
 
 /// What comes of a layout.
@@ -190,6 +195,8 @@ impl Novels {
         let outline = Outline {
             parts: numbers.collect(),
             contents: text.contents.clone(),
+            pages: text.pages.clone(),
+            authors: text.about.authors.clone(),
         };
         let desk = Desk {
             language: text.about.language.clone(),
@@ -363,20 +370,23 @@ impl Desk {
             let Some(laid) = laid else {
                 return Ok(());
             };
-            let entries = text.contents.iter().enumerate();
-            let entries = entries.filter(|(_, entry)| entry.part == part);
+            let places = |entries: &[Entry]| {
+                let entries = entries.iter().enumerate();
+                let entries = entries.filter(|(_, entry)| entry.part == part);
+                let places = entries.map(|(index, entry)| {
+                    let anchor = entry.anchor.as_ref();
+                    let place = anchor.and_then(|anchor| chapter.anchors.get(anchor));
+                    (index, place.copied().unwrap_or_default())
+                });
+                places.collect()
+            };
             let told = Part {
                 starts: (0..laid.page_count())
                     .map(|page| laid.start(page))
                     .collect(),
                 length: chapter.length,
-                entries: entries
-                    .map(|(index, entry)| {
-                        let anchor = entry.anchor.as_ref();
-                        let place = anchor.and_then(|anchor| chapter.anchors.get(anchor));
-                        (index, place.copied().unwrap_or_default())
-                    })
-                    .collect(),
+                entries: places(&text.contents),
+                pages: places(&text.pages),
             };
             {
                 // The first ones are those that are read next.
@@ -430,7 +440,7 @@ mod tests {
     use std::path::Path;
     use std::sync::mpsc;
 
-    use super::text::{Sheets, Text as Choices};
+    use super::text::{Frame, Sheets, Text as Choices};
     use super::*;
     use crate::copies::Store;
     use crate::drive::Drives;
@@ -449,7 +459,8 @@ mod tests {
         <item id="n" href="n.xhtml" properties="nav"/></manifest>
         <spine><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>"##;
     const CONTENTS: &str = r##"<nav><ol><li><a href="b.xhtml">Two</a></li>
-        <li><a href="b.xhtml#x">Three</a></li></ol></nav>"##;
+        <li><a href="b.xhtml#x">Three</a></li></ol></nav>
+        <nav epub:type="page-list"><ol><li><a href="b.xhtml#x">7</a></li></ol></nav>"##;
 
     fn write_book(path: &Path) -> TestResult {
         let text = "<p>Tyger Tyger, burning bright, in the forests of the night.</p>".repeat(200);
@@ -503,8 +514,17 @@ mod tests {
         novels.hold(&book);
         let outline = novels.open(&book, file()?)?;
         assert_eq!((outline.parts, outline.contents.len()), (vec![0, 1, 2], 2));
+        assert_eq!(outline.pages[0].title, "7");
+        assert_eq!(outline.authors, ["Blake"]);
 
-        let layout = Sheets::new(&Choices::default(), (800.0, 600.0), 1.0, true).layout();
+        let layout = Sheets::new(
+            &Choices::default(),
+            (800.0, 600.0),
+            1.0,
+            true,
+            &Frame::default(),
+        )
+        .layout();
         let set = |request, layout, parts: &[usize]| -> TestResult<Vec<(usize, Part)>> {
             let (tells, told) = mpsc::channel();
             let tell = move |it| tells.send(it).is_ok();
@@ -522,6 +542,7 @@ mod tests {
         let (_, text) = &laid[0];
         assert!(text.starts.len() > 10);
         assert_eq!(text.entries, [(0, 0), (1, 200 * 57)]);
+        assert_eq!(text.pages, [(0, 200 * 57)]);
         assert_eq!(laid[1].1.starts, [0]);
 
         let room = Room::new(1 << 20, 1, 1 << 20);

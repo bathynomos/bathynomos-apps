@@ -140,7 +140,9 @@ fn an_older_book_has_its_contents_too() -> TestResult {
     let contents = r##"<ncx><docTitle><text>No</text></docTitle><navMap>
           <navPoint><navLabel><text>One</text></navLabel><content src="a.html"/>
             <navPoint><navLabel><text>Two</text></navLabel><content src="a.html#two"/></navPoint>
-          </navPoint></navMap></ncx>"##;
+          </navPoint></navMap><pageList><navLabel><text>Pages</text></navLabel>
+          <pageTarget value="9"><navLabel><text>9</text></navLabel><content src="a.html#p9"/></pageTarget>
+          </pageList></ncx>"##;
     let book = open(&[
         (CONTAINER.0, CONTAINER.1.as_bytes()),
         ("OPS/book.opf", package.as_bytes()),
@@ -156,6 +158,9 @@ fn an_older_book_has_its_contents_too() -> TestResult {
         contents.collect::<Vec<_>>(),
         [("One", None, 0), ("Two", Some("two"), 1)]
     );
+    let pages = book.pages.iter();
+    let pages = pages.map(|it| (it.title.as_str(), it.anchor.as_deref()));
+    assert_eq!(pages.collect::<Vec<_>>(), [("9", Some("p9"))]);
     Ok(())
 }
 

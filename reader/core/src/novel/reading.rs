@@ -7,7 +7,7 @@ use bathynomos_novel::epub::Entry;
 use bathynomos_novel::place::Lengths;
 use jiff::Timestamp;
 
-use super::text::{Setting, Sheets, Text};
+use super::text::{Frame, Setting, Sheets, Text};
 use super::{Outline, PAGES, Part, Sight, Told};
 use crate::reading::{Beside, Paged, Wish};
 use crate::shelf::{Book, Progress, Spot};
@@ -18,6 +18,9 @@ const MIDDLE: usize = 1 << 24;
 /// How many spreads a direction held for long goes through at once, and how many
 /// entries of the contents.
 const LONG_STEP: usize = 5;
+/// How many characters there are on a page of a paperback, for the books that do not
+/// tell where their printed pages start.
+const PRINTED: usize = 1600;
 /// What the text settings take of a wide screen.
 const PANEL: f64 = 1.0 / 3.0;
 
@@ -75,6 +78,7 @@ pub struct Novel {
     text: Text,
     /// Whether two pages may be side by side.
     pairs: bool,
+    frame: Frame,
     has_previous: bool,
     has_next: bool,
     screen: (f64, f64),
@@ -109,7 +113,7 @@ impl Novel {
         mut book: Book,
         outline: Outline,
         text: Text,
-        pairs: bool,
+        (pairs, frame): (bool, Frame),
         (screen, density): ((f64, f64), f64),
     ) -> Self {
         let goal = match book.progress {
@@ -128,6 +132,7 @@ impl Novel {
             outline,
             text,
             pairs,
+            frame,
             has_previous: false,
             has_next: false,
             screen,
@@ -170,7 +175,7 @@ impl Novel {
     /// Asks for the pages anew, if they change.
     fn arrange(&mut self) {
         let view = (self.view_width(), self.screen.1);
-        let sheets = Sheets::new(&self.text, view, self.density, self.pairs);
+        let sheets = Sheets::new(&self.text, view, self.density, self.pairs, &self.frame);
         if sheets != self.sheets {
             self.lay_on(sheets);
         }
@@ -460,6 +465,57 @@ impl Novel {
     pub fn page_of_entry(&self, entry: usize) -> Option<usize> {
         let (part, character) = self.place_of(entry)?;
         Some(self.number(part, self.page_of(part, character)?)? + 1)
+    }
+
+    /// The number of the page of the printed book that is seen first, and that of the
+    /// last one, when the reader wants those.
+    pub fn printed(&self) -> Option<(String, String)> {
+        let (part, page) = self.spread()?;
+        let first = self.printed_at(part, *self.known(part)?.starts.get(page)?)?;
+        let last = match self.outline.pages.last() {
+            Some(last) => last.title.clone(),
+            None => {
+                let count: usize = self.lengths()?.0.iter().sum();
+                count.div_ceil(PRINTED).max(1).to_string()
+            }
+        };
+        Some((first, last))
+    }
+
+    /// The same for the page where an entry of the contents is.
+    pub fn printed_page_of_entry(&self, entry: usize) -> Option<String> {
+        let (part, character) = self.place_of(entry)?;
+        self.printed_at(part, character)
+    }
+
+    /// The same for the first page of a spread.
+    pub fn printed_page_of_spread(&self, spread: usize) -> Option<String> {
+        let (part, page) = self.at_spread(spread)?;
+        self.printed_at(part, *self.known(part)?.starts.get(page)?)
+    }
+
+    fn printed_at(&self, part: usize, character: usize) -> Option<String> {
+        if !self.text.is_printed {
+            return None;
+        }
+        let pages = &self.outline.pages;
+        let Some(first) = pages.first() else {
+            let before = self.parts.get(..part)?.iter();
+            let before = before.map(|part| Some(part.as_ref()?.length));
+            let before = before.sum::<Option<usize>>()?;
+            return Some(((before + character) / PRINTED + 1).to_string());
+        };
+        let here = self.known(part)?.pages.iter();
+        let here = here.filter(|(_, start)| *start <= character);
+        let here = here.map(|(index, _)| *index).max();
+        let page = here.or_else(|| pages.iter().rposition(|it| it.part < part));
+        // What comes before the first one, such as the cover, has no number.
+        let page = page.and_then(|page| pages.get(page)).unwrap_or(first);
+        Some(page.title.clone())
+    }
+
+    pub fn authors(&self) -> &[String] {
+        &self.outline.authors
     }
 
     /// How many pages of the chapter come after those that are seen.
@@ -871,8 +927,15 @@ mod tests {
                 entry("Three", 1, Some("three")),
                 entry("Four", 2, None),
             ],
+            ..Outline::default()
         };
-        let mut novel = Novel::new(book, outline, Text::default(), true, (TELEVISION, 1.0));
+        let mut novel = Novel::new(
+            book,
+            outline,
+            Text::default(),
+            (true, Frame::default()),
+            (TELEVISION, 1.0),
+        );
         novel.expect(1);
         novel
     }
@@ -888,6 +951,7 @@ mod tests {
                 0 => vec![(0, 0)],
                 _ => vec![(3, 0)],
             },
+            pages: Vec::new(),
         }
     }
 
@@ -916,6 +980,44 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn the_numbers_are_those_of_the_printed_book_when_it_is_wanted() {
+        let mut novel = laid(Progress::default());
+        assert_eq!(novel.printed(), None);
+        assert_eq!(novel.printed_page_of_entry(0), None);
+        novel.text.is_printed = true;
+        let numbers = |novel: &Novel| {
+            let ((first, last), entry) = novel.printed().zip(novel.printed_page_of_entry(3))?;
+            Some(format!("{first} of {last}, then {entry}"))
+        };
+        assert_eq!(numbers(&novel).as_deref(), Some("1 of 1, then 1"));
+        let longer = Part {
+            length: 4000,
+            ..part(1)
+        };
+        novel.learn(1, Told::Part(1, longer));
+        assert_eq!(numbers(&novel).as_deref(), Some("1 of 3, then 3"));
+
+        // As the book tells: nothing before the first, and none starts in the last part.
+        let page = |title: &str| Entry {
+            title: title.to_owned(),
+            part: 1,
+            anchor: None,
+            depth: 0,
+        };
+        novel.outline.pages = vec![page("xii"), page("1"), page("2")];
+        let numbered = Part {
+            pages: vec![(0, 0), (1, 150), (2, 420)],
+            ..part(1)
+        };
+        novel.learn(1, Told::Part(1, numbered));
+        assert_eq!(numbers(&novel).as_deref(), Some("xii of 2, then 2"));
+        assert_eq!(novel.printed_page_of_entry(2).as_deref(), Some("1"));
+        let spreads = (0..5).map(|it| novel.printed_page_of_spread(it));
+        let spreads: Vec<_> = spreads.flatten().collect();
+        assert_eq!(spreads, ["xii", "xii", "1", "1", "2"]);
     }
 
     #[test]

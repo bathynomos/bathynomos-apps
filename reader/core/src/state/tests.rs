@@ -1414,7 +1414,7 @@ fn a_novel_is_laid_out_before_it_is_read() -> TestResult {
     let request = state.opening.as_ref().ok_or("nothing is opened")?.0;
     let outline = novel::Outline {
         parts: vec![0, 1],
-        contents: Vec::new(),
+        ..novel::Outline::default()
     };
     state.take_orders();
     let opened = Ok(Opened::Novel(outline, None));
@@ -1429,7 +1429,7 @@ fn a_novel_is_laid_out_before_it_is_read() -> TestResult {
         let laid = novel::Part {
             starts: vec![0],
             length: 10,
-            entries: Vec::new(),
+            ..novel::Part::default()
         };
         state.learn(News::Laid(*request, novel::Told::Part(part, laid)));
     }
