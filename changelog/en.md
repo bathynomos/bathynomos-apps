@@ -12,6 +12,14 @@ What a player notices in each version, the newest first.
 - On everything but the Kindle, over the pages of a comic, those around yours show small above the bar, unless it is read as a strip: move with the pad, slide the bar, or touch one to go there. L and R cross a long book in twenty presses at most.
 - The covers of the books on a drive are kept on the device once they are seen: they are there at once the next time.
 
+### Cinema
+
+- Nothing changes here: this version comes out together with that of Reader.
+
+### Music
+
+- Nothing changes here: this version comes out together with that of Reader.
+
 ## 0.4.3
 
 ### For all three

@@ -12,6 +12,14 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Partout sauf sur Kindle, au-dessus de la barre d’une BD, les pages voisines s’affichent en petit, sauf en bande : avancez avec la croix, faites glisser la barre, ou touchez une page pour y aller. L et R traversent un long livre en vingt pressions au plus.
 - Les couvertures des livres d’un disque sont gardées sur l’appareil une fois vues : elles sont là tout de suite la fois suivante.
 
+### Cinema
+
+- Rien ne change ici : cette version sort en même temps que celle de Reader.
+
+### Music
+
+- Rien ne change ici : cette version sort en même temps que celle de Reader.
+
 ## 0.4.3
 
 ### Pour les trois
