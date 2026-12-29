@@ -1,7 +1,7 @@
 //! What becomes of the reader when a server moves, fails or lies. The servers
 //! here only answer what a test tells them to.
 
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -18,15 +18,16 @@ use bathynomos_kit::notes::Notes;
 use bathynomos_reader_core::copier::{Copier, Step};
 use bathynomos_reader_core::copies::{Copies, Copy, Store};
 use bathynomos_reader_core::drive::Drives;
-use bathynomos_reader_core::gallery::{Asked as Picture, Limits, Reply, Subject};
+use bathynomos_reader_core::gallery::{Asked as Picture, Gallery, Limits, Reply, Subject};
 use bathynomos_reader_core::library::Library;
 use bathynomos_reader_core::marks::{Choice, Marks, Owed};
 use bathynomos_reader_core::naming::Name;
+use bathynomos_reader_core::novel::Novels;
 use bathynomos_reader_core::novel::text::Text;
 use bathynomos_reader_core::server::{self, Account, Places};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
-    Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
+    self, Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
 };
 use bathynomos_reader_core::shelves::Shelves;
 use bathynomos_reader_core::state::{DRIVES, News, Preferences};
@@ -523,14 +524,14 @@ fn a_copied_book_is_read_without_its_server() -> TestResult {
     assert_eq!(here.books[0].progress, PLACE);
     assert_eq!(shelf.pages(&book.id)?.sizes.len(), 3);
     assert_eq!(
-        shelf.page(&book.id, 1)?,
+        shelf.page(&book.id, 1, &|| true)?,
         picture("/api/v1/books/book-1/pages/2")
     );
     let cover = shelf.cover(&Cover::Series("blake".to_owned()))?;
     assert_eq!(cover, picture("/api/v1/series/blake/thumbnail"));
     let (found, failure) = shelves.search(id, "bla");
     assert!(found.len() == 1 && failure.is_some());
-    assert!(shelf.page("book-2", 0).is_err());
+    assert!(shelf.page("book-2", 0, &|| true).is_err());
 
     copies.drop_books("blake", &[book])?;
     assert!(shelf.details("blake").is_err());
@@ -593,7 +594,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
     assert_eq!(shelf.pages(book)?.sizes, [None, None]);
     // The file is there now.
     for _ in asked.try_iter() {}
-    assert_eq!(shelf.page(book, 1)?, picture("2.png"));
+    assert_eq!(shelf.page(book, 1, &|| true)?, picture("2.png"));
     assert!(asked.try_recv().is_err());
     assert!(shelf.started()?.is_empty());
 
@@ -605,7 +606,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
     assert_eq!((&started[0].key.id, started[0].progress), (book, place));
     assert_eq!(started[0].pages, 2);
     shelf.hold(book);
-    assert_eq!(shelf.page(book, 0)?, picture("1.png"));
+    assert_eq!(shelf.page(book, 0, &|| true)?, picture("1.png"));
 
     // Nothing is fetched for a reader who has signed out.
     for _ in asked.try_iter() {}
@@ -736,6 +737,58 @@ fn a_copy_goes_on_after_a_portal() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn a_copy_gives_way_to_the_page_that_is_read() -> TestResult {
+    let (server, asked) = serve(blake)?;
+    let owing = Owing::new()?;
+    let id = owing.shelves.link(&sign_in(server)?)?;
+    let (shelf, copies) = (owing.shelves.of(id)?, owing.shelves.copies(id));
+    let copies = copies.ok_or("no copies")?;
+    let details = shelf.details("blake")?;
+    let book = details.books[0].key.clone();
+    copies.want(&details, std::slice::from_ref(&book))?;
+    let (from, kept) = owing.shelves.copied(id).ok_or("no server")?;
+    let copier = OnceCell::new();
+    // Told while the page is on its way.
+    let is_wanted = || {
+        copier.get_or_init(|| {
+            let copier = Copier::start(from.clone(), kept.clone(), Box::new(|_, _| {}));
+            thread::sleep(Duration::from_millis(300));
+            copier
+        });
+        true
+    };
+    shelf.page("book-2", 0, &is_wanted)?;
+    let before: Asked = asked.try_iter().map(|mut it| it.remove(0)).collect();
+    let is_listed = |it: &String| it.contains("/book-1/pages ");
+    let is_copied = |it: &String| it.contains("/book-1/pages/");
+    assert!(before.iter().any(is_listed) && !before.iter().any(is_copied));
+
+    let within = Duration::from_secs(10);
+    while !is_copied(&asked.recv_timeout(within)?[0]) {}
+    Ok(())
+}
+
+#[test]
+fn a_page_that_nobody_waits_for_is_not_fetched_to_its_end() -> TestResult {
+    let (server, _asked) = serve(|first| {
+        if first.contains("/pages/1") {
+            return (200, "X-Any: any".to_owned(), vec![0; 64 << 20]);
+        }
+        blake(first)
+    })?;
+    let owing = Owing::new()?;
+    let id = owing.shelves.link(&sign_in(server)?)?;
+    let count = Cell::new(0);
+    let is_wanted = || {
+        count.set(count.get() + 1);
+        count.get() < 5
+    };
+    let page = owing.shelves.of(id)?.page("book-1", 0, &is_wanted);
+    assert!(matches!(page, Err(shelf::Error::Unwanted)) && count.get() == 5);
+    Ok(())
+}
+
 /// The first and the last byte that are asked for.
 fn bounds(asked: &Asked) -> Option<(usize, usize)> {
     let mut lines = asked.iter();
@@ -855,7 +908,7 @@ fn a_file_is_read_whatever_the_server_says_of_its_version() -> TestResult {
         if shelf.pages(&book).is_err() {
             assert_eq!(shelf.pages(&book)?.sizes.len(), 2);
         }
-        assert_eq!(shelf.page(&book, 1)?, picture("2.png"));
+        assert_eq!(shelf.page(&book, 1, &|| true)?, picture("2.png"));
         Ok(())
     };
     pages(|_| String::new())?;
@@ -931,12 +984,12 @@ fn a_file_is_only_fetched_where_it_is_read() -> TestResult {
         asked.try_iter().filter(is_range).count()
     };
     assert_eq!(ranges(), 3);
-    assert_eq!(shelf.page(&book, 2)?, long("3"));
+    assert_eq!(shelf.page(&book, 2, &|| true)?, long("3"));
     assert!((1..=3).contains(&ranges()));
-    assert_eq!(shelf.page(&book, 2)?, long("3"));
+    assert_eq!(shelf.page(&book, 2, &|| true)?, long("3"));
     assert_eq!(ranges(), 0);
-    assert_eq!(shelf.page(&book, 0)?, long("1"));
-    assert_eq!(shelf.page(&book, 1)?, long("2"));
+    assert_eq!(shelf.page(&book, 0, &|| true)?, long("1"));
+    assert_eq!(shelf.page(&book, 1, &|| true)?, long("2"));
     assert!(ranges() <= count - 3);
     Ok(())
 }
@@ -964,9 +1017,9 @@ fn a_pdf_is_read_from_a_drive_and_from_a_server() -> TestResult {
         shelf.hold(book);
         let sizes = [Size::new(1920, 3840), Size::new(3840, 1920)];
         assert_eq!(shelf.pages(book)?.sizes, sizes);
-        let second = image::load_from_memory(&shelf.page(book, 1)?)?;
+        let second = image::load_from_memory(&shelf.page(book, 1, &|| true)?)?;
         assert_eq!((second.width(), second.height()), (3840, 1920));
-        assert!(shelf.page(book, 2).is_err());
+        assert!(shelf.page(book, 2, &|| true).is_err());
         Ok(shelf.mark(book, PLACE)?)
     };
 
@@ -1215,6 +1268,55 @@ impl Reply for Waiting {
     fn finish(self: Box<Self>, _: u32, _: u32, _: &[u8]) {
         let _ = self.1.send(self.0);
     }
+}
+
+/// Tells whether the picture that is missing may come later.
+struct Missed(Sender<bool>);
+
+impl Reply for Missed {
+    fn is_wanted(&self) -> bool {
+        true
+    }
+
+    fn finish(self: Box<Self>, _: u32, _: u32, _: &[u8]) {}
+
+    fn miss(self: Box<Self>, is_passing: bool) {
+        let _ = self.0.send(is_passing);
+    }
+}
+
+#[test]
+fn a_page_may_come_later_unless_the_server_answered() -> TestResult {
+    let (server, _asked) = serve(|first| match first {
+        first if first.contains("/pages/1") => plain(AWAY, ""),
+        first if first.contains("/pages/2") => plain(404, ""),
+        // It starts as a picture, and is none.
+        first => blake(first),
+    })?;
+    let owing = Owing::new()?;
+    let shelf = owing.shelves.link(&sign_in(server)?)?;
+    let novels = Arc::new(Novels::new(Arc::clone(&owing.shelves)));
+    let shelves = Arc::clone(&owing.shelves);
+    let gallery = Gallery::open(shelves, novels, Limits::default(), Box::new(|_, _, _| {}))?;
+    let id = "book-1".to_owned();
+    for (page, is_passing) in [(0, true), (1, false), (2, false)] {
+        let (tells, told) = mpsc::channel();
+        let asked = Picture {
+            subject: Subject::Page(
+                Key {
+                    shelf,
+                    id: id.clone(),
+                },
+                page,
+            ),
+            width: 100,
+            rows: None,
+            ink: [0; 3],
+        };
+        gallery.show(asked, Box::new(Missed(tells)));
+        assert_eq!(told.recv_timeout(Duration::from_secs(10))?, is_passing);
+    }
+    Ok(())
 }
 
 /// The server that was linked before there could be several is still there, and one

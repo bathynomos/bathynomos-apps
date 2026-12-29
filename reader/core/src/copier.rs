@@ -184,7 +184,8 @@ impl Work {
         copies.begin(book, &pages)?;
         copy_covers(server, copies, next)?;
         let mut told: Option<Instant> = None;
-        for index in 0..pages.sizes.len() {
+        let mut index = 0;
+        while index < pages.sizes.len() {
             if !copies.reach(book, index) {
                 return Err(Stop::Unwanted);
             }
@@ -195,10 +196,14 @@ impl Work {
                 told = Some(Instant::now());
                 (self.tell)(copies, Step::UnderWay);
             }
+            if !copies.way.is_clear_within(TELL_EVERY) {
+                continue;
+            }
             if !copies.has_page(book, index) {
-                let page = checked(server.page(book, index)?)?;
+                let page = checked(server.page(book, index, &|| !self.is_over())?)?;
                 copies.put_page(book, index, &page)?;
             }
+            index += 1;
         }
         Ok(copies.finish(series, book, pages.sizes.len())?)
     }

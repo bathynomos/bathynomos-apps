@@ -30,6 +30,8 @@ pub struct Count {
     pub threads: usize,
     /// How many of them answer at once what does not go first.
     pub others: usize,
+    /// How many of them prepare at once what comes next.
+    pub ahead: usize,
 }
 
 /// The threads end with it, once they have done what they are doing.
@@ -39,15 +41,17 @@ struct Inner<R: Read> {
     read: R,
     waiting: Mutex<Waiting<R>>,
     more: Condvar,
-    others: usize,
+    count: Count,
 }
 
 struct Waiting<R: Read> {
     first: VecDeque<R::Asked>,
+    first_read: usize,
     others: VecDeque<R::Asked>,
     /// How many of the others are read now.
     others_read: usize,
     ahead: VecDeque<R::Ahead>,
+    ahead_read: usize,
     is_closed: bool,
 }
 
@@ -63,13 +67,15 @@ impl<R: Read> Readers<R> {
             read,
             waiting: Mutex::new(Waiting {
                 first: VecDeque::new(),
+                first_read: 0,
                 others: VecDeque::new(),
                 others_read: 0,
                 ahead: VecDeque::new(),
+                ahead_read: 0,
                 is_closed: false,
             }),
             more: Condvar::new(),
-            others: count.others,
+            count,
         }));
         for _ in 0..count.threads {
             let inner = Arc::clone(&readers.0);
@@ -130,16 +136,21 @@ impl<R: Read> Inner<R> {
             }
             if let Some(asked) = waiting.first.pop_front() {
                 if R::is_wanted(&asked) {
+                    waiting.first_read += 1;
                     return Some(Task::First(asked));
                 }
-            } else if waiting.others_read < self.others
+            } else if waiting.others_read < self.count.others
                 && let Some(asked) = waiting.others.pop_front()
             {
                 if R::is_wanted(&asked) {
                     waiting.others_read += 1;
                     return Some(Task::Other(asked));
                 }
-            } else if let Some(ahead) = waiting.ahead.pop_front() {
+            } else if waiting.first_read == 0
+                && waiting.ahead_read < self.count.ahead
+                && let Some(ahead) = waiting.ahead.pop_front()
+            {
+                waiting.ahead_read += 1;
                 return Some(Task::Prepare(ahead));
             } else {
                 waiting = self
@@ -152,8 +163,16 @@ impl<R: Read> Inner<R> {
 
     fn perform(&self, task: Task<R>) {
         match task {
-            Task::First(asked) => self.read.answer(asked),
-            Task::Prepare(ahead) => self.read.prepare(ahead),
+            Task::First(asked) => {
+                self.read.answer(asked);
+                self.lock().first_read -= 1;
+                self.more.notify_all();
+            }
+            Task::Prepare(ahead) => {
+                self.read.prepare(ahead);
+                self.lock().ahead_read -= 1;
+                self.more.notify_one();
+            }
             Task::Other(asked) => {
                 self.read.answer(asked);
                 self.lock().others_read -= 1;
@@ -197,7 +216,7 @@ mod tests {
         }
 
         fn prepare(&self, ahead: &'static str) {
-            let _ = self.done.send(ahead);
+            self.answer(ahead);
         }
     }
 
@@ -217,6 +236,7 @@ mod tests {
         let count = Count {
             threads: 1,
             others: 1,
+            ahead: 1,
         };
         let (readers, told, gate) = open(count)?;
         readers.ask("cover slow");
@@ -239,6 +259,7 @@ mod tests {
         let count = Count {
             threads: 2,
             others: 1,
+            ahead: 1,
         };
         let (readers, told, gate) = open(count)?;
         readers.ask("cover slow");
@@ -249,6 +270,41 @@ mod tests {
         assert_eq!(told.recv()?, "page");
         gate.send(())?;
         assert_eq!(told.recv()?, "cover");
+        Ok(())
+    }
+
+    #[test]
+    fn what_comes_next_is_prepared_one_by_one() -> Result<(), Box<dyn std::error::Error>> {
+        let count = Count {
+            threads: 3,
+            others: 1,
+            ahead: 1,
+        };
+        let (readers, told, gate) = open(count)?;
+        readers.prepare(["next 1 slow", "next 2"]);
+        assert_eq!(told.recv()?, "next 1 slow");
+        assert!(told.recv_timeout(Duration::from_millis(20)).is_err());
+        readers.ask("page");
+        assert_eq!(told.recv()?, "page");
+        gate.send(())?;
+        assert_eq!(told.recv()?, "next 2");
+        Ok(())
+    }
+
+    #[test]
+    fn what_comes_next_waits_for_what_goes_first() -> Result<(), Box<dyn std::error::Error>> {
+        let count = Count {
+            threads: 2,
+            others: 1,
+            ahead: 1,
+        };
+        let (readers, told, gate) = open(count)?;
+        readers.ask("page slow");
+        assert_eq!(told.recv()?, "page slow");
+        readers.prepare(["next"]);
+        assert!(told.recv_timeout(Duration::from_millis(20)).is_err());
+        gate.send(())?;
+        assert_eq!(told.recv()?, "next");
         Ok(())
     }
 }

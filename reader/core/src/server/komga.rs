@@ -502,14 +502,19 @@ impl Shelf for Komga {
         })
     }
 
-    fn page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
+    fn page(
+        &self,
+        book: &str,
+        index: usize,
+        is_wanted: &dyn Fn() -> bool,
+    ) -> shelf::Result<Vec<u8>> {
         let path = format!("api/v1/books/{book}/pages/{}", index + 1);
-        Ok(self.site.picture(&path, &[])?)
+        self.site.picture(&path, &[], is_wanted)
     }
 
     fn small_page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
         let path = format!("api/v1/books/{book}/pages/{}/thumbnail", index + 1);
-        Ok(self.site.picture(&path, &[])?)
+        self.site.picture(&path, &[], &|| true)
     }
 
     fn novel(&self, book: &str) -> shelf::Result<Box<dyn Source>> {
@@ -547,7 +552,7 @@ impl Shelf for Komga {
             Cover::Series(id) => format!("api/v1/series/{id}/thumbnail"),
             Cover::Book(id) => format!("api/v1/books/{id}/thumbnail"),
         };
-        Ok(self.site.picture(&path, &[])?)
+        self.site.picture(&path, &[], &|| true)
     }
 
     fn told(&self, book: &str) -> shelf::Result<Progress> {

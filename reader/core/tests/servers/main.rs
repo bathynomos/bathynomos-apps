@@ -90,8 +90,8 @@ fn read(shelf: &dyn Shelf, kind: server::Kind) -> TestResult {
     assert_eq!(shelf.details(series)?.books[0].pages, count);
     assert_eq!(pages.sizes.iter().all(Option::is_some), !is_file);
     assert_eq!(pages.flow.or(details.flow), Some(Flow::RightToLeft));
-    picture::decode(&shelf.page(id, 0)?, &room)?;
-    picture::decode(&shelf.page(id, count - 1)?, &room)?;
+    picture::decode(&shelf.page(id, 0, &|| true)?, &room)?;
+    picture::decode(&shelf.page(id, count - 1, &|| true)?, &room)?;
     picture::decode(&shelf.small_page(id, count - 1)?, &room)?;
     shelf.close(id);
     assert!(!shelf.cover(&Cover::Book(id.clone()))?.is_empty());
@@ -267,7 +267,7 @@ fn copy(account: &Account) -> TestResult {
     server.hold(&book.id);
     for index in 0..pages.sizes.len() {
         let copy = copies.page(&book.id, index).ok_or("no page")?;
-        assert_eq!(copy, server.page(&book.id, index)?);
+        assert_eq!(copy, server.page(&book.id, index, &|| true)?);
     }
     Ok(())
 }
@@ -316,8 +316,11 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
         );
         let room = Room::new(0, 1, 1 << 30);
         let pages = shelf.pages(&book.key.id)?;
-        picture::decode(&shelf.page(&book.key.id, 0)?, &room)?;
-        picture::decode(&shelf.page(&book.key.id, pages.sizes.len() - 1)?, &room)?;
+        picture::decode(&shelf.page(&book.key.id, 0, &|| true)?, &room)?;
+        picture::decode(
+            &shelf.page(&book.key.id, pages.sizes.len() - 1, &|| true)?,
+            &room,
+        )?;
         for cover in [
             Cover::Series(details.series.key.id.clone()),
             Cover::Book(book.key.id.clone()),

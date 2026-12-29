@@ -462,7 +462,12 @@ impl Shelf for Kavita {
         })
     }
 
-    fn page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
+    fn page(
+        &self,
+        book: &str,
+        index: usize,
+        is_wanted: &dyn Fn() -> bool,
+    ) -> shelf::Result<Vec<u8>> {
         let chapter = book_id(book)?.chapter.to_string();
         let query = [
             ("chapterId", &*chapter),
@@ -470,7 +475,7 @@ impl Shelf for Kavita {
             ("extractPdf", "true"),
             ("apiKey", &*self.key),
         ];
-        Ok(self.site.picture("api/Reader/image", &query)?)
+        self.site.picture("api/Reader/image", &query, is_wanted)
     }
 
     fn novel(&self, book: &str) -> shelf::Result<Box<dyn Source>> {
@@ -486,13 +491,15 @@ impl Shelf for Kavita {
 
     fn cover(&self, of: &Cover) -> shelf::Result<Vec<u8>> {
         Ok(match of {
-            Cover::Series(id) => self
-                .site
-                .picture("api/Image/series-cover", &[("seriesId", id)])?,
+            Cover::Series(id) => {
+                self.site
+                    .picture("api/Image/series-cover", &[("seriesId", id)], &|| true)?
+            }
             Cover::Book(id) => {
                 let chapter = book_id(id)?.chapter.to_string();
                 let query = [("chapterId", &*chapter)];
-                self.site.picture("api/Image/chapter-cover", &query)?
+                self.site
+                    .picture("api/Image/chapter-cover", &query, &|| true)?
             }
         })
     }

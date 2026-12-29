@@ -21,10 +21,12 @@ use crate::shelf::{self, Cover, Key, ShelfId, Size};
 use crate::shelves::Shelves;
 
 /// For each shelf: one that does not answer keeps none of the others waiting. Most of
-/// the time goes in waiting for the server. Two are left to the pages.
+/// the time goes in waiting for the server. Two are left to the pages. The next pages
+/// come one by one, for the first of them to be there sooner on a slow network.
 const READERS: Count = Count {
     threads: 6,
     others: 4,
+    ahead: 1,
 };
 
 /// How much memory the pictures may take, in bytes.
@@ -167,6 +169,11 @@ pub trait Reply: Send {
     /// Takes the pixels, as [`Picture::rows`] gives them; none when the picture
     /// is missing.
     fn finish(self: Box<Self>, width: u32, height: u32, pixels: &[u8]);
+    /// The picture is missing. It may be there later when this is passing: its
+    /// server did not answer.
+    fn miss(self: Box<Self>, _is_passing: bool) {
+        self.finish(0, 0, &[]);
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -195,6 +202,8 @@ struct Inner {
     covers: Memo<(ShelfId, Cover), Vec<u8>>,
     pages: Memo<(Key, usize), DynamicImage>,
     fitted: Memo<(Subject, u32), Picture>,
+    /// The pages to prepare. One that is on its way and no more of them is given up.
+    ahead: Mutex<Vec<(Key, usize)>>,
     /// Held to read a small page. One at a time, they leave the drive and the
     /// processor to the pages that are read.
     small: Mutex<()>,
@@ -217,6 +226,7 @@ impl Gallery {
             covers: Memo::new(limits.covers, Vec::len),
             pages: Memo::new(limits.pages, |page| page.as_bytes().len()),
             fitted: Memo::new(limits.fitted, |picture| picture.pixels.len()),
+            ahead: Mutex::default(),
             small: Mutex::default(),
             // One of the processors is left to the view.
             room: Room::new(limits.decoded, processors.saturating_sub(1), limits.largest),
@@ -238,7 +248,7 @@ impl Gallery {
             Ok(readers) => readers.ask((asked, reply)),
             Err(error) => {
                 warn!(%error, "a picture is missing");
-                reply.finish(0, 0, &[]);
+                reply.miss(false);
             }
         }
     }
@@ -273,8 +283,11 @@ impl Gallery {
             readers.prepare([]);
         }
         let Some((book, pages)) = ahead else {
+            self.inner.ahead().clear();
             return;
         };
+        let kept = pages.iter().map(|(page, _)| (book.clone(), *page));
+        *self.inner.ahead() = kept.collect();
         match self.of(book.shelf, &mut readers) {
             Ok(readers) => {
                 let pages = pages.into_iter();
@@ -305,36 +318,72 @@ impl Read for Reading {
         if !reply.is_wanted() {
             return;
         }
-        match self.0.fitted(&asked) {
+        // The view asks again for another part of a page that it goes on showing.
+        let is_wanted = || {
+            let is_next = |book: &Key, page: usize| self.0.is_next(book, page);
+            reply.is_wanted()
+                || matches!(&asked.subject, Subject::Page(book, page) if is_next(book, *page))
+        };
+        match self.0.fitted(&asked, &is_wanted) {
             Ok(picture) => {
                 let (top, height) = asked.rows.unwrap_or((0, picture.height));
                 let height = height.min(picture.height.saturating_sub(top));
                 reply.finish(picture.width, height, &picture.rows(top, height));
             }
+            // The view may wait for the same one again by now.
+            Err(_) if !reply.is_wanted() => {}
             Err(error) => {
                 if !matches!(error, Error::Shelf(shelf::Error::Unwanted)) {
                     warn!(%error, "a picture is missing");
                 }
-                reply.finish(0, 0, &[]);
+                reply.miss(self.0.is_passing(asked.subject.shelf(), &error));
             }
         }
     }
 
     fn prepare(&self, (book, page, width): Self::Ahead) {
         let key = (Subject::Page(book.clone(), page), width);
+        let is_wanted = || self.0.is_next(&book, page);
         let ready = self.0.fitted.get(&key, || {
-            let (whole, _place) = self.0.read(&book, page)?;
+            let (whole, _place) = self.0.read(&book, page, &is_wanted)?;
             Ok::<_, Error>(picture::fit(&whole, width)?)
         });
-        if let Err(error) = ready {
-            warn!(%error, page, "a page is not ready");
+        match ready {
+            Ok(_) | Err(Error::Shelf(shelf::Error::Unwanted)) => {}
+            Err(error) => warn!(%error, page, "a page is not ready"),
         }
     }
 }
 
 impl Inner {
-    fn read(&self, book: &Key, page: usize) -> Result<(DynamicImage, Place<'_>), Error> {
-        let file = self.shelves.of(book.shelf)?.page(&book.id, page)?;
+    fn ahead(&self) -> MutexGuard<'_, Vec<(Key, usize)>> {
+        self.ahead.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether it is seen or comes next in the book that is read.
+    fn is_next(&self, book: &Key, page: usize) -> bool {
+        let ahead = self.ahead();
+        ahead.iter().any(|(of, it)| (of, *it) == (book, page))
+    }
+
+    fn is_passing(&self, shelf: ShelfId, error: &Error) -> bool {
+        match error {
+            Error::Shelf(error) => {
+                let shelf = self.shelves.of(shelf);
+                shelf.is_ok_and(|shelf| error.is_passing(&*shelf))
+            }
+            Error::Picture(_) => false,
+        }
+    }
+
+    fn read(
+        &self,
+        book: &Key,
+        page: usize,
+        is_wanted: &dyn Fn() -> bool,
+    ) -> Result<(DynamicImage, Place<'_>), Error> {
+        let shelf = self.shelves.of(book.shelf)?;
+        let file = shelf.page(&book.id, page, is_wanted)?;
         let (picture, place) = picture::decode(&file, &self.room)?;
         let size = Size {
             width: picture.width(),
@@ -344,7 +393,7 @@ impl Inner {
         Ok((picture, place))
     }
 
-    fn fitted(&self, asked: &Asked) -> Result<Arc<Picture>, Error> {
+    fn fitted(&self, asked: &Asked, is_wanted: &dyn Fn() -> bool) -> Result<Arc<Picture>, Error> {
         let key = (asked.subject.clone(), asked.width);
         match &asked.subject {
             Subject::Text(book, sight) => {
@@ -353,9 +402,9 @@ impl Inner {
             }
             Subject::Page(book, page) => self.fitted.get(&key, || {
                 let key = (book.clone(), *page);
-                let whole = self
-                    .pages
-                    .get(&key, || self.read(book, *page).map(|(whole, _)| whole))?;
+                let whole = self.pages.get(&key, || {
+                    self.read(book, *page, is_wanted).map(|(whole, _)| whole)
+                })?;
                 Ok(picture::fit(&whole, asked.width)?)
             }),
             Subject::SmallPage(book, page) => self.fitted.get(&key, || {

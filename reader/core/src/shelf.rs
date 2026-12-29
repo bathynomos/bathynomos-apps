@@ -434,10 +434,11 @@ pub trait Shelf: Send + Sync {
         (place.page, place.finished) == (told.page, told.finished)
     }
     /// The file of the picture of a page, from 0.
-    fn page(&self, book: &str, index: usize) -> Result<Vec<u8>>;
+    /// Unwanted when nobody waits for it any more, which is asked while it comes.
+    fn page(&self, book: &str, index: usize, is_wanted: &dyn Fn() -> bool) -> Result<Vec<u8>>;
     /// The same page to be shown small, which a server may send smaller.
     fn small_page(&self, book: &str, index: usize) -> Result<Vec<u8>> {
-        self.page(book, index)
+        self.page(book, index, &|| true)
     }
     fn cover(&self, of: &Cover) -> Result<Vec<u8>>;
     /// What the server knows now of where the reader is in a book, its time being

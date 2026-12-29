@@ -620,7 +620,7 @@ impl Shelf for Drives {
         Ok(Box::new(fs::File::open(self.path(book)?)?))
     }
 
-    fn page(&self, book: &str, index: usize) -> Result<Vec<u8>> {
+    fn page(&self, book: &str, index: usize, _is_wanted: &dyn Fn() -> bool) -> Result<Vec<u8>> {
         self.with(book, |archive| archive.page(index))?.picture()
     }
 
@@ -739,7 +739,7 @@ mod tests {
         assert!(is_held());
         // A page that is read late does not open it again.
         drives.close(&book);
-        drives.page(&book, 0)?;
+        drives.page(&book, 0, &|| true)?;
         assert!(!is_held());
         Ok(())
     }
@@ -805,8 +805,11 @@ mod tests {
             .map(|size| size.map(|it| it.width))
             .collect();
         assert_eq!(widths, [Some(20), Some(40), Some(20)]);
-        assert_eq!(drives.page(&blake.books[0].key.id, 1)?, picture(40, 30)?);
-        assert!(drives.page(&blake.books[0].key.id, 3).is_err());
+        assert_eq!(
+            drives.page(&blake.books[0].key.id, 1, &|| true)?,
+            picture(40, 30)?
+        );
+        assert!(drives.page(&blake.books[0].key.id, 3, &|| true).is_err());
         assert_eq!(drives.search("bla")?.len(), 1);
         Ok(())
     }
