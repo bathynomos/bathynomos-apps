@@ -19,6 +19,9 @@ final class Browser {
         final Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(address))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Whoever opens any address: the application of the site may take this one.
+        intent.setSelector(new Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null))
+                .addCategory(Intent.CATEGORY_BROWSABLE));
         try {
             context.startActivity(intent);
             return true;

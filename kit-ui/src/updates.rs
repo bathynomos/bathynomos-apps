@@ -4,7 +4,8 @@
 //! The application looks for a newer version while its home shows, once it has
 //! started and then every day, unless the switch is off. It never installs anything:
 //! on a phone or a tablet, the browser downloads the file, which the user opens.
-//! Elsewhere, the page tells where the newer version is. BathynomOS updates its applications itself.
+//! Elsewhere, the page tells where the newer version is. BathynomOS updates its
+//! applications itself.
 
 // The code that cxx-qt generates.
 #![allow(unsafe_code)]
@@ -149,7 +150,7 @@ struct Updates {
     worker: Worker,
 }
 
-/// `None` where the application does not update itself.
+/// `None` where BathynomOS updates the application.
 static UPDATES: Mutex<Option<Updates>> = Mutex::new(None);
 /// The singleton of the view, once it has asked for it.
 static VIEW: Mutex<Option<CxxQtThread<ffi::Updates>>> = Mutex::new(None);
