@@ -207,8 +207,9 @@ impl Sheets {
         } else {
             (1, width * text.margins.of(frame.lines))
         };
-        let sides = width * GAP / 2.0;
-        let page = (line.min(LONGEST_LINE * size) + 2.0 * sides).min(width);
+        let line = line.min(LONGEST_LINE * size);
+        let sides = (width * GAP).min(width - line) / 2.0;
+        let page = line + 2.0 * sides;
         // Whole pixels, for the letters to be as they were drawn.
         let page = page.round().max(1.0);
         Self {
@@ -290,8 +291,12 @@ mod tests {
             ..Frame::default()
         };
         let screen = (1236.0, 1648.0);
+        let narrow = Text {
+            margins: Step::Less,
+            ..Text::default()
+        };
         let sheet = |frame: &Frame| {
-            Sheets::new(&Text::default(), screen, 1.0, false, frame)
+            Sheets::new(&narrow, screen, 1.0, false, frame)
                 .layout()
                 .sheet
         };
@@ -301,6 +306,7 @@ mod tests {
             (width, sheet.height as f32 - sheet.top - sheet.bottom)
         };
         assert!(room(paper).0 > room(usual).0 && room(paper).1 > room(usual).1);
+        assert!((room(paper).0 - 0.95 * 1236.0).abs() < 1.0);
     }
 
     #[test]

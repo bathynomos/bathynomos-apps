@@ -323,7 +323,9 @@ impl<R: Read + Seek> Epub<R> {
             });
             found.unwrap_or_default()
         };
-        let (contents, pages) = (first(List::Contents), first(List::Pages));
+        let (contents, mut pages) = (first(List::Contents), first(List::Pages));
+        // Some lists have the plates or the foreword at their end.
+        pages.sort_by_key(|page| page.part);
         Ok(Self {
             files,
             about: package.about,
@@ -488,7 +490,7 @@ impl List {
 fn read_list(xml: &str, name: &str, parts: &[String], list: List) -> Vec<Entry> {
     let mut contents = Vec::new();
     let mut depth = 0_usize;
-    // There are other lists there.
+    // The same file has others, such as that of the landmarks.
     let mut is_within = false;
     let mut title = String::new();
     let mut link = None;

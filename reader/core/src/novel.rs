@@ -375,18 +375,23 @@ impl Desk {
                 let entries = entries.filter(|(_, entry)| entry.part == part);
                 let places = entries.map(|(index, entry)| {
                     let anchor = entry.anchor.as_ref();
-                    let place = anchor.and_then(|anchor| chapter.anchors.get(anchor));
-                    (index, place.copied().unwrap_or_default())
+                    let place = anchor.map(|anchor| chapter.anchors.get(anchor).copied());
+                    (index, place.unwrap_or(Some(0)))
                 });
-                places.collect()
+                places.collect::<Vec<_>>()
             };
+            // An entry of the contents whose place is not there leads to the chapter.
+            let entries = places(&text.contents).into_iter();
+            let entries = entries.map(|(index, place)| (index, place.unwrap_or_default()));
+            let pages = places(&text.pages).into_iter();
+            let pages = pages.filter_map(|(index, place)| Some((index, place?)));
             let told = Part {
                 starts: (0..laid.page_count())
                     .map(|page| laid.start(page))
                     .collect(),
                 length: chapter.length,
-                entries: places(&text.contents),
-                pages: places(&text.pages),
+                entries: entries.collect(),
+                pages: pages.collect(),
             };
             {
                 // The first ones are those that are read next.
@@ -460,7 +465,8 @@ mod tests {
         <spine><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>"##;
     const CONTENTS: &str = r##"<nav><ol><li><a href="b.xhtml">Two</a></li>
         <li><a href="b.xhtml#x">Three</a></li></ol></nav>
-        <nav epub:type="page-list"><ol><li><a href="b.xhtml#x">7</a></li></ol></nav>"##;
+        <nav epub:type="page-list"><ol><li><a href="b.xhtml#x">7</a></li>
+        <li><a href="b.xhtml#gone">8</a></li></ol></nav>"##;
 
     fn write_book(path: &Path) -> TestResult {
         let text = "<p>Tyger Tyger, burning bright, in the forests of the night.</p>".repeat(200);

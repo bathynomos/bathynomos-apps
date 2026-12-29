@@ -474,10 +474,7 @@ impl Novel {
         let first = self.printed_at(part, *self.known(part)?.starts.get(page)?)?;
         let last = match self.outline.pages.last() {
             Some(last) => last.title.clone(),
-            None => {
-                let count: usize = self.lengths()?.0.iter().sum();
-                count.div_ceil(PRINTED).max(1).to_string()
-            }
+            None => self.printed_count()?.to_string(),
         };
         Some((first, last))
     }
@@ -494,6 +491,12 @@ impl Novel {
         self.printed_at(part, *self.known(part)?.starts.get(page)?)
     }
 
+    /// How many pages a paperback of the book would have, once it is counted.
+    fn printed_count(&self) -> Option<usize> {
+        let count: usize = self.lengths()?.0.iter().sum();
+        Some(count.div_ceil(PRINTED).max(1))
+    }
+
     fn printed_at(&self, part: usize, character: usize) -> Option<String> {
         if !self.text.is_printed {
             return None;
@@ -503,13 +506,17 @@ impl Novel {
             let before = self.parts.get(..part)?.iter();
             let before = before.map(|part| Some(part.as_ref()?.length));
             let before = before.sum::<Option<usize>>()?;
-            return Some(((before + character) / PRINTED + 1).to_string());
+            // The end of the last part may be right after its last page.
+            let page = (before + character) / PRINTED + 1;
+            let last = self.printed_count();
+            return Some(last.map_or(page, |last| page.min(last)).to_string());
         };
         let here = self.known(part)?.pages.iter();
         let here = here.filter(|(_, start)| *start <= character);
-        let here = here.map(|(index, _)| *index).max();
+        let here = here.max_by_key(|(index, start)| (*start, *index));
+        let here = here.map(|(index, _)| *index);
         let page = here.or_else(|| pages.iter().rposition(|it| it.part < part));
-        // What comes before the first one, such as the cover, has no number.
+        // What comes before the first one, such as the cover, takes its number.
         let page = page.and_then(|page| pages.get(page)).unwrap_or(first);
         Some(page.title.clone())
     }
@@ -1000,7 +1007,7 @@ mod tests {
         novel.learn(1, Told::Part(1, longer));
         assert_eq!(numbers(&novel).as_deref(), Some("1 of 3, then 3"));
 
-        // As the book tells: nothing before the first, and none starts in the last part.
+        // As the book tells: the cover is before the first, and none starts in the last part.
         let page = |title: &str| Entry {
             title: title.to_owned(),
             part: 1,
