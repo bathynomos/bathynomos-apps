@@ -14,6 +14,7 @@ use bathynomos_reader_core::reading::{Beside, Control, Display};
 use bathynomos_reader_core::server::{self, Account};
 use bathynomos_reader_core::shelf::{Book, CategoryKind, Cover, Progress, Series, ShelfId};
 use bathynomos_reader_core::spread::{Placed, USUAL};
+use bathynomos_reader_core::state::sorting::{Sorting, Zone};
 use bathynomos_reader_core::state::{
     self, Copies, Dialog, Featured, Grid, Notice, Page, Question, Row, State, Subject, Top, Trouble,
 };
@@ -235,7 +236,9 @@ pub fn download(state: &State, is_open: bool, place: usize) -> Described {
 /// The `category`, but for the drives, and a `key` that is its own, or else the words
 /// that were `search`ed; the `count` of the series, the `focus`, the `place` of the
 /// grid among those that are open, how far down a finger `leftAt`, if one did, whether
-/// there may be more, and the `trouble`.
+/// there may be more, and the `trouble`; what it may be sorted by (`sortings`) and the
+/// place there of what it is sorted by (`sorting`), how many `groups` this makes, the
+/// `group` that is shown, and the `zone` of the page that has the focus.
 pub fn grid(state: &State) -> Described {
     described_grid(state, state.grid(), state.grids().len().saturating_sub(1))
 }
@@ -256,12 +259,29 @@ fn described_grid(state: &State, grid: Option<&Grid>, place: usize) -> Described
         }
         Subject::Search(words) => Described::default().text("search", words),
     };
+    let sorted = &grid.sorted;
+    let sortings = sorted.offered().iter().map(|sorting| match sorting {
+        Sorting::Titles => "titles".to_owned(),
+        Sorting::Authors => "authors".to_owned(),
+        Sorting::Years => "years".to_owned(),
+    });
+    let sortings: Vec<String> = sortings.collect();
+    let zone = match sorted.zone() {
+        Zone::Sortings => "sortings",
+        Zone::Groups => "groups",
+        Zone::Cards => "cards",
+    };
     let described = match grid.left_at {
         Some(at) => described.with("leftAt", &at),
         None => described,
     };
     described
-        .number("count", grid.series.len())
+        .texts("sortings", &sortings)
+        .number("sorting", sorted.chosen())
+        .number("groups", sorted.groups().len())
+        .number("group", sorted.group())
+        .text("zone", zone)
+        .number("count", grid.count())
         .number("focus", grid.focus)
         .number("place", place)
         .with("waiting", &grid.waiting)
@@ -273,7 +293,7 @@ fn described_grid(state: &State, grid: Option<&Grid>, place: usize) -> Described
 /// `server` among all that a search found.
 pub fn grid_card(state: &State, place: usize, index: usize) -> Described {
     let grid = state.grids().get(place);
-    let Some((grid, one)) = grid.and_then(|grid| Some((grid, grid.series.get(index)?))) else {
+    let Some((grid, one)) = grid.and_then(|grid| Some((grid, grid.shown(index)?))) else {
         return Described::default();
     };
     match grid.subject {
@@ -282,6 +302,18 @@ pub fn grid_card(state: &State, place: usize, index: usize) -> Described {
             &state.server_among(one.key.shelf).unwrap_or_default(),
         ),
         Subject::Category(..) => series(one),
+    }
+}
+
+/// The `name` of an author or a year by which a grid is sorted, empty for what is not
+/// known, and the `count` of its series.
+pub fn group(state: &State, place: usize, index: usize) -> Described {
+    let grid = state.grids().get(place);
+    match grid.and_then(|grid| grid.sorted.groups().get(index)) {
+        Some(group) => Described::default()
+            .text("name", &group.name)
+            .number("count", group.count()),
+        None => Described::default(),
     }
 }
 

@@ -51,6 +51,10 @@
         <source>Open</source>
         <translation>開啟</translation>
     </message>
+    <message>
+        <source>Choose</source>
+        <translation>選擇</translation>
+    </message>
 </context>
 <context>
     <name>HomeMenu</name>
@@ -100,6 +104,22 @@
         <source>See all</source>
         <extracomment>The last card of a row, which opens all the others.</extracomment>
         <translation>查看全部</translation>
+    </message>
+</context>
+<context>
+    <name>LibrarySortings</name>
+    <message>
+        <source>Authors</source>
+        <translation>作者</translation>
+    </message>
+    <message>
+        <source>Years</source>
+        <translation>年份</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <extracomment>All of them, in alphabetical order.</extracomment>
+        <translation>系列</translation>
     </message>
 </context>
 <context>
@@ -763,6 +783,14 @@
     <message>
         <source>Something went wrong with your comics.</source>
         <translation>您的漫畫發生問題。</translation>
+    </message>
+    <message>
+        <source>Unknown year</source>
+        <translation>年份不詳</translation>
+    </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>作者不詳</translation>
     </message>
 </context>
 </TS>

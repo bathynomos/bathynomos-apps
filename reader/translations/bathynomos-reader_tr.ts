@@ -51,6 +51,10 @@
         <source>Open</source>
         <translation>Aç</translation>
     </message>
+    <message>
+        <source>Choose</source>
+        <translation>Seç</translation>
+    </message>
 </context>
 <context>
     <name>HomeMenu</name>
@@ -100,6 +104,22 @@
         <source>See all</source>
         <extracomment>The last card of a row, which opens all the others.</extracomment>
         <translation>Tümünü gör</translation>
+    </message>
+</context>
+<context>
+    <name>LibrarySortings</name>
+    <message>
+        <source>Authors</source>
+        <translation>Yazarlar</translation>
+    </message>
+    <message>
+        <source>Years</source>
+        <translation>Yıllar</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <extracomment>All of them, in alphabetical order.</extracomment>
+        <translation>Seriler</translation>
     </message>
 </context>
 <context>
@@ -763,6 +783,14 @@
     <message>
         <source>Something went wrong with your comics.</source>
         <translation>Çizgi romanlarınızla ilgili bir sorun oluştu.</translation>
+    </message>
+    <message>
+        <source>Unknown year</source>
+        <translation>Yıl bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>Yazar bilinmiyor</translation>
     </message>
 </context>
 </TS>

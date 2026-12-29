@@ -53,6 +53,10 @@
         <source>Open</source>
         <translation>Открыть</translation>
     </message>
+    <message>
+        <source>Choose</source>
+        <translation>Выбрать</translation>
+    </message>
 </context>
 <context>
     <name>HomeMenu</name>
@@ -104,6 +108,22 @@
         <source>See all</source>
         <extracomment>The last card of a row, which opens all the others.</extracomment>
         <translation>Смотреть все</translation>
+    </message>
+</context>
+<context>
+    <name>LibrarySortings</name>
+    <message>
+        <source>Authors</source>
+        <translation>Авторы</translation>
+    </message>
+    <message>
+        <source>Years</source>
+        <translation>Годы</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <extracomment>All of them, in alphabetical order.</extracomment>
+        <translation>Серии</translation>
     </message>
 </context>
 <context>
@@ -771,6 +791,14 @@
     <message>
         <source>Something went wrong with your comics.</source>
         <translation>С вашими комиксами что-то пошло не так.</translation>
+    </message>
+    <message>
+        <source>Unknown year</source>
+        <translation>Год неизвестен</translation>
+    </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>Автор неизвестен</translation>
     </message>
 </context>
 </TS>

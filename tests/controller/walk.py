@@ -64,13 +64,14 @@ def cinema(directory, state):
 
 
 def reader(directory, state):
-    """With two series of two books on a drive."""
+    """With two series of two books on a drive, of an author and a year each."""
     page = directory / "page.jpg"
     picture(page)
-    for series in ("Alpha", "Beta"):
-        (directory / "comics" / series).mkdir(parents=True)
+    for series, credit in (("Alpha", "Ada Morel (Orchard, 2019)"), ("Beta", "Bo Lin (Orchard, 2021)")):
+        books = directory / "comics" / f"{series} by {credit}"
+        books.mkdir(parents=True)
         for volume in (1, 2):
-            with zipfile.ZipFile(directory / "comics" / series / f"{series} v0{volume}.cbz", "w") as book:
+            with zipfile.ZipFile(books / f"{series} v0{volume}.cbz", "w") as book:
                 for number in range(1, 5):
                     book.write(page, f"{number:03}.jpg")
     return [str(directory / "comics")], None

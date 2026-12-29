@@ -51,6 +51,10 @@
         <source>Open</source>
         <translation>開く</translation>
     </message>
+    <message>
+        <source>Choose</source>
+        <translation>選ぶ</translation>
+    </message>
 </context>
 <context>
     <name>HomeMenu</name>
@@ -100,6 +104,22 @@
         <source>See all</source>
         <extracomment>The last card of a row, which opens all the others.</extracomment>
         <translation>すべて見る</translation>
+    </message>
+</context>
+<context>
+    <name>LibrarySortings</name>
+    <message>
+        <source>Authors</source>
+        <translation>著者</translation>
+    </message>
+    <message>
+        <source>Years</source>
+        <translation>発行年</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <extracomment>All of them, in alphabetical order.</extracomment>
+        <translation>シリーズ</translation>
     </message>
 </context>
 <context>
@@ -763,6 +783,14 @@
     <message>
         <source>Something went wrong with your comics.</source>
         <translation>コミックで問題が発生しました。</translation>
+    </message>
+    <message>
+        <source>Unknown year</source>
+        <translation>年不明</translation>
+    </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>著者不明</translation>
     </message>
 </context>
 </TS>

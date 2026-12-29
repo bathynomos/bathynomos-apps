@@ -62,6 +62,7 @@ SearchPage {
         metrics: root.metrics
         focused: !root.covered && root.view.onFound === true
         view: root.view
+        seen: root.reader.above === ""
         row: 1
         onWordsChanged: Qt.callLater(reset)
     }

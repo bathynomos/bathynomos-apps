@@ -4,6 +4,7 @@
 mod downloads;
 mod home;
 mod search;
+pub mod sorting;
 mod typing;
 
 use std::collections::HashMap;
@@ -34,6 +35,7 @@ pub use downloads::Downloads;
 use home::notice;
 pub use home::{About, Featured, Home, Notice, Row, Top};
 pub use search::Search;
+use sorting::{Sorted, Zone};
 pub use typing::{Asking, Question, Trouble};
 
 /// The shelf of the drives, which is always there.
@@ -251,6 +253,8 @@ pub struct Grid {
     pub trouble: Option<(ShelfId, Notice)>,
     /// What each shelf found, while they are searched.
     found: Vec<(ShelfId, Option<Vec<Series>>)>,
+    pub sorted: Sorted,
+    /// Among the series that are shown.
     pub focus: usize,
     /// How far down the view was the series that a finger chose.
     pub left_at: Option<f64>,
@@ -278,6 +282,22 @@ pub enum Action {
 }
 
 impl Grid {
+    /// How many series are shown.
+    pub fn count(&self) -> usize {
+        self.sorted.count(self.series.len())
+    }
+
+    /// The series at a place among those that are shown.
+    pub fn shown(&self, place: usize) -> Option<&Series> {
+        self.series.get(self.sorted.index(place))
+    }
+
+    /// Shows other series, from the first.
+    fn start_again(&mut self) {
+        self.focus = 0;
+        self.left_at = None;
+    }
+
     /// The series that a shelf found come among those of the others, in the order of
     /// the shelves.
     fn learn_found(&mut self, shelf: ShelfId, series: Vec<Series>) {
@@ -883,6 +903,7 @@ impl State {
         match result {
             Ok(listed) => {
                 // The drives may have changed since they were asked before.
+                let held = grid.shown(grid.focus).map(|it| it.key.clone());
                 let before = if part == 0 {
                     std::mem::take(&mut grid.series)
                 } else {
@@ -892,12 +913,13 @@ impl State {
                 grid.waiting = listed.more;
                 grid.series.extend(listed.series);
                 // The focus stays on its series, whatever comes around it.
-                let held = before.get(grid.focus);
+                grid.sorted.follow(&grid.series);
                 let same = held.and_then(|held| {
                     let mut series = grid.series.iter();
-                    series.position(|one| one.key == held.key)
+                    let index = series.position(|one| one.key == held)?;
+                    grid.sorted.place(index)
                 });
-                let last = grid.series.len().saturating_sub(1);
+                let last = grid.count().saturating_sub(1);
                 grid.focus = same.unwrap_or(grid.focus.min(last));
                 if grid.waiting
                     && let Subject::Category(shelf, category) = grid.subject.clone()
@@ -909,7 +931,8 @@ impl State {
                         part: grid.parts,
                     });
                 }
-                if !before.is_empty() {
+                // Cards may be others at the same place.
+                if !before.is_empty() || !grid.sorted.groups().is_empty() {
                     self.change_books();
                 }
             }
@@ -1190,13 +1213,7 @@ impl State {
                 }
             }
             Page::Grid => {
-                if let Some(grid) = self.grids.last_mut()
-                    && column < grid.series.len()
-                {
-                    grid.focus = column;
-                    self.home.menu.enter();
-                    self.press(Button::Confirm);
-                }
+                self.choose_in_grid(row, column);
             }
             Page::Search => self.choose_in_search(row, column),
             Page::Downloads => {
@@ -1282,7 +1299,9 @@ impl State {
         if self.is_home_seen() {
             self.has_left = true;
         } else if self.above() == 0 && self.dialog.is_none() {
-            self.go_home();
+            if !self.leave_covers() {
+                self.go_home();
+            }
         } else {
             self.press(Button::Back);
         }
@@ -1616,26 +1635,149 @@ impl State {
             waiting: true,
             trouble: None,
             found: Vec::new(),
+            sorted: Sorted::default(),
             focus: 0,
             left_at: None,
         });
         request
     }
 
+    /// In an upright window, goes from the covers back to the groups, which they hide.
+    fn leave_covers(&mut self) -> bool {
+        let is_upright = self.is_upright();
+        let Some(grid) = self.grids.last_mut() else {
+            return false;
+        };
+        let has_groups = !grid.sorted.groups().is_empty();
+        let leaves = is_upright && has_groups && grid.sorted.zone == Zone::Cards;
+        if leaves {
+            grid.sorted.zone = Zone::Groups;
+        }
+        leaves
+    }
+
     fn press_grid(&mut self, button: Button) {
+        if button == Button::Back && self.leave_covers() {
+            return;
+        }
         let columns = self.columns;
         let Some(grid) = self.grids.last_mut() else {
             return;
         };
-        if button == Button::Confirm {
-            if let Some(series) = grid.series.get(grid.focus).cloned() {
-                self.open_series(series);
+        let has_groups = !grid.sorted.groups().is_empty();
+        match (grid.sorted.zone, button) {
+            (Zone::Sortings, Button::Left) => {
+                if let Some(place) = grid.sorted.chosen().checked_sub(1) {
+                    return self.sort_grid(place);
+                }
             }
-            return;
+            (Zone::Sortings, Button::Right) => {
+                let next = grid.sorted.chosen() + 1;
+                if next < grid.sorted.offered().len() {
+                    return self.sort_grid(next);
+                }
+            }
+            (Zone::Sortings, Button::Down | Button::Confirm) => {
+                grid.sorted.zone = if has_groups {
+                    Zone::Groups
+                } else {
+                    Zone::Cards
+                };
+                return;
+            }
+            (Zone::Groups, Button::Confirm | Button::Right) => {
+                grid.sorted.zone = Zone::Cards;
+                return;
+            }
+            (Zone::Groups, Button::Up | Button::Down | Button::Previous | Button::Next) => {
+                let count = grid.sorted.groups().len();
+                if let Some(group) = walk(grid.sorted.group(), count, 1, button) {
+                    return self.show_group(group);
+                }
+                if button == Button::Up {
+                    grid.sorted.zone = Zone::Sortings;
+                    return;
+                }
+            }
+            (Zone::Cards, Button::Confirm) => {
+                if let Some(series) = grid.shown(grid.focus).cloned() {
+                    self.open_series(series);
+                }
+                return;
+            }
+            (Zone::Cards, _) => {
+                if let Some(focus) = walk(grid.focus, grid.count(), columns, button) {
+                    grid.focus = focus;
+                    return;
+                }
+                let next = match button {
+                    Button::Left if has_groups => Some(Zone::Groups),
+                    Button::Up if !grid.sorted.offered().is_empty() => Some(Zone::Sortings),
+                    _ => None,
+                };
+                if let Some(zone) = next {
+                    grid.sorted.zone = zone;
+                    return;
+                }
+            }
+            _ => {}
         }
-        match walk(grid.focus, grid.series.len(), columns, button) {
-            Some(focus) => grid.focus = focus,
-            None => self.leave_page(button),
+        self.leave_page(button);
+    }
+
+    /// A finger chooses a series, what the library is sorted by, or a group.
+    fn choose_in_grid(&mut self, row: usize, column: usize) {
+        let is_upright = self.is_upright();
+        let Some(grid) = self.grids.last_mut() else {
+            return;
+        };
+        match row {
+            0 if column < grid.count() => {
+                grid.sorted.zone = Zone::Cards;
+                grid.focus = column;
+                self.home.menu.enter();
+                self.press(Button::Confirm);
+            }
+            1 if column < grid.sorted.offered().len() => {
+                self.home.menu.enter();
+                self.sort_grid(column);
+                if let Some(grid) = self.grids.last_mut() {
+                    let has_groups = !grid.sorted.groups().is_empty();
+                    grid.sorted.zone = if has_groups {
+                        Zone::Groups
+                    } else {
+                        Zone::Cards
+                    };
+                }
+            }
+            2 if column < grid.sorted.groups().len() => {
+                grid.sorted.zone = if is_upright {
+                    Zone::Cards
+                } else {
+                    Zone::Groups
+                };
+                self.home.menu.enter();
+                self.show_group(column);
+            }
+            _ => {}
+        }
+    }
+
+    fn sort_grid(&mut self, place: usize) {
+        if let Some(grid) = self.grids.last_mut()
+            && grid.sorted.sort(place, &grid.series)
+        {
+            grid.start_again();
+            self.change_books();
+        }
+    }
+
+    fn show_group(&mut self, group: usize) {
+        if let Some(grid) = self.grids.last_mut()
+            && grid.sorted.show(group)
+        {
+            grid.start_again();
+            self.change_books();
         }
     }
 
