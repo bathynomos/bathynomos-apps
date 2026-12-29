@@ -41,6 +41,10 @@ const HEADS: [u64; 2] = [16 << 10, 1 << 20];
 /// What a book tells about itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct About {
+    /// That of a novel, and what tells its place in a series.
+    pub title: String,
+    pub series: Option<String>,
+    pub number: Option<String>,
     pub authors: Vec<String>,
     pub year: Option<i16>,
     pub genres: Vec<String>,
@@ -304,7 +308,10 @@ impl Archive {
             Self::Pictures(pictures) => pictures.about(),
             Self::Pdf(_) => Ok(About::default()),
             Self::Novel(text) => Ok(About {
-                authors: text.about.authors.clone(),
+                title: text.about.title.clone(),
+                series: text.about.series.clone(),
+                number: text.about.number.clone(),
+                authors: naming::people(&text.about.authors),
                 genres: text.about.genres.clone(),
                 summary: text.about.summary.clone(),
                 year: None,
@@ -517,6 +524,7 @@ mod tests {
             summary: "Cats & witches".to_owned(),
             year: Some(1987),
             flow: Some(Flow::RightToLeft),
+            ..About::default()
         };
         assert_eq!(about(xml), expected);
         assert_eq!(about(b"<ComicInfo><Summary>Cut"), About::default());

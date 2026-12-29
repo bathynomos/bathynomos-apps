@@ -1,6 +1,8 @@
 //! The books on the drives plugged into the console: a directory with some in it is
 //! a series.
 
+mod inside;
+
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::fs;
@@ -11,17 +13,21 @@ use std::thread;
 use std::time::UNIX_EPOCH;
 
 use bathynomos_kit::covers::AccountCovers;
+use bathynomos_kit::files;
 use bathynomos_kit::mounts::Mounts;
 use bathynomos_kit::notes::Notes;
+use jiff::Timestamp;
 use tracing::{error, warn};
 use uuid::Uuid;
 
 use crate::archive::{self, Archive, Source};
 use crate::naming::{self, Heading, Name};
 use crate::shelf::{
-    self, Book, Category, Cover, Details, Error, Key, Pages, Part, Progress, Result, Series, Shelf,
-    ShelfId,
+    self, Book, Category, Cover, Details, Error, Key, Kind, Pages, Part, Progress, Result, Series,
+    Shelf, ShelfId,
 };
+
+pub use inside::Inside;
 
 /// How far below the drive a book may be.
 const DEEPEST: usize = 8;
@@ -33,6 +39,10 @@ const ROW: usize = 20;
 struct Folder {
     heading: Heading,
     books: Vec<FileBook>,
+    /// Those that lead to it from the top of the drive, itself included.
+    directories: Vec<String>,
+    /// `None` when nothing tells.
+    kind: Option<Kind>,
 }
 
 #[derive(Debug, Clone)]
@@ -40,6 +50,7 @@ struct FileBook {
     id: String,
     path: PathBuf,
     name: Name,
+    added: Option<Timestamp>,
 }
 
 /// What is on all the drives, the series by their ids.
@@ -52,6 +63,10 @@ type Held = BTreeMap<String, Option<(PathBuf, Archive)>>;
 pub struct Drives {
     shelf: ShelfId,
     folders: Mutex<Arc<Folders>>,
+    /// As the directories have them.
+    found: Mutex<Folders>,
+    /// What the books tell, by their ids, where the application wants it.
+    insides: Option<Mutex<Notes<Inside>>>,
     held: Mutex<Held>,
     /// Where the reader is in each book.
     places: Mutex<Notes<Place>>,
@@ -80,6 +95,8 @@ impl Drives {
         Self {
             shelf,
             folders: Mutex::default(),
+            found: Mutex::default(),
+            insides: None,
             held: Mutex::default(),
             places: Mutex::new(places),
             covers: None,
@@ -90,15 +107,80 @@ impl Drives {
         Self { covers, ..self }
     }
 
+    /// Puts the books in series by what they tell too, once [`Self::read_inside`] has
+    /// read it. Those that came last are then the latest.
+    pub fn reading_inside(self, insides: Notes<Inside>) -> Self {
+        Self {
+            insides: Some(Mutex::new(insides)),
+            ..self
+        }
+    }
+
     /// Shows what is in these directories, and nothing else.
     pub fn show(&self, roots: &[PathBuf]) {
         let mut folders = Folders::new();
         for root in roots {
             find(root, root, 0, &mut folders);
         }
-        *lock(&self.folders) = Arc::new(folders);
+        *lock(&self.found) = folders;
+        self.arrange();
         // A drive that is unplugged is not held.
         lock(&self.held).values_mut().for_each(|file| *file = None);
+    }
+
+    fn arrange(&self) {
+        let found = lock(&self.found);
+        let folders = match &self.insides {
+            Some(insides) => inside::arranged(&found, &lock(insides).all()),
+            None => found.clone(),
+        };
+        *lock(&self.folders) = Arc::new(folders);
+    }
+
+    /// Opens the books that are not known yet; false when there was none. It may take
+    /// long.
+    pub fn read_inside(&self) -> io::Result<bool> {
+        let Some(insides) = &self.insides else {
+            return Ok(false);
+        };
+        let found = lock(&self.found).clone();
+        let mut has_new = false;
+        for folder in found.values() {
+            // All the volumes of a comic have the same authors.
+            let first = folder.books.first().map(|it| &it.id);
+            let is_told = |it: &&FileBook| Some(&it.id) == first || archive::is_novel(&it.path);
+            for book in folder.books.iter().filter(is_told) {
+                // It may be gone since.
+                let Ok(Some(version)) = version(&book.path) else {
+                    continue;
+                };
+                let known = lock(insides).of(&book.id);
+                if known.is_some_and(|it| it.version == version) {
+                    continue;
+                }
+                let about = Archive::open(&book.path).and_then(|mut it| it.about());
+                let about = about.unwrap_or_else(|error| {
+                    warn!(%error, "a book tells nothing about itself");
+                    archive::About::default()
+                });
+                let inside = Inside {
+                    version,
+                    title: about.title,
+                    authors: about.authors,
+                    series: about.series,
+                    number: about.number,
+                    flow: about.flow,
+                };
+                lock(insides).put(&book.id, Some(inside));
+                has_new = true;
+            }
+        }
+        if has_new {
+            self.arrange();
+            let (file, notes) = lock(insides).copy();
+            files::keep(&file, &notes)?;
+        }
+        Ok(has_new)
     }
 
     /// Follows the drives, and calls `changed` each time that one came or went,
@@ -153,6 +235,9 @@ impl Drives {
             edition,
             year,
             unread: Some(folder.books.iter().filter(is_unread).count()),
+            books: Some(folder.books.len()),
+            kind: folder.kind,
+            added: folder.books.iter().filter_map(|book| book.added).max(),
         }
     }
 
@@ -250,6 +335,16 @@ impl Drives {
     }
 }
 
+/// When a file came where it is, whatever the day it was written: a copy may keep that.
+fn added(file: &Path) -> Option<Timestamp> {
+    let about = fs::metadata(file).ok()?;
+    #[cfg(unix)]
+    let added = Timestamp::from_second(std::os::unix::fs::MetadataExt::ctime(&about)).ok();
+    #[cfg(not(unix))]
+    let added = about.created().ok()?.try_into().ok();
+    added
+}
+
 /// Tells the file of a book from another that takes its place. Not a directory of
 /// pictures, which may change without a sign.
 fn version(book: &Path) -> Result<Option<String>> {
@@ -345,6 +440,7 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
     let book = |path: PathBuf, series: &str| FileBook {
         id: id(&path),
         name: Name::read(&title_of(&path), series),
+        added: added(&path),
         path,
     };
     if directory == root {
@@ -354,8 +450,10 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
             let folder = Folder {
                 books: vec![book(path.clone(), &title)],
                 heading: Heading::read(&title),
+                directories: Vec::new(),
+                kind: None,
             };
-            put(folders, format!("s-{}", id(&path)), folder);
+            put(folders, id_of_one(&id(&path)), folder);
         }
         return;
     }
@@ -364,11 +462,20 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
     let years = books.iter().map(|path| Heading::read(&title_of(path)).year);
     heading.year = heading.year.or(years.flatten().min());
     let books = books.into_iter().map(|path| book(path, &name));
+    let within = directory.strip_prefix(root).unwrap_or(directory);
+    let directories = within.iter().map(|it| it.to_string_lossy().into_owned());
     let folder = Folder {
         books: books.collect(),
         heading,
+        directories: directories.collect(),
+        kind: None,
     };
     put(folders, id(directory), folder);
+}
+
+/// The id of the series of a book that is alone.
+fn id_of_one(book: &str) -> String {
+    format!("s-{book}")
 }
 
 /// A series may be on two drives, with books on each. A book that is on both is
@@ -424,6 +531,9 @@ impl Shelf for Drives {
 
     fn latest(&self, _: Option<&Category>) -> Result<Part> {
         let mut part = self.all(None, 0)?;
+        if self.insides.is_some() {
+            part.series.sort_by_key(|it| std::cmp::Reverse(it.added));
+        }
         part.more = part.series.len() > ROW;
         part.series.truncate(ROW);
         Ok(part)
@@ -687,6 +797,96 @@ mod tests {
         let details = drives.details(&found[0].key.id)?;
         assert_eq!(details.authors, ["Ada Morel"]);
         assert_eq!(details.books[0].name, Name::volume("2"));
+        Ok(())
+    }
+
+    fn write_novel(path: &Path, title: &str, author: &str, more: &str) -> TestResult {
+        fs::create_dir_all(path.parent().ok_or("no directory")?)?;
+        let package = format!(
+            r#"<package xmlns:dc="dc"><metadata><dc:title>{title}</dc:title>{more}
+            <dc:creator>{author}</dc:creator></metadata>
+            <manifest><item id="a" href="a.xhtml"/></manifest>
+            <spine><itemref idref="a"/></spine></package>"#
+        );
+        let container = r#"<container><rootfile full-path="p.opf"/></container>"#;
+        let mut book = zip::ZipWriter::new(fs::File::create(path)?);
+        for (name, text) in [
+            ("META-INF/container.xml", container),
+            ("p.opf", &package),
+            ("a.xhtml", "<p>Tyger</p>"),
+        ] {
+            book.start_file(name, zip::write::SimpleFileOptions::default())?;
+            book.write_all(text.as_bytes())?;
+        }
+        book.finish()?;
+        Ok(())
+    }
+
+    #[test]
+    fn the_books_make_series_by_what_they_tell() -> TestResult {
+        let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        let root = drive.path();
+        let of = |number| {
+            format!(
+                r#"<meta name="calibre:series" content="Boats"/>
+                <meta name="calibre:series_index" content="{number}"/>"#
+            )
+        };
+        write_novel(&root.join("Romans/x1.epub"), "Nine", "Morel, Ada", "")?;
+        write_novel(&root.join("Romans/Bo Lin/x2.epub"), "Sails", "", &of(10))?;
+        write_novel(&root.join("Romans/Bo Lin/x3.epub"), "Boats 2", "", &of(2))?;
+        write_novel(&root.join("Bo Lin/x4.epub"), "Anchor", "Bo Lin", "")?;
+        for path in [
+            "Mangas/Eri Kato/Meridian/Meridian T1.cbz",
+            "Mangas/Eri Kato/Meridian/Meridian T2.cbz",
+            "Mangas/Citadel/Citadel T1.cbz",
+            "Blake/Blake T1.cbz",
+        ] {
+            write_book(&root.join(path), &[("1.png", 20)])?;
+        }
+        let open = || -> io::Result<Drives> {
+            let drives = Drives::new(0, Notes::open(state.path().join("places.json"))?);
+            let insides = Notes::open(state.path().join("insides.json"))?;
+            let drives = drives.reading_inside(insides);
+            drives.show(&[root.to_owned()]);
+            Ok(drives)
+        };
+        let drives = open()?;
+        assert!(drives.read_inside()? && !drives.read_inside()?);
+        let told = |drives: &Drives| -> Result<Vec<String>> {
+            let all = drives.all(None, 0)?.series.into_iter();
+            let told = all.map(|it| {
+                let by = it.authors.join(", ");
+                let (kind, books) = (it.kind, it.books.unwrap_or_default());
+                format!("{} / {by} / {kind:?} / {books}", it.title)
+            });
+            Ok(told.collect())
+        };
+        let expected = [
+            "Anchor / Bo Lin / Some(Novel) / 1",
+            "Blake /  / Some(Comic) / 1",
+            "Boats / Bo Lin / Some(Novel) / 2",
+            "Citadel /  / Some(Manga) / 1",
+            "Meridian / Eri Kato / Some(Manga) / 2",
+            "Nine / Ada Morel / Some(Novel) / 1",
+        ];
+        assert_eq!(told(&drives)?, expected);
+        let boats = drives.search("boats")?.remove(0);
+        let books = drives.details(&boats.key.id)?.books;
+        let names: Vec<_> = books
+            .iter()
+            .map(|it| (&*it.name.number, &*it.name.title))
+            .collect();
+        assert_eq!(names, [("2", ""), ("10", "Sails")]);
+        // It is kept, and what changes is read again.
+        let drives = open()?;
+        assert_eq!(told(&drives)?, expected);
+        write_novel(&root.join("Romans/x1.epub"), "Nine lives", "Morel, Ada", "")?;
+        assert!(drives.read_inside()?);
+        assert_eq!(
+            told(&drives)?[5],
+            "Nine lives / Ada Morel / Some(Novel) / 1"
+        );
         Ok(())
     }
 

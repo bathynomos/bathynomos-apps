@@ -193,6 +193,20 @@ fn sorted(title: &str) -> &str {
     }
 }
 
+/// What follows a name after a comma without being its start.
+const SUFFIXES: [&str; 4] = ["Jr", "Jr.", "Sr", "Sr."];
+
+/// Those who wrote a book, as they are said: "Morel, Ada" is Ada Morel.
+pub fn people(names: &[String]) -> Vec<String> {
+    let said = names.iter().map(|name| match name.split_once(", ") {
+        Some((last, first)) if !first.contains(',') && !SUFFIXES.contains(&first) => {
+            format!("{first} {last}")
+        }
+        _ => name.clone(),
+    });
+    said.collect()
+}
+
 /// Puts titles in alphabetical order.
 pub fn title_order(a: &str, b: &str) -> std::cmp::Ordering {
     order(sorted(a), sorted(b))
@@ -517,6 +531,21 @@ fn chunk<'a>(text: &mut &'a str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn people_are_named_as_they_are_said() {
+        let names = [
+            "Morel, Ada",
+            "Tolkien, J. R. R.",
+            "Bo Lin",
+            "Hugo Marin, Jr.",
+        ];
+        let said = people(&names.map(str::to_owned));
+        assert_eq!(
+            said,
+            ["Ada Morel", "J. R. R. Tolkien", "Bo Lin", "Hugo Marin, Jr."]
+        );
+    }
 
     #[test]
     fn a_name_is_read_as_people_do() {
