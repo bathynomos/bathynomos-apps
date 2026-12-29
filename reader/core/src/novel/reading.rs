@@ -919,6 +919,7 @@ mod tests {
             progress,
             mark: None,
             left_here: None,
+            series_read: None,
         };
         let entry = |title: &str, part, anchor: Option<&str>| Entry {
             title: title.to_owned(),

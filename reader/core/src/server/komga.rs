@@ -269,6 +269,7 @@ impl Komga {
             mark: progress.and_then(|progress| progress.mark()),
             progress: progress.unwrap_or_default(),
             left_here: None,
+            series_read: None,
         }
     }
 

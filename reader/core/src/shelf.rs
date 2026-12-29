@@ -119,6 +119,8 @@ pub struct Book {
     pub mark: Option<Mark>,
     /// Where it was left on this device, when it was read elsewhere since.
     pub left_here: Option<Progress>,
+    /// When a book of its series was last read, where it is the one to go on with.
+    pub series_read: Option<Timestamp>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -190,6 +192,11 @@ impl Progress {
 }
 
 impl Book {
+    /// When the reader last read it, or what comes before it in its series.
+    pub fn last_read(&self) -> Option<Timestamp> {
+        self.progress.at.max(self.series_read)
+    }
+
     /// The page to come back to, from 1. `None` when it is not started, and for a
     /// novel, whose pages are not those that the reader sees.
     pub fn page_reached(&self) -> Option<usize> {
@@ -235,7 +242,8 @@ pub struct Details {
 impl Details {
     /// The book to go on with, and `None` when there is none at all: the one
     /// that was read last if it is not finished, or else the first that is not
-    /// finished after the last one that is.
+    /// finished after the last one that is. A volume that was given up before those
+    /// that follow it were finished comes after these.
     pub fn next(&self) -> Option<usize> {
         let started = self.books.iter().enumerate();
         let started = started
@@ -244,10 +252,26 @@ impl Details {
             .map(|(index, _)| index);
         let after = self.books.iter().rposition(|book| book.progress.finished);
         let after = after.map_or(0, |last| last + 1);
+        let is_numbered = self.books.iter().all(|book| !book.name.number.is_empty());
+        let started = started.filter(|index| {
+            let given_up = self.books[*index].progress.at;
+            let next = &self.books[*index..];
+            let mut next = next.iter().filter(|book| book.progress.finished);
+            !(is_numbered && next.any(|book| book.progress.at > given_up))
+        });
         started
             .or_else(|| (after < self.books.len()).then_some(after))
             .or_else(|| self.books.iter().position(|book| !book.progress.finished))
             .or_else(|| (!self.books.is_empty()).then_some(0))
+    }
+
+    /// The same book, which knows when its series was read.
+    pub fn into_next(self) -> Option<Book> {
+        let next = self.next()?;
+        let read = self.books.iter().map(|book| book.progress.at).max();
+        let mut next = self.books.into_iter().nth(next)?;
+        next.series_read = read.flatten();
+        Some(next)
     }
 }
 
@@ -266,12 +290,9 @@ pub fn started(all: impl IntoIterator<Item = Details>) -> Vec<Book> {
         books.any(|book| book.progress != Progress::default())
     };
     let all = all.into_iter().filter(is_under_way);
-    let next = all.filter_map(|details| {
-        let next = details.next()?;
-        details.books.into_iter().nth(next)
-    });
+    let next = all.filter_map(Details::into_next);
     let mut started: Vec<Book> = next.filter(|book| !book.progress.finished).collect();
-    started.sort_by_key(|book| std::cmp::Reverse(book.progress.at));
+    started.sort_by_key(|book| std::cmp::Reverse(book.last_read()));
     started
 }
 
@@ -462,7 +483,7 @@ mod tests {
             key: key("book"),
             series: series.key.clone(),
             series_title: String::new(),
-            name: Name::default(),
+            name: Name::volume("1"),
             is_novel: false,
             pages: 10,
             progress: Progress {
@@ -473,6 +494,7 @@ mod tests {
             },
             mark: None,
             left_here: None,
+            series_read: None,
         });
         Details {
             books: books.collect(),
@@ -498,6 +520,25 @@ mod tests {
         );
         assert_eq!(details(&[(0, false, 0), (9, true, 5)]).next(), Some(0));
         assert_eq!(details(&[(9, true, 5)]).next(), Some(0));
+        // One that was given up before the others were read.
+        let given_up = [(2, false, 3), (9, true, 5), (0, false, 0)];
+        assert_eq!(details(&given_up).next(), Some(2));
+        assert_eq!(details(&given_up[..2]).next(), Some(0));
+        // One before it was marked as read, or read again.
+        let earlier = [(9, true, 9), (0, false, 0), (3, false, 5)];
+        assert_eq!(details(&earlier).next(), Some(2));
+        // Books without numbers do not follow each other.
+        let mut apart = details(&given_up);
+        apart.books[0].name = Name::default();
+        assert_eq!(apart.next(), Some(0));
+    }
+
+    #[test]
+    fn a_series_is_as_recent_as_what_was_read_of_it() {
+        let other = details(&[(3, false, 7)]);
+        let started = started([other, details(&[(9, true, 9), (0, false, 0)])]);
+        let pages = started.iter().map(|book| book.progress.page);
+        assert_eq!(pages.collect::<Vec<_>>(), [0, 3]);
     }
 
     #[test]

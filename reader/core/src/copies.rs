@@ -642,6 +642,7 @@ impl Copies {
             progress: book.progress,
             mark: book.mark,
             left_here: None,
+            series_read: None,
         }
     }
 

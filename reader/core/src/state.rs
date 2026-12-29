@@ -1167,6 +1167,20 @@ impl State {
         self.frame = frame;
     }
 
+    /// Changes how novels look, including the one that is open.
+    pub fn change_text(&mut self, change: impl FnOnce(&mut Text)) {
+        let mut text = self.preferences.text;
+        change(&mut text);
+        if text == self.preferences.text {
+            return;
+        }
+        if self.novel.is_some() {
+            return self.with_novel(|novel| novel.set_text(text));
+        }
+        self.preferences.text = text;
+        self.orders.push(Order::Keep(self.preferences));
+    }
+
     /// Keeps the drives in the menu, even while there is no book on them.
     pub fn keep_drives_in_menu(&mut self) {
         self.home.has_drives = true;

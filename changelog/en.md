@@ -11,6 +11,7 @@ What a player notices in each version, the newest first.
 ### Reader
 
 - Titles that start with “L’” are in order without it, and an author that a book calls “Morel, Ada” is now Ada Morel.
+- Once a volume is finished, the next one of its series is first among what you read. A volume that you gave up before finishing the next ones is no longer offered in their place, and volume 10.5 comes between 10 and 11. With Komga, the next volume that you have not opened stays after the books under way.
 
 ## 0.4.5
 

@@ -339,12 +339,13 @@ impl Jellyfin {
             progress: item.progress(),
             mark: item.progress().mark(),
             left_here: None,
+            series_read: None,
         }
     }
 
     fn describe(&self, item: &Item, mut books: Vec<Item>) -> Details {
         books.retain(Item::is_book);
-        books.sort_by(|a, b| naming::order(a.file(), b.file()));
+        books.sort_by(|a, b| archive::in_order(Path::new(a.file()), Path::new(b.file())));
         let all = || std::iter::once(item).chain(&books);
         let people = all().flat_map(|it| &it.people);
         let makers = people.filter(|it| {
