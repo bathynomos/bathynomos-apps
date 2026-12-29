@@ -184,7 +184,10 @@ fn upright(title: &str) -> String {
 }
 
 /// A title without its article, which does not count in alphabetical order.
-fn sorted(title: &str) -> &str {
+pub fn without_article(title: &str) -> &str {
+    if let Some(rest) = ["L'", "L’"].iter().find_map(|it| title.strip_prefix(it)) {
+        return rest;
+    }
     let (first, rest) = title.split_once(' ').unwrap_or(("", title));
     if ARTICLES.contains(&first) {
         rest
@@ -209,7 +212,7 @@ pub fn people(names: &[String]) -> Vec<String> {
 
 /// Puts titles in alphabetical order.
 pub fn title_order(a: &str, b: &str) -> std::cmp::Ordering {
-    order(sorted(a), sorted(b))
+    order(without_article(a), without_article(b))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -323,13 +326,13 @@ fn tidy(name: &str) -> String {
 
 /// Whether two titles only differ by their articles and capitals.
 fn is_same(a: &str, b: &str) -> bool {
-    sorted(a).to_lowercase() == sorted(b).to_lowercase()
+    without_article(a).to_lowercase() == without_article(b).to_lowercase()
 }
 
 /// What follows the name of the series, or its title whatever the place of its article.
 fn after_series<'a>(name: &'a str, series: &str, of: &Heading) -> &'a str {
     let title = tidy(&of.title);
-    let rest = after(name, &tidy(series)).or_else(|| after(sorted(name), sorted(&title)));
+    let rest = after(name, &tidy(series)).or_else(|| after(without_article(name), without_article(&title)));
     let Some(rest) = rest else {
         return name;
     };
