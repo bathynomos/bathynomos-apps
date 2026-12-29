@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.6
+
+### For all three
+
+- By touch, the light over a button goes twice as fast once you have tapped it.
+
 ## 0.4.5
 
 ### For all three
