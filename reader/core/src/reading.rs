@@ -35,6 +35,8 @@ const FAR_STEPS: usize = 20;
 pub enum Display {
     One,
     Two,
+    /// One as wide as the screen, which moves down over it.
+    Across,
     /// One under the other, without a gap.
     Strip,
 }
@@ -43,6 +45,10 @@ pub enum Display {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Habit {
     pub display: Option<Display>,
+    /// [`Display::Across`] on a screen that lies down, with one page as the display:
+    /// an earlier version, which does not know it, still reads the other choices.
+    #[serde(default)]
+    pub across: bool,
     /// Whether the first page of a pair is on the right.
     pub right_to_left: Option<bool>,
     /// As [`spread::paired`].
@@ -228,6 +234,11 @@ impl Reading {
     /// many, with their widths on the screen. Only those that are seen are as
     /// large as they are enlarged: large pages take a lot of memory.
     pub fn ahead(&self, spreads: usize) -> Vec<(usize, f64)> {
+        // These are so large that only the next one is worth its memory.
+        let spreads = match self.display() {
+            Display::Across => spreads.min(1),
+            _ => spreads,
+        };
         let mut ahead = Vec::new();
         for spread in self.spread..=self.spread + spreads {
             let zoom = if spread == self.spread {
@@ -255,7 +266,7 @@ impl Reading {
         let (width, height) = self.screen;
         match self.display() {
             Display::Strip => (width / (STRIP_WIDTH * height)).clamp(LEAST_ZOOM, MOST_ZOOM),
-            Display::One | Display::Two => MOST_ZOOM,
+            Display::One | Display::Two | Display::Across => MOST_ZOOM,
         }
     }
 
@@ -266,6 +277,7 @@ impl Reading {
             pages,
             &self.pages.sizes,
             self.is_right_to_left(),
+            self.display() == Display::Across,
             self.screen,
         )
     }
@@ -302,6 +314,9 @@ impl Reading {
     }
 
     pub fn display(&self) -> Display {
+        if self.habit.across && self.lies_down() {
+            return Display::Across;
+        }
         if let Some(display) = self.habit.display {
             return display;
         }
@@ -314,6 +329,11 @@ impl Reading {
         } else {
             Display::One
         }
+    }
+
+    /// Whether a page as wide as the screen is much larger than a whole one.
+    fn lies_down(&self) -> bool {
+        self.screen.0 > self.screen.1
     }
 
     /// Whether most of the pages are too high to be anything else.
@@ -350,7 +370,7 @@ impl Reading {
     fn arrange(&mut self) {
         self.spreads = match self.display() {
             Display::Two => spread::paired(&self.pages.sizes, self.habit.shifted),
-            Display::One | Display::Strip => spread::alone(self.page_count()),
+            Display::One | Display::Across | Display::Strip => spread::alone(self.page_count()),
         };
         self.spread = self.spread_of(self.page);
         self.zoom = self.zoom.min(self.most_zoom());
@@ -394,10 +414,18 @@ impl Reading {
     /// The size of a page, once its picture is read. Tells whether it changes
     /// anything.
     pub fn learn(&mut self, page: usize, size: Size) -> bool {
+        // Of the page before, which is read from its end.
+        let is_at_end = page == self.page
+            && self.is_across()
+            && self.corner != self.start(self.spread)
+            && !self.goes_on_down();
         match self.pages.sizes.get_mut(page) {
             Some(known) if known.is_none() => {
                 *known = Some(size);
                 self.arrange();
+                if is_at_end {
+                    self.go_to_end();
+                }
                 true
             }
             _ => false,
@@ -405,12 +433,22 @@ impl Reading {
     }
 
     fn is_last_seen(&self) -> bool {
-        self.seen().last() == Some(&self.page_count().saturating_sub(1))
+        let is_last = self.seen().last() == Some(&self.page_count().saturating_sub(1));
+        is_last && !(self.display() == Display::Across && self.goes_on_down())
+    }
+
+    /// Whether there is more of these pages under the screen.
+    fn goes_on_down(&self) -> bool {
+        let (x, y) = self.corner;
+        self.within(self.spread, (x, y + 1.0)).1 - y > 0.5
     }
 
     fn mark(&mut self) {
+        self.mark_as(self.is_last_seen());
+    }
+
+    fn mark_as(&mut self, is_last: bool) {
         let last = self.page_count().saturating_sub(1);
-        let is_last = self.is_last_seen();
         self.book.progress = Progress {
             page: if is_last { last } else { self.page },
             finished: is_last,
@@ -443,6 +481,9 @@ impl Reading {
             Button::Up | Button::Down if is_strip => self.heading = Some(button == Button::Down),
             Button::Left if is_strip => self.go(false),
             Button::Right if is_strip => self.go(true),
+            Button::Up | Button::Down if self.display() == Display::Across => {
+                self.scroll(button == Button::Down, PAN_STEP);
+            }
             Button::Up | Button::Down if !self.is_enlarged() => self.toggle_controls(),
             Button::Up => self.pan(0.0, -PAN_STEP),
             Button::Down => self.pan(0.0, PAN_STEP),
@@ -451,8 +492,29 @@ impl Reading {
         }
     }
 
-    fn is_enlarged(&self) -> bool {
-        self.zoom > LEAST_ZOOM
+    /// Whether the pages may go over the edges of the screen.
+    pub fn is_enlarged(&self) -> bool {
+        self.zoom > LEAST_ZOOM || self.display() == Display::Across
+    }
+
+    /// Whether a page is as wide as the screen, and no wider.
+    fn is_across(&self) -> bool {
+        self.display() == Display::Across && self.zoom == LEAST_ZOOM
+    }
+
+    /// Goes down over a page by this share of the screen, or up, and then to the next
+    /// one.
+    fn scroll(&mut self, down: bool, step: f64) {
+        let before = self.corner;
+        self.pan(0.0, if down { step } else { -step });
+        if self.corner != before {
+            return;
+        }
+        if self.is_across() {
+            self.turn_over(down);
+        } else {
+            self.go(down);
+        }
     }
 
     /// Goes left or right: over a large page, and then to the next one.
@@ -475,6 +537,11 @@ impl Reading {
         self.corner.0 += x;
         self.corner.1 += y;
         self.keep_in_sight();
+        // The end of the last page may only be seen now.
+        if self.display() == Display::Across && !self.book.progress.finished && self.is_last_seen()
+        {
+            self.mark();
+        }
     }
 
     /// The corner that shows a spread as well as this one, without the black
@@ -565,10 +632,28 @@ impl Reading {
         self.corner = self.start(self.spread);
     }
 
+    fn go_to_end(&mut self) {
+        self.corner = self.parts(self.spread).last().copied().unwrap_or_default();
+    }
+
+    /// Goes to the start of the next spread, or to the end of the one before.
+    fn turn_over(&mut self, forward: bool) {
+        let before = self.spread;
+        self.turn(forward);
+        if !forward && self.spread != before {
+            self.go_to_end();
+        }
+    }
+
     /// Goes to what comes after what is seen, or before.
     pub fn go(&mut self, forward: bool) {
         if self.display() == Display::Strip {
             self.wishes.push(Wish::Leap(forward));
+            return;
+        }
+        if self.is_across() {
+            // From wherever the reader is, so that nothing is passed over.
+            self.scroll(forward, 1.0 - OVERLAP);
             return;
         }
         let parts = self.parts(self.spread);
@@ -580,12 +665,7 @@ impl Reading {
         };
         match next.and_then(|next| parts.get(next)) {
             Some(corner) => self.corner = *corner,
-            None => {
-                self.turn(forward);
-                if !forward && !self.has_ended {
-                    self.corner = self.parts(self.spread).last().copied().unwrap_or_default();
-                }
-            }
+            None => self.turn_over(forward),
         }
     }
 
@@ -624,6 +704,9 @@ impl Reading {
         self.heading = None;
         self.controls = None;
         self.has_ended = true;
+        if !self.book.progress.finished {
+            self.mark_as(true);
+        }
     }
 
     pub fn set_zoom(&mut self, zoom: f64) {
@@ -641,7 +724,7 @@ impl Reading {
             return;
         }
         let ratio = zoom / self.zoom;
-        let was_whole = !self.is_enlarged();
+        let was_at_start = self.corner == self.start(self.spread);
         self.zoom = zoom;
         self.corner = (
             (self.corner.0 + x) * ratio - x,
@@ -649,7 +732,7 @@ impl Reading {
         );
         self.keep_in_sight();
         let is_middle = (x, y) == (self.screen.0 / 2.0, self.screen.1 / 2.0);
-        if was_whole && is_middle {
+        if was_at_start && is_middle {
             // With a controller, reading starts at the top of the first page.
             self.go_to_start();
         }
@@ -721,11 +804,13 @@ impl Reading {
             Control::Previous => self.wishes.push(Wish::Open(Beside::Previous)),
             Control::Next => self.wishes.push(Wish::Open(Beside::Next)),
             Control::Display => {
-                self.habit.display = Some(match self.display() {
-                    Display::One => Display::Two,
-                    Display::Two => Display::Strip,
-                    Display::Strip => Display::One,
-                });
+                let (display, across) = match self.display() {
+                    Display::One => (Display::Two, false),
+                    Display::Two if self.lies_down() => (Display::One, true),
+                    Display::Two | Display::Across => (Display::Strip, false),
+                    Display::Strip => (Display::One, false),
+                };
+                (self.habit.display, self.habit.across) = (Some(display), across);
                 self.zoom = LEAST_ZOOM;
                 self.change_habit();
             }
@@ -804,14 +889,23 @@ impl Paged for Reading {
         if self.screen == screen {
             return;
         }
-        let middle = self.middle().filter(|_| self.is_enlarged());
+        let was_across = self.display() == Display::Across;
+        let start = self.start(self.spread).1;
+        let read = (self.corner.1 - start) / self.screen.0;
+        let middle = self.middle().filter(|_| self.zoom > LEAST_ZOOM);
         // The one that is seen, of two side by side.
         self.page = middle.map_or(self.page, |(page, _)| page);
         self.screen = screen;
         self.arrange();
         match middle {
             Some((page, point)) => self.look_at(page, point),
-            None => self.go_to_start(),
+            None => {
+                self.go_to_start();
+                if was_across && self.display() == Display::Across {
+                    // The page grows with the width, and keeps its first line.
+                    self.drag(0.0, read * screen.0);
+                }
+            }
         }
     }
 
@@ -1154,16 +1248,104 @@ mod tests {
         assert_eq!(manga.seen(), [2, 3]);
         manga.take_wishes();
         manga.act(Control::Display);
+        assert_eq!((manga.display(), manga.page()), (Display::Across, 3));
+        manga.act(Control::Display);
         assert_eq!(manga.display(), Display::Strip);
         assert!(!manga.buttons().contains(&Control::Shift));
         let kept = Habit {
             display: Some(Display::Strip),
             right_to_left: None,
             shifted: true,
+            across: false,
         };
         assert!(manga.take_wishes().contains(&Wish::Keep(kept)));
         manga.act(Control::Display);
         assert_eq!((manga.display(), manga.page()), (Display::One, 3));
+    }
+
+    fn across(count: usize) -> Reading {
+        let mut comic = read(count, UPRIGHT, None, Progress::default());
+        comic.resize(TELEVISION, 1.0);
+        comic.habit.across = true;
+        comic.arrange();
+        comic
+    }
+
+    #[test]
+    fn a_page_across_the_screen_is_read_from_its_top_to_its_bottom() {
+        let mut comic = across(3);
+        // 1920 by 2880 pixels.
+        assert_eq!(comic.placed(0)[0].at.height, 2880.0);
+        assert_eq!(comic.corner(), (0.0, 0.0));
+        let mut stops = Vec::new();
+        while comic.spread() == 0 {
+            stops.push(comic.corner().1);
+            comic.press(Button::Confirm);
+        }
+        assert_eq!(stops, [0.0, 0.92 * 1080.0, 1800.0]);
+        assert_eq!((comic.spread(), comic.corner()), (1, (0.0, 0.0)));
+        comic.press(Button::Up);
+        assert_eq!((comic.spread(), comic.corner()), (0, (0.0, 1800.0)));
+        comic.press(Button::Down);
+        assert_eq!((comic.spread(), comic.corner()), (1, (0.0, 0.0)));
+        comic.press(Button::Down);
+        assert_eq!(comic.corner(), (0.0, PAN_STEP * 1080.0));
+        comic.press(Button::Right);
+        assert_eq!((comic.spread(), comic.corner()), (2, (0.0, 0.0)));
+
+        // Nothing is passed over, wherever the reader is, and the start is the start.
+        let mut comic = across(2);
+        comic.press(Button::Up);
+        comic.go_aside(false);
+        assert_eq!((comic.spread(), comic.corner()), (0, (0.0, 0.0)));
+        for _ in 0..7 {
+            comic.press(Button::Down);
+        }
+        let seen = comic.corner().1;
+        comic.press(Button::Confirm);
+        assert_eq!((comic.spread(), comic.corner()), (0, (0.0, 1800.0)));
+        assert!(seen + 1080.0 >= 1800.0);
+
+        // The book is finished at the end of its last page.
+        comic.press(Button::Confirm);
+        assert!(comic.spread() == 1 && !comic.book.progress.finished);
+        comic.drag(0.0, 5000.0);
+        assert!(comic.book.progress.finished);
+
+        for zoom in [LEAST_ZOOM, ZOOM_STEP] {
+            let mut comic = across(1);
+            comic.set_zoom(zoom);
+            comic.turn(true);
+            assert!(comic.has_ended() && comic.book.progress.finished);
+        }
+
+        // A page whose size comes late is still read from its end, and no other moves.
+        let mut comic = across(3);
+        comic.pages.sizes = vec![None; 3];
+        comic.show(1);
+        comic.press(Button::Up);
+        let size = Size {
+            width: 1000,
+            height: 1600,
+        };
+        assert!(comic.learn(0, size));
+        assert_eq!(comic.corner(), (0.0, 1.6 * 1920.0 - 1080.0));
+        assert!(comic.learn(2, size));
+        assert_eq!(comic.corner(), (0.0, 1.6 * 1920.0 - 1080.0));
+
+        // The first line stays in a window that grows.
+        let mut comic = across(2);
+        comic.drag(0.0, 192.0);
+        comic.resize((960.0, 540.0), 1.0);
+        assert_eq!(comic.corner(), (0.0, 96.0));
+        comic.set_zoom(ZOOM_STEP);
+        assert!(comic.corner().1 > 96.0);
+
+        // Upright, the whole page is as wide already.
+        comic.resize((1080.0, 1920.0), 1.0);
+        assert_eq!(comic.display(), Display::One);
+        comic.resize(TELEVISION, 1.0);
+        assert_eq!(comic.display(), Display::Across);
     }
 
     #[test]

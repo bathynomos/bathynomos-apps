@@ -15,7 +15,7 @@ Reader opens the books on a USB drive, and the library of a [Komga](https://komg
 - **Plug in a drive and read.** Series and volumes are recognised from their file names, with no server or network.
 - **All your servers together,** with one search. Your page follows you between your devices, except on an OPDS catalogue, which cannot keep it.
 - **On a train too.** Download a book or a series, read it without a connection, and the server learns your page when it is back.
-- **Each kind as it is meant to be read.** One page or two side by side, from left to right or from right to left, or one long strip, remembered for each series.
+- **Each kind as it is meant to be read.** One page or two side by side, or a page across the whole width, from left to right or from right to left, or one long strip, remembered for each series.
 - **Close enough to read.** Enlarge a page with the triggers, and the next button goes from one part of it to the next.
 - **A controller or a finger.** Either is enough for everything.
 

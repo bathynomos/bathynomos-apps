@@ -233,7 +233,7 @@ fn controls(paint: &mut Painter<'_, Action>, scene: &Scene<'_>, reading: &Readin
                 Control::RightToLeft if reading.is_right_to_left() => words.right_to_left,
                 Control::RightToLeft => words.left_to_right,
                 Control::Display | Control::Position => match reading.display() {
-                    Display::One => words.one_page,
+                    Display::One | Display::Across => words.one_page,
                     Display::Two => words.two_pages,
                     Display::Strip => words.strip,
                 },

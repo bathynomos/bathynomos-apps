@@ -427,6 +427,7 @@ pub fn reading(state: &State) -> Described {
         .with("goesLeft", &reading.goes_left())
         .with("shifted", &reading.is_shifted())
         .with("zoom", &reading.zoom())
+        .with("large", &reading.is_enlarged())
         .with("stripWidth", &reading.strip_width())
         .with("edition", &reading.edition())
         .with("x", &x)
@@ -746,6 +747,7 @@ fn display(display: Display) -> &'static str {
     match display {
         Display::One => "one",
         Display::Two => "two",
+        Display::Across => "across",
         Display::Strip => "strip",
     }
 }
