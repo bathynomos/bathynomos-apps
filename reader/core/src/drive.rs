@@ -344,7 +344,13 @@ impl Drives {
 fn added(file: &Path) -> Option<Timestamp> {
     let about = fs::metadata(file).ok()?;
     #[cfg(unix)]
-    let added = Timestamp::from_second(std::os::unix::fs::MetadataExt::ctime(&about)).ok();
+    let added = {
+        use std::os::unix::fs::MetadataExt;
+        Timestamp::from_nanosecond(
+            i128::from(about.ctime()) * 1_000_000_000 + i128::from(about.ctime_nsec()),
+        )
+        .ok()
+    };
     #[cfg(not(unix))]
     let added = about.created().ok()?.try_into().ok();
     added

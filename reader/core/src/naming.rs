@@ -332,7 +332,8 @@ fn is_same(a: &str, b: &str) -> bool {
 /// What follows the name of the series, or its title whatever the place of its article.
 fn after_series<'a>(name: &'a str, series: &str, of: &Heading) -> &'a str {
     let title = tidy(&of.title);
-    let rest = after(name, &tidy(series)).or_else(|| after(without_article(name), without_article(&title)));
+    let rest = after(name, &tidy(series))
+        .or_else(|| after(without_article(name), without_article(&title)));
     let Some(rest) = rest else {
         return name;
     };
