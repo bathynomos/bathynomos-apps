@@ -51,6 +51,7 @@ const INSIDES: &str = "insides.json";
 const HABITS: &str = "habits.json";
 const MARKS: &str = "marks.json";
 const NOVELS: &str = "novels.json";
+const COUNTS: &str = "counts";
 
 /// Passes the news to the window; false once it has closed.
 pub type Tell = Arc<dyn Fn(News) -> bool + Send + Sync>;
@@ -111,6 +112,11 @@ impl Kept {
     /// Where the books were left of the servers that cannot be told.
     pub fn read(&self) -> io::Result<Places> {
         Places::open(self.0.join(READ))
+    }
+
+    /// What was counted of the novels.
+    pub fn counts(&self) -> PathBuf {
+        self.0.join(COUNTS)
     }
 
     /// What the servers have not heard yet.

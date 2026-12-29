@@ -60,7 +60,7 @@ impl Session {
         Ok(Self {
             state: State::new(linked, preferences),
             started: Instant::now(),
-            novels: Arc::new(Novels::new(Arc::clone(library.shelves()))),
+            novels: Arc::new(Novels::new(Arc::clone(library.shelves()), kept.counts())),
             library,
             kept: Some((kept, servers, habits)),
             workers: None,

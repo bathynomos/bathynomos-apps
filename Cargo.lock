@@ -365,6 +365,7 @@ dependencies = [
  "hypher",
  "image",
  "quick-xml",
+ "serde",
  "swash",
  "thiserror 2.0.23",
  "unicode-linebreak",

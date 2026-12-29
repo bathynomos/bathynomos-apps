@@ -328,7 +328,10 @@ impl Copies {
                 id: book.key.id.clone(),
                 name: book.name.clone(),
                 is_novel: book.is_novel,
-                pages: whole.map_or(book.pages, |known| known.pages),
+                pages: known
+                    .map(|known| known.pages)
+                    .filter(|pages| *pages > 0)
+                    .unwrap_or(book.pages),
                 progress: book.progress,
                 mark: book.mark,
                 stage,

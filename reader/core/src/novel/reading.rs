@@ -8,7 +8,7 @@ use bathynomos_novel::place::Lengths;
 use jiff::Timestamp;
 
 use super::text::{Frame, Setting, Sheets, Text};
-use super::{Outline, PAGES, Part, Sight, Told};
+use super::{Measure, Outline, PAGES, Sight, Told};
 use crate::reading::{Beside, Paged, Wish};
 use crate::shelf::{Book, Progress, Spot};
 use crate::state::Request;
@@ -19,8 +19,10 @@ const MIDDLE: usize = 1 << 24;
 /// entries of the contents.
 const LONG_STEP: usize = 5;
 /// How many characters there are on a page of a paperback, for the books that do not
-/// tell where their printed pages start.
-const PRINTED: usize = 1600;
+/// tell where their printed pages start: the middle of what the paperbacks of thirty
+/// known novels have, spaces included. To count lines instead, with short ones where
+/// people talk, is hardly any closer to them.
+const PRINTED: usize = 1800;
 /// What the text settings take of a wide screen.
 const PANEL: f64 = 1.0 / 3.0;
 
@@ -87,7 +89,10 @@ pub struct Novel {
     sheets: Sheets,
     /// That of the last pages that were asked for.
     layout: Request,
-    parts: Vec<Option<Part>>,
+    /// The character that each page of a part starts with, once it is laid out.
+    starts: Vec<Option<Vec<usize>>>,
+    /// What is known of each part, however it is laid out.
+    measures: Vec<Option<Measure>>,
     /// What was seen before other pages were asked for, until they are there.
     before: Vec<Seen>,
     /// The part that is read, and the first character that is seen.
@@ -127,6 +132,7 @@ impl Novel {
         if book.progress.finished {
             book.progress.page = 0;
         }
+        let parts = outline.parts.len();
         let mut novel = Self {
             book,
             outline,
@@ -139,7 +145,8 @@ impl Novel {
             density,
             sheets: Sheets::default(),
             layout: 0,
-            parts: Vec::new(),
+            starts: Vec::new(),
+            measures: vec![None; parts],
             before: Vec::new(),
             part: 0,
             character: 0,
@@ -193,7 +200,7 @@ impl Novel {
     fn lay_on(&mut self, sheets: Sheets) {
         self.before = self.seen(self.turned);
         self.sheets = sheets;
-        self.parts = vec![None; self.outline.parts.len()];
+        self.starts = vec![None; self.outline.parts.len()];
         self.is_stopped = false;
         self.wishes.push(Wish::Lay(sheets, self.missing()));
         self.edition = self.edition.wrapping_add(1);
@@ -206,12 +213,12 @@ impl Novel {
     /// The parts whose pages are not known, those that are read next first.
     fn missing(&self) -> Vec<usize> {
         let first = self.part;
-        let after = first + 2..self.parts.len();
+        let after = first + 2..self.starts.len();
         let before = (0..first.saturating_sub(1)).rev();
         let parts = [first, first + 1].into_iter().chain(first.checked_sub(1));
         let parts = parts.chain(after).chain(before);
         parts
-            .filter(|part| matches!(self.parts.get(*part), Some(None)))
+            .filter(|part| matches!(self.starts.get(*part), Some(None)))
             .collect()
     }
 
@@ -230,10 +237,12 @@ impl Novel {
         }
         match told {
             Told::Part(part, told) => {
-                if let Some(known) = self.parts.get_mut(part) {
-                    *known = Some(told);
+                if let Some(known) = self.starts.get_mut(part) {
+                    *known = Some(told.starts);
                 }
+                self.measure(part, told.measure);
             }
+            Told::Measure(part, told) => self.measure(part, told),
             Told::Stopped => self.is_stopped = true,
         }
         self.settle();
@@ -247,7 +256,13 @@ impl Novel {
         self.edition = self.edition.wrapping_add(1);
     }
 
-    /// Goes where the reader wants to be, once it is known.
+    fn measure(&mut self, part: usize, told: Measure) {
+        if let Some(known) = self.measures.get_mut(part) {
+            *known = Some(told);
+        }
+    }
+
+    /// Goes where the reader wants to be, once it is laid out.
     fn settle(&mut self) {
         let place = match self.goal {
             None => return,
@@ -258,12 +273,12 @@ impl Novel {
             Some(Goal::Spot(spot)) => {
                 let part = self.known_part(spot);
                 let is_there = self.outline.parts.get(part) == Some(&spot.part);
-                let character = |it: &Part| is_there.then(|| spot.character(it.length));
+                let character = |it: &Measure| is_there.then(|| spot.character(it.length));
                 let known = self.known(part);
                 known.map(|it| (part, character(it).unwrap_or_default()))
             }
         };
-        if let Some(place) = place {
+        if let Some(place) = place.filter(|(part, _)| self.starts(*part).is_some()) {
             self.goal = None;
             (self.part, self.character) = place;
         }
@@ -303,6 +318,7 @@ impl Novel {
 
     fn go_to_entry(&mut self, entry: usize) -> bool {
         let place = self.place_of(entry);
+        let place = place.filter(|(part, _)| self.starts(*part).is_some());
         if let Some(place) = place {
             self.goal = None;
             self.before.clear();
@@ -314,13 +330,17 @@ impl Novel {
         place.is_some()
     }
 
-    fn known(&self, part: usize) -> Option<&Part> {
-        self.parts.get(part)?.as_ref()
+    fn known(&self, part: usize) -> Option<&Measure> {
+        self.measures.get(part)?.as_ref()
+    }
+
+    fn starts(&self, part: usize) -> Option<&[usize]> {
+        self.starts.get(part)?.as_deref()
     }
 
     /// How long each part is, once the book is counted.
     fn lengths(&self) -> Option<Lengths> {
-        let lengths = self.parts.iter().map(|part| Some(part.as_ref()?.length));
+        let lengths = self.measures.iter().map(|part| Some(part.as_ref()?.length));
         lengths.collect::<Option<_>>().map(Lengths)
     }
 
@@ -334,15 +354,15 @@ impl Novel {
 
     /// The page that a character is on, in its part.
     fn page_of(&self, part: usize, character: usize) -> Option<usize> {
-        let starts = &self.known(part)?.starts;
+        let starts = self.starts(part)?;
         let after = starts.partition_point(|start| *start <= character);
         Some(after.saturating_sub(1))
     }
 
     /// The number of a page of a part in the whole book, from 0.
     fn number(&self, part: usize, page: usize) -> Option<usize> {
-        let before = self.parts.get(..part)?.iter();
-        let before = before.map(|part| Some(part.as_ref()?.starts.len()));
+        let before = self.starts.get(..part)?.iter();
+        let before = before.map(|starts| Some(starts.as_ref()?.len()));
         Some(before.sum::<Option<usize>>()? + page)
     }
 
@@ -359,15 +379,15 @@ impl Novel {
     fn beside(&self, (part, page): (usize, usize), forward: bool) -> Option<(usize, usize)> {
         let columns = self.sheets.columns;
         if forward {
-            if page + columns < self.known(part)?.starts.len() {
+            if page + columns < self.starts(part)?.len() {
                 return Some((part, page + columns));
             }
-            self.known(part + 1).map(|_| (part + 1, 0))
+            self.starts(part + 1).map(|_| (part + 1, 0))
         } else if let Some(before) = page.checked_sub(columns) {
             Some((part, before))
         } else {
             let part = part.checked_sub(1)?;
-            let last = self.known(part)?.starts.len().checked_sub(1)?;
+            let last = self.starts(part)?.len().checked_sub(1)?;
             Some((part, last - last % columns))
         }
     }
@@ -415,7 +435,7 @@ impl Novel {
                 Vec::new()
             };
         };
-        let count = self.known(part).map_or(0, |it| it.starts.len());
+        let count = self.starts(part).map_or(0, <[usize]>::len);
         // One that is alone, as a cover, is at the middle.
         let x = if count == 1 {
             (self.view_width() - self.sheets.width) / 2.0
@@ -440,10 +460,10 @@ impl Novel {
     /// the book is counted.
     pub fn numbers(&self) -> Option<(usize, usize, usize)> {
         let (part, page) = self.spread()?;
-        let count = self.parts.iter().map(|it| Some(it.as_ref()?.starts.len()));
+        let count = self.starts.iter().map(|it| Some(it.as_ref()?.len()));
         let count = count.sum::<Option<usize>>()?;
         let first = self.number(part, page)?;
-        let left = self.known(part)?.starts.len() - page;
+        let left = self.starts(part)?.len() - page;
         Some((first + 1, first + left.min(self.sheets.columns), count))
     }
 
@@ -471,7 +491,7 @@ impl Novel {
     /// last one, when the reader wants those.
     pub fn printed(&self) -> Option<(String, String)> {
         let (part, page) = self.spread()?;
-        let first = self.printed_at(part, *self.known(part)?.starts.get(page)?)?;
+        let first = self.printed_at(part, *self.starts(part)?.get(page)?)?;
         let last = match self.outline.pages.last() {
             Some(last) => last.title.clone(),
             None => self.printed_count()?.to_string(),
@@ -488,7 +508,7 @@ impl Novel {
     /// The same for the first page of a spread.
     pub fn printed_page_of_spread(&self, spread: usize) -> Option<String> {
         let (part, page) = self.at_spread(spread)?;
-        self.printed_at(part, *self.known(part)?.starts.get(page)?)
+        self.printed_at(part, *self.starts(part)?.get(page)?)
     }
 
     /// How many pages a paperback of the book would have, once it is counted.
@@ -503,7 +523,7 @@ impl Novel {
         }
         let pages = &self.outline.pages;
         let Some(first) = pages.first() else {
-            let before = self.parts.get(..part)?.iter();
+            let before = self.measures.get(..part)?.iter();
             let before = before.map(|part| Some(part.as_ref()?.length));
             let before = before.sum::<Option<usize>>()?;
             // The end of the last part may be right after its last page.
@@ -577,7 +597,7 @@ impl Novel {
     }
 
     fn show(&mut self, (part, page): (usize, usize)) {
-        let start = self.known(part).and_then(|it| it.starts.get(page));
+        let start = self.starts(part).and_then(|it| it.get(page));
         if let Some(start) = start.copied() {
             (self.part, self.character) = (part, start);
             self.mark();
@@ -637,8 +657,8 @@ impl Novel {
     pub fn spreads(&self) -> Option<(usize, usize)> {
         let (part, page) = self.spread()?;
         let columns = self.sheets.columns;
-        let counts = self.parts.iter();
-        let counts = counts.map(|it| Some(it.as_ref()?.starts.len().div_ceil(columns)));
+        let counts = self.starts.iter();
+        let counts = counts.map(|it| Some(it.as_ref()?.len().div_ceil(columns)));
         let counts = counts.collect::<Option<Vec<usize>>>()?;
         let before: usize = counts.iter().take(part).sum();
         Some((before + page / columns, counts.iter().sum()))
@@ -651,8 +671,8 @@ impl Novel {
     }
 
     fn at_spread(&self, mut spread: usize) -> Option<(usize, usize)> {
-        for (index, part) in self.parts.iter().enumerate() {
-            let count = part.as_ref()?.starts.len().div_ceil(self.sheets.columns);
+        for (index, starts) in self.starts.iter().enumerate() {
+            let count = starts.as_ref()?.len().div_ceil(self.sheets.columns);
             if spread < count {
                 return Some((index, spread * self.sheets.columns));
             }
@@ -898,6 +918,7 @@ impl Paged for Novel {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Part;
     use super::*;
     use crate::naming::Name;
     use crate::shelf::Key;
@@ -953,13 +974,15 @@ mod tests {
         let pages = [1, 5, 2][index];
         Part {
             starts: (0..pages).map(|page| page * 100).collect(),
-            length: pages * 100,
-            entries: match index {
-                1 => vec![(1, 0), (2, 230)],
-                0 => vec![(0, 0)],
-                _ => vec![(3, 0)],
+            measure: Measure {
+                length: pages * 100,
+                entries: match index {
+                    1 => vec![(1, 0), (2, 230)],
+                    0 => vec![(0, 0)],
+                    _ => vec![(3, 0)],
+                },
+                pages: Vec::new(),
             },
-            pages: Vec::new(),
         }
     }
 
@@ -1001,11 +1024,11 @@ mod tests {
             Some(format!("{first} of {last}, then {entry}"))
         };
         assert_eq!(numbers(&novel).as_deref(), Some("1 of 1, then 1"));
-        let longer = Part {
+        let longer = Measure {
             length: 4000,
-            ..part(1)
+            ..part(1).measure
         };
-        novel.learn(1, Told::Part(1, longer));
+        novel.learn(1, Told::Measure(1, longer));
         assert_eq!(numbers(&novel).as_deref(), Some("1 of 3, then 3"));
 
         // As the book tells: the cover is before the first, and none starts in the last part.
@@ -1016,16 +1039,47 @@ mod tests {
             depth: 0,
         };
         novel.outline.pages = vec![page("xii"), page("1"), page("2")];
-        let numbered = Part {
+        let numbered = Measure {
             pages: vec![(0, 0), (1, 150), (2, 420)],
-            ..part(1)
+            ..part(1).measure
         };
-        novel.learn(1, Told::Part(1, numbered));
+        novel.learn(1, Told::Measure(1, numbered));
         assert_eq!(numbers(&novel).as_deref(), Some("xii of 2, then 2"));
         assert_eq!(novel.printed_page_of_entry(2).as_deref(), Some("1"));
         let spreads = (0..5).map(|it| novel.printed_page_of_spread(it));
         let spreads: Vec<_> = spreads.flatten().collect();
         assert_eq!(spreads, ["xii", "xii", "1", "1", "2"]);
+    }
+
+    #[test]
+    fn the_pages_of_the_printed_book_do_not_wait_for_another_layout() {
+        let mut novel = laid(Progress::default());
+        novel.text.is_printed = true;
+        novel.go_to(2);
+        novel.press(Button::RightTrigger);
+        novel.expect(2);
+        novel.learn(2, told(1));
+        assert_eq!(novel.numbers(), None);
+        assert_eq!(novel.printed(), Some(("1".to_owned(), "1".to_owned())));
+
+        // What is known of a part does not show it before it is laid out.
+        let spot = Some(Spot::new(2, 200, 500));
+        let left = Progress {
+            page: 375,
+            spot,
+            ..Progress::default()
+        };
+        let mut novel = self::novel(left);
+        for index in 0..3 {
+            novel.learn(1, Told::Measure(index, part(index).measure));
+        }
+        assert!(novel.seen(novel.turned()).is_empty());
+        novel.learn(1, told(1));
+        assert_eq!(pages(&novel, novel.turned()), [(1, 2), (1, 3)]);
+        novel.go_to(3);
+        assert_eq!(pages(&novel, novel.turned()), [(1, 2), (1, 3)]);
+        novel.learn(1, told(2));
+        assert_eq!(pages(&novel, novel.turned()), [(2, 0), (2, 1)]);
     }
 
     #[test]
