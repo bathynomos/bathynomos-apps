@@ -8,7 +8,7 @@ pub mod komga;
 pub mod opds;
 
 use std::fmt;
-use std::io;
+use std::io::{self, Read as _};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -24,7 +24,7 @@ use ureq::typestate::WithoutBody;
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
-use crate::shelf::{Shelf, ShelfId};
+use crate::shelf::{self, Shelf, ShelfId};
 
 /// How the application names itself to a server.
 const NAME: &str = "BathynomOS Reader";
@@ -418,15 +418,13 @@ impl Site {
         read(self.ask(path, query)?)
     }
 
-    /// The file of a picture, for as long as it comes: a page may take minutes on a
-    /// slow network.
-    fn picture(&self, path: &str, query: &[(&str, &str)]) -> Result<Vec<u8>> {
-        let request = self.asked(path, query).config();
-        let request = request
-            .timeout_global(None)
-            .timeout_per_read(Some(SILENT_FOR))
-            .build();
-        bytes(answered(request.call())?, LARGEST_ANSWER)
+    fn picture(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        is_wanted: &dyn Fn() -> bool,
+    ) -> shelf::Result<Vec<u8>> {
+        picture(self.asked(path, query), is_wanted)
     }
 
     /// How the file of a book is asked for.
@@ -493,6 +491,31 @@ fn answered(answer: std::result::Result<Response<Body>, ureq::Error>) -> Result<
 fn bytes(mut answer: Response<Body>, most: u64) -> Result<Vec<u8>> {
     let body = answer.body_mut().with_config().limit(most);
     Ok(body.read_to_vec()?)
+}
+
+/// The file of a picture, for as long as it comes and is wanted: a page may take
+/// minutes on a slow network.
+fn picture(
+    request: RequestBuilder<WithoutBody>,
+    is_wanted: &dyn Fn() -> bool,
+) -> shelf::Result<Vec<u8>> {
+    let request = request.config();
+    let request = request
+        .timeout_global(None)
+        .timeout_per_read(Some(SILENT_FOR))
+        .build();
+    let mut answer = answered(request.call())?;
+    let body = answer.body_mut().with_config().limit(LARGEST_ANSWER);
+    let mut body = body.reader();
+    let (mut file, mut part) = (Vec::new(), [0; 16 << 10]);
+    while is_wanted() {
+        let read = body.read(&mut part).map_err(ureq::Error::from);
+        match read.map_err(Error::from)? {
+            0 => return Ok(file),
+            length => file.extend_from_slice(&part[..length]),
+        }
+    }
+    Err(shelf::Error::Unwanted)
 }
 
 fn read<T: DeserializeOwned>(answer: Response<Body>) -> Result<T> {

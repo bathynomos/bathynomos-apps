@@ -570,7 +570,12 @@ impl Shelf for Jellyfin {
         Ok(pages)
     }
 
-    fn page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
+    fn page(
+        &self,
+        book: &str,
+        index: usize,
+        _is_wanted: &dyn Fn() -> bool,
+    ) -> shelf::Result<Vec<u8>> {
         self.files.page(book, self.ask(book), index)
     }
 

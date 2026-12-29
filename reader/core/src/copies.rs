@@ -71,7 +71,7 @@ pub struct Copies {
     shelf: ShelfId,
     directory: PathBuf,
     kept: Mutex<Kept>,
-    /// The pages of the server that are read come first.
+    /// Taken by the pages that are read from the server: the copies wait for them.
     pub(crate) way: Way,
 }
 

@@ -126,6 +126,11 @@ impl Library {
         }
     }
 
+    /// The device has a network again: the copies go on now, and not at their next try.
+    pub fn reconnect(&self) {
+        self.change(|_| {});
+    }
+
     /// What is billed by the byte is left alone, unless the reader allows it.
     pub fn meet_network(&self, is_metered: bool) {
         self.change(|copying| copying.is_metered = is_metered);

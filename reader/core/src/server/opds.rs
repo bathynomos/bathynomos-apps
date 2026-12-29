@@ -20,13 +20,14 @@ use bathynomos_kit::servers::Account as _;
 use serde::{Deserialize, Serialize};
 use ureq::http::Response;
 use ureq::http::header::{AUTHORIZATION, HeaderName, WWW_AUTHENTICATE};
-use ureq::{Agent, Body, ResponseExt};
+use ureq::typestate::WithoutBody;
+use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::Url;
 
 use super::file::{Ask, Files};
 use super::{
     ANSWER_WITHIN, Account, Error, Found, Kind, LARGEST_ANSWER, MOST_REDIRECTS, Places, Result,
-    agent, answered, bytes,
+    agent, answered, bytes, picture,
 };
 use crate::archive::Source;
 use crate::naming::Name;
@@ -78,19 +79,23 @@ impl Client {
         within: Duration,
         headers: &[(HeaderName, String)],
     ) -> Result<Response<Body>> {
-        let request = self.agent.get(url.as_str());
-        let mut request = request.config().timeout_global(Some(within)).build();
+        let request = self.asked(url).config();
+        let mut request = request.timeout_global(Some(within)).build();
         for (name, value) in headers {
             request = request.header(name, value);
         }
+        answered(request.call())
+    }
+
+    fn asked(&self, url: &Url) -> RequestBuilder<WithoutBody> {
+        let request = self.agent.get(url.as_str());
         // A feed may lead to other servers, which are not told the password.
-        let answer = match &self.key {
+        match &self.key {
             Some(key) if url.origin() == self.root.origin() => {
-                request.header(AUTHORIZATION, format!("Basic {key}")).call()
+                request.header(AUTHORIZATION, format!("Basic {key}"))
             }
-            _ => request.call(),
-        };
-        answered(answer)
+            _ => request,
+        }
     }
 
     fn bytes(&self, url: &Url) -> Result<Vec<u8>> {
@@ -605,7 +610,12 @@ impl Shelf for Opds {
         }
     }
 
-    fn page(&self, book: &str, index: usize) -> shelf::Result<Vec<u8>> {
+    fn page(
+        &self,
+        book: &str,
+        index: usize,
+        is_wanted: &dyn Fn() -> bool,
+    ) -> shelf::Result<Vec<u8>> {
         let (_, entry) = self.find(book)?;
         match (&entry.stream, &entry.file) {
             (Some(stream), _) => {
@@ -614,7 +624,8 @@ impl Shelf for Opds {
                     "maxWidth" => WIDEST.to_owned(),
                     _ => String::new(),
                 });
-                Ok(self.client.bytes(&url.ok_or(Error::Unknown)?)?)
+                let request = self.client.asked(&url.ok_or(Error::Unknown)?);
+                picture(request, is_wanted)
             }
             (None, Some((_, url))) => self.files.page(book, self.ask(url), index),
             (None, None) => Err(shelf::Error::Gone),
@@ -633,7 +644,8 @@ impl Shelf for Opds {
             Some(_) => self.find(id)?.1.cover,
             None => self.cover_below(&spot.feed, DEEPEST_COVER)?,
         };
-        Ok(self.client.bytes(&cover.ok_or(shelf::Error::Gone)?)?)
+        let cover = cover.ok_or(shelf::Error::Gone)?;
+        picture(self.client.asked(&cover), &|| true)
     }
 
     fn mark(&self, book: &str, progress: Progress) -> shelf::Result<()> {

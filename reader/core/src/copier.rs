@@ -200,7 +200,7 @@ impl Work {
                 continue;
             }
             if !copies.has_page(book, index) {
-                let page = checked(server.page(book, index)?)?;
+                let page = checked(server.page(book, index, &|| !self.is_over())?)?;
                 copies.put_page(book, index, &page)?;
             }
             index += 1;

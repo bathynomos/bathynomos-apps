@@ -40,18 +40,19 @@ impl Way {
         let mut traffic = self.lock();
         loop {
             let now = Instant::now();
-            let clear = match (traffic.pages, traffic.last) {
-                (0, last) => last.map_or(now, |last| last + CLEAR_AFTER),
-                _ => end + CLEAR_AFTER,
+            let clear = match traffic.last {
+                _ if traffic.pages > 0 => None,
+                None => Some(now),
+                Some(last) => Some(last + CLEAR_AFTER),
             };
-            if clear <= now {
+            if clear.is_some_and(|clear| clear <= now) {
                 return true;
             }
             if now >= end {
                 return false;
             }
-            let left = clear.min(end) - now;
-            let waited = self.less.wait_timeout(traffic, left);
+            let next = clear.map_or(end, |clear| clear.min(end));
+            let waited = self.less.wait_timeout(traffic, next - now);
             (traffic, _) = waited.unwrap_or_else(PoisonError::into_inner);
         }
     }
