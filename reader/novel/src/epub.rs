@@ -42,10 +42,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
         match error.kind() {
-            // What unpacks a file says so of one that is damaged.
-            ErrorKind::InvalidData | ErrorKind::InvalidInput | ErrorKind::UnexpectedEof => {
-                Self::Damaged(error.to_string())
-            }
+            // What unpacks a file says so of one that is damaged, or packed as no book is.
+            ErrorKind::InvalidData
+            | ErrorKind::InvalidInput
+            | ErrorKind::UnexpectedEof
+            | ErrorKind::Unsupported => Self::Damaged(error.to_string()),
             _ => Self::File(error),
         }
     }
