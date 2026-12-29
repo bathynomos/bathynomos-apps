@@ -443,6 +443,17 @@ fn the_drives_are_listed_again_once_a_book_of_them_is_read() {
 }
 
 #[test]
+fn the_text_is_changed_without_a_novel() {
+    let mut state = state();
+    state.take_orders();
+    state.change_text(|text| text.is_printed = true);
+    assert!(state.preferences().text.is_printed);
+    assert_eq!(state.take_orders(), [Order::Keep(state.preferences())]);
+    state.change_text(|text| text.is_printed = true);
+    assert_eq!(state.take_orders(), []);
+}
+
+#[test]
 fn a_book_that_opens_can_be_given_up() {
     let mut state = state();
     state.choose(0, 1);
