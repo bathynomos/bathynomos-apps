@@ -674,6 +674,7 @@ impl Copies {
                 books: Some(books.len()),
                 kind: None,
                 added: None,
+                read: books.iter().filter_map(|book| book.progress.at).max(),
             },
             authors: series.authors.clone(),
             genres: series.genres.clone(),

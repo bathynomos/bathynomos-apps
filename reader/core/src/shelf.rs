@@ -48,6 +48,8 @@ pub struct Series {
     pub kind: Option<Kind>,
     /// When the last of them came on this device.
     pub added: Option<Timestamp>,
+    /// When one of them was read last, as far as this device knows.
+    pub read: Option<Timestamp>,
 }
 
 /// What the books of a series are.
@@ -77,6 +79,7 @@ impl Series {
             books: None,
             kind: None,
             added: None,
+            read: None,
         }
     }
 

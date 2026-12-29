@@ -238,6 +238,11 @@ impl Drives {
             books: Some(folder.books.len()),
             kind: folder.kind,
             added: folder.books.iter().filter_map(|book| book.added).max(),
+            read: folder
+                .books
+                .iter()
+                .filter_map(|book| places.of(&book.id)?.at)
+                .max(),
         }
     }
 
