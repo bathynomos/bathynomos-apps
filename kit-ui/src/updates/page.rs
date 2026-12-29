@@ -28,20 +28,13 @@ impl Default for Choice {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Stage {
     #[default]
     UpToDate,
     Looking,
     NotFound,
     Available,
-    Barred,
-    /// How much is there, from 0 to 1.
-    Downloading(f32),
-    NotDownloaded,
-    Ready,
-    Installing,
-    NotInstalled,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -61,12 +54,8 @@ pub enum Order {
     /// Writes [`Page::choice`].
     Keep,
     Look,
-    /// Has the system ask whether the application may install.
-    Allow,
+    /// Has the browser download the file of the release.
     Download(Release),
-    /// Gives the download up.
-    Stop,
-    Install,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -96,14 +85,19 @@ pub struct Page {
     rest: Rest,
     /// How many times the user went on in the news, less those they went back.
     steps: i32,
-    /// The version whose file is there.
-    downloaded: Option<Version>,
+    /// Whether a browser can download the file of the newer version.
+    has_browser: bool,
     /// When the last look ended, and how long it holds.
     last_look: Option<(SystemTime, Duration)>,
 }
 
 impl Page {
-    pub fn new(choice: Choice, version: Option<Version>, news: Vec<String>) -> Self {
+    pub fn new(
+        choice: Choice,
+        version: Option<Version>,
+        news: Vec<String>,
+        has_browser: bool,
+    ) -> Self {
         Self {
             choice,
             version,
@@ -111,6 +105,7 @@ impl Page {
                 of_this: news,
                 of_newer: Vec::new(),
             },
+            has_browser,
             ..Self::default()
         }
     }
@@ -131,8 +126,8 @@ impl Page {
     pub fn news(&self) -> &[String] {
         match self.stage {
             Stage::UpToDate | Stage::NotFound => &self.news.of_this,
-            Stage::Available | Stage::Downloading(_) | Stage::Ready => &self.news.of_newer,
-            _ => &[],
+            Stage::Available => &self.news.of_newer,
+            Stage::Looking => &[],
         }
     }
 
@@ -156,10 +151,19 @@ impl Page {
     /// Whether a button goes on from here.
     fn acts(&self) -> bool {
         match self.stage {
-            Stage::UpToDate | Stage::Looking | Stage::Installing => false,
-            Stage::Available => super::system::INSTALLS,
-            _ => true,
+            Stage::UpToDate | Stage::Looking => false,
+            Stage::NotFound => true,
+            Stage::Available => self.has_browser,
         }
+    }
+
+    pub fn has_browser(&self) -> bool {
+        self.has_browser
+    }
+
+    /// No browser took the file: the page tells where it is instead.
+    pub fn miss_browser(&mut self) {
+        self.has_browser = false;
     }
 
     /// Whether the user is to be told of the newer version.
@@ -194,20 +198,7 @@ impl Page {
             now.duration_since(end)
                 .map_or(true, |elapsed| elapsed >= holds)
         });
-        let is_free = matches!(
-            self.stage,
-            Stage::UpToDate | Stage::NotFound | Stage::Available | Stage::Ready
-        );
-        is_old && is_free
-    }
-
-    /// Where the page is while nothing is under way.
-    fn rest(&mut self) {
-        self.stage = match &self.newer {
-            None => Stage::UpToDate,
-            Some(newer) if Some(newer.version) == self.downloaded => Stage::Ready,
-            Some(_) => Stage::Available,
-        };
+        is_old && self.stage != Stage::Looking
     }
 
     fn look(&mut self) -> Order {
@@ -221,7 +212,8 @@ impl Page {
         found: Option<Option<(Release, Vec<String>)>>,
         now: SystemTime,
     ) -> Option<Order> {
-        self.last_look = Some((now, if found.is_some() { EVERY } else { AGAIN }));
+        let is_answered = found.is_some();
+        self.last_look = Some((now, if is_answered { EVERY } else { AGAIN }));
         if let Some(newest) = found {
             let newer = newest.filter(|(it, _)| Some(it.version) > self.version);
             let (newer, news) = newer.unzip();
@@ -231,12 +223,12 @@ impl Page {
                 self.news.of_newer = news;
             }
             self.newer = newer;
-            self.rest();
-        } else if self.newer.is_some() {
-            self.rest();
-        } else {
-            self.stage = Stage::NotFound;
         }
+        self.stage = match (&self.newer, is_answered) {
+            (Some(_), _) => Stage::Available,
+            (None, true) => Stage::UpToDate,
+            (None, false) => Stage::NotFound,
+        };
         if self.is_open { self.tell() } else { None }
     }
 
@@ -250,18 +242,6 @@ impl Page {
         }
     }
 
-    /// What stopped, or waits for the user, starts anew the next time. Only a
-    /// download goes on.
-    fn close(&mut self) {
-        self.is_open = false;
-        if matches!(
-            self.stage,
-            Stage::Barred | Stage::NotDownloaded | Stage::Installing | Stage::NotInstalled
-        ) {
-            self.rest();
-        }
-    }
-
     pub fn press(&mut self, button: Button) -> Option<Order> {
         match (button, self.focus()) {
             (Button::Down, focus) if focus != Focus::Switch && self.rest.below => self.steps += 1,
@@ -272,7 +252,7 @@ impl Page {
             }
             (Button::Right, Focus::Leaving) => self.focus = Focus::Acting,
             (Button::Confirm, focus) => return self.choose(focus),
-            (Button::Back, _) => self.close(),
+            (Button::Back, _) => self.is_open = false,
             _ => {}
         }
         None
@@ -286,7 +266,7 @@ impl Page {
                 Some(Order::Keep)
             }
             Focus::Leaving => {
-                self.close();
+                self.is_open = false;
                 None
             }
             Focus::Acting => self.go_on(),
@@ -296,91 +276,9 @@ impl Page {
     fn go_on(&mut self) -> Option<Order> {
         match self.stage {
             Stage::NotFound => Some(self.look()),
-            Stage::Barred => Some(Order::Allow),
-            Stage::Available | Stage::NotDownloaded | Stage::NotInstalled => self.download(),
-            Stage::Downloading(_) => {
-                self.stage = Stage::Available;
-                Some(Order::Stop)
-            }
-            Stage::Ready => Some(self.install()),
-            Stage::UpToDate | Stage::Looking | Stage::Installing => None,
+            Stage::Available => self.newer.clone().map(Order::Download),
+            Stage::UpToDate | Stage::Looking => None,
         }
-    }
-
-    fn download(&mut self) -> Option<Order> {
-        let newer = self.newer.clone()?;
-        self.downloaded = None;
-        self.stage = Stage::Downloading(0.0);
-        Some(Order::Download(newer))
-    }
-
-    fn install(&mut self) -> Order {
-        self.stage = Stage::Installing;
-        Order::Install
-    }
-
-    /// The system does not let the application install.
-    pub fn bar(&mut self) {
-        self.stage = Stage::Barred;
-    }
-
-    /// The user may be letting the application install.
-    pub fn is_barred(&self) -> bool {
-        self.stage == Stage::Barred
-    }
-
-    /// The system lets it.
-    pub fn allowed(&mut self) -> Option<Order> {
-        if self.is_barred() {
-            self.download()
-        } else {
-            None
-        }
-    }
-
-    /// Whether the system may ask the user to confirm.
-    pub fn awaits_question(&self) -> bool {
-        self.stage == Stage::Installing
-    }
-
-    pub fn progress(&mut self, share: f32) -> Option<Order> {
-        if let Stage::Downloading(there) = &mut self.stage {
-            *there = share;
-        }
-        None
-    }
-
-    /// The download has ended, whole or not. The system only asks the user while
-    /// they wait for it.
-    pub fn downloaded(&mut self, is_whole: bool) -> Option<Order> {
-        if is_whole {
-            self.downloaded = self.newer.as_ref().map(|newer| newer.version);
-            if self.is_open {
-                return Some(self.install());
-            }
-            self.rest();
-        } else {
-            // The release may not be there any more.
-            self.last_look = None;
-            self.stage = Stage::NotDownloaded;
-            if !self.is_open {
-                self.rest();
-            }
-        }
-        None
-    }
-
-    /// The system has not installed the update, as the user chose or not.
-    pub fn not_installed(&mut self, is_chosen: bool) -> Option<Order> {
-        if self.awaits_question() {
-            if is_chosen {
-                self.rest();
-            } else {
-                self.stage = Stage::NotInstalled;
-                self.downloaded = None;
-            }
-        }
-        None
     }
 }
 
@@ -397,6 +295,7 @@ mod tests {
             Choice::default(),
             Some("0.1.2".parse()?),
             vec!["This.".to_owned()],
+            true,
         ))
     }
 
@@ -453,7 +352,7 @@ mod tests {
         assert!(page.has_news());
         assert_eq!(page.tell(), Some(Order::Keep));
         assert!(!page.has_news());
-        let mut again = Page::new(page.choice.clone(), page.version, Vec::new());
+        let mut again = Page::new(page.choice.clone(), page.version, Vec::new(), true);
         again.learn(Some(release("0.1.3")?), SystemTime::now());
         assert!(!again.has_news());
         again.learn(Some(release("0.1.4")?), SystemTime::now());
@@ -472,81 +371,25 @@ mod tests {
     }
 
     #[test]
-    fn the_system_asks_only_while_the_page_is_open() -> TestResult {
-        for is_open in [true, false] {
-            let mut page = offered()?;
-            page.download();
-            page.progress(0.5);
-            assert_eq!(page.stage(), Stage::Downloading(0.5));
-            if !is_open {
-                page.press(Button::Back);
-            }
-            let order = page.downloaded(true);
-            assert_eq!(order, is_open.then_some(Order::Install));
-            assert_eq!(page.stage() == Stage::Ready, !is_open);
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn what_stops_can_start_again() -> TestResult {
+    fn the_browser_downloads_the_newer_version() -> TestResult {
         let mut page = offered()?;
-        page.download();
-        assert_eq!(page.choose(Focus::Acting), Some(Order::Stop));
+        page.press(Button::Right);
+        let order = page.press(Button::Confirm);
+        assert_eq!(order, page.newer().cloned().map(Order::Download));
+        assert!(page.is_open(), "for whoever comes back without it");
         assert_eq!(page.stage(), Stage::Available);
-        page.download();
-        page.downloaded(false);
-        assert_eq!(page.stage(), Stage::NotDownloaded);
-        assert!(page.last_look.is_none());
-        assert!(matches!(
-            page.choose(Focus::Acting),
-            Some(Order::Download(_))
-        ));
-        page.downloaded(true);
-        page.not_installed(true);
-        assert_eq!(page.stage(), Stage::Ready);
-        assert_eq!(page.choose(Focus::Acting), Some(Order::Install));
-        page.not_installed(false);
-        assert_eq!(page.stage(), Stage::NotInstalled);
-        // The file may be the reason.
-        assert!(matches!(
-            page.choose(Focus::Acting),
-            Some(Order::Download(_))
-        ));
         Ok(())
     }
 
     #[test]
-    fn a_page_that_closes_forgets_what_failed() -> TestResult {
-        let failures: [fn(&mut Page); 3] = [
-            Page::bar,
-            |page| page.stage = Stage::NotDownloaded,
-            |page| page.stage = Stage::NotInstalled,
-        ];
-        for fail in failures {
-            let mut page = offered()?;
-            fail(&mut page);
-            page.press(Button::Back);
-            assert_eq!(page.stage(), Stage::Available);
-            let later = SystemTime::now() + 2 * EVERY;
-            assert_eq!(page.look_if_due(later), Some(Order::Look));
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn a_file_waits_until_a_newer_version_comes() -> TestResult {
+    fn without_a_browser_nothing_is_offered() -> TestResult {
         let mut page = offered()?;
-        page.download();
-        page.downloaded(true);
-        assert!(page.awaits_question());
-        page.press(Button::Back);
-        assert!(!page.awaits_question());
-        assert_eq!(page.stage(), Stage::Ready);
-        page.learn(Some(release("0.1.3")?), SystemTime::now());
-        assert_eq!(page.stage(), Stage::Ready);
-        page.learn(Some(release("0.1.4")?), SystemTime::now());
-        assert_eq!(page.stage(), Stage::Available);
+        page.press(Button::Right);
+        page.miss_browser();
+        assert_eq!(page.focus(), Focus::Leaving);
+        page.press(Button::Right);
+        page.press(Button::Confirm);
+        assert!(!page.is_open());
         Ok(())
     }
 
@@ -556,17 +399,6 @@ mod tests {
         let now = SystemTime::now();
         page.learn(Some(None), now + 100 * EVERY);
         assert_eq!(page.look_if_due(now), Some(Order::Look));
-        Ok(())
-    }
-
-    #[test]
-    fn the_download_starts_once_the_system_lets_it() -> TestResult {
-        let mut page = offered()?;
-        page.download();
-        page.bar();
-        assert_eq!(page.choose(Focus::Acting), Some(Order::Allow));
-        assert!(matches!(page.allowed(), Some(Order::Download(_))));
-        assert_eq!(page.allowed(), None);
         Ok(())
     }
 

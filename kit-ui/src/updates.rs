@@ -2,11 +2,10 @@
 //! (`UpdatesDialog`) and the notice on the home (`UpdateNotice`).
 //!
 //! The application looks for a newer version while its home shows, once it has
-//! started and then every day, unless the switch is off. Nothing is downloaded
-//! before the user accepts. Android then asks them to confirm, and only takes a
-//! file that has the name of the application and the key of the version that is
-//! there. On a computer, nothing vouches for a file in that way: the page only
-//! tells of the version, and where it is. BathynomOS updates its applications itself.
+//! started and then every day, unless the switch is off. It never installs anything:
+//! on a phone or a tablet, the browser downloads the file, which the user opens.
+//! Elsewhere, the page tells where the newer version is. BathynomOS updates its
+//! applications itself.
 
 // The code that cxx-qt generates.
 #![allow(unsafe_code)]
@@ -15,14 +14,13 @@ mod page;
 
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 use std::{fs, io};
 
 use bathynomos_controller::buttons::Button;
 use bathynomos_controller::{Change, Heard};
-use bathynomos_kit::releases::{self, Halt, Release, Version};
+use bathynomos_kit::releases::{self, Release, Version};
 use bathynomos_kit::worker::Worker;
 use bathynomos_kit::{bathynomos, files, news};
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
@@ -51,14 +49,6 @@ pub mod ffi {
         /// Nothing answered.
         NotFound,
         Available,
-        /// The system does not let the application install its updates yet.
-        Barred,
-        Downloading,
-        NotDownloaded,
-        Ready,
-        /// The system asks the user, or replaces the application.
-        Installing,
-        NotInstalled,
     }
 
     /// What has the focus in the page.
@@ -98,9 +88,7 @@ pub mod ffi {
         #[qproperty(QString, newer, READ, NOTIFY = changed)]
         /// Of its file, in millions of bytes.
         #[qproperty(i32, size, READ, NOTIFY = changed)]
-        /// How much of it is downloaded, from 0 to 1.
-        #[qproperty(f32, progress, READ, NOTIFY = changed)]
-        /// Where a person finds it; empty when the application installs it.
+        /// Where a person finds it; empty when the browser downloads it.
         #[qproperty(QString, page, READ, NOTIFY = changed)]
         /// What is new in the version that runs, or since then in a newer one.
         #[qproperty(QStringList, whats_new, cxx_name = "whatsNew", READ, NOTIFY = changed)]
@@ -152,7 +140,7 @@ pub struct Application {
     pub version: &'static str,
     /// What the user chose.
     pub state: PathBuf,
-    /// Where the downloads go.
+    /// Where the versions that installed their updates left a file.
     pub cache: PathBuf,
 }
 
@@ -160,11 +148,9 @@ struct Updates {
     page: Page,
     application: Application,
     worker: Worker,
-    /// The download under way is wanted no more.
-    stopped: Arc<AtomicBool>,
 }
 
-/// `None` where the application does not update itself.
+/// `None` where BathynomOS updates the application.
 static UPDATES: Mutex<Option<Updates>> = Mutex::new(None);
 /// The singleton of the view, once it has asked for it.
 static VIEW: Mutex<Option<CxxQtThread<ffi::Updates>>> = Mutex::new(None);
@@ -178,7 +164,6 @@ pub struct UpdatesRust {
     version: QString,
     newer: QString,
     size: i32,
-    progress: f32,
     page: QString,
     whats_new: QStringList,
     steps: i32,
@@ -208,12 +193,6 @@ impl UpdatesRust {
                 Stage::Looking => ffi::Stage::Looking,
                 Stage::NotFound => ffi::Stage::NotFound,
                 Stage::Available => ffi::Stage::Available,
-                Stage::Barred => ffi::Stage::Barred,
-                Stage::Downloading(_) => ffi::Stage::Downloading,
-                Stage::NotDownloaded => ffi::Stage::NotDownloaded,
-                Stage::Ready => ffi::Stage::Ready,
-                Stage::Installing => ffi::Stage::Installing,
-                Stage::NotInstalled => ffi::Stage::NotInstalled,
             },
             focus: match page.focus() {
                 Focus::Switch => ffi::Part::Switch,
@@ -228,11 +207,12 @@ impl UpdatesRust {
                 .unwrap_or_default()
                 .into(),
             size: i32::try_from(megabytes).unwrap_or(i32::MAX),
-            progress: match page.stage() {
-                Stage::Downloading(share) => share,
-                _ => 0.0,
-            },
-            page: if system::INSTALLS { "" } else { releases::PAGE }.into(),
+            page: if page.has_browser() {
+                ""
+            } else {
+                releases::PAGE
+            }
+            .into(),
             whats_new: page.news().iter().map(QString::from).collect(),
             steps: page.steps(),
         }
@@ -299,7 +279,6 @@ pub fn start(application: Application) -> io::Result<()> {
     if bathynomos::is_there() {
         return Ok(());
     }
-    // What the last run did not install.
     if let Err(error) = fs::remove_dir_all(&application.cache)
         && error.kind() != io::ErrorKind::NotFound
     {
@@ -316,10 +295,14 @@ pub fn start(application: Application) -> io::Result<()> {
     let (_, changelog) = known.unwrap_or(&CHANGELOGS[0]);
     let news = news::read(changelog, application.title, |it| Some(it) == version);
     *updates() = Some(Updates {
-        page: Page::new(choice.unwrap_or_default(), version, news),
+        page: Page::new(
+            choice.unwrap_or_default(),
+            version,
+            news,
+            system::has_browser(),
+        ),
         application,
         worker: Worker::new("updates")?,
-        stopped: Arc::default(),
     });
     Ok(())
 }
@@ -365,26 +348,6 @@ pub fn before_going_back(
             go_back()
         }
     })
-}
-
-/// The application is shown again: the user may have let it install.
-pub fn resumed() {
-    let is_barred = updates().as_ref().is_some_and(|it| it.page.is_barred());
-    if is_barred && system::may_install() {
-        act(Page::allowed);
-    }
-}
-
-/// Whether the user still waits for the system to ask them to confirm.
-pub fn awaits_question() -> bool {
-    updates()
-        .as_ref()
-        .is_some_and(|it| it.page.awaits_question())
-}
-
-/// The system has not installed the update, as the user chose or not.
-pub fn not_installed(is_chosen: bool) {
-    act(|page| page.not_installed(is_chosen));
 }
 
 fn press(button: Button) {
@@ -459,115 +422,28 @@ impl Updates {
                     act(|page| page.learn(found.ok(), SystemTime::now()));
                 });
             }
-            Order::Allow => system::allow(),
-            // Android may end the application as it lets it install.
-            Order::Download(_) if !system::may_install() => self.page.bar(),
-            Order::Download(release) => self.download(release),
-            Order::Stop => self.stopped.store(true, Ordering::Relaxed),
-            Order::Install => {
-                let file = self.file();
-                self.worker.run(move || system::install(&file));
+            Order::Download(release) => {
+                if !system::browse(&release.address) {
+                    self.page.miss_browser();
+                }
             }
         }
-    }
-
-    fn file(&self) -> PathBuf {
-        self.application.cache.join("update")
-    }
-
-    fn download(&mut self, release: Release) {
-        self.stopped.store(true, Ordering::Relaxed);
-        self.stopped = Arc::default();
-        let stopped = Arc::clone(&self.stopped);
-        let file = self.file();
-        let cache = self.application.cache.clone();
-        self.worker.run(move || {
-            let mut shown = 0.0;
-            let is_wanted = || !stopped.load(Ordering::Relaxed);
-            let go_on = |share: f32| {
-                if share - shown >= 0.01 {
-                    shown = share;
-                    act(|page| is_wanted().then(|| page.progress(share))?);
-                }
-                is_wanted()
-            };
-            let copied = fs::create_dir_all(&cache)
-                .map_err(Halt::from)
-                .and_then(|()| releases::download(&release, &file, go_on));
-            if let Err(error) = &copied {
-                info!(%error, "the update is not downloaded");
-            }
-            // Another download may be under way instead of this one.
-            act(|page| is_wanted().then(|| page.downloaded(copied.is_ok()))?);
-        });
     }
 }
 
 /// What the system does of it.
 #[cfg(not(target_os = "android"))]
 mod system {
-    use std::path::Path;
-
-    pub const INSTALLS: bool = false;
-
-    pub fn may_install() -> bool {
+    pub fn has_browser() -> bool {
         false
     }
 
-    pub fn allow() {}
-
-    pub fn install(_: &Path) {}
+    pub fn browse(_: &str) -> bool {
+        false
+    }
 }
 
 #[cfg(target_os = "android")]
 mod system {
-    use std::ffi::c_void;
-    use std::path::Path;
-
-    use crate::android::ffi;
-
-    pub const INSTALLS: bool = true;
-
-    pub fn may_install() -> bool {
-        ffi::may_install()
-    }
-
-    pub fn allow() {
-        ffi::allow_installing();
-    }
-
-    pub fn install(file: &Path) {
-        ffi::install(&file.to_string_lossy());
-    }
-
-    /// `Updates.resumed`: the user may have let the application install.
-    // SAFETY: the name that the Java virtual machine gives to that method alone.
-    #[unsafe(no_mangle)]
-    extern "system" fn Java_io_github_bathynomos_kit_Updates_resumed(
-        _: *mut c_void,
-        _: *mut c_void,
-    ) {
-        super::resumed();
-    }
-
-    /// `Updates.awaitsQuestion`: whether the user still waits for the system to ask.
-    // SAFETY: as above.
-    #[unsafe(no_mangle)]
-    extern "system" fn Java_io_github_bathynomos_kit_Updates_awaitsQuestion(
-        _: *mut c_void,
-        _: *mut c_void,
-    ) -> u8 {
-        u8::from(super::awaits_question())
-    }
-
-    /// `Updates.stopped`: the update is not installed, as the user chose or not.
-    // SAFETY: as above.
-    #[unsafe(no_mangle)]
-    extern "system" fn Java_io_github_bathynomos_kit_Updates_stopped(
-        _: *mut c_void,
-        _: *mut c_void,
-        is_chosen: u8,
-    ) {
-        super::not_installed(is_chosen != 0);
-    }
+    pub use crate::android::ffi::{browse, has_browser};
 }

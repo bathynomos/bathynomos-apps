@@ -296,15 +296,6 @@
 <context>
     <name>UpdateWords</name>
     <message>
-        <source>%1 %</source>
-        <extracomment>%1 is how much of the update is downloaded.</extracomment>
-        <translation>%1%</translation>
-    </message>
-    <message>
-        <source>Ready to install</source>
-        <translation>Klaar om te installeren</translation>
-    </message>
-    <message>
         <source>New version</source>
         <translation>Nieuwe versie</translation>
     </message>
@@ -326,16 +317,6 @@
         <translation>Bijwerken</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <extracomment>Gives the download up.</extracomment>
-        <translation>Annuleren</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <extracomment>Lets the application install its updates.</extracomment>
-        <translation>Toestaan</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Opnieuw</translation>
     </message>
@@ -353,23 +334,6 @@
         <translation>Zoeken naar updates mislukt</translation>
     </message>
     <message>
-        <source>Let %1 install its updates?</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1 toestaan updates te installeren?</translation>
-    </message>
-    <message>
-        <source>Updating</source>
-        <translation>Bijwerken</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be downloaded</source>
-        <translation>De update kon niet worden gedownload</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be installed</source>
-        <translation>De update kon niet worden geïnstalleerd</translation>
-    </message>
-    <message>
         <source>Version %1 is available</source>
         <extracomment>%1 is the number of the version.</extracomment>
         <translation>Versie %1 is beschikbaar</translation>
@@ -384,43 +348,9 @@
         <translation>Controleer je internetverbinding of probeer het later opnieuw.</translation>
     </message>
     <message>
-        <source>Allow %1 in the settings that open, then come back here.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Geef %1 toestemming in de instellingen die openen en kom dan hier terug.</translation>
-    </message>
-    <message>
-        <source>Version %1: %2 %</source>
-        <extracomment>%1 is the number of a version, and %2 a percentage.</extracomment>
-        <translation>Versie %1: %2%</translation>
-    </message>
-    <message>
-        <source>%1 closes to update. Then open it again.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1 sluit om bij te werken. Open de app daarna opnieuw.</translation>
-    </message>
-    <message>
-        <source>%1 stays on version %2.</source>
-        <extracomment>%1 is the name of the application, and %2 the number of its version.</extracomment>
-        <translation>%1 blijft op versie %2.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept.</source>
-        <extracomment>%1 is the number of the version that runs.</extracomment>
-        <translation>Je hebt versie %1. Je instellingen en downloads blijven behouden.</translation>
-    </message>
-    <message>
         <source>Download it from %1.</source>
         <extracomment>%1 is the address of a web page.</extracomment>
         <translation>Download de update via %1.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept. The update takes %2 MB.</source>
-        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
-        <translation>Je hebt versie %1. Je instellingen en downloads blijven behouden. De update is %2 MB.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>Niet nu</translation>
     </message>
     <message>
         <source>Later</source>
@@ -445,6 +375,11 @@
     <message>
         <source>Look for updates</source>
         <translation>Updates zoeken</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your browser downloads the new one (%2 MB), then you open the file. Your settings and your downloads are kept.</source>
+        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
+        <translation>Je hebt versie %1. Je browser downloadt de nieuwe (%2&#xa0;MB), daarna open je het bestand. Je instellingen en downloads blijven behouden.</translation>
     </message>
 </context>
 </TS>

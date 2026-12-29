@@ -78,13 +78,6 @@ public class BathynomosActivity extends QtActivity {
     protected void onResume() {
         super.onResume();
         drives.resume();
-        Updates.resume(this);
-    }
-
-    @Override
-    protected void onPause() {
-        Updates.pause();
-        super.onPause();
     }
 
     @Override

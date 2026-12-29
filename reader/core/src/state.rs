@@ -460,7 +460,7 @@ pub struct State {
     access: Option<Access>,
     /// Whether the downloads may use it. `None` where nothing is billed by the byte.
     mobile_data: Option<bool>,
-    /// Shows the updates, where the application updates itself.
+    /// Shows the updates, where the application looks for them.
     show_updates: Option<fn()>,
     /// A drive was plugged in that the application may not read, and the reader
     /// was not asked about it yet.
@@ -2046,7 +2046,7 @@ impl State {
         .collect()
     }
 
-    /// The application updates itself, and `show` opens what tells of it.
+    /// The application looks for its updates, and `show` opens their page.
     pub fn offer_updates(&mut self, show: fn()) {
         self.show_updates = Some(show);
     }
