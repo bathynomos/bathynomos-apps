@@ -590,9 +590,9 @@ impl Copies {
     }
 
     /// Starts to copy a book, or goes on when it is still the same one: pages of
-    /// two files do not go together.
+    /// two files do not go together. The server may not have told how many there are.
     pub fn begin(&self, book: &str, pages: &Pages) -> Result<()> {
-        let kept = self.kept();
+        let mut kept = self.kept();
         if Self::is_wanted(&kept, book) {
             let place = self.place(book);
             let before = bathynomos_kit::files::read(&place.join(PAGES))
@@ -602,6 +602,11 @@ impl Copies {
                 remove(&place)?;
                 bathynomos_kit::files::keep(&place.join(PAGES), pages)?;
             }
+            Self::change_books(&mut kept, |it| {
+                if it.id == book {
+                    it.pages = pages.sizes.len();
+                }
+            })?;
         }
         Ok(())
     }
