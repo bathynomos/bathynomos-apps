@@ -738,6 +738,58 @@ fn a_copy_goes_on_after_a_portal() -> TestResult {
 }
 
 #[test]
+fn books_are_copied_in_the_order_of_the_reader() -> TestResult {
+    let (server, _asked) = serve(blake)?;
+    let owing = Owing::new()?;
+    let id = owing.shelves.link(&sign_in(server)?)?;
+    let (shelf, copies) = (owing.shelves.of(id)?, owing.shelves.copies(id));
+    let copies = copies.ok_or("no copies")?;
+    let details = shelf.details("blake")?;
+    let keys: Vec<_> = details.books.iter().map(|book| book.key.clone()).collect();
+    let next = || copies.next().map(|next| next.book);
+
+    // The one that was asked for first, whatever its place in the series.
+    copies.want(&details, &keys[1..])?;
+    copies.want(&details, &keys[..1])?;
+    assert_eq!(copies.copied().queue, [keys[1].clone(), keys[0].clone()]);
+    assert!(copies.reach("book-2", 2));
+
+    // Another that comes before it has it stop.
+    copies.arrange(&keys)?;
+    assert_eq!(next().as_deref(), Some("book-1"));
+    assert!(!copies.may_copy("book-2") && !copies.reach("book-2", 3));
+
+    // One that the server did not give, once it is tried again, does not stop for one
+    // that comes after it.
+    copies.pause(&keys[1..], true)?;
+    copies.put_off("book-1");
+    assert!(copies.reach("book-1", 0));
+    copies.pause(&keys[1..], false)?;
+    assert!(copies.may_copy("book-1"));
+
+    copies.put_page("book-1", 0, &picture("page"))?;
+    copies.stop_for_room();
+    copies.pause(&keys[..1], true)?;
+    assert!(!copies.lacks_room() && !copies.awaits("book-1"));
+    assert_eq!(next().as_deref(), Some("book-2"));
+    assert_eq!(copies.states()[&keys[0]], Copy::Paused(1, 3));
+    assert_eq!(copies.underway().ok_or("nothing is left")?.left, 1);
+    copies.pause(&keys, true)?;
+    assert!(next().is_none() && copies.underway().is_none());
+    // What the reader chose stays when they ask for more.
+    copies.want(&details, &keys)?;
+    assert_eq!(next(), None);
+
+    copies.pause(&keys[1..], false)?;
+    copy_until(&owing.shelves, &copies, |it| {
+        it.states()[&keys[1]] == Copy::Whole
+    })?;
+    assert_eq!(copies.copied().queue, keys[..1]);
+    assert_eq!(copies.states()[&keys[0]], Copy::Paused(1, 3));
+    Ok(())
+}
+
+#[test]
 fn a_copy_gives_way_to_the_page_that_is_read() -> TestResult {
     let (server, asked) = serve(blake)?;
     let owing = Owing::new()?;

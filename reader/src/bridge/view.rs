@@ -379,7 +379,9 @@ pub fn series_book(state: &State, index: usize) -> Described {
         let described = book(one);
         match state.copy(&one.key) {
             None => described,
-            Some(Copy::Waiting | Copy::WaitingForWifi) => described.text("copy", "waiting"),
+            Some(Copy::Waiting | Copy::WaitingForWifi | Copy::Paused(..)) => {
+                described.text("copy", "waiting")
+            }
             Some(Copy::Part(there, pages)) => described
                 .text("copy", "part")
                 .with("copied", &(there as f64 / pages.max(1) as f64)),

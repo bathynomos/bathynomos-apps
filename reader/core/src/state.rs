@@ -130,6 +130,10 @@ pub enum Order {
     AllowMobileData(bool),
     /// Remove these books of a series from it.
     Uncopy(shelf::Key, Vec<shelf::Key>),
+    /// Copy the books of this server in this order.
+    Arrange(ShelfId, Vec<shelf::Key>),
+    /// Have these books of a server wait until the reader says otherwise, or go on.
+    Pause(ShelfId, Vec<shelf::Key>, bool),
     /// Remove all those of this series, whether they are there yet or not.
     UncopySeries(shelf::Key),
     /// Lay out these parts of a novel, in this order, on these sheets, whose sizes
@@ -431,7 +435,7 @@ pub enum Setting {
 
 /// Whether it is still to come.
 fn is_awaited(copy: Copy) -> bool {
-    matches!(copy, Copy::Waiting | Copy::WaitingForWifi | Copy::Part(..))
+    !matches!(copy, Copy::Whole | Copy::Failed)
 }
 
 #[derive(Debug)]
@@ -986,7 +990,11 @@ impl State {
                 page.focus.keep_place(place, details.books.len());
                 page.series = details.series.clone();
                 page.trouble = None;
+                let flow = details.flow;
                 page.details = Some(*details);
+                if let Some(reading) = &mut self.reading {
+                    reading.follow(flow);
+                }
                 self.change_books();
                 self.link_books();
             }

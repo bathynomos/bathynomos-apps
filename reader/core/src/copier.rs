@@ -106,7 +106,7 @@ impl Work {
         let mut put_off = None;
         let (server, copies) = (Arc::clone(&self.server), Arc::clone(&self.copies));
         loop {
-            if let Some(book) = self.begun.take_if(|book| !copies.wants(book)) {
+            if let Some(book) = self.begun.take_if(|book| !copies.awaits(book)) {
                 server.close(&book);
             }
             let Some(next) = copies.next() else {
@@ -186,6 +186,10 @@ impl Work {
         let mut told: Option<Instant> = None;
         let mut index = 0;
         while index < pages.sizes.len() {
+            if copies.has_page(book, index) {
+                index += 1;
+                continue;
+            }
             if !copies.reach(book, index) {
                 return Err(Stop::Unwanted);
             }
@@ -199,10 +203,8 @@ impl Work {
             if !copies.way.is_clear_within(TELL_EVERY) {
                 continue;
             }
-            if !copies.has_page(book, index) {
-                let page = checked(server.page(book, index, &|| !self.is_over())?)?;
-                copies.put_page(book, index, &page)?;
-            }
+            let page = checked(server.page(book, index, &|| !self.is_over())?)?;
+            copies.put_page(book, index, &page)?;
             index += 1;
         }
         Ok(copies.finish(series, book, pages.sizes.len())?)

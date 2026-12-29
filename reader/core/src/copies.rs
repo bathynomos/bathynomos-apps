@@ -39,6 +39,8 @@ pub enum Copy {
     WaitingForWifi,
     /// So many of its pages are there, and how many it has.
     Part(usize, usize),
+    /// The reader had it wait. So many of its pages were there, of how many it has.
+    Paused(usize, usize),
     Whole,
     /// It cannot be, unless the reader asks for it again.
     Failed,
@@ -52,6 +54,8 @@ pub struct Copied {
     pub states: HashMap<Key, Copy>,
     /// All those that are to be, in the order of their series.
     pub books: Vec<Downloaded>,
+    /// Those that are not whole yet, in the order in which they are copied.
+    pub queue: Vec<Key>,
     /// What the device has left, in bytes.
     pub free: u64,
     /// The device has no room for the rest.
@@ -121,6 +125,12 @@ struct KeptBook {
     #[serde(default)]
     mark: Option<Mark>,
     stage: Stage,
+    /// Until it is whole, those that have a smaller one come before it.
+    #[serde(default)]
+    turn: usize,
+    /// How many of its pages were there when the reader had it wait.
+    #[serde(default)]
+    paused: Option<usize>,
     /// In bytes, once it is whole.
     #[serde(default)]
     size: Option<u64>,
@@ -280,10 +290,12 @@ impl Copies {
 
     /// Finds the size of the books that came before it was remembered.
     fn measure(&self) {
-        let measured = self.change_books(|book| {
-            if book.stage == Stage::Whole && book.size.is_none() {
-                book.size = files::size(&self.place(&book.id)).ok();
-            }
+        let measured = self.change().and_then(|mut kept| {
+            Self::change_books(&mut kept, |book| {
+                if book.stage == Stage::Whole && book.size.is_none() {
+                    book.size = files::size(&self.place(&book.id)).ok();
+                }
+            })
         });
         if let Err(error) = measured {
             warn!(%error, "the size of some copies is not known");
@@ -297,6 +309,8 @@ impl Copies {
         let id = &details.series.key.id;
         let mut kept = self.change()?;
         let before = kept.series.of(id).map_or(Vec::new(), |series| series.books);
+        let last = Self::queue(&kept).last().map(|(_, book)| book.turn);
+        let turn = last.map_or(0, |last| last + 1);
         let mut wanted = Vec::new();
         for book in &details.books {
             let known = before.iter().find(|known| known.id == book.key.id);
@@ -309,6 +323,7 @@ impl Copies {
             };
             // The server may not know how many there are.
             let whole = known.filter(|_| stage == Stage::Whole);
+            let awaited = known.filter(|known| known.stage == Stage::Awaited);
             wanted.push(KeptBook {
                 id: book.key.id.clone(),
                 name: book.name.clone(),
@@ -317,6 +332,8 @@ impl Copies {
                 progress: book.progress,
                 mark: book.mark,
                 stage,
+                turn: awaited.map_or(turn, |known| known.turn),
+                paused: awaited.and_then(|known| known.paused),
                 size: whole.and_then(|known| known.size),
             });
         }
@@ -366,18 +383,58 @@ impl Copies {
         self.drop_books(series, &books.collect::<Vec<_>>())
     }
 
-    /// Gives up all the books that are not whole.
+    /// Gives up all the books that are not whole, but for those that are paused.
     pub fn give_up(&self) -> Result<()> {
         let all = self.kept().series.all();
         for (id, series) in all {
             let books = series.books.iter();
-            let awaited = books.filter(|book| book.stage == Stage::Awaited);
+            let awaited =
+                books.filter(|book| book.stage == Stage::Awaited && book.paused.is_none());
             let awaited: Vec<Key> = awaited.map(|book| self.key(&book.id)).collect();
             if !awaited.is_empty() {
                 self.drop_books(&id, &awaited)?;
             }
         }
         Ok(())
+    }
+
+    /// Copies the books in this order, and those that are not in it after them.
+    pub fn arrange(&self, order: &[Key]) -> Result<()> {
+        let mut kept = self.change()?;
+        let turn_of = |id: &str| order.iter().position(|it| it.id == id);
+        let queue = Self::queue(&kept);
+        let mut ids: Vec<String> = queue.iter().map(|(_, book)| book.id.clone()).collect();
+        ids.sort_by_key(|id| turn_of(id).unwrap_or(order.len()));
+        // The server is asked again even for those that it did not give.
+        kept.later.clear();
+        kept.room_left = None;
+        Self::change_books(&mut kept, |book| {
+            if let Some(turn) = ids.iter().position(|id| *id == book.id) {
+                book.turn = turn;
+            }
+        })
+    }
+
+    /// Has these books wait until the reader says otherwise, or go on.
+    pub fn pause(&self, books: &[Key], is_paused: bool) -> Result<()> {
+        let mut kept = self.change()?;
+        kept.room_left = None;
+        Self::change_books(&mut kept, |book| {
+            if books.iter().any(|it| it.id == book.id) {
+                let before = book.paused.unwrap_or_else(|| self.count_pages(&book.id));
+                book.paused = is_paused.then_some(before);
+            }
+        })
+    }
+
+    /// How many of the pages of a book are there.
+    fn count_pages(&self, book: &str) -> usize {
+        let files = fs::read_dir(self.place(book))
+            .into_iter()
+            .flatten()
+            .flatten();
+        let names = files.filter_map(|file| file.file_name().into_string().ok());
+        names.filter(|name| name.parse::<usize>().is_ok()).count()
     }
 
     /// Whether the books wait for another network.
@@ -390,25 +447,41 @@ impl Copies {
     /// The book to copy now; none while they wait for another network, and once the
     /// copies are closed.
     pub fn next(&self) -> Option<Next> {
-        let kept = self.change().ok()?;
-        if kept.is_held {
+        let kept = self.kept();
+        let (series, book) = Self::due(&kept)?;
+        Some(Next {
+            series: series.to_owned(),
+            book: book.id.clone(),
+            is_novel: book.is_novel,
+        })
+    }
+
+    /// The books that are not whole yet, with the ids of their series, in the order
+    /// in which they are copied.
+    fn queue(kept: &Kept) -> Vec<(&str, &KeptBook)> {
+        let all = kept.series.iter();
+        let books = all.flat_map(|(id, series)| series.books.iter().map(move |book| (id, book)));
+        let mut queue: Vec<_> = books
+            .filter(|(_, book)| book.stage == Stage::Awaited)
+            .collect();
+        queue.sort_by_key(|(_, book)| book.turn);
+        queue
+    }
+
+    /// The one of them that is copied now.
+    fn due(kept: &Kept) -> Option<(&str, &KeptBook)> {
+        if kept.is_closed || kept.is_held {
             return None;
         }
-        let all = kept.series.all().into_iter();
-        let books = all.flat_map(|(id, series)| {
-            let books = series.books.into_iter();
-            books.map(move |book| (id.clone(), book))
-        });
-        let mut left: Vec<Next> = books
-            .filter(|(_, book)| book.stage == Stage::Awaited)
-            .map(|(series, book)| Next {
-                series,
-                book: book.id,
-                is_novel: book.is_novel,
-            })
-            .collect();
-        left.sort_by_key(|next| kept.later.contains(&next.book));
-        left.into_iter().next()
+        let queue = Self::queue(kept).into_iter();
+        let going = queue.filter(|(_, book)| book.paused.is_none());
+        let under_way = kept.under_way.as_ref().map(|(book, _)| book);
+        // One that is tried again keeps its turn while it is copied.
+        going.min_by_key(|(_, book)| kept.later.contains(&book.id) && under_way != Some(&book.id))
+    }
+
+    fn is_due(kept: &Kept, book: &str) -> bool {
+        Self::due(kept).is_some_and(|(_, due)| due.id == book)
     }
 
     /// The next to be whole, with the title of its series. `None` when there is nothing
@@ -418,11 +491,8 @@ impl Copies {
         if kept.is_closed || kept.room_left.is_some() {
             return None;
         }
-        let all = kept.series.values();
-        let books = all.flat_map(|series| series.books.iter().map(move |book| (series, book)));
-        let awaited: Vec<_> = books
-            .filter(|(_, book)| book.stage == Stage::Awaited)
-            .collect();
+        let mut awaited = Self::queue(&kept);
+        awaited.retain(|(_, book)| book.paused.is_none());
         let current = kept.under_way.as_ref().and_then(|(id, there)| {
             let (series, book) = awaited.iter().find(|(_, book)| book.id == *id)?;
             let part = *there as f64 / book.pages.max(1) as f64;
@@ -432,7 +502,7 @@ impl Copies {
         let (series, progress) =
             current.or_else(|| next.map(|(series, _)| (*series, Going::Waiting)))?;
         Some(Underway {
-            name: Some(series.title.clone()),
+            name: Some(kept.series.of(series)?.title),
             progress: if kept.is_held {
                 Going::WaitingForWifi
             } else {
@@ -484,14 +554,16 @@ impl Copies {
             .is_some_and(|before| !is_gained(before))
     }
 
-    pub fn wants(&self, book: &str) -> bool {
-        Self::is_wanted(&self.kept(), book)
+    /// Whether it is to be copied, now or in its turn.
+    pub fn awaits(&self, book: &str) -> bool {
+        let kept = self.kept();
+        let mut queue = Self::queue(&kept).into_iter();
+        !kept.is_closed && queue.any(|(_, it)| it.id == book && it.paused.is_none())
     }
 
-    /// Whether it is wanted, and may be copied over the network that there is.
+    /// Whether it is the one to copy, over the network that there is.
     pub fn may_copy(&self, book: &str) -> bool {
-        let kept = self.kept();
-        Self::is_wanted(&kept, book) && !kept.is_held
+        Self::is_due(&self.kept(), book)
     }
 
     fn is_wanted(kept: &Kept, book: &str) -> bool {
@@ -511,16 +583,16 @@ impl Copies {
     /// any more, or not now.
     pub fn reach(&self, book: &str, pages: usize) -> bool {
         let mut kept = self.kept();
-        let goes_on = Self::is_wanted(&kept, book) && !kept.is_held;
+        let goes_on = Self::is_due(&kept, book);
         kept.under_way = goes_on.then(|| (book.to_owned(), pages));
         kept.room_left = None;
         goes_on
     }
 
     /// Starts to copy a book, or goes on when it is still the same one: pages of
-    /// two files do not go together.
+    /// two files do not go together. The server may not have told how many there are.
     pub fn begin(&self, book: &str, pages: &Pages) -> Result<()> {
-        let kept = self.kept();
+        let mut kept = self.kept();
         if Self::is_wanted(&kept, book) {
             let place = self.place(book);
             let before = bathynomos_kit::files::read(&place.join(PAGES))
@@ -530,6 +602,11 @@ impl Copies {
                 remove(&place)?;
                 bathynomos_kit::files::keep(&place.join(PAGES), pages)?;
             }
+            Self::change_books(&mut kept, |it| {
+                if it.id == book {
+                    it.pages = pages.sizes.len();
+                }
+            })?;
         }
         Ok(())
     }
@@ -621,11 +698,12 @@ impl Copies {
     pub fn states(&self) -> HashMap<Key, Copy> {
         let kept = self.kept();
         let books = kept.series.values().flat_map(|series| &series.books);
-        let state = |book: &KeptBook| match &kept.under_way {
+        let state = |book: &KeptBook| match (&kept.under_way, book.paused) {
             _ if book.stage == Stage::Whole => Copy::Whole,
             _ if book.stage == Stage::Failed => Copy::Failed,
+            (_, Some(there)) => Copy::Paused(there, book.pages),
             _ if kept.is_held => Copy::WaitingForWifi,
-            Some((id, there)) if *id == book.id => Copy::Part(*there, book.pages),
+            (Some((id, there)), None) if *id == book.id => Copy::Part(*there, book.pages),
             _ => Copy::Waiting,
         };
         books
@@ -662,6 +740,12 @@ impl Copies {
         books.collect()
     }
 
+    fn queued(&self) -> Vec<Key> {
+        let kept = self.kept();
+        let queue = Self::queue(&kept).into_iter();
+        queue.map(|(_, book)| self.key(&book.id)).collect()
+    }
+
     fn describe(&self, id: &str, series: &KeptSeries) -> Details {
         let key = self.key(id);
         let books = series.books.iter();
@@ -696,6 +780,7 @@ impl Copies {
             started: shelf::started(all),
             states: self.states(),
             books: self.downloaded(),
+            queue: self.queued(),
             free: files::room(&self.directory).unwrap_or_default(),
             lacks_room: self.lacks_room(),
         }
@@ -772,7 +857,7 @@ impl Copies {
 
     /// Remembers where the reader is, for when the server cannot tell it.
     pub fn mark(&self, book: &str, progress: Progress) -> Result<()> {
-        self.change_books(|it| {
+        Self::change_books(&mut *self.change()?, |it| {
             if it.id == book {
                 it.progress = progress;
             }
@@ -781,7 +866,7 @@ impl Copies {
 
     /// Remembers what the server tells of a series.
     pub fn refresh(&self, books: &[Book]) -> Result<()> {
-        self.change_books(|it| {
+        Self::change_books(&mut *self.change()?, |it| {
             if let Some(book) = books.iter().find(|book| book.key.id == it.id) {
                 it.progress = book.progress;
                 it.mark = book.mark;
@@ -789,12 +874,11 @@ impl Copies {
         })
     }
 
-    fn change_books(&self, change: impl Fn(&mut KeptBook)) -> Result<()> {
-        let mut kept = self.change()?;
-        for (id, mut series) in kept.series.all() {
+    fn change_books(kept: &mut Kept, change: impl Fn(&mut KeptBook)) -> Result<()> {
+        let mut all = kept.series.all();
+        for series in all.values_mut() {
             series.books.iter_mut().for_each(&change);
-            kept.series.keep(&id, series)?;
         }
-        Ok(())
+        Ok(kept.series.keep_all(all)?)
     }
 }

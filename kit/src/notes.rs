@@ -54,6 +54,15 @@ impl<T: Clone + PartialEq + Serialize + DeserializeOwned> Notes<T> {
         self.write()
     }
 
+    /// Keeps these in place of all those that there are, which are written once.
+    pub fn keep_all(&mut self, notes: BTreeMap<String, T>) -> io::Result<()> {
+        if self.is_written && self.notes == notes {
+            return Ok(());
+        }
+        self.notes = notes;
+        self.write()
+    }
+
     pub fn forget(&mut self, name: &str) -> io::Result<()> {
         self.notes.remove(name);
         self.write()
