@@ -1,7 +1,7 @@
 //! What the reader types: the way to a server, or what to look for.
 
 use bathynomos_design::text_entry::{
-    self, Button as Key, Charset, Input, Kind, Limit, Reply, TextEntry,
+    self, Arrangement, Button as Key, Charset, Input, Kind, Limit, Reply, TextEntry,
 };
 use bathynomos_kit::servers::{Account as _, Linked};
 
@@ -272,10 +272,7 @@ impl State {
             // A keyboard that fills its page has no other side.
             Reply::Nothing | Reply::SideChanged => {}
             Reply::Boundary(direction) => self.signs.push(Sign::Nudge(direction)),
-            Reply::Arranged(arrangement) => {
-                self.preferences.arrangement = arrangement;
-                self.orders.push(Order::Keep(self.preferences));
-            }
+            Reply::Arranged(arrangement) => self.arrange(arrangement),
             Reply::Cancelled => match asking.question {
                 Question::Password => self.ask_text(Question::Name),
                 Question::Name => self.ask_text(Question::Address),
@@ -287,6 +284,12 @@ impl State {
                 self.typed(text);
             }
         }
+    }
+
+    /// Keeps how the reader wants the letters of the keyboard.
+    pub fn arrange(&mut self, arrangement: Arrangement) {
+        self.preferences.arrangement = arrangement;
+        self.orders.push(Order::Keep(self.preferences));
     }
 
     /// When [`Input::Tick`] is due, if ever.
