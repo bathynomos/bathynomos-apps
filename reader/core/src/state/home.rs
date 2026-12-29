@@ -137,6 +137,8 @@ pub struct Home {
     /// one when the page was opened, or the reader moved it since.
     pub(super) is_led: bool,
     pub menu: Menu<Top>,
+    /// Whether the drives are in the menu without any book too.
+    pub(super) has_drives: bool,
     /// Changes with what the menu and the rows hold, and not with the focus.
     pub edition: i32,
 }
@@ -246,6 +248,10 @@ impl Home {
 
     fn arrange_top(&mut self, shelves: &[ShelfId]) {
         let mut tops = vec![Top::Settings, Top::Search, Top::Home];
+        let drives = Top::Category(DRIVES, None);
+        if self.has_drives {
+            tops.push(drives.clone());
+        }
         for shelf in [DRIVES].iter().chain(servers(shelves)) {
             let latest = self
                 .brought
@@ -253,7 +259,8 @@ impl Home {
                 .into_iter()
                 .flat_map(|it| &it.latest);
             let filled = latest.filter(|(_, part)| part.more || !part.series.is_empty());
-            tops.extend(filled.map(|(category, _)| Top::Category(*shelf, category.clone())));
+            let filled = filled.map(|(category, _)| Top::Category(*shelf, category.clone()));
+            tops.extend(filled.filter(|it| !self.has_drives || *it != drives));
         }
         if self.copied.values().any(|it| !it.books.is_empty()) {
             tops.push(Top::Downloads);

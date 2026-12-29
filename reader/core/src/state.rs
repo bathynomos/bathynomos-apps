@@ -802,6 +802,9 @@ impl State {
             News::Settled(shelf) => {
                 if self.page() != Page::Reading && self.shelves().contains(&shelf) {
                     self.load_row(shelf);
+                    if shelf == DRIVES {
+                        self.load_drives();
+                    }
                     let series = self.series.as_ref();
                     if series.is_some_and(|page| page.series.key.shelf == shelf) {
                         self.load_details();
@@ -855,6 +858,9 @@ impl State {
     /// Asks again for all that the drives have, where it is shown.
     fn load_drives(&mut self) {
         let subject = Subject::Category(DRIVES, None);
+        if self.grids.iter().all(|it| it.subject != subject) {
+            return;
+        }
         let request = self.next_request();
         for grid in self.grids.iter_mut().filter(|it| it.subject == subject) {
             (grid.request, grid.parts, grid.waiting) = (request, 0, true);
@@ -1159,6 +1165,12 @@ impl State {
     /// Gives the novels that are opened from now on what suits the screen.
     pub fn frame_novels(&mut self, frame: Frame) {
         self.frame = frame;
+    }
+
+    /// Keeps the drives in the menu, even while there is no book on them.
+    pub fn keep_drives_in_menu(&mut self) {
+        self.home.has_drives = true;
+        self.home.arrange(&self.shelves());
     }
 
     pub fn set_columns(&mut self, columns: usize) {
