@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use crate::copier::Step;
 use crate::copies::Copies;
-use crate::drive::Place;
+use crate::drive::{self, Place};
 use crate::library::Library;
 use crate::marks::{Choice, Known, Marks, Owed};
 use crate::novel::Novels;
@@ -47,6 +47,7 @@ const PREFERENCES: &str = "preferences.json";
 const PLACES: &str = "places.json";
 /// Of the books of the catalogues.
 const READ: &str = "read.json";
+const INSIDES: &str = "insides.json";
 const HABITS: &str = "habits.json";
 const MARKS: &str = "marks.json";
 const NOVELS: &str = "novels.json";
@@ -96,6 +97,11 @@ impl Kept {
     /// Where the books of the drives were left.
     pub fn places(&self) -> io::Result<Notes<Place>> {
         Notes::open(self.0.join(PLACES))
+    }
+
+    /// What the books of the drives tell.
+    pub fn insides(&self) -> io::Result<Notes<drive::Inside>> {
+        Notes::open(self.0.join(INSIDES))
     }
 
     pub fn habits(&self) -> io::Result<Notes<Habit>> {

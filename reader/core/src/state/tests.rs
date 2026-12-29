@@ -429,6 +429,20 @@ fn a_book_that_is_closed_leads_back_to_its_series() {
 }
 
 #[test]
+fn the_drives_are_listed_again_once_a_book_of_them_is_read() {
+    let mut state = state();
+    state.keep_drives_in_menu();
+    let top = state.place_of(&Top::Category(DRIVES, None));
+    state.choose_top(top.unwrap_or_default());
+    assert_eq!(state.page(), Page::Grid);
+    state.take_orders();
+    state.learn(News::Settled(DRIVES));
+    let orders = state.take_orders();
+    let is_listed = |it: &Order| matches!(it, Order::Part { shelf: DRIVES, .. });
+    assert!(orders.iter().any(is_listed), "{orders:?}");
+}
+
+#[test]
 fn a_book_that_opens_can_be_given_up() {
     let mut state = state();
     state.choose(0, 1);

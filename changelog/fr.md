@@ -8,6 +8,10 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 - Au doigt, la lumière sur un bouton disparaît deux fois plus vite une fois que vous l’avez touché.
 
+### Reader
+
+- Les titres qui commencent par « L’ » sont rangés sans cet article, et un auteur qu’un livre nomme « Morel, Ada » est désormais Ada Morel.
+
 ## 0.4.5
 
 ### Pour les trois

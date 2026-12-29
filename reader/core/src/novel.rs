@@ -18,6 +18,7 @@ use tracing::warn;
 
 use self::text::Typeface;
 use crate::archive::Source;
+use crate::naming;
 use crate::picture::{self, Picture};
 use crate::room::Room;
 use crate::shelf::{Error, Key, Result, ShelfId};
@@ -196,7 +197,7 @@ impl Novels {
             parts: numbers.collect(),
             contents: text.contents.clone(),
             pages: text.pages.clone(),
-            authors: text.about.authors.clone(),
+            authors: naming::people(&text.about.authors),
         };
         let desk = Desk {
             language: text.about.language.clone(),

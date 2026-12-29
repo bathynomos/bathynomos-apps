@@ -43,6 +43,21 @@ pub struct Series {
     pub year: Option<i16>,
     /// How many books the reader has not finished, where it is known.
     pub unread: Option<usize>,
+    /// How many there are, where it is known.
+    pub books: Option<usize>,
+    pub kind: Option<Kind>,
+    /// When the last of them came on this device.
+    pub added: Option<Timestamp>,
+    /// When one of them was read last, as far as this device knows.
+    pub read: Option<Timestamp>,
+}
+
+/// What the books of a series are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Manga,
+    Comic,
+    Novel,
 }
 
 impl Series {
@@ -61,6 +76,10 @@ impl Series {
             edition,
             year,
             unread: None,
+            books: None,
+            kind: None,
+            added: None,
+            read: None,
         }
     }
 

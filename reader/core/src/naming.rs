@@ -184,7 +184,10 @@ fn upright(title: &str) -> String {
 }
 
 /// A title without its article, which does not count in alphabetical order.
-fn sorted(title: &str) -> &str {
+pub fn without_article(title: &str) -> &str {
+    if let Some(rest) = ["L'", "L’"].iter().find_map(|it| title.strip_prefix(it)) {
+        return rest;
+    }
     let (first, rest) = title.split_once(' ').unwrap_or(("", title));
     if ARTICLES.contains(&first) {
         rest
@@ -193,9 +196,26 @@ fn sorted(title: &str) -> &str {
     }
 }
 
+/// What follows a name after a comma without being its start.
+const SUFFIXES: [&str; 14] = [
+    "Jr", "Jr.", "Sr", "Sr.", "II", "III", "IV", "MD", "M.D.", "PhD", "Ph.D.", "Inc.", "Ltd",
+    "Ltd.",
+];
+
+/// Those who wrote a book, as they are said: "Morel, Ada" is Ada Morel.
+pub fn people(names: &[String]) -> Vec<String> {
+    let said = names.iter().map(|name| match name.split_once(", ") {
+        Some((last, first)) if !first.contains(',') && !SUFFIXES.contains(&first) => {
+            format!("{first} {last}")
+        }
+        _ => name.clone(),
+    });
+    said.collect()
+}
+
 /// Puts titles in alphabetical order.
 pub fn title_order(a: &str, b: &str) -> std::cmp::Ordering {
-    order(sorted(a), sorted(b))
+    order(without_article(a), without_article(b))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -309,13 +329,14 @@ fn tidy(name: &str) -> String {
 
 /// Whether two titles only differ by their articles and capitals.
 fn is_same(a: &str, b: &str) -> bool {
-    sorted(a).to_lowercase() == sorted(b).to_lowercase()
+    without_article(a).to_lowercase() == without_article(b).to_lowercase()
 }
 
 /// What follows the name of the series, or its title whatever the place of its article.
 fn after_series<'a>(name: &'a str, series: &str, of: &Heading) -> &'a str {
     let title = tidy(&of.title);
-    let rest = after(name, &tidy(series)).or_else(|| after(sorted(name), sorted(&title)));
+    let rest = after(name, &tidy(series))
+        .or_else(|| after(without_article(name), without_article(&title)));
     let Some(rest) = rest else {
         return name;
     };
@@ -517,6 +538,28 @@ fn chunk<'a>(text: &mut &'a str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn people_are_named_as_they_are_said() {
+        let names = [
+            "Morel, Ada",
+            "Tolkien, J. R. R.",
+            "Bo Lin",
+            "Hugo Marin, Jr.",
+            "Orchard House, Inc.",
+        ];
+        let said = people(&names.map(str::to_owned));
+        assert_eq!(
+            said,
+            [
+                "Ada Morel",
+                "J. R. R. Tolkien",
+                "Bo Lin",
+                "Hugo Marin, Jr.",
+                "Orchard House, Inc."
+            ]
+        );
+    }
 
     #[test]
     fn a_name_is_read_as_people_do() {
@@ -865,11 +908,25 @@ mod tests {
 
     #[test]
     fn articles_do_not_count_in_the_order_of_titles() {
-        let mut titles = ["Zed", "The Lantern", "Blake 10", "A Tower", "Blake 2"];
+        let mut titles = [
+            "Zed",
+            "L’Orage",
+            "The Lantern",
+            "Blake 10",
+            "A Tower",
+            "Blake 2",
+        ];
         titles.sort_by(|a, b| title_order(a, b));
         assert_eq!(
             titles,
-            ["Blake 2", "Blake 10", "The Lantern", "A Tower", "Zed"]
+            [
+                "Blake 2",
+                "Blake 10",
+                "The Lantern",
+                "L’Orage",
+                "A Tower",
+                "Zed"
+            ]
         );
     }
 
