@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use bathynomos_kit::covers::AccountCovers;
 use bathynomos_kit::files;
@@ -33,6 +33,8 @@ pub use inside::Inside;
 const DEEPEST: usize = 8;
 /// How many series the home screen shows at most.
 const ROW: usize = 20;
+/// How long the reading of the books may go on before what they tell is kept.
+const KEEPING: Duration = Duration::from_secs(5);
 
 /// A directory with books, or a single one.
 #[derive(Debug, Clone)]
@@ -138,18 +140,22 @@ impl Drives {
     }
 
     /// Opens the books that are not known yet; false when there was none. It may take
-    /// long.
-    pub fn read_inside(&self) -> io::Result<bool> {
+    /// long. Afterwards a series may have another key: they are to be listed again.
+    pub fn read_inside(&self) -> bool {
         let Some(insides) = &self.insides else {
-            return Ok(false);
+            return false;
         };
+        let keep = || {
+            let (file, notes) = lock(insides).copy();
+            if let Err(error) = files::keep(&file, &notes) {
+                error!(%error, "what the books tell is not kept");
+            }
+        };
+        let mut kept = Instant::now();
         let found = lock(&self.found).clone();
         let mut has_new = false;
         for folder in found.values() {
-            // All the volumes of a comic have the same authors.
-            let first = folder.books.first().map(|it| &it.id);
-            let is_told = |it: &&FileBook| Some(&it.id) == first || archive::is_novel(&it.path);
-            for book in folder.books.iter().filter(is_told) {
+            for book in inside::to_read(folder) {
                 // It may be gone since.
                 let Ok(Some(version)) = version(&book.path) else {
                     continue;
@@ -158,11 +164,18 @@ impl Drives {
                 if known.is_some_and(|it| it.version == version) {
                     continue;
                 }
-                let about = Archive::open(&book.path).and_then(|mut it| it.about());
-                let about = about.unwrap_or_else(|error| {
-                    warn!(%error, "a book tells nothing about itself");
-                    archive::About::default()
-                });
+                let about = match Archive::open(&book.path).and_then(|mut it| it.about()) {
+                    Ok(about) => about,
+                    // It may be read another time.
+                    Err(Error::File(error)) => {
+                        warn!(%error, "a book was not read");
+                        continue;
+                    }
+                    Err(error) => {
+                        warn!(%error, "a book tells nothing about itself");
+                        archive::About::default()
+                    }
+                };
                 let inside = Inside {
                     version,
                     title: about.title,
@@ -173,14 +186,17 @@ impl Drives {
                 };
                 lock(insides).put(&book.id, Some(inside));
                 has_new = true;
+                if kept.elapsed() > KEEPING {
+                    keep();
+                    kept = Instant::now();
+                }
             }
         }
         if has_new {
             self.arrange();
-            let (file, notes) = lock(insides).copy();
-            files::keep(&file, &notes)?;
+            keep();
         }
-        Ok(has_new)
+        has_new
     }
 
     /// Follows the drives, and calls `changed` each time that one came or went,
@@ -340,20 +356,20 @@ impl Drives {
     }
 }
 
-/// When a file came where it is, whatever the day it was written: a copy may keep that.
+/// When a file came where it is, as far as the drive tells: a copy may keep the day it
+/// was written, so that this is not asked for.
 fn added(file: &Path) -> Option<Timestamp> {
     let about = fs::metadata(file).ok()?;
+    let created = about.created().ok().and_then(|it| it.try_into().ok());
     #[cfg(unix)]
-    let added = {
+    let created = created.or_else(|| {
         use std::os::unix::fs::MetadataExt;
-        Timestamp::from_nanosecond(
-            i128::from(about.ctime()) * 1_000_000_000 + i128::from(about.ctime_nsec()),
-        )
-        .ok()
-    };
-    #[cfg(not(unix))]
-    let added = about.created().ok()?.try_into().ok();
-    added
+        // Linux tells when a file was made since 4.11 only.
+        let nanoseconds =
+            i128::from(about.ctime()) * 1_000_000_000 + i128::from(about.ctime_nsec());
+        Timestamp::from_nanosecond(nanoseconds).ok()
+    });
+    created
 }
 
 /// Tells the file of a book from another that takes its place. Not a directory of
@@ -664,6 +680,18 @@ mod tests {
         Ok(())
     }
 
+    /// A comic of one page that tells about itself.
+    fn write_told(path: &Path, about: &str) -> TestResult {
+        fs::create_dir_all(path.parent().ok_or("no directory")?)?;
+        let mut book = zip::ZipWriter::new(fs::File::create(path)?);
+        for (name, inside) in [("ComicInfo.xml", about.into()), ("1.png", picture(20, 30)?)] {
+            book.start_file(name, zip::write::SimpleFileOptions::default())?;
+            book.write_all(&inside)?;
+        }
+        book.finish()?;
+        Ok(())
+    }
+
     fn drives(root: &Path, state: &Path) -> io::Result<Drives> {
         let drives = Drives::new(0, Notes::open(state.join("places.json"))?);
         drives.show(&[root.to_owned()]);
@@ -847,6 +875,22 @@ mod tests {
         write_novel(&root.join("Romans/Bo Lin/x2.epub"), "Sails", "", &of(10))?;
         write_novel(&root.join("Romans/Bo Lin/x3.epub"), "Boats 2", "", &of(2))?;
         write_novel(&root.join("Bo Lin/x4.epub"), "Anchor", "Bo Lin", "")?;
+        write_novel(
+            &root.join("Romans/Boats/x5.epub"),
+            "Boats Adrift",
+            "Bo Lin",
+            &of(11),
+        )?;
+        write_novel(
+            &root.join("Romans/Boats/x6.epub"),
+            "Boats",
+            "Bo Lin",
+            &of(1),
+        )?;
+        let by = "<ComicInfo><Writer>Ada Morel</Writer></ComicInfo>";
+        for name in ["Aube", "Brume"] {
+            write_told(&root.join(format!("BD/{name}.cbz")), by)?;
+        }
         for path in [
             "Mangas/Eri Kato/Meridian/Meridian T1.cbz",
             "Mangas/Eri Kato/Meridian/Meridian T2.cbz",
@@ -863,7 +907,7 @@ mod tests {
             Ok(drives)
         };
         let drives = open()?;
-        assert!(drives.read_inside()? && !drives.read_inside()?);
+        assert!(drives.read_inside() && !drives.read_inside());
         let told = |drives: &Drives| -> Result<Vec<String>> {
             let all = drives.all(None, 0)?.series.into_iter();
             let told = all.map(|it| {
@@ -875,8 +919,10 @@ mod tests {
         };
         let expected = [
             "Anchor / Bo Lin / Some(Novel) / 1",
+            "Aube / Ada Morel / Some(Comic) / 1",
             "Blake /  / Some(Comic) / 1",
-            "Boats / Bo Lin / Some(Novel) / 2",
+            "Boats / Bo Lin / Some(Novel) / 4",
+            "Brume / Ada Morel / Some(Comic) / 1",
             "Citadel /  / Some(Manga) / 1",
             "Meridian / Eri Kato / Some(Manga) / 2",
             "Nine / Ada Morel / Some(Novel) / 1",
@@ -888,14 +934,17 @@ mod tests {
             .iter()
             .map(|it| (&*it.name.number, &*it.name.title))
             .collect();
-        assert_eq!(names, [("2", ""), ("10", "Sails")]);
+        assert_eq!(
+            names,
+            [("1", ""), ("2", ""), ("10", "Sails"), ("11", "Adrift")]
+        );
         // It is kept, and what changes is read again.
         let drives = open()?;
         assert_eq!(told(&drives)?, expected);
         write_novel(&root.join("Romans/x1.epub"), "Nine lives", "Morel, Ada", "")?;
-        assert!(drives.read_inside()?);
+        assert!(drives.read_inside());
         assert_eq!(
-            told(&drives)?[5],
+            told(&drives)?[7],
             "Nine lives / Ada Morel / Some(Novel) / 1"
         );
         Ok(())

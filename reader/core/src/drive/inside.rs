@@ -32,19 +32,60 @@ fn kind_of(directory: &str) -> Option<Kind> {
     }
 }
 
-/// The series of the drives, from the directories and from what the books tell.
-pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
-    let mut folders = Folders::new();
-    for (id, folder) in found {
+/// What the directories that lead to a book tell: under a kind there may be authors,
+/// and their series under them.
+struct Way<'a> {
+    kind: Option<Kind>,
+    /// The directory under the kind, that of an author or of a series.
+    above: Option<&'a String>,
+    /// The same, when it has others.
+    author: Option<&'a String>,
+}
+
+impl<'a> Way<'a> {
+    fn of(folder: &'a Folder) -> Self {
         let mut directories = folder.directories.iter();
         let kind = folder.directories.first().and_then(|it| kind_of(it));
         if kind.is_some() {
             directories.next();
         }
-        // Under a kind there may be authors, and their series under them.
         let above = directories.next().filter(|_| kind.is_some());
-        let is_loose = kind.is_some() && above.is_none();
-        let author = above.filter(|_| directories.next().is_some());
+        Self {
+            kind,
+            above,
+            author: above.filter(|_| directories.next().is_some()),
+        }
+    }
+
+    /// Whether a book has nothing in common with those beside it.
+    fn is_alone(&self, book: &FileBook) -> bool {
+        let is_loose = self.kind.is_some() && self.above.is_none();
+        is_loose || archive::is_novel(&book.path) && book.name.kind == NameKind::Other
+    }
+}
+
+/// The books to open: all the volumes of a comic have the same authors, so that the
+/// first is enough.
+pub fn to_read(folder: &Folder) -> impl Iterator<Item = &FileBook> {
+    let way = Way::of(folder);
+    let mut has_first = false;
+    folder.books.iter().filter(move |book| {
+        archive::is_novel(&book.path)
+            || way.is_alone(book)
+            || !std::mem::replace(&mut has_first, true)
+    })
+}
+
+/// The series of the drives, from the directories and from what the books tell.
+pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
+    let mut folders = Folders::new();
+    for (id, folder) in found {
+        let way = Way::of(folder);
+        let Way {
+            kind,
+            above,
+            author,
+        } = way;
         let mut rest = Folder {
             books: Vec::new(),
             kind,
@@ -53,27 +94,27 @@ pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
         for book in &folder.books {
             let inside = told.get(&book.id);
             let is_novel = archive::is_novel(&book.path);
-            let is_alone = is_loose || is_novel && book.name.kind == NameKind::Other;
             let series = inside.filter(|_| is_novel).and_then(|it| {
                 let title = it.series.as_ref()?;
                 Some((it, title))
             });
             let (id, mut one) = match (series, inside) {
-                (Some((inside, title)), _) => in_series(book, inside, title),
-                (None, inside) if is_alone => alone(book, inside),
+                (Some((inside, title)), _) => in_series(book, inside, title, above),
+                (None, inside) if way.is_alone(book) => alone(book, inside),
                 _ => {
                     rest.books.push(book.clone());
                     continue;
                 }
             };
             one.kind = kind.or_else(|| Some(kind_told(is_novel, inside)));
-            credit(&mut one, inside, above);
+            // Until a novel is read, the directory may as well be that of its series.
+            credit(&mut one, inside, inside.and(above).or(author));
             put(&mut folders, id, one);
         }
-        let Some(first) = rest.books.first() else {
+        if rest.books.is_empty() {
             continue;
-        };
-        let inside = told.get(&first.id);
+        }
+        let inside = rest.books.iter().find_map(|it| told.get(&it.id));
         rest.kind = kind.or_else(|| {
             let is_novel = rest.books.iter().all(|it| archive::is_novel(&it.path));
             Some(kind_told(is_novel, inside))
@@ -104,8 +145,9 @@ fn in_order(books: &mut [FileBook]) {
 }
 
 /// Tells who made a series: what the book says is more exact than its name, and
-/// that than the directory above.
+/// that than the directory above, unless it is that of the series.
 fn credit(folder: &mut Folder, inside: Option<&Inside>, above: Option<&String>) {
+    let above = above.filter(|it| **it != folder.heading.title);
     let authors = &mut folder.heading.authors;
     match inside {
         Some(inside) if !inside.authors.is_empty() => authors.clone_from(&inside.authors),
@@ -115,23 +157,31 @@ fn credit(folder: &mut Folder, inside: Option<&Inside>, above: Option<&String>) 
 }
 
 /// A novel of a series that it names, wherever its file is.
-fn in_series(book: &FileBook, inside: &Inside, title: &str) -> (String, Folder) {
-    let author = inside.authors.first().map_or("", String::as_str);
+fn in_series(
+    book: &FileBook,
+    inside: &Inside,
+    title: &str,
+    above: Option<&String>,
+) -> (String, Folder) {
+    let above = above.filter(|it| *it != title);
+    let author = inside.authors.first().or(above).map_or("", String::as_str);
     let id = format!("{author}\n{title}").to_lowercase();
     let id = Uuid::new_v5(&Uuid::NAMESPACE_OID, id.as_bytes());
-    // "The Lantern, volume 2" tells no more than the number.
-    let is_more = !inside.title.to_lowercase().contains(&title.to_lowercase());
-    let name = match &inside.number {
-        Some(number) => Name {
-            title: if is_more {
-                inside.title.clone()
-            } else {
-                String::new()
-            },
-            ..Name::volume(number)
-        },
-        None if inside.title.is_empty() => book.name.clone(),
-        None => Name::titled(&inside.title),
+    let number = inside.number.as_deref().unwrap_or_default();
+    let name = if number.starts_with(|c: char| c.is_ascii_digit()) {
+        let volume = Name::volume(number);
+        let read = Name::read(&inside.title, title);
+        let title = match read.number.as_str() {
+            "" if read.title == title => String::new(),
+            // "The Lantern, volume 2" tells no more than the number.
+            it if it.is_empty() || it == volume.number => read.title,
+            _ => inside.title.clone(),
+        };
+        Name { title, ..volume }
+    } else if inside.title.is_empty() {
+        book.name.clone()
+    } else {
+        Name::titled(&inside.title)
     };
     let heading = Heading {
         title: title.to_owned(),

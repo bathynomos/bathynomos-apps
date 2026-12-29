@@ -197,7 +197,10 @@ pub fn without_article(title: &str) -> &str {
 }
 
 /// What follows a name after a comma without being its start.
-const SUFFIXES: [&str; 4] = ["Jr", "Jr.", "Sr", "Sr."];
+const SUFFIXES: [&str; 14] = [
+    "Jr", "Jr.", "Sr", "Sr.", "II", "III", "IV", "MD", "M.D.", "PhD", "Ph.D.", "Inc.", "Ltd",
+    "Ltd.",
+];
 
 /// Those who wrote a book, as they are said: "Morel, Ada" is Ada Morel.
 pub fn people(names: &[String]) -> Vec<String> {
@@ -543,11 +546,18 @@ mod tests {
             "Tolkien, J. R. R.",
             "Bo Lin",
             "Hugo Marin, Jr.",
+            "Orchard House, Inc.",
         ];
         let said = people(&names.map(str::to_owned));
         assert_eq!(
             said,
-            ["Ada Morel", "J. R. R. Tolkien", "Bo Lin", "Hugo Marin, Jr."]
+            [
+                "Ada Morel",
+                "J. R. R. Tolkien",
+                "Bo Lin",
+                "Hugo Marin, Jr.",
+                "Orchard House, Inc."
+            ]
         );
     }
 
@@ -898,11 +908,25 @@ mod tests {
 
     #[test]
     fn articles_do_not_count_in_the_order_of_titles() {
-        let mut titles = ["Zed", "The Lantern", "Blake 10", "A Tower", "Blake 2"];
+        let mut titles = [
+            "Zed",
+            "L’Orage",
+            "The Lantern",
+            "Blake 10",
+            "A Tower",
+            "Blake 2",
+        ];
         titles.sort_by(|a, b| title_order(a, b));
         assert_eq!(
             titles,
-            ["Blake 2", "Blake 10", "The Lantern", "A Tower", "Zed"]
+            [
+                "Blake 2",
+                "Blake 10",
+                "The Lantern",
+                "L’Orage",
+                "A Tower",
+                "Zed"
+            ]
         );
     }
 

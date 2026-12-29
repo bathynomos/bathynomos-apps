@@ -8,6 +8,10 @@ What a player notices in each version, the newest first.
 
 - By touch, the light over a button goes twice as fast once you have tapped it.
 
+### Reader
+
+- Titles that start with “L’” are in order without it, and an author that a book calls “Morel, Ada” is now Ada Morel.
+
 ## 0.4.5
 
 ### For all three
