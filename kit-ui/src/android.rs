@@ -54,11 +54,9 @@ pub(crate) mod ffi {
         fn askForDrives();
 
         include!("bathynomos-kit-ui/updates_android.h");
-        #[rust_name = "may_install"]
-        fn mayInstall() -> bool;
-        #[rust_name = "allow_installing"]
-        fn allowInstalling();
-        fn install(file: &str);
+        #[rust_name = "has_browser"]
+        fn hasBrowser() -> bool;
+        fn browse(address: &str) -> bool;
 
         include!("bathynomos-kit-ui/transfers_android.h");
         #[rust_name = "keep_transferring"]

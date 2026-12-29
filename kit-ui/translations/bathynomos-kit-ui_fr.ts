@@ -296,15 +296,6 @@
 <context>
     <name>UpdateWords</name>
     <message>
-        <source>%1 %</source>
-        <extracomment>%1 is how much of the update is downloaded.</extracomment>
-        <translation>%1&#xa0;%</translation>
-    </message>
-    <message>
-        <source>Ready to install</source>
-        <translation>Prête à installer</translation>
-    </message>
-    <message>
         <source>New version</source>
         <translation>Nouvelle version</translation>
     </message>
@@ -326,16 +317,6 @@
         <translation>Mettre à jour</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <extracomment>Gives the download up.</extracomment>
-        <translation>Annuler</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <extracomment>Lets the application install its updates.</extracomment>
-        <translation>Autoriser</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Réessayer</translation>
     </message>
@@ -347,23 +328,6 @@
         <source>%1 is up to date</source>
         <extracomment>%1 is the name of the application.</extracomment>
         <translation>%1 est à jour</translation>
-    </message>
-    <message>
-        <source>Let %1 install its updates?</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Autoriser %1 à installer ses mises à jour&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Updating</source>
-        <translation>Mise à jour en cours</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be downloaded</source>
-        <translation>La mise à jour n’a pas pu être téléchargée</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be installed</source>
-        <translation>La mise à jour n’a pas pu être installée</translation>
     </message>
     <message>
         <source>Version %1 is available</source>
@@ -380,38 +344,9 @@
         <translation>Vérifiez votre connexion à Internet, ou réessayez plus tard.</translation>
     </message>
     <message>
-        <source>Allow %1 in the settings that open, then come back here.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Autorisez %1 dans les paramètres qui s’ouvrent, puis revenez ici.</translation>
-    </message>
-    <message>
-        <source>Version %1: %2 %</source>
-        <extracomment>%1 is the number of a version, and %2 a percentage.</extracomment>
-        <translation>Version %1&#xa0;: %2&#xa0;%</translation>
-    </message>
-    <message>
-        <source>%1 closes to update. Then open it again.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1 se ferme pour se mettre à jour. Rouvrez l’application ensuite.</translation>
-    </message>
-    <message>
-        <source>%1 stays on version %2.</source>
-        <extracomment>%1 is the name of the application, and %2 the number of its version.</extracomment>
-        <translation>%1 reste en version %2.</translation>
-    </message>
-    <message>
         <source>Download it from %1.</source>
         <extracomment>%1 is the address of a web page.</extracomment>
         <translation>Téléchargez-la sur %1.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept. The update takes %2 MB.</source>
-        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
-        <translation>Vous avez la version %1. Vos paramètres et vos téléchargements sont conservés. La mise à jour pèse %2&#xa0;Mo.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>Pas maintenant</translation>
     </message>
     <message>
         <source>Later</source>
@@ -438,13 +373,13 @@
         <translation>La recherche de mise à jour a échoué</translation>
     </message>
     <message>
-        <source>You have version %1. Your settings and your downloads are kept.</source>
-        <extracomment>%1 is the number of the version that runs.</extracomment>
-        <translation>Vous avez la version %1. Vos paramètres et vos téléchargements sont conservés.</translation>
-    </message>
-    <message>
         <source>What’s new</source>
         <translation>Nouveautés</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your browser downloads the new one (%2 MB), then you open the file. Your settings and your downloads are kept.</source>
+        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
+        <translation>Vous avez la version %1. Votre navigateur télécharge la nouvelle (%2&#xa0;Mo), puis vous ouvrez le fichier. Vos paramètres et vos téléchargements sont conservés.</translation>
     </message>
 </context>
 </TS>

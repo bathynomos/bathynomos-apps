@@ -2,11 +2,7 @@
 //! than the version that runs, and its file.
 
 use std::fmt;
-use std::fs::File;
-use std::io::{self, Read, Write};
-use std::path::Path;
 use std::str::FromStr;
-use std::time::Duration;
 
 use serde::Deserialize;
 
@@ -17,10 +13,6 @@ use crate::http;
 const RELEASES: &str = "https://api.github.com/repositories/1508327701/releases?per_page=100";
 /// Where a person finds them.
 pub const PAGE: &str = "github.com/bathynomos/bathynomos-apps/releases";
-/// A silent server is given up after so long, however large the file.
-const SILENCE: Duration = Duration::from_secs(30);
-/// How much is read at once, in bytes.
-const PART: usize = 128 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version([u32; 3]);
@@ -62,7 +54,8 @@ fn file(application: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub version: Version,
-    address: String,
+    /// Of its file.
+    pub address: String,
     /// In bytes.
     pub size: u64,
     /// Those of the changelog, by its language.
@@ -136,70 +129,8 @@ fn newest_of(told: Vec<Told>, file: &str) -> Option<Release> {
         .max_by_key(|release| release.version)
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum Halt {
-    /// It is wanted no more.
-    #[error("the download is not to go on")]
-    Stopped,
-    #[error(transparent)]
-    Server(#[from] http::Error),
-    #[error("the file does not have the size that was told")]
-    Size,
-    #[error(transparent)]
-    Disk(#[from] io::Error),
-}
-
-/// Copies the file of a release to `file`. `go_on` is told how much of it is
-/// there, from 0 to 1, and whether the rest is still wanted.
-pub fn download(
-    release: &Release,
-    file: &Path,
-    mut go_on: impl FnMut(f32) -> bool,
-) -> Result<(), Halt> {
-    let agent: ureq::Agent = http::config()
-        .timeout_global(None)
-        .timeout_per_read(Some(SILENCE))
-        .build()
-        .into();
-    let answer = agent
-        .get(&release.address)
-        .call()
-        .map_err(http::Error::from)?;
-    let mut content = answer.into_body().into_reader();
-    let mut copy = File::create(file)?;
-    let mut part = vec![0; PART];
-    let mut copied = 0;
-    while go_on(share(copied, release.size)) {
-        let read = content
-            .read(&mut part)
-            .map_err(|error| http::Error::from(ureq::Error::from(error)))?;
-        if read == 0 {
-            return if copied == release.size {
-                Ok(copy.sync_all()?)
-            } else {
-                Err(Halt::Size)
-            };
-        }
-        copied += read as u64;
-        if copied > release.size {
-            return Err(Halt::Size);
-        }
-        copy.write_all(&part[..read])?;
-    }
-    Err(Halt::Stopped)
-}
-
-#[allow(clippy::cast_precision_loss)]
-fn share(copied: u64, size: u64) -> f32 {
-    copied as f32 / size.max(1) as f32
-}
-
 #[cfg(test)]
 mod tests {
-    use std::io::{BufRead, BufReader};
-    use std::net::TcpListener;
-    use std::{fs, thread};
-
     use serde_json::{Value, json};
 
     use super::*;
@@ -263,49 +194,6 @@ mod tests {
             (language.to_owned(), address)
         });
         assert_eq!(newest.changelogs, expected);
-        Ok(())
-    }
-
-    /// A release of `size` bytes, whose server gives four.
-    fn four_bytes_of(size: u64) -> Result<Release, Box<dyn std::error::Error>> {
-        let listener = TcpListener::bind("127.0.0.1:0")?;
-        let address = format!("http://{}", listener.local_addr()?);
-        thread::spawn(move || -> io::Result<()> {
-            let (mut stream, _) = listener.accept()?;
-            let mut asked = BufReader::new(stream.try_clone()?);
-            let mut line = String::new();
-            while asked.read_line(&mut line)? > 2 {
-                line.clear();
-            }
-            stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nfile")
-        });
-        Ok(Release::new("1.0.0".parse()?, address, size))
-    }
-
-    #[test]
-    fn a_whole_file_is_copied() -> TestResult {
-        let directory = tempfile::tempdir()?;
-        let file = directory.path().join("file");
-        let mut last = 0.0;
-        download(&four_bytes_of(4)?, &file, |share| {
-            last = share;
-            true
-        })?;
-        assert_eq!(fs::read(&file)?, b"file");
-        assert!(last > 0.99);
-        Ok(())
-    }
-
-    #[test]
-    fn a_file_of_another_size_or_wanted_no_more_is_no_download() -> TestResult {
-        let directory = tempfile::tempdir()?;
-        let file = directory.path().join("file");
-        for size in [3, 5] {
-            let other = download(&four_bytes_of(size)?, &file, |_| true);
-            assert!(matches!(other, Err(Halt::Size)));
-        }
-        let stopped = download(&four_bytes_of(4)?, &file, |_| false);
-        assert!(matches!(stopped, Err(Halt::Stopped)));
         Ok(())
     }
 }

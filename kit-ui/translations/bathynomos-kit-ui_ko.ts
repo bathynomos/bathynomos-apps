@@ -296,15 +296,6 @@
 <context>
     <name>UpdateWords</name>
     <message>
-        <source>%1 %</source>
-        <extracomment>%1 is how much of the update is downloaded.</extracomment>
-        <translation>%1%</translation>
-    </message>
-    <message>
-        <source>Ready to install</source>
-        <translation>설치 준비 완료</translation>
-    </message>
-    <message>
         <source>New version</source>
         <translation>새 버전</translation>
     </message>
@@ -326,16 +317,6 @@
         <translation>업데이트</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <extracomment>Gives the download up.</extracomment>
-        <translation>취소</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <extracomment>Lets the application install its updates.</extracomment>
-        <translation>허용</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>다시 시도</translation>
     </message>
@@ -353,23 +334,6 @@
         <translation>업데이트를 확인하지 못했어요</translation>
     </message>
     <message>
-        <source>Let %1 install its updates?</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1의 업데이트 설치를 허용할까요?</translation>
-    </message>
-    <message>
-        <source>Updating</source>
-        <translation>업데이트 중</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be downloaded</source>
-        <translation>업데이트를 다운로드하지 못했어요</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be installed</source>
-        <translation>업데이트를 설치하지 못했어요</translation>
-    </message>
-    <message>
         <source>Version %1 is available</source>
         <extracomment>%1 is the number of the version.</extracomment>
         <translation>새 버전 %1</translation>
@@ -384,43 +348,9 @@
         <translation>인터넷 연결을 확인하거나 나중에 다시 시도하세요.</translation>
     </message>
     <message>
-        <source>Allow %1 in the settings that open, then come back here.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>열리는 설정에서 %1 앱을 허용한 뒤 여기로 돌아오세요.</translation>
-    </message>
-    <message>
-        <source>Version %1: %2 %</source>
-        <extracomment>%1 is the number of a version, and %2 a percentage.</extracomment>
-        <translation>버전 %1: %2%</translation>
-    </message>
-    <message>
-        <source>%1 closes to update. Then open it again.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>업데이트를 위해 %1 앱이 종료돼요. 이후 다시 열어 주세요.</translation>
-    </message>
-    <message>
-        <source>%1 stays on version %2.</source>
-        <extracomment>%1 is the name of the application, and %2 the number of its version.</extracomment>
-        <translation>%1: 버전 %2 유지</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept.</source>
-        <extracomment>%1 is the number of the version that runs.</extracomment>
-        <translation>현재 버전: %1. 설정과 다운로드는 유지돼요.</translation>
-    </message>
-    <message>
         <source>Download it from %1.</source>
         <extracomment>%1 is the address of a web page.</extracomment>
         <translation>%1에서 다운로드하세요.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept. The update takes %2 MB.</source>
-        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
-        <translation>현재 버전: %1. 설정과 다운로드는 유지돼요. 업데이트 크기: %2MB.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>지금 안 함</translation>
     </message>
     <message>
         <source>Later</source>
@@ -445,6 +375,11 @@
     <message>
         <source>Look for updates</source>
         <translation>업데이트 알림</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your browser downloads the new one (%2 MB), then you open the file. Your settings and your downloads are kept.</source>
+        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
+        <translation>현재 버전: %1. 브라우저에서 새 버전(%2MB)을 다운로드한 다음 파일을 여세요. 설정과 다운로드는 유지돼요.</translation>
     </message>
 </context>
 </TS>

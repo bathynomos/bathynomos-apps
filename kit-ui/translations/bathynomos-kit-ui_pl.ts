@@ -296,15 +296,6 @@
 <context>
     <name>UpdateWords</name>
     <message>
-        <source>%1 %</source>
-        <extracomment>%1 is how much of the update is downloaded.</extracomment>
-        <translation>%1%</translation>
-    </message>
-    <message>
-        <source>Ready to install</source>
-        <translation>Gotowa do instalacji</translation>
-    </message>
-    <message>
         <source>New version</source>
         <translation>Nowa wersja</translation>
     </message>
@@ -326,16 +317,6 @@
         <translation>Zaktualizuj</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <extracomment>Gives the download up.</extracomment>
-        <translation>Anuluj</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <extracomment>Lets the application install its updates.</extracomment>
-        <translation>Zezwól</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Spróbuj ponownie</translation>
     </message>
@@ -353,23 +334,6 @@
         <translation>Nie udało się poszukać aktualizacji</translation>
     </message>
     <message>
-        <source>Let %1 install its updates?</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Zezwolić aplikacji %1 na instalowanie aktualizacji?</translation>
-    </message>
-    <message>
-        <source>Updating</source>
-        <translation>Aktualizowanie</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be downloaded</source>
-        <translation>Nie udało się pobrać aktualizacji</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be installed</source>
-        <translation>Nie udało się zainstalować aktualizacji</translation>
-    </message>
-    <message>
         <source>Version %1 is available</source>
         <extracomment>%1 is the number of the version.</extracomment>
         <translation>Dostępna jest wersja %1</translation>
@@ -384,43 +348,9 @@
         <translation>Sprawdź połączenie z Internetem albo spróbuj później.</translation>
     </message>
     <message>
-        <source>Allow %1 in the settings that open, then come back here.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Zezwól aplikacji %1 w ustawieniach, które się otworzą, a potem wróć tutaj.</translation>
-    </message>
-    <message>
-        <source>Version %1: %2 %</source>
-        <extracomment>%1 is the number of a version, and %2 a percentage.</extracomment>
-        <translation>Wersja %1: %2%</translation>
-    </message>
-    <message>
-        <source>%1 closes to update. Then open it again.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Aplikacja %1 zamknie się, aby się zaktualizować. Potem otwórz ją ponownie.</translation>
-    </message>
-    <message>
-        <source>%1 stays on version %2.</source>
-        <extracomment>%1 is the name of the application, and %2 the number of its version.</extracomment>
-        <translation>Aplikacja %1 pozostaje w wersji %2.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept.</source>
-        <extracomment>%1 is the number of the version that runs.</extracomment>
-        <translation>Masz wersję %1. Twoje ustawienia i pobrane pliki zostaną zachowane.</translation>
-    </message>
-    <message>
         <source>Download it from %1.</source>
         <extracomment>%1 is the address of a web page.</extracomment>
         <translation>Pobierz ją z: %1.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept. The update takes %2 MB.</source>
-        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
-        <translation>Masz wersję %1. Twoje ustawienia i pobrane pliki zostaną zachowane. Aktualizacja zajmuje %2 MB.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>Nie teraz</translation>
     </message>
     <message>
         <source>Later</source>
@@ -445,6 +375,11 @@
     <message>
         <source>Look for updates</source>
         <translation>Szukaj aktualizacji</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your browser downloads the new one (%2 MB), then you open the file. Your settings and your downloads are kept.</source>
+        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
+        <translation>Masz wersję %1. Przeglądarka pobierze nową (%2&#xa0;MB), a potem otworzysz plik. Twoje ustawienia i pobrane pliki zostaną zachowane.</translation>
     </message>
 </context>
 </TS>

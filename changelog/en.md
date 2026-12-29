@@ -2,6 +2,13 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.5
+
+### For all three
+
+- On a phone or a tablet, your browser now downloads the updates: in the settings, Update opens it, then you open the file. The applications no longer ask Android for the right to install others.
+- On a television, the page of the updates tells where the new version is, and you install it as you did the first time.
+
 ## 0.4.4
 
 ### Reader

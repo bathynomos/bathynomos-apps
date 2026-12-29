@@ -2,6 +2,13 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.5
+
+### Pour les trois
+
+- Sur un téléphone ou une tablette, c’est votre navigateur qui télécharge désormais les mises à jour : dans les paramètres, Mettre à jour l’ouvre, puis vous ouvrez le fichier. Les applications ne demandent plus à Android le droit d’en installer d’autres.
+- Sur une télévision, la page des mises à jour dit où trouver la nouvelle version, et vous l’installez comme la première fois.
+
 ## 0.4.4
 
 ### Reader

@@ -296,15 +296,6 @@
 <context>
     <name>UpdateWords</name>
     <message>
-        <source>%1 %</source>
-        <extracomment>%1 is how much of the update is downloaded.</extracomment>
-        <translation>%%1</translation>
-    </message>
-    <message>
-        <source>Ready to install</source>
-        <translation>Kurulmaya hazır</translation>
-    </message>
-    <message>
         <source>New version</source>
         <translation>Yeni sürüm</translation>
     </message>
@@ -326,16 +317,6 @@
         <translation>Güncelle</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <extracomment>Gives the download up.</extracomment>
-        <translation>İptal</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <extracomment>Lets the application install its updates.</extracomment>
-        <translation>İzin ver</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Yeniden dene</translation>
     </message>
@@ -353,23 +334,6 @@
         <translation>Güncellemeler denetlenemedi</translation>
     </message>
     <message>
-        <source>Let %1 install its updates?</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1 güncellemelerini kurabilsin mi?</translation>
-    </message>
-    <message>
-        <source>Updating</source>
-        <translation>Güncelleniyor</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be downloaded</source>
-        <translation>Güncelleme indirilemedi</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be installed</source>
-        <translation>Güncelleme kurulamadı</translation>
-    </message>
-    <message>
         <source>Version %1 is available</source>
         <extracomment>%1 is the number of the version.</extracomment>
         <translation>%1 sürümü çıktı</translation>
@@ -384,43 +348,9 @@
         <translation>İnternet bağlantınızı kontrol edin veya daha sonra yeniden deneyin.</translation>
     </message>
     <message>
-        <source>Allow %1 in the settings that open, then come back here.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Açılan ayarlarda %1 için izin verin, sonra buraya dönün.</translation>
-    </message>
-    <message>
-        <source>Version %1: %2 %</source>
-        <extracomment>%1 is the number of a version, and %2 a percentage.</extracomment>
-        <translation>Sürüm %1: %%2</translation>
-    </message>
-    <message>
-        <source>%1 closes to update. Then open it again.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1 güncellenmek için kapanır. Sonra yeniden açın.</translation>
-    </message>
-    <message>
-        <source>%1 stays on version %2.</source>
-        <extracomment>%1 is the name of the application, and %2 the number of its version.</extracomment>
-        <translation>%1, %2 sürümünde kalır.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept.</source>
-        <extracomment>%1 is the number of the version that runs.</extracomment>
-        <translation>Sizdeki sürüm: %1. Ayarlarınız ve indirmeleriniz korunur.</translation>
-    </message>
-    <message>
         <source>Download it from %1.</source>
         <extracomment>%1 is the address of a web page.</extracomment>
         <translation>Şu adresten indirin: %1.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept. The update takes %2 MB.</source>
-        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
-        <translation>Sizdeki sürüm: %1. Ayarlarınız ve indirmeleriniz korunur. Güncelleme boyutu %2 MB.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>Şimdi değil</translation>
     </message>
     <message>
         <source>Later</source>
@@ -445,6 +375,11 @@
     <message>
         <source>Look for updates</source>
         <translation>Güncellemeleri denetle</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your browser downloads the new one (%2 MB), then you open the file. Your settings and your downloads are kept.</source>
+        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
+        <translation>Sizdeki sürüm: %1. Tarayıcınız yeni sürümü indirir (%2&#xa0;MB), ardından dosyayı açarsınız. Ayarlarınız ve indirmeleriniz korunur.</translation>
     </message>
 </context>
 </TS>

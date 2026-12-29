@@ -4,9 +4,8 @@
 
 namespace bathynomos::kit {
 
-// The methods of `Updates.java`, from any thread.
-bool mayInstall();
-void allowInstalling();
-void install(rust::Str file);
+// The methods of `Browser.java`, from any thread.
+bool hasBrowser();
+bool browse(rust::Str address);
 
 } // namespace bathynomos::kit

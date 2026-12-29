@@ -296,15 +296,6 @@
 <context>
     <name>UpdateWords</name>
     <message>
-        <source>%1 %</source>
-        <extracomment>%1 is how much of the update is downloaded.</extracomment>
-        <translation>%1%</translation>
-    </message>
-    <message>
-        <source>Ready to install</source>
-        <translation>Готова до встановлення</translation>
-    </message>
-    <message>
         <source>New version</source>
         <translation>Нова версія</translation>
     </message>
@@ -326,16 +317,6 @@
         <translation>Оновити</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <extracomment>Gives the download up.</extracomment>
-        <translation>Скасувати</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <extracomment>Lets the application install its updates.</extracomment>
-        <translation>Дозволити</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Повторити</translation>
     </message>
@@ -353,23 +334,6 @@
         <translation>Не вдалося перевірити оновлення</translation>
     </message>
     <message>
-        <source>Let %1 install its updates?</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Дозволити %1 встановлювати оновлення?</translation>
-    </message>
-    <message>
-        <source>Updating</source>
-        <translation>Оновлення</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be downloaded</source>
-        <translation>Не вдалося завантажити оновлення</translation>
-    </message>
-    <message>
-        <source>The update couldn&apos;t be installed</source>
-        <translation>Не вдалося встановити оновлення</translation>
-    </message>
-    <message>
         <source>Version %1 is available</source>
         <extracomment>%1 is the number of the version.</extracomment>
         <translation>Доступна версія %1</translation>
@@ -384,43 +348,9 @@
         <translation>Перевірте з’єднання з інтернетом або спробуйте пізніше.</translation>
     </message>
     <message>
-        <source>Allow %1 in the settings that open, then come back here.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>Надайте дозвіл %1 у налаштуваннях, що відкриються, і поверніться сюди.</translation>
-    </message>
-    <message>
-        <source>Version %1: %2 %</source>
-        <extracomment>%1 is the number of a version, and %2 a percentage.</extracomment>
-        <translation>Версія %1: %2%</translation>
-    </message>
-    <message>
-        <source>%1 closes to update. Then open it again.</source>
-        <extracomment>%1 is the name of the application.</extracomment>
-        <translation>%1 закриється для оновлення. Потім відкрийте програму знову.</translation>
-    </message>
-    <message>
-        <source>%1 stays on version %2.</source>
-        <extracomment>%1 is the name of the application, and %2 the number of its version.</extracomment>
-        <translation>У %1 залишиться версія %2.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept.</source>
-        <extracomment>%1 is the number of the version that runs.</extracomment>
-        <translation>У вас версія %1. Ваші налаштування й завантаження залишаться.</translation>
-    </message>
-    <message>
         <source>Download it from %1.</source>
         <extracomment>%1 is the address of a web page.</extracomment>
         <translation>Завантажте з %1.</translation>
-    </message>
-    <message>
-        <source>You have version %1. Your settings and your downloads are kept. The update takes %2 MB.</source>
-        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
-        <translation>У вас версія %1. Ваші налаштування й завантаження залишаться. Оновлення займає %2 МБ.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>Не зараз</translation>
     </message>
     <message>
         <source>Later</source>
@@ -445,6 +375,11 @@
     <message>
         <source>Look for updates</source>
         <translation>Шукати оновлення</translation>
+    </message>
+    <message>
+        <source>You have version %1. Your browser downloads the new one (%2 MB), then you open the file. Your settings and your downloads are kept.</source>
+        <extracomment>%1 is the number of the version that runs, and %2 the size of the download.</extracomment>
+        <translation>У вас версія %1. Браузер завантажить нову (%2&#xa0;МБ), потім відкрийте файл. Ваші налаштування й завантаження залишаться.</translation>
     </message>
 </context>
 </TS>
