@@ -165,11 +165,12 @@ pub struct App<D> {
 pub fn open(kept: &Path, locale: &str) -> anyhow::Result<Session> {
     let store = Store::new(kept.join("downloads"));
     let covers = files::covers(kept.join("covers"));
+    let of_drives = files::covers_of_drives(kept.join("covers-of-drives"));
     let kept = Kept::new(kept.to_owned());
     let places = kept
         .places()
         .context("cannot read where the books were left")?;
-    let drives = Arc::new(Drives::new(DRIVES, places));
+    let drives = Arc::new(Drives::new(DRIVES, places).keeping(of_drives));
     let library = Library::open(&kept, store, covers, drives);
     let library = library.context("cannot read what was kept")?;
     let mut text = Text::default();

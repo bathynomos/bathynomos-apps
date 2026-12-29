@@ -9,6 +9,7 @@ What a player notices in each version, the newest first.
 - On everything but the Kindle, a library that tells who made its series, or when, can be looked through by author or by year: go up from the first covers, or touch Authors or Years.
 - A folder named “Lantern, The by Ada Morel Omnibus (Orchard, 2019)” is now “The Lantern”, with its year and its author beside it. On a drive or among your downloads, you can look for a series by its author or its year too.
 - On everything but the Kindle, over the pages of a comic, those around yours show small above the bar, unless it is read as a strip: move with the pad, slide the bar, or touch one to go there. L and R cross a long book in twenty presses at most.
+- The covers of the books on a drive are kept on the device once they are seen: they are there at once the next time.
 
 ## 0.4.3
 

@@ -205,8 +205,17 @@ impl Shelves {
     }
 
     /// The file of a cover. One of a server that was read before is there at once,
-    /// and without its server.
-    pub fn cover(&self, id: ShelfId, of: &Cover) -> Result<Vec<u8>> {
+    /// and without its server. `lighten` is for those of the drives, as
+    /// [`Drives::kept_cover`] says.
+    pub fn cover(
+        &self,
+        id: ShelfId,
+        of: &Cover,
+        lighten: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+    ) -> Result<Vec<u8>> {
+        if id == DRIVES {
+            return self.drives.kept_cover(of, lighten);
+        }
         let shelf = self.of(id)?;
         let kept = {
             let linked = self.linked();

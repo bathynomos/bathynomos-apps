@@ -4,13 +4,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use bathynomos_kit::covers::{self, Covers};
+use bathynomos_kit::covers::{self, AccountCovers, Covers};
 use bathynomos_kit::files;
 use tracing::warn;
 
 const APPLICATION: &str = "bathynomos-reader";
 /// In bytes: what is left free on the device, for all that the system writes.
 const RESERVE: u64 = 1 << 29;
+/// What the covers of the drives take at most, in bytes: more than a thousand.
+const MOST_OF_DRIVES: u64 = 256 << 20;
 
 /// Where what must last is kept. `None` without a home.
 pub fn state() -> Option<PathBuf> {
@@ -30,8 +32,17 @@ pub fn cache() -> Option<PathBuf> {
 /// Keeps the covers of the servers in this directory, which can be fetched again;
 /// without them when it cannot be used.
 pub fn covers(directory: PathBuf) -> Option<Arc<Covers>> {
-    let covers = Covers::open(directory, covers::MOST);
-    covers
+    open_covers(directory, covers::MOST)
+}
+
+/// The same for those of the books on the drives.
+pub fn covers_of_drives(directory: PathBuf) -> Option<Arc<AccountCovers>> {
+    let covers = open_covers(directory, MOST_OF_DRIVES)?;
+    Some(covers.of("drives"))
+}
+
+fn open_covers(directory: PathBuf, most: u64) -> Option<Arc<Covers>> {
+    Covers::open(directory, most)
         .inspect_err(|error| warn!(%error, "no cover can be kept on this device"))
         .ok()
 }
