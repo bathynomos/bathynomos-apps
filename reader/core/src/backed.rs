@@ -1,9 +1,11 @@
 //! A server, and what is kept of it on this device: the reader does not have to
 //! know which of them a page comes from.
 
+use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::ahead::Ahead;
 use crate::archive::Source;
 use crate::copies::Copies;
 use crate::server;
@@ -19,6 +21,7 @@ const AWAY_FOR: Duration = Duration::from_secs(30);
 pub struct Backed {
     server: Arc<dyn Shelf>,
     copies: Arc<Copies>,
+    ahead: Ahead,
     /// When the server did not answer.
     away: Mutex<Option<Instant>>,
 }
@@ -26,6 +29,7 @@ pub struct Backed {
 impl Backed {
     pub fn new(server: Arc<dyn Shelf>, copies: Arc<Copies>) -> Self {
         Self {
+            ahead: Ahead::new(Arc::clone(&server), Arc::clone(&copies)),
             server,
             copies,
             away: Mutex::default(),
@@ -129,7 +133,7 @@ impl Shelf for Backed {
             Some(page) => Ok(page),
             None => {
                 let _coming = self.copies.way.take();
-                self.server.page(book, index, is_wanted)
+                self.ahead.page(book, index, is_wanted)
             }
         }
     }
@@ -161,10 +165,20 @@ impl Shelf for Backed {
     }
 
     fn close(&self, book: &str) {
+        self.ahead.close(book);
         self.server.close(book);
     }
 
+    fn follow(&self, book: &str, pages: Range<usize>) {
+        if self.server.gives_pages(book) && !self.copies.is_whole(book) {
+            self.ahead.follow(book, pages);
+        } else {
+            self.ahead.close(book);
+        }
+    }
+
     fn retire(&self) {
+        self.ahead.end();
         self.server.retire();
     }
 }

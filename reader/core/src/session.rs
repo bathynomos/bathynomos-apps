@@ -140,6 +140,12 @@ impl Session {
             (reading.book.key.clone(), pages.collect())
         });
         if self.prepared != ahead {
+            if let Some(reading) = self.state.reading()
+                && let Some((book, seen)) = &ahead
+                && let Some(first) = seen.iter().map(|(page, _)| *page).min()
+            {
+                gallery.follow(book, first..reading.page_count());
+            }
             gallery.prepare(ahead.clone());
             self.prepared = ahead;
         }

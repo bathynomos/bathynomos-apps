@@ -1,6 +1,7 @@
 //! What Reader does, whatever shows it: the books, where they come from, and
 //! what the reader does with them.
 
+mod ahead;
 pub mod archive;
 pub mod backed;
 pub mod copier;
@@ -8,6 +9,7 @@ pub mod copies;
 pub mod drive;
 pub mod files;
 pub mod gallery;
+mod greys;
 mod jump;
 pub mod library;
 pub mod marks;

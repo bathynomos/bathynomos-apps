@@ -5,17 +5,19 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::io;
 use std::num::NonZero;
+use std::ops::Range;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use bathynomos_kit::memo::Memo;
 use bathynomos_kit::readers::{Count, Read, Readers};
 use image::DynamicImage;
-use tracing::warn;
+use tracing::{info, warn};
 
 use crate::novel::{Novels, Sight};
-use crate::picture::{self, Picture};
+use crate::picture::{self, Coded, Picture, Tones};
 use crate::room::{Place, Room};
 use crate::shelf::{self, Cover, Key, ShelfId, Size};
 use crate::shelves::Shelves;
@@ -28,6 +30,9 @@ const READERS: Count = Count {
     others: 4,
     ahead: 1,
 };
+
+/// A page that takes longer to come leaves a line in the journal, with what took it.
+const SLOW: Duration = Duration::from_secs(1);
 
 /// How much memory the pictures may take, in bytes.
 #[derive(Debug, Clone, Copy)]
@@ -43,6 +48,8 @@ pub struct Limits {
     pub decoded: u64,
     /// The largest picture that is decoded: a larger one cannot be read.
     pub largest: u64,
+    /// What the screen shows.
+    pub tones: Tones,
 }
 
 impl Default for Limits {
@@ -54,6 +61,7 @@ impl Default for Limits {
             decoded: 128 << 20,
             // More than any page takes, at eight bytes for each pixel.
             largest: 1 << 30,
+            tones: Tones::Colours,
         }
     }
 }
@@ -184,6 +192,15 @@ enum Error {
     Picture(#[from] picture::Error),
 }
 
+impl Error {
+    fn is_unwanted(&self) -> bool {
+        matches!(
+            self,
+            Self::Shelf(shelf::Error::Unwanted) | Self::Picture(picture::Error::Unwanted)
+        )
+    }
+}
+
 type Learn = Box<dyn Fn(Key, usize, Size) + Send + Sync>;
 
 /// The threads end with it.
@@ -208,6 +225,7 @@ struct Inner {
     /// processor to the pages that are read.
     small: Mutex<()>,
     room: Room,
+    tones: Tones,
     /// Told the size of each page that is read.
     learn: Learn,
 }
@@ -230,6 +248,7 @@ impl Gallery {
             small: Mutex::default(),
             // One of the processors is left to the view.
             room: Room::new(limits.decoded, processors.saturating_sub(1), limits.largest),
+            tones: limits.tones,
             learn,
         };
         Ok(Self {
@@ -275,6 +294,13 @@ impl Gallery {
         inner.fitted.forget(|(subject, _)| subject.shelf() == shelf);
     }
 
+    /// The reader sees the first of these pages of a book, and will want the others.
+    pub fn follow(&self, book: &Key, pages: Range<usize>) {
+        if let Ok(shelf) = self.inner.shelves.of(book.shelf) {
+            shelf.follow(&book.id, pages);
+        }
+    }
+
     /// Reads these pages of a book, at these widths, when there is nothing else to
     /// do; and nothing any more of what was to be read before.
     pub fn prepare(&self, ahead: Option<(Key, Vec<(usize, u32)>)>) {
@@ -284,10 +310,12 @@ impl Gallery {
         }
         let Some((book, pages)) = ahead else {
             self.inner.ahead().clear();
+            self.inner.room.rank_again();
             return;
         };
         let kept = pages.iter().map(|(page, _)| (book.clone(), *page));
         *self.inner.ahead() = kept.collect();
+        self.inner.room.rank_again();
         match self.of(book.shelf, &mut readers) {
             Ok(readers) => {
                 let pages = pages.into_iter();
@@ -318,13 +346,21 @@ impl Read for Reading {
         if !reply.is_wanted() {
             return;
         }
-        // The view asks again for another part of a page that it goes on showing.
-        let is_wanted = || {
-            let is_next = |book: &Key, page: usize| self.0.is_next(book, page);
-            reply.is_wanted()
-                || matches!(&asked.subject, Subject::Page(book, page) if is_next(book, *page))
+        let rank = || {
+            let is_wanted = reply.is_wanted();
+            let Subject::Page(book, page) = &asked.subject else {
+                return is_wanted.then_some(usize::MAX);
+            };
+            let rank = self.0.rank(book, *page);
+            // The view asks again for another part of a page that it goes on showing.
+            // One that was passed leaves its thread, even if it is to be prepared.
+            if is_wanted {
+                rank.or(Some(0))
+            } else {
+                rank.filter(|rank| *rank == 0)
+            }
         };
-        match self.0.fitted(&asked, &is_wanted) {
+        match self.0.fitted(&asked, &rank) {
             Ok(picture) => {
                 let (top, height) = asked.rows.unwrap_or((0, picture.height));
                 let height = height.min(picture.height.saturating_sub(top));
@@ -333,7 +369,7 @@ impl Read for Reading {
             // The view may wait for the same one again by now.
             Err(_) if !reply.is_wanted() => {}
             Err(error) => {
-                if !matches!(error, Error::Shelf(shelf::Error::Unwanted)) {
+                if !error.is_unwanted() {
                     warn!(%error, "a picture is missing");
                 }
                 reply.miss(self.0.is_passing(asked.subject.shelf(), &error));
@@ -343,13 +379,19 @@ impl Read for Reading {
 
     fn prepare(&self, (book, page, width): Self::Ahead) {
         let key = (Subject::Page(book.clone(), page), width);
-        let is_wanted = || self.0.is_next(&book, page);
+        let rank = || self.0.rank(&book, page);
         let ready = self.0.fitted.get(&key, || {
-            let (whole, _place) = self.0.read(&book, page, &is_wanted)?;
+            // Its size may only be known now, and change its place on the screen.
+            if rank() == Some(0) {
+                let whole = self.0.whole(&book, page, &rank)?;
+                return Ok(picture::fit(&whole, width)?);
+            }
+            let (whole, _place) = self.0.read(&book, page, &rank)?;
             Ok::<_, Error>(picture::fit(&whole, width)?)
         });
         match ready {
-            Ok(_) | Err(Error::Shelf(shelf::Error::Unwanted)) => {}
+            Ok(_) => {}
+            Err(error) if error.is_unwanted() => {}
             Err(error) => warn!(%error, page, "a page is not ready"),
         }
     }
@@ -360,10 +402,10 @@ impl Inner {
         self.ahead.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether it is seen or comes next in the book that is read.
-    fn is_next(&self, book: &Key, page: usize) -> bool {
+    /// How soon a page comes in the book that is read, from 0 for one that is seen.
+    fn rank(&self, book: &Key, page: usize) -> Option<usize> {
         let ahead = self.ahead();
-        ahead.iter().any(|(of, it)| (of, *it) == (book, page))
+        ahead.iter().position(|(of, it)| (of, *it) == (book, page))
     }
 
     fn is_passing(&self, shelf: ShelfId, error: &Error) -> bool {
@@ -380,11 +422,19 @@ impl Inner {
         &self,
         book: &Key,
         page: usize,
-        is_wanted: &dyn Fn() -> bool,
+        rank: &dyn Fn() -> Option<usize>,
     ) -> Result<(DynamicImage, Place<'_>), Error> {
         let shelf = self.shelves.of(book.shelf)?;
-        let file = shelf.page(&book.id, page, is_wanted)?;
-        let (picture, place) = picture::decode(&file, &self.room)?;
+        let started = Instant::now();
+        let file = shelf.page(&book.id, page, &|| rank().is_some())?;
+        let read = started.elapsed();
+        let (picture, place) = self.decode(&file, rank)?;
+        let all = started.elapsed();
+        if all > SLOW {
+            let (bytes, waited) = (file.len(), place.waited);
+            let decoded = all - read - waited;
+            info!(page, bytes, ?read, ?waited, ?decoded, "a page was slow");
+        }
         let size = Size {
             width: picture.width(),
             height: picture.height(),
@@ -393,7 +443,36 @@ impl Inner {
         Ok((picture, place))
     }
 
-    fn fitted(&self, asked: &Asked, is_wanted: &dyn Fn() -> bool) -> Result<Arc<Picture>, Error> {
+    /// A page that is seen, which is kept to show it at another size.
+    fn whole(
+        &self,
+        book: &Key,
+        page: usize,
+        rank: &dyn Fn() -> Option<usize>,
+    ) -> Result<Arc<DynamicImage>, Error> {
+        self.pages.get(&(book.clone(), page), || {
+            let whole = self.read(book, page, rank);
+            whole.map(|(whole, _)| whole)
+        })
+    }
+
+    /// The pages that a reader turns fast are passed before their turn comes.
+    fn decode(
+        &self,
+        file: &[u8],
+        rank: &dyn Fn() -> Option<usize>,
+    ) -> Result<(DynamicImage, Place<'_>), Error> {
+        let coded = Coded::read(file, self.room.largest, self.tones)?;
+        let place = self.room.enter_in_turn(coded.bytes(), rank);
+        let place = place.ok_or(shelf::Error::Unwanted)?;
+        Ok((coded.decode(&|| rank().is_some())?, place))
+    }
+
+    fn fitted(
+        &self,
+        asked: &Asked,
+        rank: &dyn Fn() -> Option<usize>,
+    ) -> Result<Arc<Picture>, Error> {
         let key = (asked.subject.clone(), asked.width);
         match &asked.subject {
             Subject::Text(book, sight) => {
@@ -401,15 +480,15 @@ impl Inner {
                 Ok(Arc::new(page))
             }
             Subject::Page(book, page) => self.fitted.get(&key, || {
-                let key = (book.clone(), *page);
-                let whole = self.pages.get(&key, || {
-                    self.read(book, *page, is_wanted).map(|(whole, _)| whole)
-                })?;
+                let whole = self.whole(book, *page, rank)?;
+                if rank().is_none() {
+                    return Err(shelf::Error::Unwanted.into());
+                }
                 Ok(picture::fit(&whole, asked.width)?)
             }),
             Subject::SmallPage(book, page) => self.fitted.get(&key, || {
                 let file = self.shelves.of(book.shelf)?.small_page(&book.id, *page)?;
-                let (whole, _place) = picture::decode(&file, &self.room)?;
+                let (whole, _place) = self.decode(&file, rank)?;
                 Ok(picture::fit(&whole, asked.width)?)
             }),
             Subject::Cover(shelf, cover) => self.fitted.get(&key, || {
@@ -419,7 +498,7 @@ impl Inner {
                         picture::lighter(file, &self.room).ok().flatten()
                     })
                 })?;
-                let (whole, _place) = picture::decode(&file, &self.room)?;
+                let (whole, _place) = self.decode(&file, rank)?;
                 Ok(picture::fit(&whole, asked.width)?)
             }),
         }
@@ -428,10 +507,11 @@ impl Inner {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::fs;
     use std::io::{Cursor, Write};
-    use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-    use std::time::Duration;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 
     use super::*;
     use crate::copies::Store;
@@ -495,19 +575,26 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn a_page_that_was_prepared_is_not_read_again() -> Result<(), Box<dyn std::error::Error>> {
+    /// A book of a drive, and the pages of it that are decoded.
+    struct Opened {
+        gallery: Gallery,
+        book: Key,
+        decoded: Receiver<usize>,
+        _directories: [tempfile::TempDir; 2],
+    }
+
+    fn open_book(pages: usize) -> Result<Opened, Box<dyn std::error::Error>> {
         let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
         let directory = drive.path().join("Blake");
         fs::create_dir(&directory)?;
-        for page in 0..3 {
+        for page in 0..pages {
             image::GrayImage::new(400, 600).save(directory.join(format!("{page}.png")))?;
         }
         let drives = Drives::new(DRIVES, Notes::open(state.path().join("places.json"))?);
         drives.show(&[drive.path().to_owned()]);
         let series = drives.latest(None)?.series;
         let book = drives.details(&series[0].key.id)?.books[0].key.clone();
-        let (learns, learnt) = mpsc::channel();
+        let (learns, decoded) = mpsc::channel();
         let shelves = Arc::new(Shelves::new(
             Arc::new(drives),
             Store::new(state.path().join("books")),
@@ -521,26 +608,129 @@ mod tests {
                 let _ = learns.send(page);
             }),
         )?;
+        Ok(Opened {
+            gallery,
+            book,
+            decoded,
+            _directories: [drive, state],
+        })
+    }
 
+    fn whole_page(book: &Key, page: usize, width: u32) -> Asked {
+        Asked {
+            subject: Subject::Page(book.clone(), page),
+            width,
+            rows: None,
+            ink: [0; 3],
+        }
+    }
+
+    #[test]
+    fn a_page_that_was_prepared_is_not_read_again() -> Result<(), Box<dyn std::error::Error>> {
+        let opened = open_book(3)?;
+        let (gallery, book) = (&opened.gallery, &opened.book);
         gallery.prepare(Some((book.clone(), vec![(0, 200), (1, 100)])));
-        let mut read = [learnt.recv()?, learnt.recv()?];
+        let mut read = [opened.decoded.recv()?, opened.decoded.recv()?];
         read.sort_unstable();
         assert_eq!(read, [0, 1]);
         let (tells, told) = mpsc::channel();
         for (page, width) in [(0, 200), (1, 100)] {
-            let asked = Asked {
-                subject: Subject::Page(book.clone(), page),
-                width,
-                rows: None,
-                ink: [0; 3],
-            };
-            gallery.show(asked, Box::new(Told(tells.clone())));
+            gallery.show(whole_page(book, page, width), Box::new(Told(tells.clone())));
         }
         let mut shown = [told.recv()?, told.recv()?];
         shown.sort_unstable();
         assert_eq!(shown, [(100, 150), (200, 300)]);
-        let more = learnt.recv_timeout(Duration::ZERO);
+        // The one that is seen may change its size.
+        gallery.show(whole_page(book, 0, 240), Box::new(Told(tells)));
+        assert_eq!(told.recv()?, (240, 360));
+        let more = opened.decoded.recv_timeout(Duration::ZERO);
         assert_eq!(more, Err(RecvTimeoutError::Timeout));
+        Ok(())
+    }
+
+    /// Of the pages that are turned one after the other, only the last is still seen.
+    struct Turned {
+        page: usize,
+        /// Of those that are seen with it.
+        first: usize,
+        seen: Arc<AtomicUsize>,
+        tells: Sender<(usize, u32)>,
+    }
+
+    impl Reply for Turned {
+        fn is_wanted(&self) -> bool {
+            self.seen.load(Ordering::Relaxed) == self.first
+        }
+
+        fn finish(self: Box<Self>, width: u32, _: u32, _: &[u8]) {
+            let _ = self.tells.send((self.page, width));
+        }
+    }
+
+    #[test]
+    fn pages_that_are_turned_fast_do_not_hold_up_the_one_where_the_reader_stops()
+    -> Result<(), Box<dyn std::error::Error>> {
+        const LAST: usize = 11;
+        // The first page of what is seen, and how many are.
+        let one_by_one = (0..=LAST).map(|page| (page, 1));
+        let by_two = (0..LAST).step_by(2).map(|page| (page, 2));
+        let ways: [Vec<_>; 4] = [
+            one_by_one.clone().collect(),
+            one_by_one.rev().collect(),
+            by_two.clone().collect(),
+            by_two.rev().collect(),
+        ];
+        for turns in ways {
+            let mut opened = open_book(LAST + 1)?;
+            let (gallery, book) = (&mut opened.gallery, &opened.book);
+            // A slow processor: nothing is decoded before the reader stops, and then one
+            // page at a time.
+            let limits = Limits::default();
+            let inner = Arc::get_mut(&mut gallery.inner).ok_or("it is used")?;
+            inner.room = Room::new(limits.decoded, 1, limits.largest);
+            let inner = Arc::clone(&gallery.inner);
+            let busy = inner.room.enter(1);
+            let seen = Arc::new(AtomicUsize::new(0));
+            let (tells, told) = mpsc::channel();
+            let mut asked = 0;
+            for &(first, count) in &turns {
+                seen.store(first, Ordering::Relaxed);
+                let ahead = (first..=LAST).take(count + 3);
+                *inner.ahead() = ahead.map(|page| (book.clone(), page)).collect();
+                inner.room.rank_again();
+                for page in first..first + count {
+                    let turned = Turned {
+                        page,
+                        first,
+                        seen: Arc::clone(&seen),
+                        tells: tells.clone(),
+                    };
+                    gallery.show(whole_page(book, page, 200), Box::new(turned));
+                }
+                asked += count as u64;
+                let is_settled = |waiting: BTreeMap<u64, usize>| {
+                    let mut ranks: Vec<_> = waiting.values().copied().collect();
+                    ranks.sort_unstable();
+                    waiting.contains_key(&(asked - 1)) && ranks.into_iter().eq(0..count)
+                };
+                while !is_settled(inner.room.waiting()) {
+                    thread::yield_now();
+                }
+            }
+            drop(busy);
+            let (stop, count) = turns.last().copied().ok_or("no page")?;
+            let mut shown = Vec::new();
+            for page in stop..stop + count {
+                assert_eq!(opened.decoded.recv()?, page);
+                shown.push(told.recv_timeout(Duration::from_secs(10))?);
+            }
+            shown.sort_unstable();
+            assert!(
+                shown
+                    .into_iter()
+                    .eq((stop..stop + count).map(|page| (page, 200)))
+            );
+        }
         Ok(())
     }
 

@@ -68,7 +68,7 @@ pub struct Route {
     asked: String,
     home: Option<String>,
     away: Option<String>,
-    /// That of home, if it is known.
+    /// That of home, where the system tells it: a recent Android does not.
     router: Option<String>,
     tunnel: Option<Arc<dyn Tunnel>>,
     /// Held while a way is looked for.
@@ -105,11 +105,11 @@ impl Way {
 }
 
 impl Taken {
-    fn now(look: u64, way: Option<Way>) -> Self {
+    fn now(look: u64, way: Option<Way>, from: Here) -> Self {
         Self {
             look,
             way,
-            from: here(),
+            from,
             used: SystemTime::now(),
             is_doubted: false,
         }
@@ -185,7 +185,7 @@ impl Route {
             away: at(Side::Away).map(str::to_owned),
             router: None,
             tunnel: None,
-            taken: Mutex::new(Some(Taken::now(0, Some(Way { side, passage })))),
+            taken: Mutex::new(Some(Taken::now(0, Some(Way { side, passage }), here()))),
             side: Mutex::default(),
         })
     }
@@ -226,30 +226,7 @@ impl Route {
         if !is_there {
             self.doubt(look);
         }
-        let is_refused = matches!(answer, Err(ureq::Error::StatusCode(401)));
-        if is_refused && way.side == Side::Home && self.leave_home(look) {
-            return Err(ureq::Error::ConnectionFailed);
-        }
         answer
-    }
-
-    /// The server that refuses the key at home may be another one, of a network that
-    /// has the same addresses: tells whether there is one elsewhere, which is asked
-    /// from now on.
-    fn leave_home(&self, look: u64) -> bool {
-        let mut taken = lock(&self.taken);
-        if taken.as_ref().is_some_and(|taken| taken.look != look) {
-            return true;
-        }
-        if self.is_home() == Some(true) {
-            return false;
-        }
-        let Some(way) = self.look_away() else {
-            return false;
-        };
-        *lock(&self.side) = Some(way.side);
-        *taken = Some(Taken::now(look + 1, Some(way)));
-        true
     }
 
     fn doubt(&self, look: u64) {
@@ -284,16 +261,20 @@ impl Route {
             return Some((taken.look, taken.way.clone()?));
         }
         let look = taken.as_ref().map_or(0, |taken| taken.look + 1);
+        // Before the look: the device may go to another network meanwhile.
+        let from = here();
         let way = self.look();
         *lock(&self.side) = way.as_ref().map(|way| way.side);
         // The tunnel that was open until now is only let go here: it may serve again.
-        *taken = Some(Taken::now(look, way.clone()));
+        *taken = Some(Taken::now(look, way.clone(), from));
         Some((look, way?))
     }
 
-    /// The key only goes where a server of this kind answered without it.
+    /// The key only goes where a server of this kind answered without it, and never to
+    /// the address of home behind another router: that network may have a server there.
     fn look(&self) -> Option<Way> {
-        let home = self.home.as_ref().filter(|_| self.is_home() != Some(false));
+        let is_elsewhere = self.router.as_deref().is_some_and(|it| !is_behind(it));
+        let home = self.home.as_ref().filter(|_| !is_elsewhere);
         let at_home = |within| {
             let home = home?;
             self.answers(home, within, None).then_some(Way {
@@ -305,11 +286,6 @@ impl Route {
         at_home(HOME_WITHIN)
             .or_else(|| self.look_away())
             .or_else(|| at_home(WAKES_WITHIN))
-    }
-
-    /// Whether this device is at home, if it can tell.
-    fn is_home(&self) -> Option<bool> {
-        is_behind(self.router.as_deref()?)
     }
 
     fn look_away(&self) -> Option<Way> {
@@ -359,7 +335,7 @@ mod tests {
             side: Side::Home,
             passage: None,
         };
-        *lock(&route.taken) = Some(Taken::now(2, Some(way)));
+        *lock(&route.taken) = Some(Taken::now(2, Some(way), here()));
         let is_sure = || lock(&route.taken).as_ref().is_some_and(Taken::is_sure);
         route.doubt(1);
         assert!(is_sure());

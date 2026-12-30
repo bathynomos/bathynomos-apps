@@ -17,6 +17,7 @@ bathynomos-novel = { path = "../novel" }
 bathynomos-reader-pdf = { path = "../pdf" }
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 jiff = { version = "0.2", default-features = false, features = ["serde", "std"] }
+libwebp-sys = { version = "0.14", default-features = false, features = ["std"] }
 quick-xml = "0.43"
 rar-reader = "0.1"
 rustix = { version = "1", default-features = false, features = ["fs", "std"] }
@@ -29,6 +30,8 @@ ureq.workspace = true
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "v5"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+zune-core = "0.5"
+zune-jpeg = "0.5"
 
 [lints]
 workspace = true

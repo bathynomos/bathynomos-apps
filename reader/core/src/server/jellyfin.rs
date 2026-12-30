@@ -571,6 +571,10 @@ impl Shelf for Jellyfin {
         Ok(pages)
     }
 
+    fn gives_pages(&self, _book: &str) -> bool {
+        false
+    }
+
     fn page(
         &self,
         book: &str,

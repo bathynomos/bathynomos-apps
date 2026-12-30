@@ -30,6 +30,12 @@ pub fn follow(listener: impl Fn(bool) + Send + 'static) {
     network.listeners.push(Box::new(listener));
 }
 
+/// Whether the network is billed by the byte.
+pub fn is_metered() -> bool {
+    let network = NETWORK.lock().unwrap_or_else(PoisonError::into_inner);
+    network.is_metered
+}
+
 /// What the system says of the network now.
 pub fn tell(is_metered: bool) {
     let mut network = NETWORK.lock().unwrap_or_else(PoisonError::into_inner);

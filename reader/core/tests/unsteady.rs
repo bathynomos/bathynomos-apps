@@ -379,17 +379,8 @@ fn a_server_is_first_met_away_from_home() -> TestResult {
 }
 
 #[test]
-fn another_server_at_the_address_of_home_is_left() -> TestResult {
-    let is_stranger = Arc::new(AtomicBool::new(false));
-    let refuses = Arc::clone(&is_stranger);
-    let (home, asked) = serve(move |first| {
-        let is_for_all = first.starts_with("get /api/v1/claim");
-        if refuses.load(Ordering::Relaxed) && !is_for_all {
-            plain(401, "")
-        } else {
-            komga(first)
-        }
-    })?;
+fn the_address_of_home_is_not_asked_behind_another_router() -> TestResult {
+    let (home, asked) = serve(komga)?;
     let away = "http://comics.away:25600";
     let (proxy, _asked) = serve(move |first| komga(&first.replacen(away, "", 1)))?;
     let tunnel = Proxied {
@@ -399,28 +390,12 @@ fn another_server_at_the_address_of_home_is_left() -> TestResult {
     let state = tempfile::tempdir()?;
     let shelves = shelves(state.path(), Some(Arc::new(tunnel)))?;
     let mut account = shelves.find_other(&sign_in(home)?, away)?;
-    is_stranger.store(true, Ordering::Relaxed);
-
-    // It refuses the key: the reader is not told that theirs is of no use.
-    let shelf = shelves.of(shelves.link(&account)?)?;
-    let refused = shelf.libraries();
-    assert!(matches!(refused, Err(shelf::Error::Server(error)) if error.is_passing()));
-    shelf.libraries()?;
-    assert!(is_told_a_secret(&asked));
-    // Nor that their password is wrong.
-    shelves.sign_in(&Found::from(&account), "reader", "password")?;
-
-    // A machine without a network does not tell where it is.
-    let routes = std::fs::read_to_string("/proc/net/route")?;
-    if !routes.contains("\t00000000\t") {
-        return Ok(());
-    }
-    // Behind another router, it is not even asked.
-    asked.try_iter().for_each(drop);
     account.router = Some("02:00:00:00:00:01".to_owned());
+    asked.try_iter().for_each(drop);
     let server = shelves.link(&account)?;
     shelves.of(server)?.libraries()?;
     assert_eq!(shelves.side(server), Some(Side::Away));
+    shelves.sign_in(&Found::from(&account), "reader", "password")?;
     assert!(asked.try_recv().is_err());
     Ok(())
 }
@@ -548,6 +523,45 @@ fn marked(asked: &Receiver<Asked>) -> Vec<String> {
         Some(path.split('/').next()?.to_owned())
     };
     first.filter_map(book).collect()
+}
+
+#[test]
+fn the_pages_of_the_book_that_is_read_come_ahead() -> TestResult {
+    let page_of = |first: &str| Some(first.split("/pages/").nth(1)?.split(' ').next()?.to_owned());
+    let (server, asked) = serve(move |first| match page_of(first) {
+        Some(page) => (200, "X-Any: any".to_owned(), picture(&page)),
+        None => komga(first),
+    })?;
+    let mut came = asked.iter().filter_map(|asked| page_of(asked.first()?));
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), None)?;
+    let server_id = shelves.link(&sign_in(server)?)?;
+    let shelf = shelves.of(server_id)?;
+    let is_wanted = || true;
+
+    shelf.hold("book");
+    shelf.follow("book", 2..6);
+    let mut ahead: Vec<_> = came.by_ref().take(4).collect();
+    ahead.sort();
+    assert_eq!(ahead, ["3", "4", "5", "6"]);
+    // They are here, or on their way: the server is not asked again.
+    for page in 2..6 {
+        let expected = picture(&(page + 1).to_string());
+        assert_eq!(shelf.page("book", page, &is_wanted)?, expected);
+    }
+    // One that is not among them comes all the same, and stays too.
+    for _ in 0..2 {
+        assert_eq!(shelf.page("book", 8, &is_wanted)?, picture("9"));
+    }
+    // Nor for a copy of it.
+    let (_, copies) = shelves.copied(server_id).ok_or("no copies")?;
+    let copied = copies.page_that_is_read("book", 3);
+    assert_eq!(copied, Some(picture("4")));
+    shelf.close("book");
+    assert!(copies.page_that_is_read("book", 3).is_none());
+    shelf.page("book", 2, &is_wanted)?;
+    assert_eq!(came.by_ref().take(2).collect::<Vec<_>>(), ["9", "3"]);
+    Ok(())
 }
 
 #[test]

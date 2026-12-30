@@ -7,8 +7,9 @@ use std::io::Cursor;
 use fast_image_resize::images::Image;
 use fast_image_resize::{IntoImageView, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::codecs::jpeg::JpegEncoder;
-use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageReader, Limits};
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageFormat, ImageReader, Limits};
 
+use crate::greys::{Decoded, Greys};
 use crate::room::{Place, Room};
 use crate::shelf::Size;
 
@@ -23,6 +24,8 @@ pub enum Error {
     Size(u32, u32),
     #[error("a picture of {0} by {1} pixels takes too much memory")]
     TooLarge(u32, u32),
+    #[error("nobody waits for the picture any more")]
+    Unwanted,
     #[error("the picture cannot be decoded: {0}")]
     Decode(#[from] image::ImageError),
     #[error("the picture cannot be read: {0}")]
@@ -105,28 +108,83 @@ fn multiplied([red, green, blue, opacity]: [u8; 4]) -> [u8; 4] {
     ]
 }
 
+/// The colours that a screen shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tones {
+    Colours,
+    /// The rest is not even decoded, where it can be left out.
+    Greys,
+}
+
 /// Reads a file, whatever its name says it is, once there is room for it. The
 /// place is to be held as long as the picture is worked on.
 pub fn decode<'a>(file: &[u8], room: &'a Room) -> Result<(DynamicImage, Place<'a>), Error> {
-    let mut reader = ImageReader::new(Cursor::new(file)).with_guessed_format()?;
-    let mut limits = Limits::default();
-    limits.max_alloc = Some(room.largest);
-    reader.limits(limits);
-    let decoder = reader.into_decoder()?;
-    let (width, height) = decoder.dimensions();
-    Size::new(width, height).ok_or(Error::Size(width, height))?;
-    let bytes = decoder.total_bytes();
-    if bytes > room.largest {
-        return Err(Error::TooLarge(width, height));
+    let coded = Coded::read(file, room.largest, Tones::Colours)?;
+    let place = room.enter(coded.bytes());
+    Ok((coded.decode(&|| true)?, place))
+}
+
+/// A file whose picture is not decoded yet.
+pub struct Coded<'a> {
+    decoder: Box<dyn ImageDecoder + 'a>,
+    tones: Tones,
+    /// A faster way, for a screen without colours and a file that allows it.
+    greys: Option<Greys<'a>>,
+}
+
+impl<'a> Coded<'a> {
+    pub fn read(file: &'a [u8], largest: u64, tones: Tones) -> Result<Self, Error> {
+        let mut reader = ImageReader::new(Cursor::new(file)).with_guessed_format()?;
+        let mut limits = Limits::default();
+        limits.max_alloc = Some(largest);
+        reader.limits(limits);
+        let greys = match reader.format() {
+            Some(ImageFormat::Jpeg) if tones == Tones::Greys => Greys::of_jpeg(file),
+            Some(ImageFormat::WebP) if tones == Tones::Greys => Greys::of_webp(file),
+            _ => None,
+        };
+        let decoder = reader.into_decoder()?;
+        let (width, height) = decoder.dimensions();
+        Size::new(width, height).ok_or(Error::Size(width, height))?;
+        if decoder.total_bytes() > largest {
+            return Err(Error::TooLarge(width, height));
+        }
+        Ok(Self {
+            decoder: Box::new(decoder),
+            tones,
+            greys,
+        })
     }
-    let place = room.enter(bytes);
-    // The library only resizes these.
-    let picture = match DynamicImage::from_decoder(decoder)? {
-        picture if picture.color().has_alpha() => picture.into_rgba8().into(),
-        picture if picture.color().has_color() => picture.into_rgb8().into(),
-        picture => picture.into_luma8().into(),
-    };
-    Ok((picture, place))
+
+    /// What it takes in memory.
+    pub fn bytes(&self) -> u64 {
+        match &self.greys {
+            Some(greys) => {
+                let (width, height) = self.decoder.dimensions();
+                greys.bytes(u64::from(width) * u64::from(height))
+            }
+            None => self.decoder.total_bytes(),
+        }
+    }
+
+    pub fn decode(self, is_wanted: &dyn Fn() -> bool) -> Result<DynamicImage, Error> {
+        if let Some(greys) = self.greys {
+            match greys.decode(is_wanted) {
+                Decoded::Whole(greys) => return Ok(greys.into()),
+                Decoded::Unwanted => return Err(Error::Unwanted),
+                // The other decoder shows what is left of it, or tells what is wrong.
+                Decoded::Damaged => {}
+            }
+        }
+        // The library only resizes these.
+        Ok(match DynamicImage::from_decoder(self.decoder)? {
+            picture if picture.color().has_alpha() => picture.into_rgba8().into(),
+            picture if picture.color().has_color() && self.tones == Tones::Colours => {
+                picture.into_rgb8().into()
+            }
+            picture => picture.into_luma8().into(),
+        })
+    }
 }
 
 /// The picture `width` pixels wide, or as it is when it is not wider: the
@@ -195,7 +253,7 @@ pub fn resized(picture: &DynamicImage, (width, height): (u32, u32)) -> Result<Pi
 
 #[cfg(test)]
 mod tests {
-    use image::{GrayImage, ImageFormat, Luma, Rgb, RgbImage, Rgba, RgbaImage};
+    use image::{GrayImage, Luma, Rgb, RgbImage, Rgba, RgbaImage};
 
     use super::*;
 
@@ -218,6 +276,24 @@ mod tests {
             .collect();
         let (darkest, lightest) = (middle.iter().min(), middle.iter().max());
         assert!(darkest > Some(&181) && lightest < Some(&201), "{middle:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_screen_without_colours_has_the_greys_of_all_files() -> TestResult {
+        let colours = RgbImage::from_pixel(64, 48, Rgb([200, 10, 20]));
+        for format in [ImageFormat::Jpeg, ImageFormat::Png] {
+            let mut file = Cursor::new(Vec::new());
+            colours.write_to(&mut file, format)?;
+            let coded = Coded::read(file.get_ref(), 1 << 20, Tones::Greys)?;
+            let greys = coded.decode(&|| true)?;
+            assert_eq!((greys.width(), greys.height()), (64, 48));
+            let DynamicImage::ImageLuma8(greys) = greys else {
+                return Err("it has colours".into());
+            };
+            // The two formats do not weigh the red the same.
+            assert!(greys.pixels().all(|it| (48..=70).contains(&it.0[0])));
+        }
         Ok(())
     }
 
