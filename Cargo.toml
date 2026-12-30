@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+bathynomos-book-files = { git = "https://github.com/bathynomos/bathynomos", rev = "6d7e79d8a3c8c2418ad1a234a0254875898504a3" }
 bathynomos-controller = { git = "https://github.com/bathynomos/bathynomos", rev = "ec29c98fbfd29f1326d5a9f459b867e7c0e6873b", default-features = false }
 bathynomos-design = { git = "https://github.com/bathynomos/bathynomos", rev = "ec29c98fbfd29f1326d5a9f459b867e7c0e6873b", default-features = false }
 bathynomos-kit = { path = "kit" }
