@@ -68,7 +68,8 @@ pub struct Route {
     asked: String,
     home: Option<String>,
     away: Option<String>,
-    /// That of home, if it is known.
+    /// That of home. Where the system does not tell it, as on a recent Android, the
+    /// server is always asked at its address away from home.
     router: Option<String>,
     tunnel: Option<Arc<dyn Tunnel>>,
     /// Held while a way is looked for.
@@ -226,30 +227,7 @@ impl Route {
         if !is_there {
             self.doubt(look);
         }
-        let is_refused = matches!(answer, Err(ureq::Error::StatusCode(401)));
-        if is_refused && way.side == Side::Home && self.leave_home(look) {
-            return Err(ureq::Error::ConnectionFailed);
-        }
         answer
-    }
-
-    /// The server that refuses the key at home may be another one, of a network that
-    /// has the same addresses: tells whether there is one elsewhere, which is asked
-    /// from now on.
-    fn leave_home(&self, look: u64) -> bool {
-        let mut taken = lock(&self.taken);
-        if taken.as_ref().is_some_and(|taken| taken.look != look) {
-            return true;
-        }
-        if self.is_home() == Some(true) {
-            return false;
-        }
-        let Some(way) = self.look_away() else {
-            return false;
-        };
-        *lock(&self.side) = Some(way.side);
-        *taken = Some(Taken::now(look + 1, Some(way)));
-        true
     }
 
     fn doubt(&self, look: u64) {
@@ -291,9 +269,11 @@ impl Route {
         Some((look, way?))
     }
 
-    /// The key only goes where a server of this kind answered without it.
+    /// The key only goes where a server of this kind answered without it, and to the
+    /// address of home only behind its router: another network may have a server there.
     fn look(&self) -> Option<Way> {
-        let home = self.home.as_ref().filter(|_| self.is_home() != Some(false));
+        let is_home = self.router.as_deref().is_some_and(is_behind);
+        let home = self.home.as_ref().filter(|_| is_home);
         let at_home = |within| {
             let home = home?;
             self.answers(home, within, None).then_some(Way {
@@ -305,11 +285,6 @@ impl Route {
         at_home(HOME_WITHIN)
             .or_else(|| self.look_away())
             .or_else(|| at_home(WAKES_WITHIN))
-    }
-
-    /// Whether this device is at home, if it can tell.
-    fn is_home(&self) -> Option<bool> {
-        is_behind(self.router.as_deref()?)
     }
 
     fn look_away(&self) -> Option<Way> {

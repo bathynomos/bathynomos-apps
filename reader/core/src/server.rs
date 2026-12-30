@@ -238,7 +238,7 @@ pub struct Account {
     #[serde(default)]
     pub side: Side,
     /// Where the same server is on the other side.
-    #[serde(default, alias = "away", skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other: Option<String>,
     /// The router of home, by the address of its hardware: with an address elsewhere
     /// too, the server is only asked at that of home behind this one.
@@ -311,7 +311,7 @@ pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
     let typed = without_name(typed.trim().trim_end_matches('/'));
     let Some(passage) = route::open(tunnel, &typed).map_err(closed)? else {
         let found = find_one(&typed, &Kind::ALL, &agent(MOST_REDIRECTS))?;
-        let router = router::of_home(&found.address);
+        let router = router::here();
         return Ok(Found { router, ..found });
     };
     let looker = route::looker(MOST_REDIRECTS, None, Some(&*passage))?;
@@ -323,7 +323,7 @@ pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
     let (side, router) = if is_away {
         (Side::Away, None)
     } else {
-        (Side::Home, router::of_home(&found.address))
+        (Side::Home, router::here())
     };
     Ok(Found {
         side,
@@ -383,7 +383,7 @@ pub(crate) fn find_other(
     let passage = route::open(leads, &found.address).map_err(closed)?;
     let account = Account {
         router: match side {
-            Side::Home => router::of_home(&found.address),
+            Side::Home => router::here(),
             Side::Away => account.router.clone(),
         },
         other: Some(found.address),
@@ -447,17 +447,7 @@ pub fn sign_in(
     tunnel: Option<Arc<dyn Tunnel>>,
 ) -> Result<Account> {
     let route = Route::to(found, tunnel);
-    let site = Site::asked_by(asker(route.as_ref()), &found.address);
-    let signed = sign_in_to(found, &site, name, password);
-    // Another server refused them at the address of home: this one is elsewhere.
-    let has_left = route.is_some_and(|route| route.side() == Some(Side::Away));
-    match signed {
-        Err(error) if has_left && error.is_passing() => sign_in_to(found, &site, name, password),
-        signed => signed,
-    }
-}
-
-fn sign_in_to(found: &Found, site: &Site, name: &str, password: &str) -> Result<Account> {
+    let site = &Site::asked_by(asker(route.as_ref()), &found.address);
     let address = found.address.clone();
     let (address, key) = match found.kind {
         Kind::Komga => (address, Secret::Key(komga::sign_in(site, name, password)?)),

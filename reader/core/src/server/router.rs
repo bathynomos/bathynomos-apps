@@ -3,11 +3,9 @@
 //! give the same addresses do not have the same one.
 
 use std::fs;
-use std::net::{IpAddr, Ipv4Addr, ToSocketAddrs as _, UdpSocket};
+use std::net::{Ipv4Addr, UdpSocket};
 use std::thread;
 use std::time::{Duration, Instant};
-
-use ureq::http::Uri;
 
 const ROUTES: &str = "/proc/net/route";
 const NEIGHBOURS: &str = "/proc/net/arp";
@@ -22,22 +20,14 @@ pub(super) fn routers() -> Vec<String> {
     known_now(&gateways_now())
 }
 
-/// The router that tells the network where a server was found at this address. A public
-/// address leads to the same server from everywhere.
-pub(super) fn of_home(address: &str) -> Option<String> {
-    let uri: Uri = address.parse().ok()?;
-    let mut found = (uri.host()?, 0).to_socket_addrs().ok()?;
-    let is_private = found.any(|it| match it.ip() {
-        IpAddr::V4(ip) => ip.is_private() || ip.is_link_local(),
-        IpAddr::V6(ip) => ip.is_unique_local() || ip.is_unicast_link_local(),
-    });
-    is_private.then(|| met(&gateways_now()).into_iter().next())?
+/// That of the network where this device is.
+pub(super) fn here() -> Option<String> {
+    met(&gateways_now()).into_iter().next()
 }
 
-/// Whether this device uses this router; `None` when the system does not tell.
-pub(super) fn is_behind(router: &str) -> Option<bool> {
-    let gateways = gateways_now();
-    (!gateways.is_empty()).then(|| met(&gateways).iter().any(|it| it == router))
+/// Whether this device uses this router.
+pub(super) fn is_behind(router: &str) -> bool {
+    met(&gateways_now()).iter().any(|it| it == router)
 }
 
 fn gateways_now() -> Vec<Ipv4Addr> {
