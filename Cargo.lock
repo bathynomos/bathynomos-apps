@@ -190,6 +190,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bathynomos-book-files"
+version = "0.0.0"
+source = "git+https://github.com/bathynomos/bathynomos?rev=6d7e79d8a3c8c2418ad1a234a0254875898504a3#6d7e79d8a3c8c2418ad1a234a0254875898504a3"
+dependencies = [
+ "quick-xml",
+ "rar-reader",
+ "serde",
+ "thiserror 2.0.23",
+ "zip",
+]
+
+[[package]]
 name = "bathynomos-cinema"
 version = "0.4.5"
 dependencies = [
@@ -415,6 +427,7 @@ name = "bathynomos-reader-core"
 version = "0.4.5"
 dependencies = [
  "base64 0.22.1",
+ "bathynomos-book-files",
  "bathynomos-controller",
  "bathynomos-design",
  "bathynomos-kit",
