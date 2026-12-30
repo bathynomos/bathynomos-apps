@@ -12,11 +12,11 @@ use ureq::http::{Request, Response, Uri};
 use ureq::middleware::MiddlewareNext;
 use ureq::{Agent, Body, Proxy, RequestExt, SendBody};
 
-use super::{Account, Error, Kind, Site, config};
+use super::{Account, Error, Kind, Site, config, is_page, leads_elsewhere};
 
-/// A server of the same network answers well before.
+/// A server of the same network, which is awake, answers well before.
 const HOME_WITHIN: Duration = Duration::from_secs(2);
-const AWAY_WITHIN: Duration = Duration::from_secs(10);
+const WAKES_WITHIN: Duration = Duration::from_secs(10);
 /// How long a way is taken without another look, once it is not used any more. That
 /// of home is quick to look at.
 const HOME_FOR: Duration = Duration::from_secs(60);
@@ -34,7 +34,8 @@ pub trait Tunnel: Send + Sync {
     fn open(&self, address: &str) -> io::Result<Option<Arc<dyn Passage>>>;
 }
 
-/// The tunnel may close once this is gone.
+/// The tunnel may close once this is gone: what still comes through it is cut, as
+/// when a device goes from one network to another.
 pub trait Passage: Send + Sync {
     /// The address of the HTTP proxy that leads there.
     fn proxy(&self) -> &str;
@@ -60,6 +61,8 @@ pub struct Route {
 
 /// What came of the last look.
 struct Taken {
+    /// Tells it from the others: who took an older way says nothing of this one.
+    look: u64,
     /// `None` when the server answered nowhere.
     way: Option<Way>,
     /// The address of this device then: another one tells another network.
@@ -83,8 +86,9 @@ impl Way {
 }
 
 impl Taken {
-    fn now(way: Option<Way>) -> Self {
+    fn now(look: u64, way: Option<Way>) -> Self {
         Self {
+            look,
             way,
             from: here(),
             used: SystemTime::now(),
@@ -116,7 +120,7 @@ fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// What asks without a key, through a passage if there is one.
-pub(super) fn asker(
+pub(super) fn looker(
     redirects: u32,
     within: Option<Duration>,
     passage: Option<&dyn Passage>,
@@ -126,7 +130,7 @@ pub(super) fn asker(
         config = config.proxy(Some(Proxy::new(passage.proxy())?));
     }
     if within.is_some() {
-        config = config.timeout_connect(within).timeout_global(within);
+        config = config.timeout_global(within);
     }
     Ok(config.build().into())
 }
@@ -134,14 +138,25 @@ pub(super) fn asker(
 impl Route {
     /// The way to the server of this account, if it has two addresses.
     pub fn of(account: &Account, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
-        Some(Arc::new(Self {
-            kind: account.kind,
-            home: account.address.clone(),
-            away: account.away.clone()?,
+        let away = account.away.as_ref()?;
+        let route = Self::between(account.kind, &account.address, away, tunnel);
+        Some(route)
+    }
+
+    pub(super) fn between(
+        kind: Kind,
+        home: &str,
+        away: &str,
+        tunnel: Option<Arc<dyn Tunnel>>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            kind,
+            home: home.to_owned(),
+            away: away.to_owned(),
             tunnel,
             taken: Mutex::default(),
             side: Mutex::default(),
-        }))
+        })
     }
 
     /// Takes the way of the second address, without a look at the first.
@@ -150,10 +165,11 @@ impl Route {
             side: Side::Away,
             passage,
         };
-        *lock(&self.taken) = Some(Taken::now(Some(way)));
+        *lock(&self.taken) = Some(Taken::now(0, Some(way)));
     }
 
-    /// Where the server answered last. It does not wait.
+    /// Where the server answered when it was last looked for, if it did. It does not
+    /// wait for a look.
     pub fn side(&self) -> Option<Side> {
         *lock(&self.side)
     }
@@ -171,7 +187,7 @@ impl Route {
         mut request: Request<SendBody>,
         next: MiddlewareNext,
     ) -> Result<Response<Body>, ureq::Error> {
-        let way = self.take().ok_or(ureq::Error::ConnectionFailed)?;
+        let (look, way) = self.take().ok_or(ureq::Error::ConnectionFailed)?;
         if way.side == Side::Away {
             *request.uri_mut() = self.moved(request.uri())?;
             if let Some(proxy) = way.proxy()? {
@@ -180,14 +196,24 @@ impl Route {
                 request = config.proxy(Some(proxy)).build();
             }
         }
-        next.handle(request).inspect_err(|error| {
+        let answer = next.handle(request);
+        let is_there = match &answer {
+            Ok(answer) => !leads_elsewhere(answer) && !is_page(answer),
             // What stands before a server may answer that it is not there.
-            let is_answer =
-                matches!(error, ureq::Error::StatusCode(status) if !matches!(status, 502..=504));
-            if !is_answer && let Some(taken) = &mut *lock(&self.taken) {
-                taken.is_doubted = true;
-            }
-        })
+            Err(ureq::Error::StatusCode(status)) => !matches!(status, 502..=504),
+            Err(_) => false,
+        };
+        if !is_there {
+            self.doubt(look);
+        }
+        answer
+    }
+
+    fn doubt(&self, look: u64) {
+        let mut taken = lock(&self.taken);
+        if let Some(taken) = taken.as_mut().filter(|taken| taken.look == look) {
+            taken.is_doubted = true;
+        }
     }
 
     /// What is at this address at home, away from it.
@@ -199,7 +225,8 @@ impl Route {
         moved.parse().map_err(|_| ureq::Error::BadUri(moved))
     }
 
-    fn take(&self) -> Option<Way> {
+    /// A way, and the look that found it.
+    fn take(&self) -> Option<(u64, Way)> {
         let mut taken = lock(&self.taken);
         if let Some(taken) = &mut *taken
             && taken.is_sure()
@@ -207,27 +234,35 @@ impl Route {
             if taken.way.is_some() {
                 taken.used = SystemTime::now();
             }
-            return taken.way.clone();
+            return Some((taken.look, taken.way.clone()?));
         }
+        let look = taken.as_ref().map_or(0, |taken| taken.look + 1);
         let way = self.look();
         *lock(&self.side) = way.as_ref().map(|way| way.side);
         // The tunnel that was open until now is only let go here: it may serve again.
-        *taken = Some(Taken::now(way.clone()));
-        way
+        *taken = Some(Taken::now(look, way.clone()));
+        Some((look, way?))
     }
 
     /// The key only goes where a server of this kind answered without it.
     fn look(&self) -> Option<Way> {
-        if self.answers(&self.home, HOME_WITHIN, None) {
-            return Some(Way {
+        let at_home = |within| {
+            self.answers(&self.home, within, None).then_some(Way {
                 side: Side::Home,
                 passage: None,
-            });
-        }
+            })
+        };
+        // A server that wakes up at home takes longer than one that is there.
+        at_home(HOME_WITHIN)
+            .or_else(|| self.look_away())
+            .or_else(|| at_home(WAKES_WITHIN))
+    }
+
+    fn look_away(&self) -> Option<Way> {
         let passage = open(self.tunnel.as_deref(), &self.away)
             .inspect_err(|error| warn!(%error, "the server is out of reach away from home"))
             .ok()?;
-        let is_there = self.answers(&self.away, AWAY_WITHIN, passage.as_deref());
+        let is_there = self.answers(&self.away, WAKES_WITHIN, passage.as_deref());
         is_there.then_some(Way {
             side: Side::Away,
             passage,
@@ -235,7 +270,7 @@ impl Route {
     }
 
     fn answers(&self, address: &str, within: Duration, passage: Option<&dyn Passage>) -> bool {
-        asker(0, Some(within), passage).is_ok_and(|agent| {
+        looker(0, Some(within), passage).is_ok_and(|agent| {
             let answer = self.kind.answers(&Site::asked_by(agent, address));
             matches!(answer, Ok(Some(_)))
         })
@@ -248,4 +283,24 @@ pub(super) fn open(
     address: &str,
 ) -> io::Result<Option<Arc<dyn Passage>>> {
     tunnel.map_or(Ok(None), |tunnel| tunnel.open(address))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_way_is_not_doubted_for_what_an_older_one_did() {
+        let route = Route::between(Kind::Komga, "http://home", "http://away", None);
+        let way = Way {
+            side: Side::Home,
+            passage: None,
+        };
+        *lock(&route.taken) = Some(Taken::now(2, Some(way)));
+        let is_sure = || lock(&route.taken).as_ref().is_some_and(Taken::is_sure);
+        route.doubt(1);
+        assert!(is_sure());
+        route.doubt(2);
+        assert!(!is_sure());
+    }
 }

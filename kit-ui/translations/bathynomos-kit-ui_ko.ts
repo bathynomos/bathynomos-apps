@@ -79,8 +79,8 @@
         <translation>예를 들어 Tailscale에서의 주소예요. 없으면 비워 두세요.</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>다른 서버라서 이 계정을 알지 못해요.</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>이 주소의 서버는 이 계정을 알지 못해요.</translation>
     </message>
 </context>
 <context>

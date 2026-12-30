@@ -79,8 +79,8 @@
         <translation>Наприклад, його адреса в Tailscale. Якщо її немає, залиште поле порожнім.</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>Це інший сервер, він не знає вашого облікового запису.</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>Сервер за цією адресою не знає вашого облікового запису.</translation>
     </message>
 </context>
 <context>

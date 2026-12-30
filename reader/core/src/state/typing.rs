@@ -96,10 +96,20 @@ impl State {
         Some(asking)
     }
 
+    /// The account that the server had before what is typed, if any.
+    fn known(&self) -> Option<&Account> {
+        self.account(self.asking.as_ref()?.way.linked?)
+    }
+
     pub(super) fn learn_found(&mut self, request: Request, found: server::Result<Found>) {
+        let known = self.known().cloned();
         let Some(asking) = self.answered(request) else {
             return;
         };
+        let found = found.map(|found| Found {
+            away: known.and_then(|known| known.away.filter(|_| known.address == found.address)),
+            ..found
+        });
         match found {
             Ok(found) if found.is_open => {
                 asking.request = Some(request);
@@ -128,14 +138,9 @@ impl State {
                 self.go_back();
                 self.orders.push(Order::Link { account, before });
             }
-            Ok(mut account) => {
+            Ok(account) => {
                 let before = asking.way.linked;
                 let known = before.and_then(|before| Some((before, self.account(before)?)));
-                if let Some((_, known)) = known
-                    && known.address == account.address
-                {
-                    account.away.clone_from(&known.away);
-                }
                 match known {
                     Some((before, known)) if known.owner() != account.owner() => {
                         if let Some(asking) = &mut self.asking {
@@ -361,11 +366,18 @@ impl State {
 
     fn typed(&mut self, text: String) {
         let request = self.next_request();
+        let known = self.known().filter(|known| known.address == text);
+        let elsewhere = known.filter(|known| known.away.is_some()).map(Found::from);
         let Some(asking) = &mut self.asking else {
             return;
         };
         asking.trouble = None;
         match asking.question {
+            // It may not be at this address for now, where nobody needs to find it.
+            Question::Address if elsewhere.is_some() => {
+                asking.way.found = elsewhere;
+                self.ask_text(Question::Name);
+            }
             Question::Address => {
                 asking.way.address.clone_from(&text);
                 asking.request = Some(request);

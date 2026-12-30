@@ -79,8 +79,8 @@
         <translation>Tailscale でのアドレスなど。ない場合は空のままにしてください。</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>これは別のサーバーで、あなたのアカウントが登録されていません。</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>このアドレスのサーバーには、あなたのアカウントが登録されていません。</translation>
     </message>
 </context>
 <context>

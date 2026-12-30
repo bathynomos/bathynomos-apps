@@ -178,8 +178,8 @@ words! {
         "Le certificat de ce serveur n’est pas fiable.";
     no_server: "There is no server of comics or novels at this address.",
         "Il n’y a pas de serveur de BD ou de romans à cette adresse.";
-    another_server: "This is another server, which doesn't know your account.",
-        "C’est un autre serveur, qui ne connaît pas votre compte.";
+    another_server: "The server at this address doesn't know your account.",
+        "Le serveur à cette adresse ne connaît pas votre compte.";
     too_old: "This server is too old. Its owner can update it.",
         "Ce serveur est trop ancien. Son propriétaire peut le mettre à jour.";
     wrong_password: "The name or the password is wrong.",

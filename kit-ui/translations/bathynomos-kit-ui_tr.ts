@@ -79,8 +79,8 @@
         <translation>Örneğin Tailscale’deki adresi. Yoksa boş bırakın.</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>Bu, hesabınızı tanımayan başka bir sunucu.</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>Bu adresteki sunucu hesabınızı tanımıyor.</translation>
     </message>
 </context>
 <context>

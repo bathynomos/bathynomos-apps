@@ -1,4 +1,4 @@
-use bathynomos_design::text_entry::{Button as Key, Input};
+use bathynomos_design::text_entry::{Button as Key, Edit, Input};
 use bathynomos_kit::item;
 use serde_json::json;
 
@@ -1296,6 +1296,7 @@ fn a_server_is_linked_step_by_step() -> TestResult {
     let found = Found {
         kind: server::Kind::Komga,
         address: "http://example.org".to_owned(),
+        away: None,
         is_open: false,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1342,6 +1343,7 @@ fn a_late_answer_is_not_taken_for_another() -> TestResult {
         Ok(Found {
             kind: server::Kind::Komga,
             address: address.to_owned(),
+            away: None,
             is_open: false,
         })
     };
@@ -1371,6 +1373,7 @@ fn a_catalogue_that_is_open_asks_for_no_name() -> TestResult {
     let found = Found {
         kind: server::Kind::Opds,
         address: "http://example.org/opds".to_owned(),
+        away: None,
         is_open: true,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1862,19 +1865,41 @@ fn who_signs_in_again_keeps_the_second_address() -> TestResult {
     state.choose(0, 0);
     state.choose(0, 0);
     state.choose(0, 1);
+    // Their server may be out of reach at its first address.
     type_text(&mut state, "");
-    let found = Found {
-        kind: server::Kind::Komga,
-        address: known.address.clone(),
-        is_open: true,
+    assert_eq!(question(&state), Some(Question::Name));
+    type_text(&mut state, "");
+    type_text(&mut state, "password");
+    let orders = state.take_orders();
+    let Some(Order::SignIn { found, .. }) = orders.last() else {
+        return Err(format!("{orders:?}").into());
     };
-    state.learn(News::Found(state.request, Ok(found)));
-    state.learn(News::SignedIn(state.request, Ok(account()?)));
+    assert_eq!(found.away, known.away);
+    state.learn(News::SignedIn(state.request, Ok(known.clone())));
+    let link = Order::Link {
+        account: known.clone(),
+        before: Some(3),
+    };
+    assert_eq!(state.take_orders(), [link]);
+
+    // Nothing in its place takes it back.
+    state.choose_top(0);
+    state.choose(0, 0);
+    state.choose(0, 0);
+    state.choose(0, 2);
+    for _ in 0.."http://comics.away".len() {
+        for pressed in [true, false] {
+            let edit = Edit::Backspace;
+            state.type_in(0, Input::Edit { edit, pressed });
+        }
+    }
+    type_text(&mut state, "");
+    known.away = None;
     let link = Order::Link {
         account: known,
         before: Some(3),
     };
-    assert_eq!(state.take_orders().pop(), Some(link));
+    assert_eq!(state.take_orders(), [link]);
     Ok(())
 }
 
@@ -1922,6 +1947,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     let found = Found {
         kind: server::Kind::Komga,
         address: "http://example.org".to_owned(),
+        away: None,
         is_open: true,
     };
     let sign_in = |state: &mut State| -> TestResult {

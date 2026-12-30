@@ -79,8 +79,8 @@
         <translation>Bijvoorbeeld het adres op Tailscale. Laat dit leeg als er geen is.</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>Dit is een andere server, die je account niet kent.</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>De server op dit adres kent je account niet.</translation>
     </message>
 </context>
 <context>

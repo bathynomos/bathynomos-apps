@@ -11,7 +11,7 @@ use tracing::warn;
 use crate::backed::Backed;
 use crate::copies::{Copies, Store};
 use crate::drive::Drives;
-use crate::server::{self, Account, Kind, Places, Route, Side, Tunnel};
+use crate::server::{self, Account, Found, Kind, Places, Route, Side, Tunnel};
 use crate::shelf::{Cover, Error, Key, Result, Series, Shelf, ShelfId};
 use crate::state::DRIVES;
 
@@ -136,6 +136,11 @@ impl Shelves {
             covers,
         });
         Ok(id)
+    }
+
+    /// As [`server::sign_in`] does.
+    pub fn sign_in(&self, found: &Found, name: &str, password: &str) -> server::Result<Account> {
+        server::sign_in(found, name, password, self.tunnel.clone())
     }
 
     /// Looks for the server of this account at a second address.

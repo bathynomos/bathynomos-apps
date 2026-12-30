@@ -405,7 +405,7 @@ impl Desk {
                 found,
                 name,
                 password,
-            } => News::SignedIn(request, server::sign_in(&found, &name, &password.0)),
+            } => News::SignedIn(request, self.shelves.sign_in(&found, &name, &password.0)),
             _ => return None,
         })
     }

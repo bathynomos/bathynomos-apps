@@ -79,8 +79,8 @@
         <translation>Například ta, kterou má na Tailscale. Pokud žádnou nemá, nechte pole prázdné.</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>Toto je jiný server, který váš účet nezná.</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>Server na této adrese váš účet nezná.</translation>
     </message>
 </context>
 <context>

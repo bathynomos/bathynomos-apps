@@ -68,7 +68,7 @@ TypingView {
         case "no-server":
             return noServer;
         case "another-server":
-            return qsTr("This is another server, which doesn't know your account.");
+            return qsTr("The server at this address doesn't know your account.");
         case "too-old":
             return qsTr("This server is too old. Its owner can update it.");
         case "refused":

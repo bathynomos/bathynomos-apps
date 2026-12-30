@@ -10,6 +10,8 @@
 //! `BATHYNOMOS_READER_CATALOGUES`.
 
 use std::env;
+use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -220,17 +222,31 @@ fn read_novel(shelf: &dyn Shelf, kind: server::Kind) -> TestResult {
     Ok(())
 }
 
+fn shelves(state: &Path) -> io::Result<Arc<Shelves>> {
+    let within = |name: &str| state.join(name);
+    let drives = Drives::new(DRIVES, Notes::open(within("places.json"))?);
+    let store = Store::new(within("books"));
+    let places = Places::open(within("read.json"))?;
+    Ok(Arc::new(Shelves::new(Arc::new(drives), store, places)))
+}
+
+/// Reads from this second address, when nothing answers at the first.
+fn read_away(account: &Account, address: &str) -> TestResult {
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path())?;
+    let account = shelves.find_away(account, address)?;
+    let nowhere = serde_json::to_string(&account)?.replace(&account.address, "http://localhost:9");
+    let account = serde_json::from_str(&nowhere)?;
+    let id = shelves.link(&account)?;
+    assert!(!shelves.of(id)?.libraries()?.is_empty());
+    assert_eq!(shelves.side(id), Some(server::Side::Away));
+    Ok(())
+}
+
 /// Keeps a book on this device, and compares it with that of the server.
 fn copy(account: &Account) -> TestResult {
     let state = tempfile::tempdir()?;
-    let within = |name: &str| state.path().join(name);
-    let drives = Drives::new(DRIVES, Notes::open(within("places.json"))?);
-    let store = Store::new(within("books"));
-    let shelves = Arc::new(Shelves::new(
-        Arc::new(drives),
-        store,
-        Places::open(within("read.json"))?,
-    ));
+    let shelves = shelves(state.path())?;
     let id = shelves.link(account)?;
     let (server, copies) = shelves.copied(id).ok_or("no server")?;
     let details = first_series(&*server)?;
@@ -305,8 +321,9 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
         } else {
             "reader@example.org"
         };
-        let account = server::sign_in(&found, name, PASSWORD)?;
+        let account = server::sign_in(&found, name, PASSWORD, None)?;
         let state = tempfile::tempdir()?;
+        read_away(&account, &address.replace("localhost", "127.0.0.1"))?;
         let shelf = server::open(
             &account,
             0,
@@ -375,14 +392,15 @@ fn a_reader_reads_from_each_server() -> TestResult {
             server::Kind::Kavita | server::Kind::Jellyfin => "reader",
             server::Kind::Opds => continue,
         };
-        let refused = server::sign_in(&found, reader, "wrong");
+        let refused = server::sign_in(&found, reader, "wrong", None);
         assert!(
             matches!(refused, Err(Error::Refused)),
             "{:?}",
             refused.err()
         );
-        let account = server::sign_in(&found, reader, PASSWORD)?;
+        let account = server::sign_in(&found, reader, PASSWORD, None)?;
         let state = tempfile::tempdir()?;
+        read_away(&account, &address.replace("localhost", "127.0.0.1"))?;
         let shelf = server::open(
             &account,
             0,

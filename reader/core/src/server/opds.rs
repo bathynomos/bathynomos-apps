@@ -158,6 +158,7 @@ pub(super) fn answers(typed: &str) -> Result<Option<Found>> {
                 return Ok(Some(Found {
                     kind: Kind::Opds,
                     address,
+                    away: None,
                     is_open: true,
                 }));
             }
@@ -166,6 +167,7 @@ pub(super) fn answers(typed: &str) -> Result<Option<Found>> {
                 closed = Some(Found {
                     kind: Kind::Opds,
                     address: typed.to_owned(),
+                    away: None,
                     is_open: false,
                 });
             }

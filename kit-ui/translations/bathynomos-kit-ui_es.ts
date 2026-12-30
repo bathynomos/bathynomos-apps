@@ -79,8 +79,8 @@
         <translation>Por ejemplo, la que tiene en Tailscale. Déjala vacía si no tiene ninguna.</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>Es otro servidor, que no conoce tu cuenta.</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>El servidor de esta dirección no conoce tu cuenta.</translation>
     </message>
 </context>
 <context>

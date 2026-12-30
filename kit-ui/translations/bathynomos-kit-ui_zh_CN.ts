@@ -79,8 +79,8 @@
         <translation>例如它在 Tailscale 上的地址。如果没有，请留空。</translation>
     </message>
     <message>
-        <source>This is another server, which doesn&apos;t know your account.</source>
-        <translation>这是另一个服务器，它没有你的账户。</translation>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>此地址的服务器没有你的账户。</translation>
     </message>
 </context>
 <context>

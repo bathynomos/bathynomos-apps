@@ -25,7 +25,7 @@ use bathynomos_reader_core::marks::{Choice, Marks, Owed};
 use bathynomos_reader_core::naming::Name;
 use bathynomos_reader_core::novel::Novels;
 use bathynomos_reader_core::novel::text::Text;
-use bathynomos_reader_core::server::{self, Account, Passage, Places, Side, Tunnel};
+use bathynomos_reader_core::server::{self, Account, Found, Passage, Places, Side, Tunnel};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
     self, Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
@@ -160,7 +160,12 @@ fn redirect(to: SocketAddr) -> impl Fn(&str) -> Answer {
 }
 
 fn sign_in(address: SocketAddr) -> server::Result<Account> {
-    server::sign_in(&server::find(&address.to_string())?, "reader", "password")
+    server::sign_in(
+        &server::find(&address.to_string())?,
+        "reader",
+        "password",
+        None,
+    )
 }
 
 const PLACE: Progress = Progress {
@@ -301,7 +306,11 @@ fn a_server_is_found_at_its_second_address_away_from_home() -> TestResult {
     shelf.mark("book", PLACE)?;
     assert_eq!(shelves.side(server), Some(Side::Away));
     assert!(is_open.load(Ordering::Relaxed) && is_told_a_secret(&asked_away));
-    // And so does whoever asks as they come back.
+    // Who signs in again does it from there.
+    let again = shelves.sign_in(&Found::from(&account), "reader", "password")?;
+    assert!(again == account);
+
+    // Whoever asks as they come back asks in vain too.
     is_home.store(true, Ordering::Relaxed);
     is_away.store(false, Ordering::Relaxed);
     assert!(shelf.libraries().is_err());
@@ -455,7 +464,12 @@ fn a_place_waits_for_the_server_to_hear_it() -> TestResult {
     assert!(marked(&asked).iter().any(|book| book == "book"));
 
     // It is not told as the place of someone else.
-    let someone = server::sign_in(&server::find(&server.to_string())?, "someone", "password")?;
+    let someone = server::sign_in(
+        &server::find(&server.to_string())?,
+        "someone",
+        "password",
+        None,
+    )?;
     is_down.store(false, Ordering::Relaxed);
     owing.run(&someone, &[])?;
     assert!(marked(&asked).is_empty());
