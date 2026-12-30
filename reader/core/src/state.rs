@@ -718,6 +718,13 @@ impl State {
         self.opening.is_some()
     }
 
+    /// Whether that book has to come from its server.
+    pub fn is_opening_from_afar(&self) -> bool {
+        self.opening.as_ref().is_some_and(|(_, book)| {
+            self.is_server(book.key.shelf) && self.copy(&book.key) != Some(Copy::Whole)
+        })
+    }
+
     pub fn asking(&self) -> Option<&Asking> {
         self.asking.as_ref()
     }
@@ -1686,13 +1693,21 @@ impl State {
     }
 
     /// The device has a network again: the home of a server that did not answer, or
-    /// has not yet, is asked for again.
+    /// has not yet, is asked for again, and so is the series that is open.
     pub fn reconnect(&mut self) {
         let away: Vec<ShelfId> = self.servers.iter().map(|(shelf, _)| *shelf).collect();
         for server in away {
             if self.is_awaited(server) || self.trouble(server) == Some(Notice::Unreachable) {
                 self.load_server_again(server);
             }
+        }
+        if let Some(page) = self.series.as_mut()
+            && page
+                .trouble
+                .take_if(|it| *it == Notice::Unreachable)
+                .is_some()
+        {
+            self.load_details();
         }
         self.search_again();
     }

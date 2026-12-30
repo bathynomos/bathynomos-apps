@@ -19,6 +19,7 @@ What a player notices in each version, the newest first.
 - Going back in a comic is as fast as going forward.
 - “Text”, over a novel, is now called “Font and size”.
 - Reader no longer has a version of its own for Kindle e-readers: BathynomOS Paper, a system for them, takes its place.
+- The libraries of Komga that are named after a kind are in the order novels, comics, manga.
 
 ## 0.4.5
 

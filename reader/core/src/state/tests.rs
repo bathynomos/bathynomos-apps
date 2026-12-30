@@ -873,6 +873,15 @@ fn a_copy_that_is_whole_is_removed_once_it_is_agreed() -> TestResult {
     assert!(state.take_orders().is_empty());
     state.choose(0, 1);
     assert_eq!(state.take_orders(), [uncopy(1)]);
+
+    // The first is there whole, the second is not.
+    learn(&mut state, Copy::Part(1, 4));
+    for (column, is_afar) in [(0, false), (1, true)] {
+        state.choose(1, column);
+        assert!(state.is_opening());
+        assert_eq!(state.is_opening_from_afar(), is_afar);
+        state.choose_back();
+    }
     Ok(())
 }
 
@@ -1640,6 +1649,29 @@ fn the_home_of_a_server_is_asked_for_again_once_there_is_a_network() -> TestResu
     bring(&mut state, SERVER, Err(shelf::Error::Server(failed)));
     state.reconnect();
     assert_eq!(state.take_orders(), []);
+    Ok(())
+}
+
+#[test]
+fn a_series_that_did_not_come_is_asked_for_again_once_there_is_a_network() -> TestResult {
+    let mut state = State::new(vec![(SERVER, linked()?)], PREFERENCES);
+    let key = shelf::Key {
+        shelf: SERVER,
+        id: "meridian".to_owned(),
+    };
+    state.open_series(Series::named(key.clone(), "Meridian"));
+    let orders = state.take_orders();
+    let Some(Order::Details(request, _)) = orders.last() else {
+        return Err(format!("{orders:?}").into());
+    };
+    let gone = server::Error::Unreachable(ureq::Error::ConnectionFailed);
+    state.learn(News::Details(*request, Err(shelf::Error::Server(gone))));
+    state.reconnect();
+    let is_asked = |it: &Order| matches!(it, Order::Details(_, asked) if *asked == key);
+    assert_eq!(state.series().and_then(|page| page.trouble), None);
+    assert!(state.take_orders().iter().any(is_asked));
+    state.reconnect();
+    assert!(!state.take_orders().iter().any(is_asked));
     Ok(())
 }
 

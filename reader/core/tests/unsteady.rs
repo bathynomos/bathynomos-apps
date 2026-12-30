@@ -1864,3 +1864,23 @@ fn a_library_that_has_only_novels_is_one_of_novels() -> TestResult {
     assert_eq!(asked.try_iter().count(), 1);
     Ok(())
 }
+
+#[test]
+fn libraries_named_after_a_kind_go_first_in_the_order_of_the_kinds() -> TestResult {
+    let (address, _) = serve(|first| {
+        if first.starts_with("get /api/v1/libraries") {
+            let names = ["Albums", "Comics", "Mangas", "Novels", "Zines"];
+            let libraries = names.map(|name| json!({ "id": name, "name": name }));
+            plain(200, &json!(libraries).to_string())
+        } else {
+            komga(first)
+        }
+    })?;
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), None)?;
+    let server = shelves.link(&sign_in(address)?)?;
+    let libraries = shelves.of(server)?.libraries()?;
+    let names: Vec<&str> = libraries.iter().map(|it| &*it.name).collect();
+    assert_eq!(names, ["Novels", "Comics", "Mangas", "Albums", "Zines"]);
+    Ok(())
+}

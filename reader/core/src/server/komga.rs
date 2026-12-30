@@ -447,9 +447,14 @@ fn flow(direction: &str) -> Option<Flow> {
 
 impl Shelf for Komga {
     fn libraries(&self) -> shelf::Result<Vec<Category>> {
-        let libraries: Vec<LibraryDto> = self.site.get("api/v1/libraries", &[])?;
-        let libraries = libraries.into_iter();
+        let mut libraries: Vec<LibraryDto> = self.site.get("api/v1/libraries", &[])?;
+        // Those named after a kind first, in the order of the kinds.
+        libraries.sort_by_key(|it| {
+            let kind = Kind::named(&it.name);
+            (kind.is_none(), kind)
+        });
         Ok(libraries
+            .into_iter()
             .map(|LibraryDto { id, name }| Category {
                 kind: CategoryKind::Library,
                 id,

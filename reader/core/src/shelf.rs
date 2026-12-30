@@ -54,12 +54,14 @@ pub struct Series {
     pub read: Option<Timestamp>,
 }
 
-/// What the books of a series are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// What the books of a series are, in the order that the reader sees.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Kind {
-    Manga,
-    Comic,
     Novel,
+    Comic,
+    Manga,
 }
 
 impl Kind {

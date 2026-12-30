@@ -19,6 +19,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Revenir en arrière dans une BD est aussi rapide que d’avancer.
 - « Texte », au-dessus d’un roman, s’appelle désormais « Police et taille ».
 - Reader n’a plus de version à part pour les liseuses Kindle : BathynomOS Paper, un système fait pour elles, la remplace.
+- Les bibliothèques de Komga qui portent le nom d’un type de livres sont dans l’ordre romans, comics, mangas.
 
 ## 0.4.5
 
