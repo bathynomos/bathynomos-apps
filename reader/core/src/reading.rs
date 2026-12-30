@@ -6,6 +6,7 @@ use bathynomos_design::navigation::Direction;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::jump::Origin;
 use crate::novel::text::{Sheets, Text};
 use crate::shelf::{Book, Flow, Pages, Progress, Size};
 use crate::spread::{self, Placed, Rect, Spreads};
@@ -114,6 +115,8 @@ pub trait Paged {
     fn toggle_controls(&mut self);
     /// Goes straight to a spread.
     fn seek_to(&mut self, spread: usize);
+    /// Goes back to where the reader was before a jump.
+    fn undo_jump(&mut self);
     /// Back to the last page, from what comes after it.
     fn come_back(&mut self);
     /// Closes the book, from the controls or from its end: where only pages are
@@ -146,6 +149,8 @@ pub struct Reading {
     spread: usize,
     /// The first page that is seen.
     page: usize,
+    /// The first page that was seen before a jump.
+    origin: Origin<usize>,
     zoom: f64,
     /// Where the corner of the screen is on the enlarged spread.
     corner: (f64, f64),
@@ -188,6 +193,7 @@ impl Reading {
             spreads: Spreads::new(),
             spread: 0,
             page,
+            origin: Origin::default(),
             zoom: LEAST_ZOOM,
             corner: (0.0, 0.0),
             controls: None,
@@ -215,6 +221,11 @@ impl Reading {
 
     pub fn page(&self) -> usize {
         self.page
+    }
+
+    /// The page that a jump left, while the reader may want to go back to it.
+    pub fn page_before_jump(&self) -> Option<usize> {
+        self.origin.place()
     }
 
     pub fn spread_count(&self) -> usize {
@@ -696,14 +707,24 @@ impl Reading {
         }
         (self.spread, self.page) = (spread, *page);
         self.go_to_start();
+        self.arrive();
+    }
+
+    /// Keeps where the reader is now.
+    fn arrive(&mut self) {
+        let origin = self.origin.place();
+        if origin.is_some_and(|page| self.spread_of(page) == self.spread) {
+            self.origin.forget();
+        }
         self.mark();
     }
 
     /// The strip moved, and this page is now at its middle.
     pub fn see(&mut self, page: usize) {
         if self.display() == Display::Strip && page != self.page && page < self.page_count() {
+            self.origin.turn(page > self.page);
             (self.spread, self.page) = (page, page);
-            self.mark();
+            self.arrive();
         }
     }
 
@@ -924,11 +945,13 @@ impl Paged for Reading {
     fn turn(&mut self, forward: bool) {
         if forward {
             if self.spread + 1 < self.spreads.len() {
+                self.origin.turn(true);
                 self.show(self.spread + 1);
             } else {
                 self.end();
             }
         } else if self.spread > 0 {
+            self.origin.turn(false);
             self.show(self.spread - 1);
         } else {
             self.wishes.push(Wish::Nudge(self.towards(false)));
@@ -944,8 +967,21 @@ impl Paged for Reading {
     }
 
     fn seek_to(&mut self, spread: usize) {
-        self.show(spread.min(self.spreads.len().saturating_sub(1)));
+        let spread = spread.min(self.spreads.len().saturating_sub(1));
+        if spread != self.spread {
+            self.origin.jump_from(self.page);
+        }
+        self.show(spread);
         self.wishes.push(Wish::Place(self.page));
+    }
+
+    fn undo_jump(&mut self) {
+        if let Some(page) = self.origin.place() {
+            self.controls = None;
+            self.has_ended = false;
+            self.seek_to(self.spread_of(page));
+            self.origin.forget();
+        }
     }
 
     fn come_back(&mut self) {
@@ -1223,6 +1259,59 @@ mod tests {
         // Upright, it has the whole width already.
         webtoon.resize((1080.0, 1920.0), 1.0);
         assert_eq!((webtoon.zoom(), webtoon.strip_width()), (1.0, 1080.0));
+    }
+
+    #[test]
+    fn a_jump_can_be_undone_until_three_pages_are_read() {
+        let mut manga = manga(41);
+        manga.press(Button::Confirm);
+        assert_eq!((manga.page(), manga.page_before_jump()), (1, None));
+        // Two jumps to find a page, and a look around.
+        manga.seek_to(20);
+        manga.seek_to(12);
+        manga.turn(true);
+        manga.turn(true);
+        manga.turn(false);
+        assert_eq!(manga.page_before_jump(), Some(1));
+        manga.end();
+        manga.undo_jump();
+        assert_eq!((manga.seen(), manga.has_ended()), (&[1, 2][..], false));
+        assert_eq!(manga.page_before_jump(), None);
+        let wishes = manga.take_wishes();
+        assert_eq!(wishes.last(), Some(&Wish::Place(1)));
+        assert_eq!(manga.book.progress.page, 1);
+
+        manga.seek_to(12);
+        for _ in 0..3 {
+            assert_eq!(manga.page_before_jump(), Some(1));
+            manga.turn(true);
+        }
+        assert_eq!(manga.page_before_jump(), None);
+
+        // Back there by itself, or without having moved.
+        let page = manga.page();
+        manga.seek_to(manga.spread() + 1);
+        assert_eq!(manga.page_before_jump(), Some(page));
+        manga.turn(false);
+        assert_eq!(manga.page_before_jump(), None);
+        manga.seek_to(manga.spread());
+        assert_eq!(manga.page_before_jump(), None);
+    }
+
+    #[test]
+    fn a_jump_in_a_strip_is_undone_too() {
+        let tall = Size {
+            width: 800,
+            height: 9000,
+        };
+        let mut webtoon = read(9, tall, None, Progress::default());
+        webtoon.see(1);
+        webtoon.seek_to(4);
+        webtoon.see(5);
+        webtoon.see(6);
+        assert_eq!(webtoon.page_before_jump(), Some(1));
+        webtoon.see(7);
+        assert_eq!(webtoon.page_before_jump(), None);
     }
 
     #[test]
