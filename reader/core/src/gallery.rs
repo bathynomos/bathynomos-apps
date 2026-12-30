@@ -381,6 +381,11 @@ impl Read for Reading {
         let key = (Subject::Page(book.clone(), page), width);
         let rank = || self.0.rank(&book, page);
         let ready = self.0.fitted.get(&key, || {
+            // Its size may only be known now, and change its place on the screen.
+            if rank() == Some(0) {
+                let whole = self.0.whole(&book, page, &rank)?;
+                return Ok(picture::fit(&whole, width)?);
+            }
             let (whole, _place) = self.0.read(&book, page, &rank)?;
             Ok::<_, Error>(picture::fit(&whole, width)?)
         });
@@ -438,6 +443,19 @@ impl Inner {
         Ok((picture, place))
     }
 
+    /// A page that is seen, which is kept to show it at another size.
+    fn whole(
+        &self,
+        book: &Key,
+        page: usize,
+        rank: &dyn Fn() -> Option<usize>,
+    ) -> Result<Arc<DynamicImage>, Error> {
+        self.pages.get(&(book.clone(), page), || {
+            let whole = self.read(book, page, rank);
+            whole.map(|(whole, _)| whole)
+        })
+    }
+
     /// The pages that a reader turns fast are passed before their turn comes.
     fn decode(
         &self,
@@ -462,11 +480,7 @@ impl Inner {
                 Ok(Arc::new(page))
             }
             Subject::Page(book, page) => self.fitted.get(&key, || {
-                let key = (book.clone(), *page);
-                let whole = self.pages.get(&key, || {
-                    let whole = self.read(book, *page, rank);
-                    whole.map(|(whole, _)| whole)
-                })?;
+                let whole = self.whole(book, *page, rank)?;
                 if rank().is_none() {
                     return Err(shelf::Error::Unwanted.into());
                 }
@@ -626,6 +640,9 @@ mod tests {
         let mut shown = [told.recv()?, told.recv()?];
         shown.sort_unstable();
         assert_eq!(shown, [(100, 150), (200, 300)]);
+        // The one that is seen may change its size.
+        gallery.show(whole_page(book, 0, 240), Box::new(Told(tells)));
+        assert_eq!(told.recv()?, (240, 360));
         let more = opened.decoded.recv_timeout(Duration::ZERO);
         assert_eq!(more, Err(RecvTimeoutError::Timeout));
         Ok(())
