@@ -191,6 +191,8 @@ pub enum News {
     Settled(ShelfId),
     Found(Request, server::Result<Found>),
     SignedIn(Request, server::Result<Account>),
+    /// What the reader signed in to could not be kept.
+    NotLinked,
     /// The server of this account is there, in the place of those that it `replaced`.
     Linked {
         shelf: ShelfId,
@@ -835,6 +837,7 @@ impl State {
             }
             News::Found(request, found) => self.learn_found(request, found),
             News::SignedIn(request, account) => self.learn_account(request, account),
+            News::NotLinked => self.is_linking = false,
             News::Linked {
                 shelf,
                 replaced,

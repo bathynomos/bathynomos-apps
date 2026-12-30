@@ -1926,10 +1926,36 @@ fn a_server_that_was_met_away_is_asked_for_its_address_at_home() -> TestResult {
     type_text(&mut state, "comics.home");
     let look = Order::FindOther {
         request: state.request,
-        account: known,
+        account: known.clone(),
         address: "comics.home".to_owned(),
     };
     assert_eq!(state.take_orders(), [look]);
+    let mut whole = known.clone();
+    whole.other = Some("http://comics.home".to_owned());
+    state.learn(News::SignedIn(state.request, Ok(whole.clone())));
+    assert!(state.is_linking());
+    state.learn(News::Linked {
+        shelf: 4,
+        replaced: vec![3],
+        account: whole.clone(),
+    });
+
+    // Its first address is looked for again, as what leads there may have to be linked
+    // again too.
+    state.choose(0, 0);
+    state.choose(0, 1);
+    state.take_orders();
+    type_text(&mut state, "");
+    let request = state.request;
+    let address = known.address.clone();
+    assert_eq!(state.take_orders(), [Order::Find { request, address }]);
+    let found = Found {
+        other: None,
+        ..Found::from(&known)
+    };
+    state.learn(News::Found(request, Ok(found)));
+    let asking = state.asking().ok_or("nothing is asked")?;
+    assert_eq!(asking.found(), Some(&Found::from(&whole)));
     Ok(())
 }
 

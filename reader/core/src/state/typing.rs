@@ -84,7 +84,12 @@ impl Asking {
 
     /// The kind of the server that was found, if any.
     pub fn server(&self) -> Option<server::Kind> {
-        self.way.found.as_ref().map(|found| found.kind)
+        self.found().map(|found| found.kind)
+    }
+
+    /// The server that was found, if any.
+    pub fn found(&self) -> Option<&Found> {
+        self.way.found.as_ref()
     }
 }
 
@@ -381,13 +386,14 @@ impl State {
     fn typed(&mut self, text: String) {
         let request = self.next_request();
         let known = self.known().filter(|known| known.address == text);
-        let elsewhere = known.filter(|known| known.other.is_some()).map(Found::from);
+        let may_be_elsewhere = |known: &&Account| known.side == Side::Home && known.other.is_some();
+        let elsewhere = known.filter(may_be_elsewhere).map(Found::from);
         let Some(asking) = &mut self.asking else {
             return;
         };
         asking.trouble = None;
         match asking.question {
-            // It may not be at this address for now, where nobody needs to find it.
+            // The reader may not be at home, where nobody needs to find it.
             Question::Address if elsewhere.is_some() => {
                 asking.way.found = elsewhere;
                 self.ask_text(Question::Name);

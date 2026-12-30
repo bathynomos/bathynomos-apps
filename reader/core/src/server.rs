@@ -195,6 +195,22 @@ pub struct Found {
     pub is_open: bool,
 }
 
+impl Found {
+    /// Its address on this side, if it has one there.
+    pub fn at(&self, side: Side) -> Option<&str> {
+        address_at(side, (self.side, &self.address), self.other.as_deref())
+    }
+}
+
+/// Which of the two addresses of a server is on this side, from the first and its side.
+fn address_at<'a>(side: Side, first: (Side, &'a str), other: Option<&'a str>) -> Option<&'a str> {
+    if side == first.0 {
+        Some(first.1)
+    } else {
+        other
+    }
+}
+
 impl From<&Account> for Found {
     fn from(account: &Account) -> Self {
         Self {
@@ -235,11 +251,7 @@ enum Secret {
 impl Account {
     /// The address of the server on this side, if it has one there.
     pub fn at(&self, side: Side) -> Option<&str> {
-        if side == self.side {
-            Some(&self.address)
-        } else {
-            self.other.as_deref()
-        }
+        address_at(side, (self.side, &self.address), self.other.as_deref())
     }
 }
 

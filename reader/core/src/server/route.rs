@@ -152,11 +152,8 @@ pub(super) fn looker(
 impl Route {
     /// The way to this server, unless it is only at home.
     pub fn to(server: &Found, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
-        let first = Some(server.address.clone());
-        let (home, away) = match server.side {
-            Side::Home => (first, server.other.clone()),
-            Side::Away => (server.other.clone(), first),
-        };
+        let at = |side| server.at(side).map(str::to_owned);
+        let (home, away) = (at(Side::Home), at(Side::Away));
         away.is_some().then(|| {
             Arc::new(Self {
                 kind: server.kind,

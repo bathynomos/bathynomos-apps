@@ -691,7 +691,11 @@ impl Desk {
                 Order::UncopySeries(series) => {
                     self.change_copies(series.shelf, |it| it.drop_series(&series.id))
                 }
-                Order::Link { account, before } => self.link(account, before, attendants),
+                Order::Link { account, before } => {
+                    self.link(account, before, attendants).inspect_err(|_| {
+                        (self.tell)(News::NotLinked);
+                    })
+                }
                 Order::SignOut(server) => self.sign_out(server, attendants),
                 Order::Rename(server, name) => self.rename(server, name),
                 Order::Habit(series, habit) => self
