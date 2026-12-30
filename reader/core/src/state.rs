@@ -109,6 +109,12 @@ pub enum Order {
         request: Request,
         address: String,
     },
+    /// Look for the server of this account at a second address too.
+    FindAway {
+        request: Request,
+        account: Account,
+        address: String,
+    },
     SignIn {
         request: Request,
         found: Found,
@@ -348,6 +354,16 @@ impl SeriesPage {
     pub fn book(&self) -> Option<&Book> {
         self.details.as_ref()?.books.get(self.focus.held()?)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerOption {
+    Rename,
+    /// Sign in again, or as someone else.
+    Account,
+    /// Its second address, away from home.
+    Away,
+    SignOut,
 }
 
 /// A question that a dialog asks, whose first button changes nothing, or the
@@ -2168,6 +2184,21 @@ impl State {
         self.dialog = Some((dialog, 0));
     }
 
+    /// What can be done with this server, as its dialog lists it.
+    pub fn server_options(&self, server: ShelfId) -> Vec<ServerOption> {
+        let account = self.account(server);
+        let may_be_away = account.is_some_and(|account| account.kind.has_two_sides());
+        [
+            (ServerOption::Rename, true),
+            (ServerOption::Account, true),
+            (ServerOption::Away, may_be_away),
+            (ServerOption::SignOut, true),
+        ]
+        .into_iter()
+        .filter_map(|(option, is_there)| is_there.then_some(option))
+        .collect()
+    }
+
     /// The copy of a book that failed can be removed, or tried again.
     fn answers(&self, dialog: Dialog) -> usize {
         let is_failed = || {
@@ -2182,7 +2213,7 @@ impl State {
             | Dialog::Removal { .. } => 2,
             Dialog::Book { on_server: true } => 2 + usize::from(is_failed()),
             Dialog::Book { on_server: false } => 1,
-            Dialog::Server(_) => 3,
+            Dialog::Server(server) => self.server_options(server).len(),
             Dialog::Places => 3,
             Dialog::Unreadable(_) => 1,
         }
@@ -2201,10 +2232,12 @@ impl State {
                 self.dialog = None;
                 match dialog {
                     Dialog::Quit if focus == 1 => self.has_left = true,
-                    Dialog::Server(server) => match focus {
-                        0 => self.ask_name(server),
-                        1 => self.ask_server(Some(server)),
-                        _ => self.ask(Dialog::SignOut(server)),
+                    Dialog::Server(server) => match self.server_options(server).get(focus) {
+                        Some(ServerOption::Rename) => self.ask_name(server),
+                        Some(ServerOption::Account) => self.ask_server(Some(server)),
+                        Some(ServerOption::Away) => self.ask_away(server),
+                        Some(ServerOption::SignOut) => self.ask(Dialog::SignOut(server)),
+                        None => {}
                     },
                     Dialog::SignOut(server) if focus == 1 => {
                         self.forget_server(server);

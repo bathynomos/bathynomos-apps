@@ -333,6 +333,11 @@
         <source>Sign out</source>
         <translation>Disconnetti</translation>
     </message>
+    <message>
+        <source>Address away from home</source>
+        <extracomment>The second address of a server, for when the reader is not at home.</extracomment>
+        <translation>Indirizzo fuori casa</translation>
+    </message>
 </context>
 <context>
     <name>Pages</name>
@@ -601,11 +606,6 @@
         <translation>Indice</translation>
     </message>
     <message>
-        <source>Text</source>
-        <extracomment>How the text of a book is shown.</extracomment>
-        <translation>Testo</translation>
-    </message>
-    <message>
         <source>Last page of this chapter</source>
         <translation>Ultima pagina del capitolo</translation>
     </message>
@@ -621,14 +621,14 @@
         <extracomment>%1 is a series, and %2 one of its books.</extracomment>
         <translation>%1 · %2</translation>
     </message>
+    <message>
+        <source>Font and size</source>
+        <extracomment>How the text of a book is shown.</extracomment>
+        <translation>Carattere e dimensioni</translation>
+    </message>
 </context>
 <context>
     <name>TextSettings</name>
-    <message>
-        <source>Text</source>
-        <extracomment>Settings of how the text of a novel looks.</extracomment>
-        <translation>Testo</translation>
-    </message>
     <message>
         <source>Size</source>
         <extracomment>Of the letters.</extracomment>
@@ -694,6 +694,11 @@
     <message>
         <source>Page number</source>
         <translation>Numero di pagina</translation>
+    </message>
+    <message>
+        <source>Font and size</source>
+        <extracomment>Settings of how the text of a novel looks.</extracomment>
+        <translation>Carattere e dimensioni</translation>
     </message>
 </context>
 <context>

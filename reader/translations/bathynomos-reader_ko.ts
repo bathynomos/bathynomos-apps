@@ -330,6 +330,11 @@
         <source>Sign out</source>
         <translation>로그아웃</translation>
     </message>
+    <message>
+        <source>Address away from home</source>
+        <extracomment>The second address of a server, for when the reader is not at home.</extracomment>
+        <translation>집 밖에서 쓰는 주소</translation>
+    </message>
 </context>
 <context>
     <name>Pages</name>
@@ -598,11 +603,6 @@
         <translation>목차</translation>
     </message>
     <message>
-        <source>Text</source>
-        <extracomment>How the text of a book is shown.</extracomment>
-        <translation>글자</translation>
-    </message>
-    <message>
         <source>Last page of this chapter</source>
         <translation>이 챕터의 마지막 페이지</translation>
     </message>
@@ -617,14 +617,14 @@
         <extracomment>%1 is a series, and %2 one of its books.</extracomment>
         <translation>%1 · %2</translation>
     </message>
+    <message>
+        <source>Font and size</source>
+        <extracomment>How the text of a book is shown.</extracomment>
+        <translation>글꼴 및 크기</translation>
+    </message>
 </context>
 <context>
     <name>TextSettings</name>
-    <message>
-        <source>Text</source>
-        <extracomment>Settings of how the text of a novel looks.</extracomment>
-        <translation>글자</translation>
-    </message>
     <message>
         <source>Size</source>
         <extracomment>Of the letters.</extracomment>
@@ -690,6 +690,11 @@
     <message>
         <source>Page number</source>
         <translation>페이지 번호</translation>
+    </message>
+    <message>
+        <source>Font and size</source>
+        <extracomment>Settings of how the text of a novel looks.</extracomment>
+        <translation>글꼴 및 크기</translation>
     </message>
 </context>
 <context>

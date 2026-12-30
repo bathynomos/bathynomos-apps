@@ -171,7 +171,7 @@ pub fn open(kept: &Path, locale: &str) -> anyhow::Result<Session> {
         .places()
         .context("cannot read where the books were left")?;
     let drives = Arc::new(Drives::new(DRIVES, places).keeping(of_drives));
-    let library = Library::open(&kept, store, covers, drives);
+    let library = Library::open(&kept, store, covers, None, drives);
     let library = library.context("cannot read what was kept")?;
     let mut text = Text::default();
     text.theme = Theme::Light;

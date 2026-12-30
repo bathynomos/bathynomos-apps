@@ -103,8 +103,12 @@ impl Server {
         )
     }
 
+    fn moved(&self, address: &str) -> Self {
+        Self::new(self.application, address, &self.device).through(self.agent.clone())
+    }
+
     /// This server, at the address that it sends to.
-    fn identify(self) -> Result<Self> {
+    pub fn identify(self) -> Result<Self> {
         let answer = self.agent.get(self.url(PUBLIC_INFO)).call()?;
         let address = answer.get_uri().to_string();
         // One that is not at the root of its address sends there to its front
@@ -113,7 +117,7 @@ impl Server {
             .iter()
             .find_map(|page| address.strip_suffix(page));
         if let Some(address) = base {
-            let server = Self::new(self.application, address, &self.device);
+            let server = self.moved(address);
             let info: PublicInfo = server.get(PUBLIC_INFO, &[], None)?;
             return info.check().map(|()| server);
         }
@@ -121,6 +125,6 @@ impl Server {
         let address = address
             .strip_suffix(PUBLIC_INFO)
             .ok_or(Error::AnotherServer)?;
-        Ok(Self::new(self.application, address, &self.device))
+        Ok(self.moved(address))
     }
 }

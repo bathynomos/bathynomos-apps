@@ -31,6 +31,7 @@ fn title(question: Question, words: &Words) -> &'static str {
         Question::Password => words.ask_password,
         Question::Search => words.search,
         Question::ServerName => words.ask_server_name,
+        Question::Away => words.ask_away,
     }
 }
 
@@ -42,6 +43,7 @@ fn detail(asking: &Asking, words: &Words) -> String {
         Trouble::Unreachable => words.no_answer,
         Trouble::Untrusted => words.untrusted,
         Trouble::NoServer => words.no_server,
+        Trouble::AnotherServer => words.another_server,
         Trouble::TooOld => words.too_old,
         Trouble::Refused => words.wrong_password,
         Trouble::Failed => words.server_failed,
@@ -51,6 +53,7 @@ fn detail(asking: &Asking, words: &Words) -> String {
     }
     match asking.question {
         Question::Address => words.address_detail.to_owned(),
+        Question::Away => words.away_detail.to_owned(),
         Question::Name => {
             let server = asking.server().map_or("", Kind::name);
             words.name_on(server, asking.server().is_some_and(Kind::is_by_mail))

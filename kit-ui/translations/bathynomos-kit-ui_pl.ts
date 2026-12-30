@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>Łączenie…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>Jaki jest adres tego serwera poza domem?</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>Na przykład ten, który ma w Tailscale. Jeśli go nie ma, zostaw puste pole.</translation>
+    </message>
+    <message>
+        <source>This is another server, which doesn&apos;t know your account.</source>
+        <translation>To inny serwer, który nie zna twojego konta.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>Bağlanılıyor…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>Bu sunucunun ev dışındaki adresi nedir?</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>Örneğin Tailscale’deki adresi. Yoksa boş bırakın.</translation>
+    </message>
+    <message>
+        <source>This is another server, which doesn&apos;t know your account.</source>
+        <translation>Bu, hesabınızı tanımayan başka bir sunucu.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

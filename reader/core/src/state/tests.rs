@@ -1863,6 +1863,28 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     assert_eq!(state.take_orders(), [Order::Rename(OTHER, named)]);
     assert_eq!(state.server_names(), ["Komga", "Kavita 2"]);
 
+    // It is the same away from home, and keeps its name.
+    state.choose(1, 0);
+    state.choose(0, 2);
+    assert_eq!(question(&state), Some(Question::Away));
+    type_text(&mut state, "comics.away");
+    let known = state.account(OTHER).ok_or("no server")?.clone();
+    let look = Order::FindAway {
+        request: state.request,
+        account: known.clone(),
+        address: "comics.away".to_owned(),
+    };
+    assert_eq!(state.take_orders(), [look]);
+    let mut moved = known.clone();
+    moved.away = Some("http://comics.away".to_owned());
+    state.learn(News::SignedIn(state.request, Ok(moved.clone())));
+    let link = |account| Order::Link {
+        account,
+        before: Some(OTHER),
+    };
+    assert_eq!(state.take_orders(), [link(moved.clone())]);
+    assert_eq!(state.page(), Page::Servers);
+
     // Another account takes its place, and keeps its name.
     state.choose(1, 0);
     state.choose(0, 1);
@@ -1903,7 +1925,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     state.choose(0, 0);
     state.take_orders();
     state.choose(0, 0);
-    state.choose(0, 2);
+    state.choose(0, 3);
     state.choose(0, 1);
     assert_eq!(state.take_orders(), [Order::SignOut(SERVER)]);
     assert_eq!(state.server_names(), ["Kavita 2"]);

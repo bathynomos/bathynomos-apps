@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>Verbinden…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>Wat is het adres van deze server buitenshuis?</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>Bijvoorbeeld het adres op Tailscale. Laat dit leeg als er geen is.</translation>
+    </message>
+    <message>
+        <source>This is another server, which doesn&apos;t know your account.</source>
+        <translation>Dit is een andere server, die je account niet kent.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>連線中…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>外出時此伺服器的網址是什麼？</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>例如它在 Tailscale 上的網址。如果沒有，請留空。</translation>
+    </message>
+    <message>
+        <source>This is another server, which doesn&apos;t know your account.</source>
+        <translation>這是另一部伺服器，沒有您的帳號。</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

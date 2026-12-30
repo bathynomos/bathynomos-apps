@@ -73,6 +73,13 @@ OptionsPanel {
                     icon: Icons.path("user"),
                     label: server.standing === "refused" ? qsTr("Sign in again") : qsTr("Change account")
                 },
+                ...(server.hasTwoSides ? [
+                        {
+                            icon: Icons.path("globe"),
+                            //: The second address of a server, for when the reader is not at home.
+                            label: qsTr("Address away from home")
+                        }
+                    ] : []),
                 {
                     icon: KitIcons.path("sign-out"),
                     label: qsTr("Sign out")

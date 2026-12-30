@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>Připojování…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>Jaká je adresa tohoto serveru mimo domov?</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>Například ta, kterou má na Tailscale. Pokud žádnou nemá, nechte pole prázdné.</translation>
+    </message>
+    <message>
+        <source>This is another server, which doesn&apos;t know your account.</source>
+        <translation>Toto je jiný server, který váš účet nezná.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

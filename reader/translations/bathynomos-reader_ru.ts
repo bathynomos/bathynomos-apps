@@ -336,6 +336,11 @@
         <source>Sign out</source>
         <translation>Выйти</translation>
     </message>
+    <message>
+        <source>Address away from home</source>
+        <extracomment>The second address of a server, for when the reader is not at home.</extracomment>
+        <translation>Адрес вне дома</translation>
+    </message>
 </context>
 <context>
     <name>Pages</name>
@@ -604,11 +609,6 @@
         <translation>Содержание</translation>
     </message>
     <message>
-        <source>Text</source>
-        <extracomment>How the text of a book is shown.</extracomment>
-        <translation>Текст</translation>
-    </message>
-    <message>
         <source>Last page of this chapter</source>
         <translation>Последняя страница главы</translation>
     </message>
@@ -625,14 +625,14 @@
         <extracomment>%1 is a series, and %2 one of its books.</extracomment>
         <translation>%1 · %2</translation>
     </message>
+    <message>
+        <source>Font and size</source>
+        <extracomment>How the text of a book is shown.</extracomment>
+        <translation>Шрифт и размер</translation>
+    </message>
 </context>
 <context>
     <name>TextSettings</name>
-    <message>
-        <source>Text</source>
-        <extracomment>Settings of how the text of a novel looks.</extracomment>
-        <translation>Текст</translation>
-    </message>
     <message>
         <source>Size</source>
         <extracomment>Of the letters.</extracomment>
@@ -698,6 +698,11 @@
     <message>
         <source>Page number</source>
         <translation>Номер страницы</translation>
+    </message>
+    <message>
+        <source>Font and size</source>
+        <extracomment>Settings of how the text of a novel looks.</extracomment>
+        <translation>Шрифт и размер</translation>
     </message>
 </context>
 <context>

@@ -11,7 +11,7 @@ use tracing::warn;
 use crate::backed::Backed;
 use crate::copies::{Copies, Store};
 use crate::drive::Drives;
-use crate::server::{self, Account, Kind, Places};
+use crate::server::{self, Account, Kind, Places, Route, Side, Tunnel};
 use crate::shelf::{Cover, Error, Key, Result, Series, Shelf, ShelfId};
 use crate::state::DRIVES;
 
@@ -22,6 +22,8 @@ pub struct Shelves {
     places: Places,
     /// Where the covers of the servers are kept, if they are.
     covers: Option<Arc<Covers>>,
+    /// What leads to some of the servers away from home, if anything does.
+    tunnel: Option<Arc<dyn Tunnel>>,
     linked: Mutex<Linked>,
 }
 
@@ -37,6 +39,7 @@ struct Server {
     /// That of its account.
     owner: String,
     shelf: Arc<dyn Shelf>,
+    route: Option<Arc<Route>>,
     copies: Option<Kept>,
     covers: Option<Arc<AccountCovers>>,
 }
@@ -73,6 +76,7 @@ impl Shelves {
             store,
             places,
             covers: None,
+            tunnel: None,
             linked: Mutex::new(Linked {
                 servers: Vec::new(),
                 next: DRIVES + 1,
@@ -83,6 +87,11 @@ impl Shelves {
     /// Keeps the covers of the servers that are linked from now on.
     pub fn keeping(self, covers: Option<Arc<Covers>>) -> Self {
         Self { covers, ..self }
+    }
+
+    /// Goes through this to the servers that are linked from now on, away from home.
+    pub fn through(self, tunnel: Option<Arc<dyn Tunnel>>) -> Self {
+        Self { tunnel, ..self }
     }
 
     fn linked(&self) -> MutexGuard<'_, Linked> {
@@ -98,7 +107,8 @@ impl Shelves {
         let mut linked = self.linked();
         let id = linked.next;
         linked.next += 1;
-        let open = || server::open(account, id, &self.places);
+        let route = Route::of(account, self.tunnel.clone());
+        let open = || server::open(account, id, &self.places, route.as_ref());
         let (mut shelf, from) = (open()?, open()?);
         let before = linked.servers.iter().position(|it| it.owner == owner);
         if let Some(before) = before {
@@ -121,10 +131,21 @@ impl Shelves {
             kind: account.kind,
             owner,
             shelf,
+            route,
             copies,
             covers,
         });
         Ok(id)
+    }
+
+    /// Looks for the server of this account at a second address.
+    pub fn find_away(&self, account: &Account, typed: &str) -> server::Result<Account> {
+        server::find_away(account, typed, self.tunnel.clone(), &self.places)
+    }
+
+    /// Which of its two addresses this server answered at last, if it has two.
+    pub fn side(&self, id: ShelfId) -> Option<Side> {
+        self.linked().server(id)?.route.as_ref()?.side()
     }
 
     /// The servers.

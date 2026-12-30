@@ -678,7 +678,8 @@ pub fn servers(state: &State) -> Described {
 }
 
 /// The `name` of a server, its `site`, the `person` who is signed in, and how it
-/// answers. It may be one that `isToldPlaces`: it knows where the reader is.
+/// answers. It may be one that `isToldPlaces`: it knows where the reader is; and one
+/// that `hasTwoSides`: it can have a second address, away from home.
 fn server(state: &State, shelf: ShelfId, account: &Account, name: &str) -> Described {
     let standing = match state.trouble(shelf) {
         _ if state.is_awaited(shelf) => "awaited",
@@ -691,6 +692,7 @@ fn server(state: &State, shelf: ShelfId, account: &Account, name: &str) -> Descr
         .text("person", account.person())
         .text("standing", standing)
         .with("isToldPlaces", &account.kind.is_told_places())
+        .with("hasTwoSides", &account.kind.has_two_sides())
 }
 
 /// What the reader types, whether the server is to answer, and the `trouble`
@@ -706,11 +708,13 @@ pub fn asking(state: &State) -> Described {
         Question::Password => "password",
         Question::Search => "search",
         Question::ServerName => "server-name",
+        Question::Away => "away",
     };
     let trouble = asking.trouble.map(|trouble| match trouble {
         Trouble::Unreachable => "unreachable",
         Trouble::Untrusted => "untrusted",
         Trouble::NoServer => "no-server",
+        Trouble::AnotherServer => "another-server",
         Trouble::TooOld => "too-old",
         Trouble::Refused => "refused",
         Trouble::Failed => "failed",

@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use bathynomos_design::text_entry::Arrangement;
 use bathynomos_kit::downloads::{Progress as Going, Underway};
 use bathynomos_kit::notes::Notes;
+use bathynomos_kit::servers::Account as _;
 use bathynomos_reader_core::copier::{Copier, Step};
 use bathynomos_reader_core::copies::{Copies, Copy, Store};
 use bathynomos_reader_core::drive::Drives;
@@ -24,7 +25,7 @@ use bathynomos_reader_core::marks::{Choice, Marks, Owed};
 use bathynomos_reader_core::naming::Name;
 use bathynomos_reader_core::novel::Novels;
 use bathynomos_reader_core::novel::text::Text;
-use bathynomos_reader_core::server::{self, Account, Places};
+use bathynomos_reader_core::server::{self, Account, Passage, Places, Side, Tunnel};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
     self, Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
@@ -192,12 +193,146 @@ fn a_server_that_leads_elsewhere_does_not_give_the_key_away() -> TestResult {
             komga(first)
         }
     })?;
-    let shelf = server::open(&sign_in(server)?, 1, &Places::open("read.json".into())?)?;
+    let shelf = server::open(
+        &sign_in(server)?,
+        1,
+        &Places::open("read.json".into())?,
+        None,
+    )?;
     shelf.mark("book", PLACE)?;
     is_moved.store(true, Ordering::Relaxed);
     assert!(shelf.mark("book", PLACE).is_err());
     assert!(shelf.libraries().is_err());
     assert!(asked.try_recv().is_err());
+    Ok(())
+}
+
+/// What leads to a server, and tells whether anything goes through it.
+struct Proxied {
+    proxy: String,
+    is_open: Arc<AtomicBool>,
+}
+
+struct Through {
+    proxy: String,
+    is_open: Arc<AtomicBool>,
+}
+
+impl Tunnel for Proxied {
+    fn open(&self, _: &str) -> io::Result<Option<Arc<dyn Passage>>> {
+        self.is_open.store(true, Ordering::Relaxed);
+        Ok(Some(Arc::new(Through {
+            proxy: self.proxy.clone(),
+            is_open: Arc::clone(&self.is_open),
+        })))
+    }
+}
+
+impl Passage for Through {
+    fn proxy(&self) -> &str {
+        &self.proxy
+    }
+}
+
+impl Drop for Through {
+    fn drop(&mut self) {
+        self.is_open.store(false, Ordering::Relaxed);
+    }
+}
+
+/// A Komga that only answers while the reader is where it is.
+fn komga_near(is_near: &Arc<AtomicBool>) -> io::Result<(SocketAddr, Receiver<Asked>)> {
+    let is_near = Arc::clone(is_near);
+    serve(move |first| {
+        if is_near.load(Ordering::Relaxed) {
+            komga(first)
+        } else {
+            (AWAY, String::new(), Vec::new())
+        }
+    })
+}
+
+fn shelves(state: &Path, tunnel: Option<Arc<dyn Tunnel>>) -> io::Result<Shelves> {
+    let places = Notes::open(state.join("places.json"))?;
+    let drives = Arc::new(Drives::new(DRIVES, places));
+    let read = Places::open(state.join("read.json"))?;
+    Ok(Shelves::new(drives, Store::new(state.join("books")), read).through(tunnel))
+}
+
+#[test]
+fn a_server_is_found_at_its_second_address_away_from_home() -> TestResult {
+    let is_home = Arc::new(AtomicBool::new(true));
+    let (home, _asked) = komga_near(&is_home)?;
+    // Only the tunnel knows this name.
+    let away = "http://comics.away:25600";
+    let is_away = Arc::new(AtomicBool::new(true));
+    let is_there = Arc::clone(&is_away);
+    let (proxy, asked_away) = serve(move |first| {
+        if is_there.load(Ordering::Relaxed) {
+            komga(&first.replacen(away, "", 1))
+        } else {
+            (AWAY, String::new(), Vec::new())
+        }
+    })?;
+    let is_open = Arc::new(AtomicBool::new(false));
+    let tunnel = Proxied {
+        proxy: format!("http://{proxy}"),
+        is_open: Arc::clone(&is_open),
+    };
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), Some(Arc::new(tunnel)))?;
+
+    let account = shelves.find_away(&sign_in(home)?, away)?;
+    assert_eq!(account.away.as_deref(), Some(away));
+    assert!(is_told_a_secret(&asked_away));
+    assert!(!is_open.load(Ordering::Relaxed));
+
+    let server = shelves.link(&account)?;
+    let shelf = shelves.of(server)?;
+    assert_eq!(shelves.side(server), None);
+    shelf.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Home));
+    assert!(!is_open.load(Ordering::Relaxed) && asked_away.try_recv().is_err());
+
+    // Whoever asks as the reader leaves asks in vain, and only once.
+    is_home.store(false, Ordering::Relaxed);
+    assert!(shelf.libraries().is_err());
+    shelf.libraries()?;
+    shelf.mark("book", PLACE)?;
+    assert_eq!(shelves.side(server), Some(Side::Away));
+    assert!(is_open.load(Ordering::Relaxed) && is_told_a_secret(&asked_away));
+    // And so does whoever asks as they come back.
+    is_home.store(true, Ordering::Relaxed);
+    is_away.store(false, Ordering::Relaxed);
+    assert!(shelf.libraries().is_err());
+    shelf.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Home));
+    assert!(!is_open.load(Ordering::Relaxed));
+
+    // What is kept is that of the same server.
+    assert_eq!(shelves.owner(server), Some(account.owner()));
+    Ok(())
+}
+
+#[test]
+fn a_second_address_leads_to_the_same_server() -> TestResult {
+    let (home, _asked) = serve(komga)?;
+    let (other, _asked) = serve(|first| {
+        if first.starts_with("get /api/v1/libraries") {
+            plain(401, "")
+        } else {
+            komga(first)
+        }
+    })?;
+    let (page, asked) = serve(|_| plain(200, "a page"))?;
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), None)?;
+    let account = sign_in(home)?;
+    let to_other = shelves.find_away(&account, &other.to_string());
+    assert!(matches!(to_other, Err(server::Error::Another)));
+    let to_page = shelves.find_away(&account, &page.to_string());
+    assert!(matches!(to_page, Err(server::Error::Unknown)));
+    assert!(!is_told_a_secret(&asked));
     Ok(())
 }
 
@@ -583,7 +718,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
 
     let state = tempfile::tempdir()?;
     let places = || Places::open(state.path().join("read.json"));
-    let shelf = server::open(&account, 1, &places()?)?;
+    let shelf = server::open(&account, 1, &places()?, None)?;
     let libraries = shelf.libraries()?;
     assert_eq!(libraries[0].name, "All");
     let series = shelf.latest(Some(&libraries[0]))?.series;
@@ -601,7 +736,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
     // Where the reader is stays here, for when the application starts again.
     let place = Progress { page: 1, ..PLACE };
     shelf.mark(book, place)?;
-    let shelf = server::open(&account, 1, &places()?)?;
+    let shelf = server::open(&account, 1, &places()?, None)?;
     let started = shelf.started()?;
     assert_eq!((&started[0].key.id, started[0].progress), (book, place));
     assert_eq!(started[0].pages, 2);
@@ -959,6 +1094,7 @@ fn a_file_is_read_whatever_the_server_says_of_its_version() -> TestResult {
             &sign_in(server)?,
             1,
             &Places::open(state.path().join("read.json"))?,
+            None,
         )?;
         let library = shelf.libraries()?.remove(0);
         let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
@@ -989,6 +1125,7 @@ fn what_answers_in_place_of_a_file_is_not_kept() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open(state.path().join("read.json"))?,
+        None,
     )?;
     let library = shelf.libraries()?.remove(0);
     let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
@@ -1030,6 +1167,7 @@ fn a_file_is_only_fetched_where_it_is_read() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open(state.path().join("read.json"))?,
+        None,
     )?;
     let library = shelf.libraries()?.remove(0);
     let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
@@ -1098,6 +1236,7 @@ fn a_pdf_is_read_from_a_drive_and_from_a_server() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open(state.path().join("read.json"))?,
+        None,
     )?;
     let library = shelf.libraries()?.remove(0);
     let series = shelf.latest(Some(&library))?.series.remove(0);
@@ -1274,7 +1413,7 @@ fn the_folders_of_a_jellyfin_are_series() -> TestResult {
     assert_eq!(account.kind, server::Kind::Jellyfin);
     // As it is kept from one run to the next.
     let account = serde_json::from_str(&serde_json::to_string(&account)?)?;
-    let shelf = server::open(&account, 1, &Places::open("read.json".into())?)?;
+    let shelf = server::open(&account, 1, &Places::open("read.json".into())?, None)?;
     let libraries = shelf.libraries()?;
     assert_eq!(libraries.len(), 1);
 
@@ -1400,7 +1539,7 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
             text: Text::default(),
         };
         let store = Store::new(file("books"));
-        let library = Library::open(&kept, store, None, drives)?;
+        let library = Library::open(&kept, store, None, None, drives)?;
         Ok(Session::open(kept, library, preferences)?)
     };
     assert_eq!(open()?.state.server_names(), ["Komga"]);
@@ -1471,7 +1610,7 @@ fn the_copies_leave_a_billed_network_alone() -> TestResult {
     let open = || -> Result<Arc<Library>, Box<dyn std::error::Error>> {
         let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
         let store = Store::new(state.path().join("books"));
-        Ok(Library::open(&kept, store, None, drives)?)
+        Ok(Library::open(&kept, store, None, None, drives)?)
     };
     let library = open()?;
     library.meet_network(true);

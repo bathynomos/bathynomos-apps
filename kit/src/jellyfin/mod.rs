@@ -48,6 +48,11 @@ impl Server {
         }
     }
 
+    /// Asks with this agent, and not with one of its own.
+    pub fn through(self, agent: Agent) -> Self {
+        Self { agent, ..self }
+    }
+
     pub fn address(&self) -> &str {
         &self.address
     }

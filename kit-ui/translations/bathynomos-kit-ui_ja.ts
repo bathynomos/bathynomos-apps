@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>接続中…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>外出先で使うこのサーバーのアドレスを入力してください</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>Tailscale でのアドレスなど。ない場合は空のままにしてください。</translation>
+    </message>
+    <message>
+        <source>This is another server, which doesn&apos;t know your account.</source>
+        <translation>これは別のサーバーで、あなたのアカウントが登録されていません。</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

@@ -307,7 +307,12 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
         };
         let account = server::sign_in(&found, name, PASSWORD)?;
         let state = tempfile::tempdir()?;
-        let shelf = server::open(&account, 0, &Places::open(state.path().join("read.json"))?)?;
+        let shelf = server::open(
+            &account,
+            0,
+            &Places::open(state.path().join("read.json"))?,
+            None,
+        )?;
         let details = first_series(&*shelf)?;
         let book = &details.books[0];
         println!(
@@ -378,7 +383,12 @@ fn a_reader_reads_from_each_server() -> TestResult {
         );
         let account = server::sign_in(&found, reader, PASSWORD)?;
         let state = tempfile::tempdir()?;
-        let shelf = server::open(&account, 0, &Places::open(state.path().join("read.json"))?)?;
+        let shelf = server::open(
+            &account,
+            0,
+            &Places::open(state.path().join("read.json"))?,
+            None,
+        )?;
         read(&*shelf, found.kind)?;
         read_novel(&*shelf, found.kind)?;
         copy(&account)?;
