@@ -41,8 +41,6 @@ const KEEPING: Duration = Duration::from_secs(5);
 struct Folder {
     heading: Heading,
     books: Vec<FileBook>,
-    /// Those that lead to it from the top of the drive, itself included.
-    directories: Vec<String>,
     /// `None` when nothing tells.
     kind: Option<Kind>,
 }
@@ -51,6 +49,8 @@ struct Folder {
 struct FileBook {
     id: String,
     path: PathBuf,
+    /// Its path on the drive.
+    within: PathBuf,
     name: Name,
     added: Option<Timestamp>,
 }
@@ -154,42 +154,41 @@ impl Drives {
         let mut kept = Instant::now();
         let found = lock(&self.found).clone();
         let mut has_new = false;
-        for folder in found.values() {
-            for book in inside::to_read(folder) {
-                // It may be gone since.
-                let Ok(Some(version)) = version(&book.path) else {
-                    continue;
-                };
-                let known = lock(insides).of(&book.id);
-                if known.is_some_and(|it| it.version == version) {
+        for book in inside::to_read(&found) {
+            // It may be gone since.
+            let Ok(Some(version)) = version(&book.path) else {
+                continue;
+            };
+            let known = lock(insides).of(&book.id);
+            if known.is_some_and(|it| it.version == version && it.format == inside::FORMAT) {
+                continue;
+            }
+            let about = match Archive::open(&book.path).and_then(|mut it| it.about()) {
+                Ok(about) => about,
+                // It may be read another time.
+                Err(Error::File(error)) => {
+                    warn!(%error, "a book was not read");
                     continue;
                 }
-                let about = match Archive::open(&book.path).and_then(|mut it| it.about()) {
-                    Ok(about) => about,
-                    // It may be read another time.
-                    Err(Error::File(error)) => {
-                        warn!(%error, "a book was not read");
-                        continue;
-                    }
-                    Err(error) => {
-                        warn!(%error, "a book tells nothing about itself");
-                        archive::About::default()
-                    }
-                };
-                let inside = Inside {
-                    version,
-                    title: about.title,
-                    authors: about.authors,
-                    series: about.series,
-                    number: about.number,
-                    flow: about.flow,
-                };
-                lock(insides).put(&book.id, Some(inside));
-                has_new = true;
-                if kept.elapsed() > KEEPING {
-                    keep();
-                    kept = Instant::now();
+                Err(error) => {
+                    warn!(%error, "a book tells nothing about itself");
+                    archive::About::default()
                 }
+            };
+            let inside = Inside {
+                version,
+                format: inside::FORMAT,
+                title: about.title,
+                authors: about.authors,
+                series: about.series,
+                number: about.number,
+                flow: about.flow,
+            };
+            lock(insides).put(&book.id, Some(inside));
+            has_new = true;
+            if kept.elapsed() > KEEPING {
+                keep();
+                kept = Instant::now();
             }
         }
         if has_new {
@@ -460,13 +459,10 @@ fn last_number(name: &str) -> Option<usize> {
 
 fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Folders) {
     books.sort_by(|a, b| archive::in_order(a, b));
-    let id = |path: &Path| {
-        // The same on any console, wherever the drive is.
-        let within = path.strip_prefix(root).unwrap_or(path);
-        Uuid::new_v5(&Uuid::NAMESPACE_URL, within.as_os_str().as_encoded_bytes()).to_string()
-    };
+    let within = |path: &Path| path.strip_prefix(root).unwrap_or(path).to_owned();
     let book = |path: PathBuf, series: &str| FileBook {
-        id: id(&path),
+        id: id_of(&within(&path)),
+        within: within(&path),
         name: Name::read(&title_of(&path), series),
         added: added(&path),
         path,
@@ -478,10 +474,9 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
             let folder = Folder {
                 books: vec![book(path.clone(), &title)],
                 heading: Heading::read(&title),
-                directories: Vec::new(),
                 kind: None,
             };
-            put(folders, id_of_one(&id(&path)), folder);
+            put(folders, id_of_one(&id_of(&within(&path))), folder);
         }
         return;
     }
@@ -490,15 +485,18 @@ fn add(root: &Path, directory: &Path, mut books: Vec<PathBuf>, folders: &mut Fol
     let years = books.iter().map(|path| Heading::read(&title_of(path)).year);
     heading.year = heading.year.or(years.flatten().min());
     let books = books.into_iter().map(|path| book(path, &name));
-    let within = directory.strip_prefix(root).unwrap_or(directory);
-    let directories = within.iter().map(|it| it.to_string_lossy().into_owned());
     let folder = Folder {
         books: books.collect(),
         heading,
-        directories: directories.collect(),
         kind: None,
     };
-    put(folders, id(directory), folder);
+    put(folders, id_of(&within(directory)), folder);
+}
+
+/// The id of a book, or of a directory, by its path on the drive: the same on any
+/// console, wherever the drive is.
+fn id_of(within: &Path) -> String {
+    Uuid::new_v5(&Uuid::NAMESPACE_URL, within.as_os_str().as_encoded_bytes()).to_string()
 }
 
 /// The id of the series of a book that is alone.
@@ -953,6 +951,73 @@ mod tests {
             told(&drives)?[7],
             "Nine lives / Ada Morel / Some(Novel) / 1"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn series_and_books_keep_their_ids() -> TestResult {
+        let (first, second, state) = (
+            tempfile::tempdir()?,
+            tempfile::tempdir()?,
+            tempfile::tempdir()?,
+        );
+        let of = r#"<meta name="calibre:series" content="Boats"/>"#;
+        write_novel(&first.path().join("x.epub"), "Sails", "Bo Lin", of)?;
+        write_novel(&first.path().join("Kite.epub"), "Kite", "Ada Morel", "")?;
+        for (drive, number) in [(&first, 1), (&second, 1), (&second, 2)] {
+            let path = drive
+                .path()
+                .join(format!("Mangas/Blake/Blake T{number}.cbz"));
+            write_book(&path, &[("1.png", 20)])?;
+        }
+        let drives = Drives::new(0, Notes::open(state.path().join("places.json"))?);
+        let drives = drives.reading_inside(Notes::open(state.path().join("insides.json"))?);
+        drives.show(&[first.path().to_owned(), second.path().to_owned()]);
+        drives.read_inside();
+        let url = |path: &str| Uuid::new_v5(&Uuid::NAMESPACE_URL, path.as_bytes()).to_string();
+        let boats = Uuid::new_v5(&Uuid::NAMESPACE_OID, b"bo lin\nboats").to_string();
+        let all = drives.all(None, 0)?.series;
+        let ids: Vec<&str> = all.iter().map(|it| &*it.key.id).collect();
+        let kite = format!("s-{}", url("Kite.epub"));
+        assert_eq!(ids, [&url("Mangas/Blake"), &boats, &kite]);
+        let books = drives.details(ids[0])?.books;
+        let books: Vec<&str> = books.iter().map(|it| &*it.key.id).collect();
+        let blake = [1, 2].map(|number| url(&format!("Mangas/Blake/Blake T{number}.cbz")));
+        assert_eq!(books, blake);
+        Ok(())
+    }
+
+    #[test]
+    fn comics_that_tell_their_numbers_are_in_order() -> TestResult {
+        let (drive, state) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        for (name, number) in [("The Tower", 1), ("The Fall", 2), ("The Rise", 3)] {
+            let about = format!("<ComicInfo><Number>{number}</Number></ComicInfo>");
+            write_told(&drive.path().join(format!("Lantern/{name}.cbz")), &about)?;
+        }
+        let kept = state.path().join("insides.json");
+        let open = || -> io::Result<Drives> {
+            let drives = Drives::new(0, Notes::open(state.path().join("places.json"))?);
+            let drives = drives.reading_inside(Notes::open(kept.clone())?);
+            drives.show(&[drive.path().to_owned()]);
+            Ok(drives)
+        };
+        let titles = |drives: &Drives| -> Result<Vec<String>> {
+            let series = drives.all(None, 0)?.series.remove(0);
+            let books = drives.details(&series.key.id)?.books.into_iter();
+            Ok(books.map(|it| it.name.title).collect())
+        };
+        let expected = ["The Tower", "The Fall", "The Rise"];
+        let drives = open()?;
+        assert!(drives.read_inside());
+        assert_eq!(titles(&drives)?, expected);
+        // An older version kept no number.
+        let notes = fs::read_to_string(&kept)?;
+        let older = notes.replace("\"format\":1", "\"format\":0");
+        assert_ne!(older, notes);
+        fs::write(&kept, older)?;
+        let drives = open()?;
+        assert!(drives.read_inside() && !drives.read_inside());
+        assert_eq!(titles(&drives)?, expected);
         Ok(())
     }
 

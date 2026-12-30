@@ -449,6 +449,11 @@ fn a_book_that_is_closed_leads_back_to_its_series() {
     assert_eq!(state.page(), Page::Home);
 }
 
+const NOTHING: Part = Part {
+    series: Vec::new(),
+    more: false,
+};
+
 #[test]
 fn the_drives_are_listed_again_once_a_book_of_them_is_read() {
     let mut state = state();
@@ -462,7 +467,7 @@ fn the_drives_are_listed_again_once_a_book_of_them_is_read() {
         _ => None,
     });
     let first = first.unwrap_or_default();
-    state.learn(News::Part(first, 0, Ok(Part::default())));
+    state.learn(News::Part(first, 0, Ok(NOTHING)));
     state.learn(News::Settled(DRIVES));
     let asked = state.home.awaited[&DRIVES];
     state.learn(News::Home(asked, DRIVES, Ok(HomeRows::default())));

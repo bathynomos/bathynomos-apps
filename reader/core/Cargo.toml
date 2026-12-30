@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 base64 = "0.22"
 fast_image_resize = { version = "5", features = ["image"] }
+bathynomos-book-files.workspace = true
 bathynomos-controller.workspace = true
 bathynomos-design.workspace = true
 bathynomos-kit.workspace = true

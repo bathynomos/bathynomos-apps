@@ -8,14 +8,14 @@ use std::io::{self, BufReader, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use image::ImageReader;
-use quick_xml::events::Event;
 use rar_reader::{Format, Limits, Method, Unsupported};
 use zip::ZipArchive;
 use zip::result::ZipError;
 
 use crate::naming;
 use crate::novel::{self, Text};
-use crate::shelf::{self, Error, Flow, Pages, Result, Size};
+use crate::shelf::{Error, Flow, Pages, Result, Size};
+use bathynomos_book_files::{Direction, read_sheet};
 
 /// The extensions of the files that are books, in small letters: their pages are
 /// pictures, or a text.
@@ -456,59 +456,24 @@ fn size(head: &[u8]) -> Option<Size> {
     Size::new(width, height)
 }
 
-/// Reads a `ComicInfo.xml`
-/// (<https://anansi-project.github.io/docs/comicinfo/documentation>), as far as
-/// it is well written.
+/// Reads a `ComicInfo.xml`, as far as it is well written.
 fn about(xml: &[u8]) -> About {
-    let mut about = About::default();
-    let mut reader = quick_xml::Reader::from_reader(xml);
-    let mut within = String::new();
-    let mut text = String::new();
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(tag)) => {
-                within = tag.local_name().as_ref().to_owned();
-                text.clear();
-            }
-            Ok(Event::Text(part)) => {
-                text.push_str(&part.xml10_content());
-            }
-            Ok(Event::CData(part)) => {
-                text.push_str(&part.xml10_content());
-            }
-            Ok(Event::GeneralRef(entity)) => {
-                if let Ok(it) = quick_xml::escape::unescape(&format!("&{};", &*entity)) {
-                    text.push_str(&it);
-                }
-            }
-            Ok(Event::End(_)) => {
-                let value = text.trim();
-                match within.as_str() {
-                    "Writer" | "Penciller" => {
-                        let names = value.split(',').map(|name| name.trim().to_owned());
-                        about.authors = shelf::once_each(about.authors.into_iter().chain(names));
-                    }
-                    "Genre" => {
-                        let names = value.split(',').map(|name| name.trim().to_owned());
-                        about.genres = shelf::once_each(names);
-                    }
-                    "Year" => about.year = naming::year(value),
-                    "Summary" => about.summary = value.to_owned(),
-                    "Manga" => {
-                        about.flow = match value {
-                            "YesAndRightToLeft" => Some(Flow::RightToLeft),
-                            "No" => Some(Flow::LeftToRight),
-                            _ => None,
-                        }
-                    }
-                    _ => {}
-                }
-                within.clear();
-                text.clear();
-            }
-            Ok(Event::Eof) | Err(_) => return about,
-            Ok(_) => {}
-        }
+    let Ok(sheet) = read_sheet(xml) else {
+        return About::default();
+    };
+    let told = |text: String| (!text.is_empty()).then_some(text);
+    About {
+        title: sheet.title,
+        series: told(sheet.series),
+        number: told(sheet.number),
+        authors: sheet.authors,
+        year: sheet.year,
+        genres: sheet.genres,
+        summary: sheet.summary,
+        flow: sheet.direction.map(|direction| match direction {
+            Direction::RightToLeft => Flow::RightToLeft,
+            Direction::LeftToRight => Flow::LeftToRight,
+        }),
     }
 }
 

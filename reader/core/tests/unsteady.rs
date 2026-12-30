@@ -28,7 +28,7 @@ use bathynomos_reader_core::novel::text::Text;
 use bathynomos_reader_core::server::{self, Account, Found, Passage, Places, Side, Tunnel};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
-    self, Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
+    self, Book, Category, CategoryKind, Cover, Key, Kind, Progress, Shelf, ShelfId, Size,
 };
 use bathynomos_reader_core::shelves::Shelves;
 use bathynomos_reader_core::state::{DRIVES, News, Preferences};
@@ -1778,5 +1778,57 @@ fn the_copies_leave_a_billed_network_alone() -> TestResult {
     assert_eq!(library.underway(), None);
     assert_eq!(copies.states().len(), 1);
     assert!(copies.states().contains_key(&books[0]));
+    Ok(())
+}
+
+#[test]
+fn a_library_that_has_only_novels_is_one_of_novels() -> TestResult {
+    let has_others = AtomicBool::new(false);
+    let (address, asked) = serve(move |first| {
+        let series = |id: &str, library: &str| {
+            json!({
+                "id": id,
+                "libraryId": library,
+                "booksCount": 1,
+                "booksReadCount": 0,
+                "metadata": { "title": id, "readingDirection": "", "genres": [], "summary": "" },
+                "booksMetadata": { "authors": [], "summary": "" },
+            })
+        };
+        if first.starts_with("get /api/v1/libraries") {
+            let libraries = json!([
+                { "id": "words", "name": "Romans SF" },
+                { "id": "both", "name": "Shelf" },
+                { "id": "named", "name": "Mangas" },
+            ]);
+            plain(200, &libraries.to_string())
+        } else if first.starts_with("post /api/v1/series/list") {
+            let all = [("a", "words"), ("b", "both"), ("c", "named")];
+            let content: Vec<_> = all.map(|(id, library)| series(id, library)).into();
+            plain(
+                200,
+                &json!({ "content": content, "last": true }).to_string(),
+            )
+        } else if first.starts_with("post /api/v1/books/list") {
+            // The first library that is asked has nothing but EPUB, and not the second.
+            let others = vec![0; has_others.swap(true, Ordering::Relaxed).into()];
+            plain(200, &json!({ "content": others, "last": true }).to_string())
+        } else {
+            komga(first)
+        }
+    })?;
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), None)?;
+    let server = shelves.link(&sign_in(address)?)?;
+    let kinds = || -> shelf::Result<Vec<Option<Kind>>> {
+        let listed = shelves.of(server)?.all(None, 0)?.series;
+        Ok(listed.iter().map(|it| it.kind).collect())
+    };
+    let expected = [Kind::Novel, Kind::Comic, Kind::Manga].map(Some);
+    assert_eq!(kinds()?, expected);
+    while asked.try_recv().is_ok() {}
+    // What the libraries hold is only asked once.
+    assert_eq!(kinds()?, expected);
+    assert_eq!(asked.try_iter().count(), 1);
     Ok(())
 }

@@ -1,20 +1,27 @@
 //! What the books of the drives tell once they are opened, which is kept, and the
-//! series that they make then: a novel is not one of a series because it is beside
-//! another.
+//! series that they make then.
 
 use std::collections::BTreeMap;
 
+use bathynomos_book_files::{
+    About, Direction, Item, Key as SeriesKey, Kind as Content, Shelf, Source, arrange,
+};
 use uuid::Uuid;
 
-use super::{FileBook, Folder, Folders, put};
+use super::{FileBook, Folder, Folders, id_of, id_of_one};
 use crate::archive;
-use crate::naming::{self, Heading, Kind as NameKind, Name};
 use crate::shelf::{Flow, Kind};
+
+/// That of the notes. Before 1, comics told neither their series nor their numbers.
+pub(super) const FORMAT: u32 = 1;
 
 /// What tells a book of a drive from another in its place, and what it says.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Inside {
     pub(super) version: String,
+    /// The [`FORMAT`] of what follows; an older one kept less.
+    #[serde(default)]
+    pub(super) format: u32,
     pub(super) title: String,
     pub(super) authors: Vec<String>,
     pub(super) series: Option<String>,
@@ -22,174 +29,87 @@ pub struct Inside {
     pub(super) flow: Option<Flow>,
 }
 
-/// What the directories that lead to a book tell: under a kind there may be authors,
-/// and their series under them.
-struct Way<'a> {
-    kind: Option<Kind>,
-    /// The directory under the kind, that of an author or of a series.
-    above: Option<&'a String>,
-    /// The same, when it has others.
-    author: Option<&'a String>,
-}
-
-impl<'a> Way<'a> {
-    fn of(folder: &'a Folder) -> Self {
-        let mut directories = folder.directories.iter();
-        let kind = folder.directories.first().and_then(|it| Kind::named(it));
-        if kind.is_some() {
-            directories.next();
-        }
-        let above = directories.next().filter(|_| kind.is_some());
-        Self {
-            kind,
-            above,
-            author: above.filter(|_| directories.next().is_some()),
-        }
-    }
-
-    /// Whether a book has nothing in common with those beside it.
-    fn is_alone(&self, book: &FileBook) -> bool {
-        let is_loose = self.kind.is_some() && self.above.is_none();
-        is_loose || archive::is_novel(&book.path) && book.name.kind == NameKind::Other
-    }
-}
-
 /// The books to open: all the volumes of a comic have the same authors, so that the
-/// first is enough.
-pub fn to_read(folder: &Folder) -> impl Iterator<Item = &FileBook> {
-    let way = Way::of(folder);
-    let mut has_first = false;
-    folder.books.iter().filter(move |book| {
-        archive::is_novel(&book.path)
-            || way.is_alone(book)
-            || !std::mem::replace(&mut has_first, true)
-    })
+/// first is enough, with those whose files do not tell their numbers.
+pub fn to_read(found: &Folders) -> Vec<FileBook> {
+    let mut books = Vec::new();
+    for folder in arranged(found, &BTreeMap::new()).into_values() {
+        let mut has_first = false;
+        books.extend(folder.books.into_iter().filter(|book| {
+            archive::is_novel(&book.path)
+                || !std::mem::replace(&mut has_first, true)
+                || book.name.number.is_empty()
+        }));
+    }
+    books
 }
 
 /// The series of the drives, from the directories and from what the books tell.
 pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
+    let books: Vec<&FileBook> = found.values().flat_map(|folder| &folder.books).collect();
+    let abouts: Vec<About> = books
+        .iter()
+        .map(|book| about(book, told.get(&book.id)))
+        .collect();
+    let items = books.iter().zip(&abouts).map(|(book, about)| Item {
+        path: &book.within,
+        about,
+        source: if told.contains_key(&book.id) {
+            Source::Book
+        } else {
+            Source::Unread
+        },
+    });
     let mut folders = Folders::new();
-    for (id, folder) in found {
-        let way = Way::of(folder);
-        let Way {
-            kind,
-            above,
-            author,
-        } = way;
-        let mut rest = Folder {
-            books: Vec::new(),
-            kind,
-            ..folder.clone()
-        };
-        for book in &folder.books {
-            let inside = told.get(&book.id);
-            let is_novel = archive::is_novel(&book.path);
-            let series = inside.filter(|_| is_novel).and_then(|it| {
-                let title = it.series.as_ref()?;
-                Some((it, title))
-            });
-            let (id, mut one) = match (series, inside) {
-                (Some((inside, title)), _) => in_series(book, inside, title, above),
-                (None, inside) if way.is_alone(book) => alone(book, inside),
-                _ => {
-                    rest.books.push(book.clone());
-                    continue;
-                }
-            };
-            one.kind = kind.or_else(|| Some(Kind::told(is_novel, inside.and_then(|it| it.flow))));
-            // Until a novel is read, the directory may as well be that of its series.
-            credit(&mut one, inside, inside.and(above).or(author));
-            put(&mut folders, id, one);
-        }
-        if rest.books.is_empty() {
-            continue;
-        }
-        let inside = rest.books.iter().find_map(|it| told.get(&it.id));
-        rest.kind = kind.or_else(|| {
-            let is_novel = rest.books.iter().all(|it| archive::is_novel(&it.path));
-            Some(Kind::told(is_novel, inside.and_then(|it| it.flow)))
+    for series in arrange(items) {
+        let named = series.books.into_iter().filter_map(|volume| {
+            let book = *books.get(volume.index)?;
+            Some(FileBook {
+                name: volume.name,
+                ..book.clone()
+            })
         });
-        credit(&mut rest, inside, author);
-        put(&mut folders, id.clone(), rest);
-    }
-    for folder in folders.values_mut() {
-        in_order(&mut folder.books);
+        let books: Vec<FileBook> = named.collect();
+        let id = match series.key {
+            SeriesKey::Directory(directory) => id_of(&directory),
+            SeriesKey::Told(author, title) => {
+                let name = format!("{author}\n{title}");
+                Uuid::new_v5(&Uuid::NAMESPACE_OID, name.as_bytes()).to_string()
+            }
+            SeriesKey::Alone(_) => id_of_one(books.first().map_or("", |book| &book.id)),
+        };
+        let folder = Folder {
+            heading: series.heading,
+            books,
+            kind: Some(match series.shelf {
+                Shelf::Novels => Kind::Novel,
+                Shelf::Manga => Kind::Manga,
+                Shelf::Comics => Kind::Comic,
+            }),
+        };
+        folders.insert(id, folder);
     }
     folders
 }
 
-/// Volumes follow their numbers, whatever their files are called.
-fn in_order(books: &mut [FileBook]) {
-    let is_numbered = |book: &FileBook| book.name.kind == NameKind::Volume;
-    if books.iter().all(is_numbered) {
-        books.sort_by(|a, b| naming::order(&a.name.number, &b.name.number));
-    }
-}
-
-/// Tells who made a series: what the book says is more exact than its name, and
-/// that than the directory above, unless it is that of the series.
-fn credit(folder: &mut Folder, inside: Option<&Inside>, above: Option<&String>) {
-    let above = above.filter(|it| **it != folder.heading.title);
-    let authors = &mut folder.heading.authors;
-    match inside {
-        Some(inside) if !inside.authors.is_empty() => authors.clone_from(&inside.authors),
-        _ if authors.is_empty() => authors.extend(above.cloned()),
-        _ => {}
-    }
-}
-
-/// A novel of a series that it names, wherever its file is.
-fn in_series(
-    book: &FileBook,
-    inside: &Inside,
-    title: &str,
-    above: Option<&String>,
-) -> (String, Folder) {
-    let above = above.filter(|it| *it != title);
-    let author = inside.authors.first().or(above).map_or("", String::as_str);
-    let id = format!("{author}\n{title}").to_lowercase();
-    let id = Uuid::new_v5(&Uuid::NAMESPACE_OID, id.as_bytes());
-    let number = inside.number.as_deref().unwrap_or_default();
-    let name = if number.starts_with(|c: char| c.is_ascii_digit()) {
-        let volume = Name::volume(number);
-        let read = Name::read(&inside.title, title);
-        let title = match read.number.as_str() {
-            "" if read.title == title => String::new(),
-            // "The Lantern, volume 2" tells no more than the number.
-            it if it.is_empty() || it == volume.number => read.title,
-            _ => inside.title.clone(),
-        };
-        Name { title, ..volume }
-    } else if inside.title.is_empty() {
-        book.name.clone()
+fn about(book: &FileBook, inside: Option<&Inside>) -> About {
+    let about = About::nothing(if archive::is_novel(&book.path) {
+        Content::Text
     } else {
-        Name::titled(&inside.title)
+        Content::Pictures
+    });
+    let Some(inside) = inside.cloned() else {
+        return about;
     };
-    let heading = Heading {
-        title: title.to_owned(),
-        ..Heading::default()
-    };
-    (id.to_string(), of_one(book, name, heading))
-}
-
-/// A book that has nothing in common with those beside it.
-fn alone(book: &FileBook, inside: Option<&Inside>) -> (String, Folder) {
-    let mut heading = Heading::read(&super::title_of(&book.path));
-    if let Some(inside) = inside.filter(|it| !it.title.is_empty()) {
-        heading.title.clone_from(&inside.title);
-    }
-    let name = Name::titled(&heading.title);
-    (super::id_of_one(&book.id), of_one(book, name, heading))
-}
-
-fn of_one(book: &FileBook, name: Name, heading: Heading) -> Folder {
-    Folder {
-        heading,
-        books: vec![FileBook {
-            name,
-            ..book.clone()
-        }],
-        directories: Vec::new(),
-        kind: None,
+    About {
+        title: inside.title,
+        series: inside.series.unwrap_or_default(),
+        number: inside.number.unwrap_or_default(),
+        authors: inside.authors,
+        direction: inside.flow.map(|flow| match flow {
+            Flow::RightToLeft => Direction::RightToLeft,
+            Flow::LeftToRight | Flow::Down => Direction::LeftToRight,
+        }),
+        ..about
     }
 }

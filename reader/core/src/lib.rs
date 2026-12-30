@@ -13,7 +13,6 @@ mod greys;
 mod jump;
 pub mod library;
 pub mod marks;
-pub mod naming;
 pub mod novel;
 pub mod picture;
 pub mod reading;
@@ -27,6 +26,9 @@ pub mod spread;
 pub mod state;
 mod way;
 pub mod worker;
+
+/// What the books are called.
+pub use bathynomos_book_files::naming;
 
 /// That of Reader, which the servers are told.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
