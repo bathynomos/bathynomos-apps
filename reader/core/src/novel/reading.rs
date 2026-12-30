@@ -9,6 +9,7 @@ use jiff::Timestamp;
 
 use super::text::{Frame, Setting, Sheets, Text};
 use super::{Measure, Outline, PAGES, Sight, Told};
+use crate::jump::Origin;
 use crate::reading::{Beside, Paged, Wish};
 use crate::shelf::{Book, Progress, Spot};
 use crate::state::Request;
@@ -47,12 +48,14 @@ pub enum Over {
     End,
 }
 
-/// Where the pages are to be opened once they are laid out.
+/// Where the reader is or wants to be, however the pages are laid out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Goal {
     /// One of [`PAGES`].
     Share(usize),
     Spot(Spot),
+    /// A part, and a character there.
+    Place(usize, usize),
 }
 
 /// Where the reader goes as soon as it is laid out: what is read stays until then.
@@ -62,6 +65,8 @@ enum Way {
     Turn(bool),
     /// To an entry of the contents.
     Entry(usize),
+    /// To where the reader was before a jump.
+    Back,
 }
 
 /// A page that is seen, by its side of the screen.
@@ -98,6 +103,8 @@ pub struct Novel {
     /// The part that is read, and the first character that is seen.
     part: usize,
     character: usize,
+    /// Where the reader was before a jump.
+    origin: Origin<Goal>,
     goal: Option<Goal>,
     way: Option<Way>,
     /// Whether no other part comes, as its drive is gone.
@@ -150,6 +157,7 @@ impl Novel {
             before: Vec::new(),
             part: 0,
             character: 0,
+            origin: Origin::default(),
             goal,
             way: None,
             is_stopped: false,
@@ -264,23 +272,28 @@ impl Novel {
 
     /// Goes where the reader wants to be, once it is laid out.
     fn settle(&mut self) {
-        let place = match self.goal {
-            None => return,
-            Some(Goal::Share(page)) => {
+        let place = self.goal.and_then(|goal| self.place_of_goal(goal));
+        if let Some(place) = place.filter(|(part, _)| self.starts(*part).is_some()) {
+            self.goal = None;
+            (self.part, self.character) = place;
+        }
+    }
+
+    /// The part and the character where the reader wants to be, once they are known.
+    fn place_of_goal(&self, goal: Goal) -> Option<(usize, usize)> {
+        match goal {
+            Goal::Place(part, character) => Some((part, character)),
+            Goal::Share(page) => {
                 let share = page as f64 / (PAGES - 1) as f64;
                 self.lengths().map(|lengths| lengths.at(share))
             }
-            Some(Goal::Spot(spot)) => {
+            Goal::Spot(spot) => {
                 let part = self.known_part(spot);
                 let is_there = self.outline.parts.get(part) == Some(&spot.part);
                 let character = |it: &Measure| is_there.then(|| spot.character(it.length));
                 let known = self.known(part);
                 known.map(|it| (part, character(it).unwrap_or_default()))
             }
-        };
-        if let Some(place) = place.filter(|(part, _)| self.starts(*part).is_some()) {
-            self.goal = None;
-            (self.part, self.character) = place;
         }
     }
 
@@ -289,7 +302,8 @@ impl Novel {
         let is_gone = match self.way {
             None => return,
             Some(Way::Turn(forward)) => self.go_beside(forward),
-            Some(Way::Entry(entry)) => self.go_to_entry(entry),
+            Some(Way::Entry(entry)) => self.jump_to(self.place_of(entry)),
+            Some(Way::Back) => self.jump_to(self.left()),
         };
         if is_gone {
             self.way = None;
@@ -311,15 +325,17 @@ impl Novel {
             } else {
                 self.turned -= 1;
             }
+            self.origin.turn(forward);
             self.show(next);
         }
         next.is_some()
     }
 
-    fn go_to_entry(&mut self, entry: usize) -> bool {
-        let place = self.place_of(entry);
+    /// Shows the page of a character of a part, once it is laid out.
+    fn jump_to(&mut self, place: Option<(usize, usize)>) -> bool {
         let place = place.filter(|(part, _)| self.starts(*part).is_some());
         if let Some(place) = place {
+            self.leave_place();
             self.goal = None;
             self.before.clear();
             // Far from where it was: the pages do not slide.
@@ -328,6 +344,25 @@ impl Novel {
             self.mark();
         }
         place.is_some()
+    }
+
+    /// Remembers where the reader is, whether or not it is laid out, as they jump.
+    fn leave_place(&mut self) {
+        let here = Goal::Place(self.part, self.character);
+        self.origin.jump_from(self.goal.unwrap_or(here));
+    }
+
+    /// The part and the character where the reader was before a jump, once they are known.
+    fn left(&self) -> Option<(usize, usize)> {
+        self.place_of_goal(self.origin.place()?)
+    }
+
+    /// Whether what is seen is where the reader was before a jump.
+    fn is_back(&self) -> bool {
+        let seen = self.spread();
+        let left = self.left();
+        let left = left.and_then(|(part, character)| self.spread_at(part, character));
+        seen.is_some() && left == seen
     }
 
     fn known(&self, part: usize) -> Option<&Measure> {
@@ -371,8 +406,12 @@ impl Novel {
         if self.goal.is_some() {
             return None;
         }
-        let page = self.page_of(self.part, self.character)?;
-        Some((self.part, page - page % self.sheets.columns))
+        self.spread_at(self.part, self.character)
+    }
+
+    fn spread_at(&self, part: usize, character: usize) -> Option<(usize, usize)> {
+        let page = self.page_of(part, character)?;
+        Some((part, page - page % self.sheets.columns))
     }
 
     /// The spread before one, or after it, as far as it is known.
@@ -483,8 +522,21 @@ impl Novel {
 
     /// The number of the page where an entry of the contents is, from 1.
     pub fn page_of_entry(&self, entry: usize) -> Option<usize> {
-        let (part, character) = self.place_of(entry)?;
+        self.number_at(self.place_of(entry)?)
+    }
+
+    fn number_at(&self, (part, character): (usize, usize)) -> Option<usize> {
         Some(self.number(part, self.page_of(part, character)?)? + 1)
+    }
+
+    /// Whether the reader may want to go back to where a jump left.
+    pub fn has_jumped(&self) -> bool {
+        self.origin.place().is_some() && !self.is_back()
+    }
+
+    /// The number of the page that a jump left, from 1, once the book is counted.
+    pub fn page_before_jump(&self) -> Option<usize> {
+        self.number_at(self.left()?)
     }
 
     /// The number of the page of the printed book that is seen first, and that of the
@@ -502,6 +554,12 @@ impl Novel {
     /// The same for the page where an entry of the contents is.
     pub fn printed_page_of_entry(&self, entry: usize) -> Option<String> {
         let (part, character) = self.place_of(entry)?;
+        self.printed_at(part, character)
+    }
+
+    /// The same for the page that a jump left.
+    pub fn printed_page_before_jump(&self) -> Option<String> {
+        let (part, character) = self.left()?;
         self.printed_at(part, character)
     }
 
@@ -576,6 +634,9 @@ impl Novel {
         let Some((part, page)) = self.spread() else {
             return;
         };
+        if self.is_back() {
+            self.origin.forget();
+        }
         let length = self.known(part).map_or(0, |it| it.length);
         let is_last =
             part + 1 == self.outline.parts.len() && self.beside((part, page), true).is_none();
@@ -885,13 +946,22 @@ impl Paged for Novel {
     }
 
     fn seek_to(&mut self, spread: usize) {
-        let before = self.spread();
-        if let Some(place) = self.at_spread(spread)
-            && before != Some(place)
+        if let Some(before) = self.spread()
+            && let Some(place) = self.at_spread(spread)
+            && before != place
         {
+            self.leave_place();
             self.way = None;
             self.turned += LONG_STEP;
             self.show(place);
+        }
+    }
+
+    fn undo_jump(&mut self) {
+        if self.has_jumped() {
+            self.way = Some(Way::Back);
+            self.uncover();
+            self.go();
         }
     }
 
@@ -1049,6 +1119,86 @@ mod tests {
         let spreads = (0..5).map(|it| novel.printed_page_of_spread(it));
         let spreads: Vec<_> = spreads.flatten().collect();
         assert_eq!(spreads, ["xii", "xii", "1", "1", "2"]);
+    }
+
+    #[test]
+    fn a_jump_can_be_undone_whatever_the_size_of_the_text() {
+        let mut novel = laid(Progress::default());
+        novel.press(Button::Confirm);
+        assert_eq!(pages(&novel, novel.turned()), [(1, 0), (1, 1)]);
+        assert!(!novel.has_jumped());
+        novel.go_to(3);
+        novel.seek_to(3);
+        assert_eq!(novel.page_before_jump(), Some(2));
+        assert_eq!(novel.printed_page_before_jump(), None);
+        novel.text.is_printed = true;
+        assert_eq!(novel.printed_page_before_jump().as_deref(), Some("1"));
+
+        // It waits for the pages of another size.
+        novel.press(Button::RightTrigger);
+        novel.expect(2);
+        novel.learn(2, told(2));
+        assert_eq!(novel.page_before_jump(), None);
+        assert!(novel.has_jumped());
+        novel.undo_jump();
+        assert!(novel.has_jumped());
+        novel.learn(2, told(1));
+        assert_eq!(pages(&novel, novel.turned()), [(1, 0), (1, 1)]);
+        assert!(!novel.has_jumped());
+        let kept = marks(&mut novel).pop().and_then(|kept| kept.spot);
+        assert_eq!(kept, Some(Spot::new(2, 0, 500)));
+    }
+
+    #[test]
+    fn a_jump_leaves_a_place_that_is_not_laid_out_yet() {
+        let spot = Spot::new(2, 200, 500);
+        let mut novel = novel(Progress {
+            page: 375,
+            spot: Some(spot),
+            ..Progress::default()
+        });
+        for index in 0..3 {
+            novel.learn(1, Told::Measure(index, part(index).measure));
+        }
+        novel.learn(1, told(2));
+        novel.go_to(3);
+        assert_eq!(pages(&novel, novel.turned()), [(2, 0), (2, 1)]);
+        assert!(novel.has_jumped());
+        novel.learn(1, told(1));
+        novel.undo_jump();
+        assert_eq!(pages(&novel, novel.turned()), [(1, 2), (1, 3)]);
+        let kept = marks(&mut novel).pop().and_then(|kept| kept.spot);
+        assert_eq!(kept, Some(spot));
+    }
+
+    #[test]
+    fn a_jump_leaves_a_share_of_a_book_that_is_not_counted_yet() {
+        let mut novel = novel(Progress {
+            page: 500,
+            ..Progress::default()
+        });
+        novel.learn(1, told(0));
+        novel.learn(1, told(1));
+        novel.go_to(1);
+        assert_eq!(pages(&novel, novel.turned()), [(1, 0), (1, 1)]);
+        assert!(novel.has_jumped());
+        assert_eq!(novel.page_before_jump(), None);
+        novel.learn(1, told(2));
+        assert_eq!(novel.page_before_jump(), Some(5));
+        novel.undo_jump();
+        assert_eq!(pages(&novel, novel.turned()), [(1, 2), (1, 3)]);
+        assert!(!novel.has_jumped());
+    }
+
+    #[test]
+    fn a_jump_is_forgotten_once_three_pages_are_read() {
+        let mut novel = laid(Progress::default());
+        novel.seek_to(1);
+        novel.turn(true);
+        novel.turn(true);
+        assert!(novel.has_jumped());
+        novel.turn(true);
+        assert!(!novel.has_jumped());
     }
 
     #[test]
