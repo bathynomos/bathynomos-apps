@@ -36,9 +36,12 @@ impl Listing {
 
 impl State {
     /// Has all the shelves make one library, which is a page of the menu even while
-    /// there is nothing in it. The home screen leaves it the series of the servers.
+    /// there is nothing in it. The home screen leaves it the series of the servers:
+    /// before the threads start, they are not even asked for.
     pub fn join_shelves(&mut self) {
         self.home.is_joined = true;
+        self.orders.retain(|it| !matches!(it, Order::Home(..)));
+        self.load_home();
         self.home.arrange(&self.shelves());
     }
 

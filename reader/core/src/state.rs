@@ -164,6 +164,7 @@ impl Order {
     pub(crate) fn is_about(&self) -> Option<ShelfId> {
         match self {
             Self::Home(_, shelf)
+            | Self::Started(_, shelf)
             | Self::Genres(_, shelf)
             | Self::Part { shelf, .. }
             | Self::Search { shelf, .. } => Some(*shelf),

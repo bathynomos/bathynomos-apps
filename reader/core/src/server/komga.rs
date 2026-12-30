@@ -229,15 +229,14 @@ impl Komga {
         let mut kinds = self.kinds.lock().unwrap_or_else(PoisonError::into_inner);
         if !kinds.contains_key(library) {
             let libraries: Vec<LibraryDto> = self.site.get("api/v1/libraries", &[])?;
-            for LibraryDto { id, name } in libraries {
-                let kind = match Kind::named(&name) {
-                    None if self.has_only_epub(&id)? => Some(Kind::Novel),
-                    named => named,
-                };
-                kinds.insert(id, kind);
-            }
+            let named = libraries.into_iter().find(|it| it.id == library);
+            let kind = match named.and_then(|it| Kind::named(&it.name)) {
+                None if self.has_only_epub(library)? => Some(Kind::Novel),
+                named => named,
+            };
+            kinds.insert(library.to_owned(), kind);
         }
-        Ok(*kinds.entry(library.to_owned()).or_default())
+        Ok(kinds[library])
     }
 
     fn has_only_epub(&self, library: &str) -> Result<bool> {

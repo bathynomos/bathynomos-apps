@@ -31,7 +31,7 @@ use bathynomos_reader_core::shelf::{
     self, Book, Category, CategoryKind, Cover, Key, Kind, Progress, Shelf, ShelfId, Size,
 };
 use bathynomos_reader_core::shelves::Shelves;
-use bathynomos_reader_core::state::{DRIVES, News, Preferences};
+use bathynomos_reader_core::state::{DRIVES, News, Preferences, State};
 use bathynomos_reader_core::worker::Kept;
 
 use serde_json::json;
@@ -1651,6 +1651,46 @@ fn a_page_may_come_later_unless_the_server_answered() -> TestResult {
     Ok(())
 }
 
+/// The session of a reader whose choices and servers are in this directory.
+fn session_in(state: &Path) -> Result<Session, Box<dyn std::error::Error>> {
+    let kept = Kept::new(state.to_owned());
+    let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
+    let preferences = Preferences {
+        pairs: true,
+        arrangement: Arrangement::Qwerty,
+        text: Text::default(),
+    };
+    let store = Store::new(state.join("books"));
+    let library = Library::open(&kept, store, None, None, drives)?;
+    Ok(Session::open(kept, library, preferences)?)
+}
+
+#[test]
+fn a_joined_library_does_not_ask_for_what_home_leaves_out() -> TestResult {
+    let (server, asked) = serve(blake)?;
+    let state = tempfile::tempdir()?;
+    let account = serde_json::to_vec(&sign_in(server)?)?;
+    fs::write(state.path().join("account.json"), account)?;
+    let mut session = session_in(state.path())?;
+    session.act(State::join_shelves);
+    while asked.try_recv().is_ok() {}
+    let (tells, told) = mpsc::channel();
+    let empty = tempfile::tempdir()?;
+    session.start(
+        vec![empty.path().to_owned()],
+        Limits::default(),
+        Arc::new(move |news| tells.send(news).is_ok()),
+    )?;
+    let is_there = |news: &News| matches!(news, News::Home(_, shelf, _) if *shelf != DRIVES);
+    while !is_there(&told.recv_timeout(Duration::from_secs(10))?) {}
+    let asked: Vec<String> = asked.try_iter().map(|it| it[0].clone()).collect();
+    assert!(
+        !asked.is_empty() && asked.iter().all(|it| it.contains("/books/")),
+        "{asked:?}"
+    );
+    Ok(())
+}
+
 /// The server that was linked before there could be several is still there, and one
 /// that never answers keeps nobody waiting.
 #[test]
@@ -1661,19 +1701,7 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     let mut account = serde_json::to_value(sign_in(server)?)?;
     let file = |name: &str| state.path().join(name);
     fs::write(file("account.json"), account.to_string())?;
-    let open = || -> Result<Session, Box<dyn std::error::Error>> {
-        let kept = Kept::new(state.path().to_owned());
-        let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
-        let preferences = Preferences {
-            pairs: true,
-            arrangement: Arrangement::Qwerty,
-            text: Text::default(),
-        };
-        let store = Store::new(file("books"));
-        let library = Library::open(&kept, store, None, None, drives)?;
-        Ok(Session::open(kept, library, preferences)?)
-    };
-    assert_eq!(open()?.state.server_names(), ["Komga"]);
+    assert_eq!(session_in(state.path())?.state.server_names(), ["Komga"]);
     assert!(!file("account.json").exists());
 
     let mut servers: Vec<serde_json::Value> =
@@ -1681,7 +1709,7 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     account["address"] = json!(format!("http://{}", silent.local_addr()?));
     servers.insert(0, json!({ "name": null, "account": account }));
     fs::write(file("servers.json"), serde_json::to_vec(&servers)?)?;
-    let mut session = open()?;
+    let mut session = session_in(state.path())?;
     let [silent_one, answers] = [0, 1].map(|at| session.state.servers()[at].0);
     let (tells, told) = mpsc::channel();
     // More than what works for one server.
@@ -1717,14 +1745,14 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     let copy = file("books").join("copy");
     fs::create_dir_all(&copy)?;
     fs::write(file("servers.json"), "[")?;
-    assert!(open()?.state.servers().is_empty());
+    assert!(session_in(state.path())?.state.servers().is_empty());
     assert!(copy.exists());
     // Nor once the first of them is linked again.
     fs::write(file("servers.json"), "[]")?;
-    open()?;
+    session_in(state.path())?;
     assert!(copy.exists());
     fs::remove_file(file("servers.damaged"))?;
-    open()?;
+    session_in(state.path())?;
     assert!(!copy.exists());
     Ok(())
 }
