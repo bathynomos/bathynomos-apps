@@ -346,13 +346,19 @@ impl Read for Reading {
         if !reply.is_wanted() {
             return;
         }
-        // The view asks again for another part of a page that it goes on showing.
-        let rank = || match &asked.subject {
-            Subject::Page(book, page) => {
-                let rank = self.0.rank(book, *page);
-                rank.or(reply.is_wanted().then_some(0))
+        let rank = || {
+            let is_wanted = reply.is_wanted();
+            let Subject::Page(book, page) = &asked.subject else {
+                return is_wanted.then_some(usize::MAX);
+            };
+            let rank = self.0.rank(book, *page);
+            // The view asks again for another part of a page that it goes on showing.
+            // One that was passed leaves its thread, even if it is to be prepared.
+            if is_wanted {
+                rank.or(Some(0))
+            } else {
+                rank.filter(|rank| *rank == 0)
             }
-            _ => reply.is_wanted().then_some(usize::MAX),
         };
         match self.0.fitted(&asked, &rank) {
             Ok(picture) => {
@@ -628,13 +634,15 @@ mod tests {
     /// Of the pages that are turned one after the other, only the last is still seen.
     struct Turned {
         page: usize,
+        /// Of those that are seen with it.
+        first: usize,
         seen: Arc<AtomicUsize>,
         tells: Sender<(usize, u32)>,
     }
 
     impl Reply for Turned {
         fn is_wanted(&self) -> bool {
-            self.seen.load(Ordering::Relaxed) == self.page
+            self.seen.load(Ordering::Relaxed) == self.first
         }
 
         fn finish(self: Box<Self>, width: u32, _: u32, _: &[u8]) {
@@ -646,10 +654,16 @@ mod tests {
     fn pages_that_are_turned_fast_do_not_hold_up_the_one_where_the_reader_stops()
     -> Result<(), Box<dyn std::error::Error>> {
         const LAST: usize = 11;
-        let forward: Vec<usize> = (0..=LAST).collect();
-        let back: Vec<usize> = (0..=LAST).rev().collect();
-        // On the way back, the pages that were just passed are the next ones to prepare.
-        for (pages, still_wanted) in [(forward, 0), (back, 3)] {
+        // The first page of what is seen, and how many are.
+        let one_by_one = (0..=LAST).map(|page| (page, 1));
+        let by_two = (0..LAST).step_by(2).map(|page| (page, 2));
+        let ways: [Vec<_>; 4] = [
+            one_by_one.clone().collect(),
+            one_by_one.rev().collect(),
+            by_two.clone().collect(),
+            by_two.rev().collect(),
+        ];
+        for turns in ways {
             let mut opened = open_book(LAST + 1)?;
             let (gallery, book) = (&mut opened.gallery, &opened.book);
             // A slow processor: nothing is decoded before the reader stops, and then one
@@ -661,29 +675,44 @@ mod tests {
             let busy = inner.room.enter(1);
             let seen = Arc::new(AtomicUsize::new(0));
             let (tells, told) = mpsc::channel();
-            for (turn, page) in pages.iter().enumerate() {
-                seen.store(*page, Ordering::Relaxed);
-                let ahead = (*page..=LAST).take(4);
+            let mut asked = 0;
+            for &(first, count) in &turns {
+                seen.store(first, Ordering::Relaxed);
+                let ahead = (first..=LAST).take(count + 3);
                 *inner.ahead() = ahead.map(|page| (book.clone(), page)).collect();
                 inner.room.rank_again();
-                let turned = Turned {
-                    page: *page,
-                    seen: Arc::clone(&seen),
-                    tells: tells.clone(),
-                };
-                gallery.show(whole_page(book, *page, 200), Box::new(turned));
-                let ranks: Vec<usize> = (0..=turn.min(still_wanted)).rev().collect();
+                for page in first..first + count {
+                    let turned = Turned {
+                        page,
+                        first,
+                        seen: Arc::clone(&seen),
+                        tells: tells.clone(),
+                    };
+                    gallery.show(whole_page(book, page, 200), Box::new(turned));
+                }
+                asked += count as u64;
                 let is_settled = |waiting: BTreeMap<u64, usize>| {
-                    waiting.contains_key(&(turn as u64)) && waiting.into_values().eq(ranks.clone())
+                    let mut ranks: Vec<_> = waiting.values().copied().collect();
+                    ranks.sort_unstable();
+                    waiting.contains_key(&(asked - 1)) && ranks.into_iter().eq(0..count)
                 };
                 while !is_settled(inner.room.waiting()) {
                     thread::yield_now();
                 }
             }
             drop(busy);
-            let stop = pages.last().copied().ok_or("no page")?;
-            assert_eq!(opened.decoded.recv()?, stop);
-            while told.recv_timeout(Duration::from_secs(10))? != (stop, 200) {}
+            let (stop, count) = turns.last().copied().ok_or("no page")?;
+            let mut shown = Vec::new();
+            for page in stop..stop + count {
+                assert_eq!(opened.decoded.recv()?, page);
+                shown.push(told.recv_timeout(Duration::from_secs(10))?);
+            }
+            shown.sort_unstable();
+            assert!(
+                shown
+                    .into_iter()
+                    .eq((stop..stop + count).map(|page| (page, 200)))
+            );
         }
         Ok(())
     }

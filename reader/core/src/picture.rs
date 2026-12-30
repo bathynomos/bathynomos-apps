@@ -9,7 +9,7 @@ use fast_image_resize::{IntoImageView, PixelType, ResizeAlg, ResizeOptions, Resi
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageFormat, ImageReader, Limits};
 
-use crate::greys::Greys;
+use crate::greys::{Decoded, Greys};
 use crate::room::{Place, Room};
 use crate::shelf::Size;
 
@@ -169,11 +169,11 @@ impl<'a> Coded<'a> {
 
     pub fn decode(self, is_wanted: &dyn Fn() -> bool) -> Result<DynamicImage, Error> {
         if let Some(greys) = self.greys {
-            if let Some(greys) = greys.decode(is_wanted) {
-                return Ok(greys.into());
-            }
-            if !is_wanted() {
-                return Err(Error::Unwanted);
+            match greys.decode(is_wanted) {
+                Decoded::Whole(greys) => return Ok(greys.into()),
+                Decoded::Unwanted => return Err(Error::Unwanted),
+                // The other decoder shows what is left of it, or tells what is wrong.
+                Decoded::Damaged => {}
             }
         }
         // The library only resizes these.

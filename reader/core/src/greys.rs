@@ -4,7 +4,7 @@
 // The decoder of WebP is written in C.
 #![allow(unsafe_code)]
 
-use std::ptr;
+use std::ptr::{self, NonNull};
 use std::slice;
 
 use image::GrayImage;
@@ -66,23 +66,37 @@ impl<'a> Greys<'a> {
         }
     }
 
-    /// `None` when the file is damaged, or not wanted any more.
-    pub fn decode(self, is_wanted: &dyn Fn() -> bool) -> Option<GrayImage> {
-        match self {
-            Self::Jpeg(mut decoder) => {
-                let greys = decoder.decode().ok()?;
-                let (width, height) = decoder.dimensions()?;
-                GrayImage::from_raw(width.try_into().ok()?, height.try_into().ok()?, greys)
-            }
-            Self::Webp(file) => Webp::open()?.decode(file, is_wanted),
-        }
+    pub fn decode(self, is_wanted: &dyn Fn() -> bool) -> Decoded {
+        let greys = match self {
+            Self::Jpeg(decoder) => photograph(*decoder),
+            Self::Webp(file) => match Webp::open() {
+                Some(mut webp) => return webp.decode(file, is_wanted),
+                None => None,
+            },
+        };
+        greys.map_or(Decoded::Damaged, Decoded::Whole)
     }
+}
+
+/// What came of a file.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Decoded {
+    Whole(GrayImage),
+    Damaged,
+    /// Nobody waited for it any more.
+    Unwanted,
+}
+
+fn photograph(mut decoder: JpegDecoder<ZCursor<&[u8]>>) -> Option<GrayImage> {
+    let greys = decoder.decode().ok()?;
+    let (width, height) = decoder.dimensions()?;
+    GrayImage::from_raw(width.try_into().ok()?, height.try_into().ok()?, greys)
 }
 
 /// A decoder of WebP, with the picture that it makes.
 struct Webp {
-    /// The decoder writes there: it does not move.
-    config: Box<WebPDecoderConfig>,
+    /// The decoder keeps it as well, and writes there.
+    config: NonNull<WebPDecoderConfig>,
     decoder: *mut WebPIDecoder,
 }
 
@@ -90,30 +104,36 @@ impl Webp {
     fn open() -> Option<Self> {
         let mut config = Box::new(WebPDecoderConfig::new().ok()?);
         config.output.colorspace = WEBP_CSP_MODE::MODE_YUV;
+        // The view has little to do while a page is awaited.
         config.options.use_threads = 1;
+        let config = NonNull::from(Box::leak(config));
         // SAFETY: there is no file yet, and the settings live as long as the decoder.
-        let decoder = unsafe { WebPIDecode(ptr::null(), 0, &raw mut *config) };
-        (!decoder.is_null()).then_some(Self { config, decoder })
+        let decoder = unsafe { WebPIDecode(ptr::null(), 0, config.as_ptr()) };
+        let webp = Self { config, decoder };
+        (!decoder.is_null()).then_some(webp)
     }
 
-    fn decode(&mut self, file: &[u8], is_wanted: &dyn Fn() -> bool) -> Option<GrayImage> {
+    fn decode(&mut self, file: &[u8], is_wanted: &dyn Fn() -> bool) -> Decoded {
         let mut end = 0;
         loop {
             if !is_wanted() {
-                return None;
+                return Decoded::Unwanted;
             }
             end = file.len().min(end + STEP);
             // SAFETY: the decoder is given the same file each time, and more of it.
             match unsafe { WebPIUpdate(self.decoder, file.as_ptr(), end) } {
-                VP8StatusCode::VP8_STATUS_OK => return self.greys(),
+                VP8StatusCode::VP8_STATUS_OK => {
+                    return self.greys().map_or(Decoded::Damaged, Decoded::Whole);
+                }
                 VP8StatusCode::VP8_STATUS_SUSPENDED if end < file.len() => {}
-                _ => return None,
+                _ => return Decoded::Damaged,
             }
         }
     }
 
     fn greys(&self) -> Option<GrayImage> {
-        let output = &self.config.output;
+        // SAFETY: the decoder is done with it.
+        let output = unsafe { &self.config.as_ref().output };
         let (width, height) = (
             u32::try_from(output.width).ok()?,
             u32::try_from(output.height).ok()?,
@@ -134,10 +154,12 @@ impl Webp {
 
 impl Drop for Webp {
     fn drop(&mut self) {
-        // SAFETY: both were made with it, and nothing uses them after it.
+        // SAFETY: all were made with it, and nothing uses them after it: first the
+        // decoder, which knows the others.
         unsafe {
             WebPIDelete(self.decoder);
-            WebPFreeDecBuffer(&raw mut self.config.output);
+            let mut config = Box::from_raw(self.config.as_ptr());
+            WebPFreeDecBuffer(&raw mut config.output);
         }
     }
 }
@@ -173,8 +195,10 @@ mod tests {
     fn a_webp_page_has_its_greys_from_black_to_white() {
         let shade = |x: u32| (x / 32 * 85) as u8;
         let page = RgbImage::from_fn(127, 65, |x, _| Rgb([shade(x); 3]));
-        let greys = Greys::of_webp(&webp(&page)).and_then(|it| it.decode(&|| true));
-        let greys = greys.unwrap_or_default();
+        let decoded = Greys::of_webp(&webp(&page)).map(|it| it.decode(&|| true));
+        let Some(Decoded::Whole(greys)) = decoded else {
+            panic!("{decoded:?}");
+        };
         assert_eq!(greys.dimensions(), (127, 65));
         for (x, _, pixel) in greys.enumerate_pixels() {
             // Where the shade changes, it is a little blurred.
@@ -187,11 +211,11 @@ mod tests {
     #[test]
     fn a_page_that_is_cut_or_that_nobody_wants_is_not_decoded() {
         let file = webp(&RgbImage::new(64, 64));
-        let decode = |file: &[u8], is_wanted: bool| {
-            Greys::of_webp(file).and_then(|it| it.decode(&|| is_wanted))
-        };
-        assert!(decode(&file, true).is_some());
-        assert!(decode(&file[..file.len() - 9], true).is_none());
-        assert!(decode(&file, false).is_none());
+        let decode =
+            |file: &[u8], is_wanted: bool| Greys::of_webp(file).map(|it| it.decode(&|| is_wanted));
+        assert!(matches!(decode(&file, true), Some(Decoded::Whole(_))));
+        let cut = &file[..file.len() - 9];
+        assert_eq!(decode(cut, true), Some(Decoded::Damaged));
+        assert_eq!(decode(&file, false), Some(Decoded::Unwanted));
     }
 }
