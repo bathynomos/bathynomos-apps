@@ -616,6 +616,11 @@ impl Shelf for Opds {
         }
     }
 
+    fn gives_pages(&self, book: &str) -> bool {
+        // Known once its pages are, before anyone reads it.
+        !lock(&self.lengths).contains_key(book)
+    }
+
     fn page(
         &self,
         book: &str,

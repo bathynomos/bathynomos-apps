@@ -268,6 +268,21 @@ impl Copies {
         }
     }
 
+    /// Where the pages go that are only kept while their book is read.
+    pub(crate) fn directory_of_pages(&self) -> PathBuf {
+        self.directory.join("read")
+    }
+
+    pub(crate) fn place_of_page(&self, book: &str, index: usize) -> PathBuf {
+        let name = Uuid::new_v5(&Uuid::NAMESPACE_URL, book.as_bytes());
+        self.directory_of_pages().join(format!("{name}-{index}"))
+    }
+
+    /// A page that is here because its book is being read.
+    pub fn page_that_is_read(&self, book: &str, index: usize) -> Option<Vec<u8>> {
+        fs::read(self.place_of_page(book, index)).ok()
+    }
+
     /// The directory of a book or a series, whatever its id holds.
     fn place(&self, id: &str) -> PathBuf {
         let name = Uuid::new_v5(&Uuid::NAMESPACE_URL, id.as_bytes());
@@ -839,6 +854,10 @@ impl Copies {
     /// not go with what the server has now.
     pub fn page(&self, book: &str, index: usize) -> Option<Vec<u8>> {
         fs::read(self.whole(book)?.join(index.to_string())).ok()
+    }
+
+    pub fn is_whole(&self, book: &str) -> bool {
+        self.whole(book).is_some()
     }
 
     /// Where a book is, once all its pages are there.

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::io;
 use std::num::NonZero;
+use std::ops::Range;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -273,6 +274,13 @@ impl Gallery {
         inner.covers.forget(|(of, _)| *of == shelf);
         inner.pages.forget(|(book, _)| book.shelf == shelf);
         inner.fitted.forget(|(subject, _)| subject.shelf() == shelf);
+    }
+
+    /// The reader sees the first of these pages of a book, and will want the others.
+    pub fn follow(&self, book: &Key, pages: Range<usize>) {
+        if let Ok(shelf) = self.inner.shelves.of(book.shelf) {
+            shelf.follow(&book.id, pages);
+        }
     }
 
     /// Reads these pages of a book, at these widths, when there is nothing else to

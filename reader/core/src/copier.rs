@@ -200,10 +200,12 @@ impl Work {
                 told = Some(Instant::now());
                 (self.tell)(copies, Step::UnderWay);
             }
-            if !copies.way.is_clear_within(TELL_EVERY) {
-                continue;
-            }
-            let page = checked(server.page(book, index, &|| !self.is_over())?)?;
+            let page = match copies.page_that_is_read(book, index) {
+                Some(page) => page,
+                None if !copies.way.is_clear_within(TELL_EVERY) => continue,
+                None => server.page(book, index, &|| !self.is_over())?,
+            };
+            let page = checked(page)?;
             copies.put_page(book, index, &page)?;
             index += 1;
         }

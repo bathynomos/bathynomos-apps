@@ -526,6 +526,45 @@ fn marked(asked: &Receiver<Asked>) -> Vec<String> {
 }
 
 #[test]
+fn the_pages_of_the_book_that_is_read_come_ahead() -> TestResult {
+    let page_of = |first: &str| Some(first.split("/pages/").nth(1)?.split(' ').next()?.to_owned());
+    let (server, asked) = serve(move |first| match page_of(first) {
+        Some(page) => (200, "X-Any: any".to_owned(), picture(&page)),
+        None => komga(first),
+    })?;
+    let mut came = asked.iter().filter_map(|asked| page_of(asked.first()?));
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), None)?;
+    let server_id = shelves.link(&sign_in(server)?)?;
+    let shelf = shelves.of(server_id)?;
+    let is_wanted = || true;
+
+    shelf.hold("book");
+    shelf.follow("book", 2..6);
+    let mut ahead: Vec<_> = came.by_ref().take(4).collect();
+    ahead.sort();
+    assert_eq!(ahead, ["3", "4", "5", "6"]);
+    // They are here, or on their way: the server is not asked again.
+    for page in 2..6 {
+        let expected = picture(&(page + 1).to_string());
+        assert_eq!(shelf.page("book", page, &is_wanted)?, expected);
+    }
+    // One that is not among them comes all the same, and stays too.
+    for _ in 0..2 {
+        assert_eq!(shelf.page("book", 8, &is_wanted)?, picture("9"));
+    }
+    // Nor for a copy of it.
+    let (_, copies) = shelves.copied(server_id).ok_or("no copies")?;
+    let copied = copies.page_that_is_read("book", 3);
+    assert_eq!(copied, Some(picture("4")));
+    shelf.close("book");
+    assert!(copies.page_that_is_read("book", 3).is_none());
+    shelf.page("book", 2, &is_wanted)?;
+    assert_eq!(came.by_ref().take(2).collect::<Vec<_>>(), ["9", "3"]);
+    Ok(())
+}
+
+#[test]
 fn a_place_waits_for_the_server_to_hear_it() -> TestResult {
     let is_down = Arc::new(AtomicBool::new(true));
     let down = Arc::clone(&is_down);

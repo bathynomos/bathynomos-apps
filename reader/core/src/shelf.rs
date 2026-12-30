@@ -1,6 +1,8 @@
 //! What there is to read, in the application's own words, and where it comes
 //! from: a server, or the drives.
 
+use std::ops::Range;
+
 use jiff::Timestamp;
 
 use crate::archive::Source;
@@ -450,6 +452,14 @@ pub trait Shelf: Send + Sync {
     /// Somebody will read this book: what takes long to come is only fetched
     /// between this and [`Self::close`].
     fn hold(&self, _book: &str) {}
+    /// The reader sees the first of these pages of a book that is held, and will want
+    /// the others after it.
+    fn follow(&self, _book: &str, _pages: Range<usize>) {}
+    /// Whether each page of this book that is held comes by itself, and not out of its
+    /// file, which is kept as it comes.
+    fn gives_pages(&self, _book: &str) -> bool {
+        true
+    }
     /// Nobody reads this book, nor waits for it any more.
     fn close(&self, _book: &str) {}
     /// Nobody reads from it any more: nothing is fetched nor written.
