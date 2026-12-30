@@ -8,7 +8,6 @@ pub mod copies;
 pub mod drive;
 pub mod files;
 pub mod gallery;
-mod jump;
 pub mod library;
 pub mod marks;
 pub mod naming;
