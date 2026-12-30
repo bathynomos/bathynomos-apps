@@ -476,6 +476,14 @@ fn is_awaited(copy: Copy) -> bool {
     !matches!(copy, Copy::Whole | Copy::Failed)
 }
 
+/// A book that is about to be read.
+#[derive(Debug)]
+struct Opening {
+    /// What brings its pages, unless they wait for a network.
+    request: Option<Request>,
+    book: Book,
+}
+
 #[derive(Debug)]
 pub struct State {
     /// Those that are open over the page of the menu, the one that is seen last.
@@ -495,7 +503,7 @@ pub struct State {
     reading: Option<Reading>,
     novel: Option<Novel>,
     /// The book that is to be read once its pages are known.
-    opening: Option<(Request, Book)>,
+    opening: Option<Opening>,
     /// The last that was made of a server.
     request: Request,
     asking: Option<Asking>,
@@ -720,9 +728,23 @@ impl State {
 
     /// Whether that book has to come from its server.
     pub fn is_opening_from_afar(&self) -> bool {
-        self.opening.as_ref().is_some_and(|(_, book)| {
+        self.opening.as_ref().is_some_and(|Opening { book, .. }| {
             self.is_server(book.key.shelf) && self.copy(&book.key) != Some(Copy::Whole)
         })
+    }
+
+    /// Whether that book waits for a network, since [`Self::hold_book`].
+    pub fn is_book_held(&self) -> bool {
+        self.opening.as_ref().is_some_and(|it| it.request.is_none())
+    }
+
+    /// There is no network to have the book that is about to be read: it is asked for
+    /// again by [`Self::reconnect`].
+    pub fn hold_book(&mut self) {
+        if let Some(opening) = &mut self.opening {
+            opening.request = None;
+            self.orders.push(Order::Close(opening.book.key.clone()));
+        }
     }
 
     pub fn asking(&self) -> Option<&Asking> {
@@ -1067,11 +1089,14 @@ impl State {
     }
 
     fn learn_pages(&mut self, request: Request, key: &shelf::Key, opened: shelf::Result<Opened>) {
-        let Some((_, book)) = self.opening.take_if(|(last, _)| *last == request) else {
+        let awaited = self
+            .opening
+            .take_if(|opening| opening.request == Some(request));
+        let Some(Opening { book, .. }) = awaited else {
             let reading = self.paged().map(Paged::book);
             let mut held = reading
                 .into_iter()
-                .chain(self.opening.iter().map(|it| &it.1));
+                .chain(self.opening.iter().map(|it| &it.book));
             // The reader gave it up, and may have opened it again since.
             if held.all(|book| book.key != *key) {
                 self.orders.push(Order::Close(key.clone()));
@@ -1131,7 +1156,7 @@ impl State {
     }
 
     fn give_up_book(&mut self) {
-        if let Some((_, book)) = self.opening.take() {
+        if let Some(Opening { book, .. }) = self.opening.take() {
             self.end_opening(book);
         }
     }
@@ -1541,12 +1566,19 @@ impl State {
             self.dialog = Some((Dialog::Places, furthest));
             return;
         }
+        self.ask_for_pages(book);
+    }
+
+    fn ask_for_pages(&mut self, book: Book) {
         let request = self.next_request();
         self.orders.push(Order::Pages {
             request,
             book: book.clone(),
         });
-        self.opening = Some((request, book));
+        self.opening = Some(Opening {
+            request: Some(request),
+            book,
+        });
     }
 
     /// Opens a book over its series, which tells the books beside it, and which way it
@@ -1693,7 +1725,8 @@ impl State {
     }
 
     /// The device has a network again: the home of a server that did not answer, or
-    /// has not yet, is asked for again, and so is the series that is open.
+    /// has not yet, is asked for again, and so are the series that is open and
+    /// the book that waits for it.
     pub fn reconnect(&mut self) {
         let away: Vec<ShelfId> = self.servers.iter().map(|(shelf, _)| *shelf).collect();
         for server in away {
@@ -1708,6 +1741,9 @@ impl State {
                 .is_some()
         {
             self.load_details();
+        }
+        if let Some(Opening { book, .. }) = self.opening.take_if(|it| it.request.is_none()) {
+            self.ask_for_pages(book);
         }
         self.search_again();
     }
@@ -1973,6 +2009,12 @@ impl State {
         copied.map(|book| book.key.clone()).collect()
     }
 
+    /// How many books are to be copied yet, or are being so.
+    pub fn awaited_copies(&self) -> usize {
+        let states = self.home.copied.values().flat_map(|it| it.states.values());
+        states.filter(|copy| is_awaited(**copy)).count()
+    }
+
     /// Of the series that is open.
     pub fn copies(&self) -> Copies {
         if !self.to_copy().is_empty() {
@@ -2070,19 +2112,27 @@ impl State {
     /// Marks a book as read, or takes the mark off.
     fn toggle_read(&mut self, index: usize) {
         let details = self.series.as_ref().and_then(|page| page.details.as_ref());
+        if let Some(book) = details.and_then(|details| details.books.get(index)) {
+            self.mark(index, !book.progress.finished);
+        }
+    }
+
+    /// Marks a book of the series that is open as read, or as not read.
+    pub fn mark(&mut self, index: usize, is_read: bool) {
+        let details = self.series.as_ref().and_then(|page| page.details.as_ref());
         let Some(book) = details.and_then(|details| details.books.get(index)) else {
             return;
         };
         let (key, seen) = (book.key.clone(), book.mark);
-        let progress = if book.progress.finished {
-            Progress::default()
-        } else {
+        let progress = if is_read {
             Progress {
                 page: book.pages.saturating_sub(1),
                 finished: true,
                 at: Some(Timestamp::now()),
                 spot: None,
             }
+        } else {
+            Progress::default()
         };
         self.note(&key, progress);
         let shelf = key.shelf;
