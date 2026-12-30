@@ -13,7 +13,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Les titres qui commencent par « L’ » sont rangés sans cet article, et un auteur qu’un livre nomme « Morel, Ada » est désormais Ada Morel.
 - Un volume terminé, le suivant de sa série passe en premier dans vos lectures. Un volume abandonné avant d’avoir fini les suivants n’est plus proposé à leur place, et le volume 10.5 vient entre le 10 et le 11. Avec Komga, le volume suivant que vous n’avez pas ouvert reste après les lectures en cours.
 - Les pages d’un roman ne sont comptées qu’une fois : leur nombre est là dès que vous le rouvrez. Les numéros de page du livre imprimé sont plus proches de ceux d’un livre de poche, et restent quand vous changez la taille du texte.
-- Komga, Kavita et Jellyfin peuvent avoir une seconde adresse, pour quand vous n’êtes pas chez vous : choisissez le serveur dans les paramètres, puis « Adresse loin de la maison ». Reader prend la bonne tout seul, avec les mêmes livres, les mêmes pages et les mêmes téléchargements. Sur Android, qui ne dit pas sur quel réseau il est, cette adresse sert aussi à la maison.
+- Komga, Kavita et Jellyfin peuvent avoir une seconde adresse, pour quand vous n’êtes pas chez vous : choisissez le serveur dans les paramètres, puis « Adresse loin de la maison ». Reader prend la bonne tout seul, avec les mêmes livres, les mêmes pages et les mêmes téléchargements.
 - « Texte », au-dessus d’un roman, s’appelle désormais « Police et taille ».
 
 ## 0.4.5

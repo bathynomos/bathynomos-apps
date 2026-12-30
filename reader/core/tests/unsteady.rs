@@ -379,7 +379,7 @@ fn a_server_is_first_met_away_from_home() -> TestResult {
 }
 
 #[test]
-fn the_address_of_home_is_only_asked_behind_its_router() -> TestResult {
+fn the_address_of_home_is_not_asked_behind_another_router() -> TestResult {
     let (home, asked) = serve(komga)?;
     let away = "http://comics.away:25600";
     let (proxy, _asked) = serve(move |first| komga(&first.replacen(away, "", 1)))?;
@@ -390,16 +390,13 @@ fn the_address_of_home_is_only_asked_behind_its_router() -> TestResult {
     let state = tempfile::tempdir()?;
     let shelves = shelves(state.path(), Some(Arc::new(tunnel)))?;
     let mut account = shelves.find_other(&sign_in(home)?, away)?;
-    // Not known, as where the system does not tell it, then that of another network.
-    for router in [None, Some("02:00:00:00:00:01".to_owned())] {
-        asked.try_iter().for_each(drop);
-        account.router = router;
-        let server = shelves.link(&account)?;
-        shelves.of(server)?.libraries()?;
-        assert_eq!(shelves.side(server), Some(Side::Away));
-        shelves.sign_in(&Found::from(&account), "reader", "password")?;
-        assert!(asked.try_recv().is_err());
-    }
+    account.router = Some("02:00:00:00:00:01".to_owned());
+    asked.try_iter().for_each(drop);
+    let server = shelves.link(&account)?;
+    shelves.of(server)?.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Away));
+    shelves.sign_in(&Found::from(&account), "reader", "password")?;
+    assert!(asked.try_recv().is_err());
     Ok(())
 }
 

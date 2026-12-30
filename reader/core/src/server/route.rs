@@ -68,8 +68,7 @@ pub struct Route {
     asked: String,
     home: Option<String>,
     away: Option<String>,
-    /// That of home. Where the system does not tell it, as on a recent Android, the
-    /// server is always asked at its address away from home.
+    /// That of home, where the system tells it: a recent Android does not.
     router: Option<String>,
     tunnel: Option<Arc<dyn Tunnel>>,
     /// Held while a way is looked for.
@@ -271,11 +270,11 @@ impl Route {
         Some((look, way?))
     }
 
-    /// The key only goes where a server of this kind answered without it, and to the
-    /// address of home only behind its router: another network may have a server there.
+    /// The key only goes where a server of this kind answered without it, and never to
+    /// the address of home behind another router: that network may have a server there.
     fn look(&self) -> Option<Way> {
-        let is_home = self.router.as_deref().is_some_and(is_behind);
-        let home = self.home.as_ref().filter(|_| is_home);
+        let is_elsewhere = self.router.as_deref().is_some_and(|it| !is_behind(it));
+        let home = self.home.as_ref().filter(|_| !is_elsewhere);
         let at_home = |within| {
             let home = home?;
             self.answers(home, within, None).then_some(Way {
