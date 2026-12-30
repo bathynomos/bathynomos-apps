@@ -288,13 +288,13 @@ fn copy(account: &Account) -> TestResult {
     Ok(())
 }
 
-/// The first series with books, below as many others as there are.
+/// The first series with comics, below as many others as there are.
 fn first_series(shelf: &dyn Shelf) -> Result<Details, Box<dyn std::error::Error>> {
     for library in shelf.libraries()? {
         let mut within = library;
         while let Some(series) = shelf.all(Some(&within), 0)?.series.into_iter().next() {
             match shelf.open(&series.key.id)? {
-                Inside::Books(details) if details.books.is_empty() => break,
+                Inside::Books(details) if details.books.iter().all(|it| it.is_novel) => break,
                 Inside::Books(details) => return Ok(*details),
                 Inside::Series(_) => {
                     within = Category {
