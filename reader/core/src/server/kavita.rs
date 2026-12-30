@@ -2,7 +2,7 @@
 //! takes its keys in a header.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
+use std::sync::{Mutex, PoisonError};
 
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -61,7 +61,7 @@ pub struct Kavita {
     shelf: ShelfId,
     files: Files,
     /// What each library holds, by their ids.
-    kinds: OnceLock<HashMap<u32, shelf::Kind>>,
+    kinds: Mutex<HashMap<u32, Option<shelf::Kind>>>,
 }
 
 #[derive(Deserialize)]
@@ -270,7 +270,7 @@ impl Kavita {
             key: key.to_owned(),
             shelf,
             files: Files::new(),
-            kinds: OnceLock::new(),
+            kinds: Mutex::default(),
         }
     }
 
@@ -285,19 +285,19 @@ impl Kavita {
         Series::named(self.key(id.to_string()), &title)
     }
 
-    /// What each library holds. Asked again as long as the server does not tell.
-    fn kinds(&self) -> Result<&HashMap<u32, shelf::Kind>> {
-        if let Some(kinds) = self.kinds.get() {
-            return Ok(kinds);
+    /// What a library holds. The server is asked for those that are new.
+    fn kind_in(&self, library: u32) -> Result<Option<shelf::Kind>> {
+        let mut kinds = self.kinds.lock().unwrap_or_else(PoisonError::into_inner);
+        if !kinds.contains_key(&library) {
+            let libraries: Vec<LibraryDto> = self.site.get("api/Library/libraries", &[])?;
+            kinds.extend(libraries.iter().map(|it| (it.id, Some(kind(it.holds)))));
         }
-        let libraries: Vec<LibraryDto> = self.site.get("api/Library/libraries", &[])?;
-        let kinds = libraries.iter().map(|it| (it.id, kind(it.holds))).collect();
-        Ok(self.kinds.get_or_init(|| kinds))
+        Ok(*kinds.entry(library).or_default())
     }
 
     fn series(&self, series: &SeriesDto) -> Result<Series> {
         Ok(Series {
-            kind: self.kinds()?.get(&series.library_id).copied(),
+            kind: self.kind_in(series.library_id)?,
             ..self.one(series.id, series.title())
         })
     }

@@ -230,7 +230,9 @@ impl Home {
             rows.extend(servers(shelves).flat_map(genres));
         }
         rows.retain(|row| rows::Row::count(row) > 0);
-        if rows.is_empty() && self.awaited.is_empty() {
+        // Those of the servers are in the library.
+        let is_linked = self.is_joined && servers(shelves).next().is_some();
+        if rows.is_empty() && self.awaited.is_empty() && !is_linked {
             rows.push(Row::Link);
         }
 

@@ -69,6 +69,8 @@ pub type Request = u64;
 pub enum Order {
     /// The rows of the home screen that come from this shelf.
     Home(Request, ShelfId),
+    /// The same, with nothing but the books that are under way.
+    Started(Request, ShelfId),
     /// The rows of the genres of a server, which come after the others.
     Genres(Request, ShelfId),
     /// What the home screen tells of a series.
@@ -306,6 +308,19 @@ impl Grid {
     /// The series at a place among those that are shown.
     pub fn shown(&self, place: usize) -> Option<&Series> {
         self.series.get(self.sorted.index(place))
+    }
+
+    /// Changes the series. The focus stays on its own, whatever comes around it.
+    fn change(&mut self, change: impl FnOnce(&mut Vec<Series>)) {
+        let held = self.shown(self.focus).map(|it| it.key.clone());
+        change(&mut self.series);
+        self.sorted.follow(&self.series);
+        let same = held.and_then(|held| {
+            let index = self.series.iter().position(|one| one.key == held)?;
+            self.sorted.place(index)
+        });
+        let last = self.count().saturating_sub(1);
+        self.focus = same.unwrap_or(self.focus.min(last));
     }
 
     /// Shows other series, from the first.
@@ -768,7 +783,11 @@ impl State {
     fn load_row(&mut self, shelf: ShelfId) {
         let request = self.next_request();
         self.home.awaited.insert(shelf, request);
-        self.orders.push(Order::Home(request, shelf));
+        self.orders.push(if self.home.is_joined && shelf != DRIVES {
+            Order::Started(request, shelf)
+        } else {
+            Order::Home(request, shelf)
+        });
     }
 
     /// Asks again for the series that is open.
@@ -950,25 +969,16 @@ impl State {
         };
         match result {
             Ok(listed) => {
-                // The drives may have changed since they were asked before.
-                let held = grid.shown(grid.focus).map(|it| it.key.clone());
-                let before = if part == 0 {
-                    std::mem::take(&mut grid.series)
-                } else {
-                    Vec::new()
-                };
                 grid.parts = part + 1;
                 grid.waiting = listed.more;
-                grid.series.extend(listed.series);
-                // The focus stays on its series, whatever comes around it.
-                grid.sorted.follow(&grid.series);
-                let same = held.and_then(|held| {
-                    let mut series = grid.series.iter();
-                    let index = series.position(|one| one.key == held)?;
-                    grid.sorted.place(index)
+                let mut before = Vec::new();
+                grid.change(|series| {
+                    // The drives may have changed since they were asked before.
+                    if part == 0 {
+                        before = std::mem::take(series);
+                    }
+                    series.extend(listed.series);
                 });
-                let last = grid.count().saturating_sub(1);
-                grid.focus = same.unwrap_or(grid.focus.min(last));
                 if grid.waiting
                     && let Subject::Category(shelf, category) = grid.subject.clone()
                 {

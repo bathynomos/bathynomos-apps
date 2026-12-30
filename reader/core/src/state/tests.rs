@@ -456,13 +456,29 @@ fn the_drives_are_listed_again_once_a_book_of_them_is_read() {
     let top = state.place_of(&Top::Everything);
     state.choose_top(top.unwrap_or_default());
     assert_eq!(state.page(), Page::Grid);
-    state.take_orders();
+    let orders = state.take_orders();
+    let first = orders.iter().find_map(|it| match it {
+        Order::Part { request, .. } => Some(*request),
+        _ => None,
+    });
+    let first = first.unwrap_or_default();
+    state.learn(News::Part(first, 0, Ok(Part::default())));
     state.learn(News::Settled(DRIVES));
     let asked = state.home.awaited[&DRIVES];
     state.learn(News::Home(asked, DRIVES, Ok(HomeRows::default())));
     let orders = state.take_orders();
     let is_listed = |it: &Order| matches!(it, Order::Part { shelf: DRIVES, .. });
     assert!(orders.iter().any(is_listed), "{orders:?}");
+}
+
+#[test]
+fn a_linked_library_is_never_said_to_be_empty() -> TestResult {
+    let mut state = State::new(vec![(SERVER, linked()?)], PREFERENCES);
+    state.join_shelves();
+    bring(&mut state, DRIVES, Ok(HomeRows::default()));
+    bring(&mut state, SERVER, Ok(HomeRows::default()));
+    assert_eq!(state.home.rows.all(), []);
+    Ok(())
 }
 
 #[test]
@@ -508,8 +524,16 @@ fn all_the_shelves_make_one_library() -> TestResult {
     state.learn(News::Part(request, 0, Ok(part(&["Alone"], true))));
     assert_eq!(titles(&state), ["Alone", "Blake"]);
     assert_eq!(asked(&mut state, SERVER), Some((request, 1)));
+    // What changes meanwhile is asked once all of it is there.
+    state.list_again(SERVER);
+    assert_eq!(asked(&mut state, SERVER), None);
     state.learn(News::Part(request, 1, Ok(part(&["Blake", "Corto"], false))));
+    let (request, _) = asked(&mut state, SERVER).ok_or("the change is not asked")?;
+    state.learn(News::Part(request, 0, Ok(part(&["Alone"], true))));
     assert_eq!(titles(&state), ["Alone", "Blake", "Corto"]);
+    assert_eq!(asked(&mut state, SERVER), Some((request, 1)));
+    state.learn(News::Part(request, 1, Ok(part(&["Blake", "Corto"], false))));
+    assert_eq!(asked(&mut state, SERVER), None);
 
     let grid = state.grid().ok_or("the library is closed")?;
     let here: Vec<_> = grid.series.iter().map(|it| state.on_device(it)).collect();
@@ -526,6 +550,13 @@ fn all_the_shelves_make_one_library() -> TestResult {
     state.learn(News::Part(again, 0, Err(shelf::Error::Server(gone))));
     assert_eq!(titles(&state), ["Alone", "Blake", "Corto"]);
     assert_eq!(state.trouble(SERVER), Some(Notice::Unreachable));
+
+    // Once it answers here, its home is asked again too.
+    state.list_again(SERVER);
+    let (back, _) = asked(&mut state, SERVER).ok_or("the server is not asked again")?;
+    state.learn(News::Part(back, 0, Ok(part(&["Blake", "Corto"], false))));
+    assert_eq!(state.trouble(SERVER), None);
+    assert!(state.is_awaited(SERVER));
 
     state.ask(Dialog::SignOut(SERVER));
     press(&mut state, &[Button::Right, Button::Confirm]);

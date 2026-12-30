@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::home::notice;
-use super::{DRIVES, Grid, Order, Page, Request, State, Subject, Top};
+use super::{DRIVES, Order, Page, Request, State, Subject, Top};
 use crate::shelf::{self, Part, Series, ShelfId};
 
 /// What each shelf lists, which outlives the page.
@@ -15,8 +15,8 @@ pub(super) struct Everything(HashMap<ShelfId, Listing>);
 struct Listing {
     /// The last that asked for it.
     request: Request,
-    /// All of it, as it was last known.
-    whole: Option<Vec<Series>>,
+    /// What it had the last time.
+    known: Vec<Series>,
     /// What came since it was asked for, until all of it is there.
     coming: Vec<Series>,
     is_awaited: bool,
@@ -26,7 +26,11 @@ struct Listing {
 
 impl Listing {
     fn series(&self) -> &[Series] {
-        self.whole.as_deref().unwrap_or(&self.coming)
+        if self.known.is_empty() {
+            &self.coming
+        } else {
+            &self.known
+        }
     }
 }
 
@@ -70,7 +74,10 @@ impl State {
         let request = self.next_request();
         let listing = self.everything.0.entry(shelf).or_default();
         listing.request = request;
-        listing.coming.clear();
+        let came = std::mem::take(&mut listing.coming);
+        if listing.known.is_empty() {
+            listing.known = came;
+        }
         (listing.is_awaited, listing.is_old) = (true, false);
         self.orders.push(Order::Part {
             request,
@@ -82,10 +89,12 @@ impl State {
 
     /// The shelf may list something else than before.
     pub(super) fn list_again(&mut self, shelf: ShelfId) {
-        if self.is_everything_open() {
-            self.list(shelf);
-        } else if let Some(listing) = self.everything.0.get_mut(&shelf) {
-            listing.is_old = true;
+        let is_open = self.is_everything_open();
+        match self.everything.0.get_mut(&shelf) {
+            // What is asked goes to its end first.
+            Some(listing) if listing.is_awaited || !is_open => listing.is_old = true,
+            None if !is_open => {}
+            _ => self.list(shelf),
         }
     }
 
@@ -118,7 +127,13 @@ impl State {
                         part: part + 1,
                     });
                 } else {
-                    listing.whole = Some(std::mem::take(&mut listing.coming));
+                    listing.known = std::mem::take(&mut listing.coming);
+                    let is_old = listing.is_old;
+                    if self.home.trouble.contains_key(&shelf) {
+                        self.load_server_again(shelf);
+                    } else if is_old {
+                        self.list_again(shelf);
+                    }
                 }
             }
             Err(error) => {
@@ -152,15 +167,9 @@ impl State {
             series.extend(listed.iter().chain(others).cloned());
         }
         let is_awaited = self.everything.0.values().any(|it| it.is_awaited);
-        if let Some(Grid {
-            series: shown,
-            waiting,
-            focus,
-            ..
-        }) = self.grids.first_mut()
-        {
-            *focus = (*focus).min(series.len().saturating_sub(1));
-            (*shown, *waiting) = (series, is_awaited);
+        if let Some(grid) = self.grids.first_mut() {
+            grid.waiting = is_awaited;
+            grid.change(|shown| *shown = series);
         }
         self.change_books();
     }

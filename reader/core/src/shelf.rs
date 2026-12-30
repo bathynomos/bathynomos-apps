@@ -63,7 +63,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// That of a directory or of a library which has the name of a kind.
+    /// That of a library which has the name of a kind.
     pub fn named(name: &str) -> Option<Self> {
         match name.to_lowercase().as_str() {
             "manga" | "mangas" => Some(Self::Manga),

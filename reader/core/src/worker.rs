@@ -353,6 +353,14 @@ impl Desk {
                 self.tell_copies(id);
                 News::Home(request, id, self.home(id))
             }
+            Order::Started(request, id) => {
+                self.tell_copies(id);
+                let started = self.started(id).map(|started| HomeRows {
+                    started,
+                    ..HomeRows::default()
+                });
+                News::Home(request, id, started)
+            }
             Order::Part {
                 request,
                 shelf: id,
@@ -543,11 +551,17 @@ impl Desk {
         changed
     }
 
-    fn home(&self, id: ShelfId) -> shelf::Result<HomeRows> {
-        let shelf = self.shelves.of(id)?;
-        let mut started = shelf.started()?;
+    /// The books that are under way.
+    fn started(&self, id: ShelfId) -> shelf::Result<Vec<Book>> {
+        let mut started = self.shelves.of(id)?.started()?;
         self.recall(&mut started);
         started.retain(|book| !book.progress.finished);
+        Ok(started)
+    }
+
+    fn home(&self, id: ShelfId) -> shelf::Result<HomeRows> {
+        let started = self.started(id)?;
+        let shelf = self.shelves.of(id)?;
         if id == DRIVES {
             let latest = vec![(None, shelf.latest(None)?)];
             return Ok(HomeRows { started, latest });
