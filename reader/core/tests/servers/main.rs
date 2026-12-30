@@ -323,7 +323,6 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
         };
         let account = server::sign_in(&found, name, PASSWORD, None)?;
         let state = tempfile::tempdir()?;
-        read_away(&account, &address.replace("localhost", "127.0.0.1"))?;
         let shelf = server::open(
             &account,
             0,
