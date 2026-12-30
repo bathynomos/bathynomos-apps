@@ -128,9 +128,14 @@ impl State {
                 self.go_back();
                 self.orders.push(Order::Link { account, before });
             }
-            Ok(account) => {
+            Ok(mut account) => {
                 let before = asking.way.linked;
                 let known = before.and_then(|before| Some((before, self.account(before)?)));
+                if let Some((_, known)) = known
+                    && known.address == account.address
+                {
+                    account.away.clone_from(&known.away);
+                }
                 match known {
                     Some((before, known)) if known.owner() != account.owner() => {
                         if let Some(asking) = &mut self.asking {

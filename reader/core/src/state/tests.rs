@@ -1849,6 +1849,36 @@ fn only_the_letter_that_erases_acts_again_while_it_is_held() -> TestResult {
 }
 
 #[test]
+fn who_signs_in_again_keeps_the_second_address() -> TestResult {
+    let mut state = two_servers()?;
+    let mut known = account()?;
+    known.away = Some("http://comics.away".to_owned());
+    state.learn(News::Linked {
+        shelf: 3,
+        replaced: vec![SERVER],
+        account: known.clone(),
+    });
+    state.choose_top(0);
+    state.choose(0, 0);
+    state.choose(0, 0);
+    state.choose(0, 1);
+    type_text(&mut state, "");
+    let found = Found {
+        kind: server::Kind::Komga,
+        address: known.address.clone(),
+        is_open: true,
+    };
+    state.learn(News::Found(state.request, Ok(found)));
+    state.learn(News::SignedIn(state.request, Ok(account()?)));
+    let link = Order::Link {
+        account: known,
+        before: Some(3),
+    };
+    assert_eq!(state.take_orders().pop(), Some(link));
+    Ok(())
+}
+
+#[test]
 fn each_server_is_named_and_left_by_itself() -> TestResult {
     let mut state = two_servers()?;
     state.choose_top(0);
