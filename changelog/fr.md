@@ -17,6 +17,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Une BD lue depuis Komga, Kavita ou un catalogue arrive loin devant vous, plusieurs pages à la fois : un serveur lent ne vous fait plus attendre à chaque page. En données mobiles, seules les pages suivantes arrivent.
 - Tourner vite les pages d’une BD, même téléchargée, ne vous fait plus attendre : celles que vous passez sont laissées de côté, et celle où vous vous arrêtez arrive en premier.
 - « Texte », au-dessus d’un roman, s’appelle désormais « Police et taille ».
+- Reader n’a plus de version à part pour les liseuses Kindle : BathynomOS Paper, un système fait pour elles, la remplace.
 
 ## 0.4.5
 

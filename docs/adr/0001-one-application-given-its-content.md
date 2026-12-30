@@ -29,7 +29,7 @@ The base is a whole application that lacks its content. Each of the three is wha
 
 What stays apart, because the player would give the reason too: the film player, the reader of comics and novels, the player of songs with its bar at the bottom of the pages, the guide of the television, and the sources of each.
 
-The Kindle's application draws its own pages, for a screen that is slow and grey, from the same state.
+BathynomOS Paper, the system for a Kindle, draws its own pages, for a screen that is slow and grey, from the same state.
 
 ## Order
 Each step is one or more pull requests which give a page to the base and remove the three it replaces. All three applications work after each, by finger and with a controller, and `tests/controller/` walks them.
