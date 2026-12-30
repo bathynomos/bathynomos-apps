@@ -17,6 +17,7 @@ bathynomos-novel = { path = "../novel" }
 bathynomos-reader-pdf = { path = "../pdf" }
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 jiff = { version = "0.2", default-features = false, features = ["serde", "std"] }
+libwebp-sys = { version = "0.14", default-features = false, features = ["std"] }
 quick-xml = "0.43"
 rar-reader = "0.1"
 rustix = { version = "1", default-features = false, features = ["fs", "std"] }

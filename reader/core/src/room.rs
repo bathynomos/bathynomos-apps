@@ -1,28 +1,34 @@
 //! Room for work that takes memory: what does not fit waits for the rest to be
 //! done.
 
+use std::collections::BTreeMap;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 pub struct Room {
     taken: Mutex<Taken>,
     left: Condvar,
-    most: Taken,
+    /// How many bytes and tasks there is room for.
+    most: (u64, usize),
     /// The most bytes that one thing may take, which is for who enters to check.
     pub largest: u64,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Default)]
 struct Taken {
     bytes: u64,
     tasks: usize,
-    /// How many wait that go before the others.
-    awaited: usize,
+    /// The ranks of those that wait in turn.
+    waiting: BTreeMap<u64, usize>,
+    next_turn: u64,
 }
 
 /// A place in the room, until it is dropped.
 pub struct Place<'a> {
     room: &'a Room,
     bytes: u64,
+    /// How long it was awaited.
+    pub waited: Duration,
 }
 
 impl Room {
@@ -30,11 +36,7 @@ impl Room {
         Self {
             taken: Mutex::default(),
             left: Condvar::new(),
-            most: Taken {
-                bytes,
-                tasks,
-                awaited: 0,
-            },
+            most: (bytes, tasks),
             largest,
         }
     }
@@ -46,54 +48,75 @@ impl Room {
     /// Waits until there is room for this many bytes. What is larger than the
     /// room has it alone.
     pub fn enter(&self, bytes: u64) -> Place<'_> {
+        let started = Instant::now();
         let is_full = |taken: &mut Taken| self.is_full(taken, bytes);
         let taken = self
             .left
             .wait_while(self.lock(), is_full)
             .unwrap_or_else(PoisonError::into_inner);
-        self.take(taken, bytes)
+        self.take(taken, bytes, started)
     }
 
-    /// The same for what may not be wanted any more once there is room: `None` then.
-    /// What is awaited goes before the rest.
-    pub fn enter_if(
-        &self,
-        bytes: u64,
-        is_awaited: bool,
-        is_wanted: &dyn Fn() -> bool,
-    ) -> Option<Place<'_>> {
+    /// The same for what waits with others: the lowest `rank` enters first. It may
+    /// change meanwhile, which [`Self::rank_again`] tells. `None` once there is no rank
+    /// any more: nobody wants it.
+    pub fn enter_in_turn(&self, bytes: u64, rank: &dyn Fn() -> Option<usize>) -> Option<Place<'_>> {
+        let started = Instant::now();
         let mut taken = self.lock();
-        taken.awaited += usize::from(is_awaited);
-        let lets_pass = |taken: &Taken| !is_awaited && taken.awaited > 0;
-        while is_wanted() && (self.is_full(&taken, bytes) || lets_pass(&taken)) {
+        let turn = taken.next_turn;
+        taken.next_turn += 1;
+        loop {
+            let now = rank();
+            let before = match now {
+                Some(now) => taken.waiting.insert(turn, now),
+                None => taken.waiting.remove(&turn),
+            };
+            let is_first = taken.waiting.values().min() == now.as_ref();
+            if now.is_some() && is_first && !self.is_full(&taken, bytes) {
+                taken.waiting.remove(&turn);
+                return Some(self.take(taken, bytes, started));
+            }
+            // Another may be the first now.
+            if before != now {
+                self.left.notify_all();
+            }
+            now?;
             taken = self
                 .left
                 .wait(taken)
                 .unwrap_or_else(PoisonError::into_inner);
         }
-        taken.awaited -= usize::from(is_awaited);
-        if is_wanted() {
-            return Some(self.take(taken, bytes));
-        }
-        drop(taken);
-        // Others may have let this one pass.
+    }
+
+    /// Those that wait are to look at their ranks again.
+    pub fn rank_again(&self) {
+        let _taken = self.lock();
         self.left.notify_all();
-        None
+    }
+
+    /// The ranks of those that wait in turn, by when they came.
+    #[cfg(test)]
+    pub fn waiting(&self) -> BTreeMap<u64, usize> {
+        self.lock().waiting.clone()
     }
 
     fn is_full(&self, taken: &Taken, bytes: u64) -> bool {
         let is_alone = taken.tasks == 0;
-        let fits = taken.bytes.saturating_add(bytes) <= self.most.bytes;
-        !is_alone && !(fits && taken.tasks < self.most.tasks)
+        let fits = taken.bytes.saturating_add(bytes) <= self.most.0;
+        !is_alone && !(fits && taken.tasks < self.most.1)
     }
 
-    fn take(&self, mut taken: MutexGuard<'_, Taken>, bytes: u64) -> Place<'_> {
+    fn take(&self, mut taken: MutexGuard<'_, Taken>, bytes: u64, started: Instant) -> Place<'_> {
         taken.bytes = taken.bytes.saturating_add(bytes);
         taken.tasks += 1;
         drop(taken);
         // What let this one pass may have room as well.
         self.left.notify_all();
-        Place { room: self, bytes }
+        Place {
+            room: self,
+            bytes,
+            waited: started.elapsed(),
+        }
     }
 }
 
@@ -142,32 +165,41 @@ mod tests {
     }
 
     #[test]
-    fn what_is_awaited_goes_first_and_what_is_passed_is_dropped() {
+    fn the_lowest_rank_goes_first_whatever_it_was_and_what_has_none_leaves() {
         let room = Room::new(10, 1, 50);
-        let is_passed = AtomicBool::new(false);
+        let is_turned = AtomicBool::new(false);
         let (enters, entered) = mpsc::channel();
         thread::scope(|scope| {
             let first = room.enter(4);
-            let wait = |name, is_awaited, is_wanted: fn(&AtomicBool) -> bool| {
-                let (room, enters, is_passed) = (&room, enters.clone(), &is_passed);
+            for (name, before, after) in [
+                ("left", Some(0), None),
+                ("last", Some(1), Some(20)),
+                ("next", Some(2), Some(10)),
+                ("seen", Some(3), Some(0)),
+            ] {
+                let (room, enters, is_turned) = (&room, enters.clone(), &is_turned);
                 scope.spawn(move || {
-                    let place = room.enter_if(1, is_awaited, &|| is_wanted(is_passed));
+                    let rank = || {
+                        let is_turned = is_turned.load(Ordering::Relaxed);
+                        if is_turned { after } else { before }
+                    };
+                    let place = room.enter_in_turn(1, &rank);
                     let _ = enters.send((name, place.is_some()));
                 });
-            };
-            wait("next", false, |_| true);
-            wait("passed", true, |is_passed| {
-                !is_passed.load(Ordering::Relaxed)
-            });
-            wait("awaited", true, |_| true);
-            while room.lock().awaited < 2 {
+            }
+            while room.waiting().len() < 4 {
                 thread::yield_now();
             }
-            is_passed.store(true, Ordering::Relaxed);
+            is_turned.store(true, Ordering::Relaxed);
+            room.rank_again();
+            assert_eq!(entered.recv(), Ok(("left", false)));
+            let ranks = || room.waiting().values().sum::<usize>();
+            while ranks() != 30 {
+                thread::yield_now();
+            }
             drop(first);
-            let mut came: Vec<_> = entered.iter().take(3).collect();
-            came.retain(|(_, has_entered)| *has_entered);
-            assert_eq!(came, [("awaited", true), ("next", true)]);
+            let came: Vec<_> = entered.iter().take(3).collect();
+            assert_eq!(came, [("seen", true), ("next", true), ("last", true)]);
         });
     }
 }

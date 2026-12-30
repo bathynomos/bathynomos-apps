@@ -7,14 +7,9 @@ use std::io::Cursor;
 use fast_image_resize::images::Image;
 use fast_image_resize::{IntoImageView, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::codecs::jpeg::JpegEncoder;
-use image::{
-    DynamicImage, ExtendedColorType, GrayImage, ImageDecoder, ImageFormat, ImageReader, Limits,
-};
-use zune_core::bytestream::ZCursor;
-use zune_core::colorspace::ColorSpace;
-use zune_core::options::DecoderOptions;
-use zune_jpeg::JpegDecoder;
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageFormat, ImageReader, Limits};
 
+use crate::greys::Greys;
 use crate::room::{Place, Room};
 use crate::shelf::Size;
 
@@ -29,6 +24,8 @@ pub enum Error {
     Size(u32, u32),
     #[error("a picture of {0} by {1} pixels takes too much memory")]
     TooLarge(u32, u32),
+    #[error("nobody waits for the picture any more")]
+    Unwanted,
     #[error("the picture cannot be decoded: {0}")]
     Decode(#[from] image::ImageError),
     #[error("the picture cannot be read: {0}")]
@@ -122,25 +119,30 @@ pub enum Tones {
 /// Reads a file, whatever its name says it is, once there is room for it. The
 /// place is to be held as long as the picture is worked on.
 pub fn decode<'a>(file: &[u8], room: &'a Room) -> Result<(DynamicImage, Place<'a>), Error> {
-    let coded = Coded::read(file, room.largest)?;
-    let place = room.enter(coded.bytes(Tones::Colours));
-    Ok((coded.decode(Tones::Colours)?, place))
+    let coded = Coded::read(file, room.largest, Tones::Colours)?;
+    let place = room.enter(coded.bytes());
+    Ok((coded.decode(&|| true)?, place))
 }
 
 /// A file whose picture is not decoded yet.
 pub struct Coded<'a> {
-    file: &'a [u8],
     decoder: Box<dyn ImageDecoder + 'a>,
-    is_jpeg: bool,
+    tones: Tones,
+    /// A faster way, for a screen without colours and a file that allows it.
+    greys: Option<Greys<'a>>,
 }
 
 impl<'a> Coded<'a> {
-    pub fn read(file: &'a [u8], largest: u64) -> Result<Self, Error> {
+    pub fn read(file: &'a [u8], largest: u64, tones: Tones) -> Result<Self, Error> {
         let mut reader = ImageReader::new(Cursor::new(file)).with_guessed_format()?;
         let mut limits = Limits::default();
         limits.max_alloc = Some(largest);
         reader.limits(limits);
-        let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
+        let greys = match reader.format() {
+            Some(ImageFormat::Jpeg) if tones == Tones::Greys => Greys::of_jpeg(file),
+            Some(ImageFormat::WebP) if tones == Tones::Greys => Greys::of_webp(file),
+            _ => None,
+        };
         let decoder = reader.into_decoder()?;
         let (width, height) = decoder.dimensions();
         Size::new(width, height).ok_or(Error::Size(width, height))?;
@@ -148,57 +150,41 @@ impl<'a> Coded<'a> {
             return Err(Error::TooLarge(width, height));
         }
         Ok(Self {
-            file,
             decoder: Box::new(decoder),
-            is_jpeg,
+            tones,
+            greys,
         })
     }
 
     /// What it takes in memory.
-    pub fn bytes(&self, tones: Tones) -> u64 {
-        if self.is_jpeg && tones == Tones::Greys {
-            let (width, height) = self.decoder.dimensions();
-            u64::from(width) * u64::from(height)
-        } else {
-            self.decoder.total_bytes()
+    pub fn bytes(&self) -> u64 {
+        match &self.greys {
+            Some(greys) => {
+                let (width, height) = self.decoder.dimensions();
+                greys.bytes(u64::from(width) * u64::from(height))
+            }
+            None => self.decoder.total_bytes(),
         }
     }
 
-    pub fn decode(self, tones: Tones) -> Result<DynamicImage, Error> {
-        if self.is_jpeg
-            && tones == Tones::Greys
-            && let Some(greys) = greys(self.file)
-        {
-            return Ok(greys.into());
+    pub fn decode(self, is_wanted: &dyn Fn() -> bool) -> Result<DynamicImage, Error> {
+        if let Some(greys) = self.greys {
+            if let Some(greys) = greys.decode(is_wanted) {
+                return Ok(greys.into());
+            }
+            if !is_wanted() {
+                return Err(Error::Unwanted);
+            }
         }
         // The library only resizes these.
         Ok(match DynamicImage::from_decoder(self.decoder)? {
             picture if picture.color().has_alpha() => picture.into_rgba8().into(),
-            picture if picture.color().has_color() && tones == Tones::Colours => {
+            picture if picture.color().has_color() && self.tones == Tones::Colours => {
                 picture.into_rgb8().into()
             }
             picture => picture.into_luma8().into(),
         })
     }
-}
-
-/// The greys of a photograph, which its file holds apart from its colours. `None` when
-/// it does not, or when it is damaged.
-fn greys(file: &[u8]) -> Option<GrayImage> {
-    let options = DecoderOptions::default()
-        .set_strict_mode(false)
-        .set_max_width(usize::MAX)
-        .set_max_height(usize::MAX)
-        .jpeg_set_out_colorspace(ColorSpace::Luma);
-    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(file), options);
-    decoder.decode_headers().ok()?;
-    let has_greys = matches!(
-        decoder.input_colorspace(),
-        Some(ColorSpace::YCbCr | ColorSpace::Luma)
-    );
-    let greys = has_greys.then(|| decoder.decode().ok())??;
-    let (width, height) = decoder.dimensions()?;
-    GrayImage::from_raw(width.try_into().ok()?, height.try_into().ok()?, greys)
 }
 
 /// The picture `width` pixels wide, or as it is when it is not wider: the
@@ -267,7 +253,7 @@ pub fn resized(picture: &DynamicImage, (width, height): (u32, u32)) -> Result<Pi
 
 #[cfg(test)]
 mod tests {
-    use image::{Luma, Rgb, RgbImage, Rgba, RgbaImage};
+    use image::{GrayImage, Luma, Rgb, RgbImage, Rgba, RgbaImage};
 
     use super::*;
 
@@ -299,8 +285,8 @@ mod tests {
         for format in [ImageFormat::Jpeg, ImageFormat::Png] {
             let mut file = Cursor::new(Vec::new());
             colours.write_to(&mut file, format)?;
-            let coded = Coded::read(file.get_ref(), 1 << 20)?;
-            let greys = coded.decode(Tones::Greys)?;
+            let coded = Coded::read(file.get_ref(), 1 << 20, Tones::Greys)?;
+            let greys = coded.decode(&|| true)?;
             assert_eq!((greys.width(), greys.height()), (64, 48));
             let DynamicImage::ImageLuma8(greys) = greys else {
                 return Err("it has colours".into());

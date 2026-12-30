@@ -423,6 +423,7 @@ dependencies = [
  "fast_image_resize",
  "image",
  "jiff",
+ "libwebp-sys",
  "quick-xml",
  "rar-reader",
  "rustix",
@@ -1982,6 +1983,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c8469b4a23b962c1396b9b451dda50ef5b283e8dd309d69033475fa9b334324"
 dependencies = [
  "libc",
+ "pkg-config",
+]
+
+[[package]]
+name = "libwebp-sys"
+version = "0.14.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e9f5fb44f18054c7f3ceaab5c75ee33077edc79a25de3420eb8d7efda7b3de0e"
+dependencies = [
+ "cc",
+ "glob",
  "pkg-config",
 ]
 

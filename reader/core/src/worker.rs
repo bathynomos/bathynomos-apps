@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::io;
+use std::iter;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -661,15 +662,7 @@ impl Desk {
     /// Writes where the reader is, and what they chose. The books are opened and
     /// closed there too, in the order that the reader does it.
     fn write(self: &Arc<Self>, orders: &Receiver<Order>, attendants: &mut Attendants) {
-        let mut next = None;
-        while let Some(order) = next.take().or_else(|| orders.recv().ok()) {
-            next = orders.try_recv().ok();
-            // Many pages may be turned while one place is written.
-            if let Order::Mark { book, .. } = &order
-                && matches!(&next, Some(Order::Mark { book: next, .. }) if next == book)
-            {
-                continue;
-            }
+        for order in without_passed(orders) {
             let written = match order {
                 Order::Mark {
                     book,
@@ -750,5 +743,63 @@ impl Desk {
                 warn!(%error, "what the reader did last is not kept");
             }
         }
+    }
+}
+
+/// The orders, without the places that the reader has left by now: many pages may be
+/// turned while one is written.
+fn without_passed(orders: &Receiver<Order>) -> impl Iterator<Item = Order> {
+    let mut next = None;
+    iter::from_fn(move || {
+        loop {
+            let order = next.take().or_else(|| orders.recv().ok())?;
+            next = orders.try_recv().ok();
+            let is_passed = match (&order, &next) {
+                (Order::Mark { book, .. }, Some(Order::Mark { book: next, .. })) => book == next,
+                _ => false,
+            };
+            if !is_passed {
+                return Some(order);
+            }
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_last_of_the_places_that_wait_is_written() {
+        let (orders, waiting) = mpsc::channel();
+        let mark = |book: &str, page| Order::Mark {
+            book: Key {
+                shelf: DRIVES,
+                id: book.to_owned(),
+            },
+            progress: Progress {
+                page,
+                ..Progress::default()
+            },
+            seen: None,
+        };
+        for order in [
+            mark("a", 1),
+            mark("a", 2),
+            mark("b", 3),
+            mark("a", 4),
+            Order::Settle(DRIVES),
+            mark("a", 5),
+            mark("a", 6),
+        ] {
+            assert!(orders.send(order).is_ok());
+        }
+        drop(orders);
+        let written = without_passed(&waiting).map(|order| match order {
+            Order::Mark { progress, .. } => Some(progress.page),
+            _ => None,
+        });
+        let written: Vec<_> = written.collect();
+        assert_eq!(written, [Some(2), Some(3), Some(4), None, Some(6)]);
     }
 }

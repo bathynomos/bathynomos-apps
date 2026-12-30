@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use bathynomos_kit::memo::Memo;
 use bathynomos_kit::readers::{Count, Read, Readers};
 use image::DynamicImage;
-use tracing::warn;
+use tracing::{info, warn};
 
 use crate::novel::{Novels, Sight};
 use crate::picture::{self, Coded, Picture, Tones};
@@ -192,6 +192,15 @@ enum Error {
     Picture(#[from] picture::Error),
 }
 
+impl Error {
+    fn is_unwanted(&self) -> bool {
+        matches!(
+            self,
+            Self::Shelf(shelf::Error::Unwanted) | Self::Picture(picture::Error::Unwanted)
+        )
+    }
+}
+
 type Learn = Box<dyn Fn(Key, usize, Size) + Send + Sync>;
 
 /// The threads end with it.
@@ -301,10 +310,12 @@ impl Gallery {
         }
         let Some((book, pages)) = ahead else {
             self.inner.ahead().clear();
+            self.inner.room.rank_again();
             return;
         };
         let kept = pages.iter().map(|(page, _)| (book.clone(), *page));
         *self.inner.ahead() = kept.collect();
+        self.inner.room.rank_again();
         match self.of(book.shelf, &mut readers) {
             Ok(readers) => {
                 let pages = pages.into_iter();
@@ -336,12 +347,14 @@ impl Read for Reading {
             return;
         }
         // The view asks again for another part of a page that it goes on showing.
-        let is_wanted = || {
-            let is_next = |book: &Key, page: usize| self.0.is_next(book, page);
-            reply.is_wanted()
-                || matches!(&asked.subject, Subject::Page(book, page) if is_next(book, *page))
+        let rank = || match &asked.subject {
+            Subject::Page(book, page) => {
+                let rank = self.0.rank(book, *page);
+                rank.or(reply.is_wanted().then_some(0))
+            }
+            _ => reply.is_wanted().then_some(usize::MAX),
         };
-        match self.0.fitted(&asked, &is_wanted) {
+        match self.0.fitted(&asked, &rank) {
             Ok(picture) => {
                 let (top, height) = asked.rows.unwrap_or((0, picture.height));
                 let height = height.min(picture.height.saturating_sub(top));
@@ -350,7 +363,7 @@ impl Read for Reading {
             // The view may wait for the same one again by now.
             Err(_) if !reply.is_wanted() => {}
             Err(error) => {
-                if !matches!(error, Error::Shelf(shelf::Error::Unwanted)) {
+                if !error.is_unwanted() {
                     warn!(%error, "a picture is missing");
                 }
                 reply.miss(self.0.is_passing(asked.subject.shelf(), &error));
@@ -360,13 +373,14 @@ impl Read for Reading {
 
     fn prepare(&self, (book, page, width): Self::Ahead) {
         let key = (Subject::Page(book.clone(), page), width);
-        let is_wanted = || self.0.is_next(&book, page);
+        let rank = || self.0.rank(&book, page);
         let ready = self.0.fitted.get(&key, || {
-            let (whole, _place) = self.0.read(&book, page, false, &is_wanted)?;
+            let (whole, _place) = self.0.read(&book, page, &rank)?;
             Ok::<_, Error>(picture::fit(&whole, width)?)
         });
         match ready {
-            Ok(_) | Err(Error::Shelf(shelf::Error::Unwanted)) => {}
+            Ok(_) => {}
+            Err(error) if error.is_unwanted() => {}
             Err(error) => warn!(%error, page, "a page is not ready"),
         }
     }
@@ -377,10 +391,10 @@ impl Inner {
         self.ahead.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether it is seen or comes next in the book that is read.
-    fn is_next(&self, book: &Key, page: usize) -> bool {
+    /// How soon a page comes in the book that is read, from 0 for one that is seen.
+    fn rank(&self, book: &Key, page: usize) -> Option<usize> {
         let ahead = self.ahead();
-        ahead.iter().any(|(of, it)| (of, *it) == (book, page))
+        ahead.iter().position(|(of, it)| (of, *it) == (book, page))
     }
 
     fn is_passing(&self, shelf: ShelfId, error: &Error) -> bool {
@@ -397,18 +411,18 @@ impl Inner {
         &self,
         book: &Key,
         page: usize,
-        is_awaited: bool,
-        is_wanted: &dyn Fn() -> bool,
+        rank: &dyn Fn() -> Option<usize>,
     ) -> Result<(DynamicImage, Place<'_>), Error> {
         let shelf = self.shelves.of(book.shelf)?;
         let started = Instant::now();
-        let file = shelf.page(&book.id, page, is_wanted)?;
+        let file = shelf.page(&book.id, page, &|| rank().is_some())?;
         let read = started.elapsed();
-        let (picture, place) = self.decode(&file, is_awaited, is_wanted)?;
+        let (picture, place) = self.decode(&file, rank)?;
         let all = started.elapsed();
         if all > SLOW {
-            let bytes = file.len();
-            warn!(page, bytes, ?read, decoded = ?all - read, "a page was slow");
+            let (bytes, waited) = (file.len(), place.waited);
+            let decoded = all - read - waited;
+            info!(page, bytes, ?read, ?waited, ?decoded, "a page was slow");
         }
         let size = Size {
             width: picture.width(),
@@ -422,17 +436,19 @@ impl Inner {
     fn decode(
         &self,
         file: &[u8],
-        is_awaited: bool,
-        is_wanted: &dyn Fn() -> bool,
+        rank: &dyn Fn() -> Option<usize>,
     ) -> Result<(DynamicImage, Place<'_>), Error> {
-        let coded = Coded::read(file, self.room.largest)?;
-        let bytes = coded.bytes(self.tones);
-        let place = self.room.enter_if(bytes, is_awaited, is_wanted);
+        let coded = Coded::read(file, self.room.largest, self.tones)?;
+        let place = self.room.enter_in_turn(coded.bytes(), rank);
         let place = place.ok_or(shelf::Error::Unwanted)?;
-        Ok((coded.decode(self.tones)?, place))
+        Ok((coded.decode(&|| rank().is_some())?, place))
     }
 
-    fn fitted(&self, asked: &Asked, is_wanted: &dyn Fn() -> bool) -> Result<Arc<Picture>, Error> {
+    fn fitted(
+        &self,
+        asked: &Asked,
+        rank: &dyn Fn() -> Option<usize>,
+    ) -> Result<Arc<Picture>, Error> {
         let key = (asked.subject.clone(), asked.width);
         match &asked.subject {
             Subject::Text(book, sight) => {
@@ -442,17 +458,17 @@ impl Inner {
             Subject::Page(book, page) => self.fitted.get(&key, || {
                 let key = (book.clone(), *page);
                 let whole = self.pages.get(&key, || {
-                    let whole = self.read(book, *page, true, is_wanted);
+                    let whole = self.read(book, *page, rank);
                     whole.map(|(whole, _)| whole)
                 })?;
-                if !is_wanted() {
+                if rank().is_none() {
                     return Err(shelf::Error::Unwanted.into());
                 }
                 Ok(picture::fit(&whole, asked.width)?)
             }),
             Subject::SmallPage(book, page) => self.fitted.get(&key, || {
                 let file = self.shelves.of(book.shelf)?.small_page(&book.id, *page)?;
-                let (whole, _place) = self.decode(&file, false, is_wanted)?;
+                let (whole, _place) = self.decode(&file, rank)?;
                 Ok(picture::fit(&whole, asked.width)?)
             }),
             Subject::Cover(shelf, cover) => self.fitted.get(&key, || {
@@ -462,7 +478,7 @@ impl Inner {
                         picture::lighter(file, &self.room).ok().flatten()
                     })
                 })?;
-                let (whole, _place) = self.decode(&file, false, is_wanted)?;
+                let (whole, _place) = self.decode(&file, rank)?;
                 Ok(picture::fit(&whole, asked.width)?)
             }),
         }
@@ -471,6 +487,7 @@ impl Inner {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::fs;
     use std::io::{Cursor, Write};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -629,24 +646,45 @@ mod tests {
     fn pages_that_are_turned_fast_do_not_hold_up_the_one_where_the_reader_stops()
     -> Result<(), Box<dyn std::error::Error>> {
         const LAST: usize = 11;
-        let opened = open_book(LAST + 1)?;
-        let seen = Arc::new(AtomicUsize::new(0));
-        let (tells, told) = mpsc::channel();
-        // A slow processor: nothing is decoded before the reader stops.
-        let busy = opened.gallery.inner.room.enter(Limits::default().decoded);
-        for page in 0..=LAST {
-            seen.store(page, Ordering::Relaxed);
-            let turned = Turned {
-                page,
-                seen: Arc::clone(&seen),
-                tells: tells.clone(),
-            };
-            let asked = whole_page(&opened.book, page, 200);
-            opened.gallery.show(asked, Box::new(turned));
+        let forward: Vec<usize> = (0..=LAST).collect();
+        let back: Vec<usize> = (0..=LAST).rev().collect();
+        // On the way back, the pages that were just passed are the next ones to prepare.
+        for (pages, still_wanted) in [(forward, 0), (back, 3)] {
+            let mut opened = open_book(LAST + 1)?;
+            let (gallery, book) = (&mut opened.gallery, &opened.book);
+            // A slow processor: nothing is decoded before the reader stops, and then one
+            // page at a time.
+            let limits = Limits::default();
+            let inner = Arc::get_mut(&mut gallery.inner).ok_or("it is used")?;
+            inner.room = Room::new(limits.decoded, 1, limits.largest);
+            let inner = Arc::clone(&gallery.inner);
+            let busy = inner.room.enter(1);
+            let seen = Arc::new(AtomicUsize::new(0));
+            let (tells, told) = mpsc::channel();
+            for (turn, page) in pages.iter().enumerate() {
+                seen.store(*page, Ordering::Relaxed);
+                let ahead = (*page..=LAST).take(4);
+                *inner.ahead() = ahead.map(|page| (book.clone(), page)).collect();
+                inner.room.rank_again();
+                let turned = Turned {
+                    page: *page,
+                    seen: Arc::clone(&seen),
+                    tells: tells.clone(),
+                };
+                gallery.show(whole_page(book, *page, 200), Box::new(turned));
+                let ranks: Vec<usize> = (0..=turn.min(still_wanted)).rev().collect();
+                let is_settled = |waiting: BTreeMap<u64, usize>| {
+                    waiting.contains_key(&(turn as u64)) && waiting.into_values().eq(ranks.clone())
+                };
+                while !is_settled(inner.room.waiting()) {
+                    thread::yield_now();
+                }
+            }
+            drop(busy);
+            let stop = pages.last().copied().ok_or("no page")?;
+            assert_eq!(opened.decoded.recv()?, stop);
+            while told.recv_timeout(Duration::from_secs(10))? != (stop, 200) {}
         }
-        drop(busy);
-        assert_eq!(told.recv_timeout(Duration::from_secs(10))?, (LAST, 200));
-        assert_eq!(opened.decoded.try_iter().collect::<Vec<_>>(), [LAST]);
         Ok(())
     }
 
