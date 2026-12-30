@@ -150,7 +150,8 @@ fn open(state: &mut State, number: usize) {
 
 /// The answer to the last book that was asked for.
 fn learn_pages(state: &mut State, number: usize, pages: shelf::Result<(Pages, Habit)>) {
-    let request = state.opening.as_ref().map_or(0, |(request, _)| *request);
+    let request = state.opening.as_ref().and_then(|it| it.request);
+    let request = request.unwrap_or_default();
     let opened = pages.map(|(pages, habit)| Opened::Pictures(pages, habit));
     state.learn(News::Pages(request, book(number).key, opened));
 }
@@ -873,6 +874,39 @@ fn a_copy_that_is_whole_is_removed_once_it_is_agreed() -> TestResult {
     assert!(state.take_orders().is_empty());
     state.choose(0, 1);
     assert_eq!(state.take_orders(), [uncopy(1)]);
+
+    // The first is there whole, the second is not, and waits for a network.
+    learn(&mut state, Copy::Part(1, 4));
+    for (column, is_afar) in [(0, false), (1, true)] {
+        state.choose(1, column);
+        assert!(state.is_opening());
+        assert_eq!(state.is_opening_from_afar(), is_afar);
+        if !is_afar {
+            state.choose_back();
+        }
+    }
+    assert_eq!(state.awaited_copies(), 1);
+    let failed = state.request - 1;
+    state.hold_book();
+    state.take_orders();
+    let gone = server::Error::Unreachable(ureq::Error::ConnectionFailed);
+    let gone = Err(shelf::Error::Server(gone));
+    state.learn(News::Pages(failed, key(2), gone));
+    assert!(state.is_book_held() && state.dialog().is_none());
+    state.reconnect();
+    let is_asked = |it: &Order| matches!(it, Order::Pages { book, .. } if book.key == key(2));
+    assert!(state.take_orders().iter().any(is_asked));
+    assert!(state.is_opening() && !state.is_book_held());
+    state.choose_back();
+    state.reconnect();
+    assert!(!state.take_orders().iter().any(is_asked));
+
+    // A mark that is there already stays.
+    for is_read in [true, true, false] {
+        state.mark(0, is_read);
+        let page = state.series().and_then(|page| page.details.as_ref());
+        assert_eq!(page.map(|it| it.books[0].progress.finished), Some(is_read));
+    }
     Ok(())
 }
 
@@ -1572,7 +1606,8 @@ fn a_novel_is_laid_out_before_it_is_read() -> TestResult {
         }),
     );
     state.press(Button::Confirm);
-    let request = state.opening.as_ref().ok_or("nothing is opened")?.0;
+    let request = state.opening.as_ref().and_then(|it| it.request);
+    let request = request.ok_or("nothing is opened")?;
     let outline = novel::Outline {
         parts: vec![0, 1],
         ..novel::Outline::default()
@@ -1640,6 +1675,29 @@ fn the_home_of_a_server_is_asked_for_again_once_there_is_a_network() -> TestResu
     bring(&mut state, SERVER, Err(shelf::Error::Server(failed)));
     state.reconnect();
     assert_eq!(state.take_orders(), []);
+    Ok(())
+}
+
+#[test]
+fn a_series_that_did_not_come_is_asked_for_again_once_there_is_a_network() -> TestResult {
+    let mut state = State::new(vec![(SERVER, linked()?)], PREFERENCES);
+    let key = shelf::Key {
+        shelf: SERVER,
+        id: "meridian".to_owned(),
+    };
+    state.open_series(Series::named(key.clone(), "Meridian"));
+    let orders = state.take_orders();
+    let Some(Order::Details(request, _)) = orders.last() else {
+        return Err(format!("{orders:?}").into());
+    };
+    let gone = server::Error::Unreachable(ureq::Error::ConnectionFailed);
+    state.learn(News::Details(*request, Err(shelf::Error::Server(gone))));
+    state.reconnect();
+    let is_asked = |it: &Order| matches!(it, Order::Details(_, asked) if *asked == key);
+    assert_eq!(state.series().and_then(|page| page.trouble), None);
+    assert!(state.take_orders().iter().any(is_asked));
+    state.reconnect();
+    assert!(!state.take_orders().iter().any(is_asked));
     Ok(())
 }
 
