@@ -42,7 +42,7 @@ fn question(state: &State, dialog: Dialog, words: &Words) -> Option<Question> {
                         Some(Notice::SignInAgain) => words.reconnect,
                         _ => words.change_account,
                     },
-                    ServerOption::Away => words.away,
+                    ServerOption::OtherAddress => words.away,
                     ServerOption::SignOut => words.sign_out,
                 })
                 .collect::<Vec<_>>(),

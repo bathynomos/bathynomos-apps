@@ -27,7 +27,7 @@ use url::Url;
 use super::file::{Ask, Files};
 use super::{
     ANSWER_WITHIN, Account, Error, Found, Kind, LARGEST_ANSWER, MOST_REDIRECTS, Places, Result,
-    agent, answered, bytes, picture,
+    Side, agent, answered, bytes, picture,
 };
 use crate::archive::Source;
 use crate::naming::Name;
@@ -158,7 +158,8 @@ pub(super) fn answers(typed: &str) -> Result<Option<Found>> {
                 return Ok(Some(Found {
                     kind: Kind::Opds,
                     address,
-                    away: None,
+                    side: Side::Home,
+                    other: None,
                     is_open: true,
                 }));
             }
@@ -167,7 +168,8 @@ pub(super) fn answers(typed: &str) -> Result<Option<Found>> {
                 closed = Some(Found {
                     kind: Kind::Opds,
                     address: typed.to_owned(),
-                    away: None,
+                    side: Side::Home,
+                    other: None,
                     is_open: false,
                 });
             }

@@ -5,6 +5,7 @@ use serde_json::json;
 use super::*;
 use crate::copies::Downloaded;
 use crate::naming::{Kind, Name};
+use crate::server::Side;
 use crate::shelf::{Flow, Key as Id};
 
 type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
@@ -1296,7 +1297,8 @@ fn a_server_is_linked_step_by_step() -> TestResult {
     let found = Found {
         kind: server::Kind::Komga,
         address: "http://example.org".to_owned(),
-        away: None,
+        side: Side::Home,
+        other: None,
         is_open: false,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1343,7 +1345,8 @@ fn a_late_answer_is_not_taken_for_another() -> TestResult {
         Ok(Found {
             kind: server::Kind::Komga,
             address: address.to_owned(),
-            away: None,
+            side: Side::Home,
+            other: None,
             is_open: false,
         })
     };
@@ -1373,7 +1376,8 @@ fn a_catalogue_that_is_open_asks_for_no_name() -> TestResult {
     let found = Found {
         kind: server::Kind::Opds,
         address: "http://example.org/opds".to_owned(),
-        away: None,
+        side: Side::Home,
+        other: None,
         is_open: true,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1855,7 +1859,7 @@ fn only_the_letter_that_erases_acts_again_while_it_is_held() -> TestResult {
 fn who_signs_in_again_keeps_the_second_address() -> TestResult {
     let mut state = two_servers()?;
     let mut known = account()?;
-    known.away = Some("http://comics.away".to_owned());
+    known.other = Some("http://comics.away".to_owned());
     state.learn(News::Linked {
         shelf: 3,
         replaced: vec![SERVER],
@@ -1874,7 +1878,7 @@ fn who_signs_in_again_keeps_the_second_address() -> TestResult {
     let Some(Order::SignIn { found, .. }) = orders.last() else {
         return Err(format!("{orders:?}").into());
     };
-    assert_eq!(found.away, known.away);
+    assert_eq!(found.other, known.other);
     state.learn(News::SignedIn(state.request, Ok(known.clone())));
     let link = Order::Link {
         account: known.clone(),
@@ -1894,12 +1898,64 @@ fn who_signs_in_again_keeps_the_second_address() -> TestResult {
         }
     }
     type_text(&mut state, "");
-    known.away = None;
+    known.other = None;
     let link = Order::Link {
         account: known,
         before: Some(3),
     };
     assert_eq!(state.take_orders(), [link]);
+    Ok(())
+}
+
+#[test]
+fn a_server_that_was_met_away_is_asked_for_its_address_at_home() -> TestResult {
+    let mut state = two_servers()?;
+    let mut known = account()?;
+    known.side = Side::Away;
+    state.learn(News::Linked {
+        shelf: 3,
+        replaced: vec![SERVER],
+        account: known.clone(),
+    });
+    state.choose_top(0);
+    state.choose(0, 0);
+    state.choose(0, 0);
+    state.choose(0, 2);
+    assert_eq!(question(&state), Some(Question::OtherAddress(Side::Home)));
+    state.take_orders();
+    type_text(&mut state, "comics.home");
+    let look = Order::FindOther {
+        request: state.request,
+        account: known.clone(),
+        address: "comics.home".to_owned(),
+    };
+    assert_eq!(state.take_orders(), [look]);
+    let mut whole = known.clone();
+    whole.other = Some("http://comics.home".to_owned());
+    state.learn(News::SignedIn(state.request, Ok(whole.clone())));
+    assert!(state.is_linking());
+    state.learn(News::Linked {
+        shelf: 4,
+        replaced: vec![3],
+        account: whole.clone(),
+    });
+
+    // Its first address is looked for again, as what leads there may have to be linked
+    // again too.
+    state.choose(0, 0);
+    state.choose(0, 1);
+    state.take_orders();
+    type_text(&mut state, "");
+    let request = state.request;
+    let address = known.address.clone();
+    assert_eq!(state.take_orders(), [Order::Find { request, address }]);
+    let found = Found {
+        other: None,
+        ..Found::from(&known)
+    };
+    state.learn(News::Found(request, Ok(found)));
+    let asking = state.asking().ok_or("nothing is asked")?;
+    assert_eq!(asking.found(), Some(&Found::from(&whole)));
     Ok(())
 }
 
@@ -1921,17 +1977,17 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     // It is the same away from home, and keeps its name.
     state.choose(1, 0);
     state.choose(0, 2);
-    assert_eq!(question(&state), Some(Question::Away));
+    assert_eq!(question(&state), Some(Question::OtherAddress(Side::Away)));
     type_text(&mut state, "comics.away");
     let known = state.account(OTHER).ok_or("no server")?.clone();
-    let look = Order::FindAway {
+    let look = Order::FindOther {
         request: state.request,
         account: known.clone(),
         address: "comics.away".to_owned(),
     };
     assert_eq!(state.take_orders(), [look]);
     let mut moved = known.clone();
-    moved.away = Some("http://comics.away".to_owned());
+    moved.other = Some("http://comics.away".to_owned());
     state.learn(News::SignedIn(state.request, Ok(moved.clone())));
     let link = |account| Order::Link {
         account,
@@ -1939,6 +1995,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     };
     assert_eq!(state.take_orders(), [link(moved.clone())]);
     assert_eq!(state.page(), Page::Servers);
+    assert!(state.is_linking());
 
     // Another account takes its place, and keeps its name.
     state.choose(1, 0);
@@ -1947,7 +2004,8 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     let found = Found {
         kind: server::Kind::Komga,
         address: "http://example.org".to_owned(),
-        away: None,
+        side: Side::Home,
+        other: None,
         is_open: true,
     };
     let sign_in = |state: &mut State| -> TestResult {
@@ -1975,7 +2033,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
         account: account()?,
     });
     assert_eq!(state.server_names(), ["Komga", "Kavita 2"]);
-    assert!(state.account(OTHER).is_none());
+    assert!(state.account(OTHER).is_none() && !state.is_linking());
 
     state.choose_top(0);
     state.choose(0, 0);

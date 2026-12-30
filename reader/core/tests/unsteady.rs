@@ -161,7 +161,7 @@ fn redirect(to: SocketAddr) -> impl Fn(&str) -> Answer {
 
 fn sign_in(address: SocketAddr) -> server::Result<Account> {
     server::sign_in(
-        &server::find(&address.to_string())?,
+        &server::find(&address.to_string(), None)?,
         "reader",
         "password",
         None,
@@ -287,8 +287,8 @@ fn a_server_is_found_at_its_second_address_away_from_home() -> TestResult {
     let state = tempfile::tempdir()?;
     let shelves = shelves(state.path(), Some(Arc::new(tunnel)))?;
 
-    let account = shelves.find_away(&sign_in(home)?, away)?;
-    assert_eq!(account.away.as_deref(), Some(away));
+    let account = shelves.find_other(&sign_in(home)?, away)?;
+    assert_eq!(account.other.as_deref(), Some(away));
     assert!(is_told_a_secret(&asked_away));
     assert!(!is_open.load(Ordering::Relaxed));
 
@@ -324,6 +324,61 @@ fn a_server_is_found_at_its_second_address_away_from_home() -> TestResult {
 }
 
 #[test]
+fn a_server_is_first_met_away_from_home() -> TestResult {
+    let is_home = Arc::new(AtomicBool::new(false));
+    let (home, asked_home) = komga_near(&is_home)?;
+    let away = "http://comics.away:25600";
+    let is_away = Arc::new(AtomicBool::new(true));
+    let is_there = Arc::clone(&is_away);
+    let (proxy, asked_away) = serve(move |first| {
+        if is_there.load(Ordering::Relaxed) {
+            komga(&first.replacen(away, "", 1))
+        } else {
+            (AWAY, String::new(), Vec::new())
+        }
+    })?;
+    let is_open = Arc::new(AtomicBool::new(false));
+    let tunnel = Proxied {
+        proxy: format!("http://{proxy}"),
+        is_open: Arc::clone(&is_open),
+    };
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), Some(Arc::new(tunnel)))?;
+
+    let found = shelves.find(away)?;
+    assert_eq!((&*found.address, found.side), (away, Side::Away));
+    let account = shelves.sign_in(&found, "reader", "password")?;
+    assert!(is_told_a_secret(&asked_away));
+    let server = shelves.link(&account)?;
+    shelves.of(server)?.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Away));
+    assert!(is_open.load(Ordering::Relaxed));
+
+    // At home, it is asked there from now on, and all that is kept of it stays.
+    is_home.store(true, Ordering::Relaxed);
+    let owner = account.owner();
+    let account = shelves.find_other(&account, &home.to_string())?;
+    assert_eq!(account.at(Side::Home), Some(&*format!("http://{home}")));
+    assert_eq!(account.at(Side::Away), Some(away));
+    assert_eq!(account.owner(), owner);
+    let server = shelves.link(&account)?;
+    is_away.store(false, Ordering::Relaxed);
+    let shelf = shelves.of(server)?;
+    shelf.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Home));
+    assert!(is_told_a_secret(&asked_home) && !is_open.load(Ordering::Relaxed));
+    assert_eq!(shelves.servers(), [server]);
+
+    // And elsewhere again.
+    is_home.store(false, Ordering::Relaxed);
+    is_away.store(true, Ordering::Relaxed);
+    assert!(shelf.libraries().is_err());
+    shelf.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Away));
+    Ok(())
+}
+
+#[test]
 fn a_second_address_leads_to_the_same_server() -> TestResult {
     let (home, _asked) = serve(komga)?;
     let (other, _asked) = serve(|first| {
@@ -337,9 +392,9 @@ fn a_second_address_leads_to_the_same_server() -> TestResult {
     let state = tempfile::tempdir()?;
     let shelves = shelves(state.path(), None)?;
     let account = sign_in(home)?;
-    let to_other = shelves.find_away(&account, &other.to_string());
+    let to_other = shelves.find_other(&account, &other.to_string());
     assert!(matches!(to_other, Err(server::Error::Another)));
-    let to_page = shelves.find_away(&account, &page.to_string());
+    let to_page = shelves.find_other(&account, &page.to_string());
     assert!(matches!(to_page, Err(server::Error::Unknown)));
     assert!(!is_told_a_secret(&asked));
     Ok(())
@@ -465,7 +520,7 @@ fn a_place_waits_for_the_server_to_hear_it() -> TestResult {
 
     // It is not told as the place of someone else.
     let someone = server::sign_in(
-        &server::find(&server.to_string())?,
+        &server::find(&server.to_string(), None)?,
         "someone",
         "password",
         None,

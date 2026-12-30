@@ -391,13 +391,13 @@ impl Desk {
                 }
                 News::Details(request, inside)
             }
-            Order::Find { request, address } => News::Found(request, server::find(&address)),
-            Order::FindAway {
+            Order::Find { request, address } => News::Found(request, self.shelves.find(&address)),
+            Order::FindOther {
                 request,
                 account,
                 address,
             } => {
-                let found = self.shelves.find_away(&account, &address);
+                let found = self.shelves.find_other(&account, &address);
                 News::SignedIn(request, found)
             }
             Order::SignIn {
@@ -691,7 +691,11 @@ impl Desk {
                 Order::UncopySeries(series) => {
                     self.change_copies(series.shelf, |it| it.drop_series(&series.id))
                 }
-                Order::Link { account, before } => self.link(account, before, attendants),
+                Order::Link { account, before } => {
+                    self.link(account, before, attendants).inspect_err(|_| {
+                        (self.tell)(News::NotLinked);
+                    })
+                }
                 Order::SignOut(server) => self.sign_out(server, attendants),
                 Order::Rename(server, name) => self.rename(server, name),
                 Order::Habit(series, habit) => self
@@ -707,7 +711,7 @@ impl Desk {
                     self.keep(PREFERENCES, &preferences);
                     Ok(())
                 }
-                Order::Find { .. } | Order::FindAway { .. } | Order::SignIn { .. } => {
+                Order::Find { .. } | Order::FindOther { .. } | Order::SignIn { .. } => {
                     self.look_for(order).map_err(shelf::Error::from)
                 }
                 Order::Pages { request, book } => {
