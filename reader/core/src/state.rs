@@ -2,6 +2,7 @@
 //! the reader asks for, without Qt, files or servers.
 
 mod downloads;
+mod everything;
 mod home;
 mod search;
 pub mod sorting;
@@ -32,6 +33,7 @@ use crate::shelf::{
 };
 
 pub use downloads::Downloads;
+use everything::Everything;
 use home::notice;
 pub use home::{About, Featured, Home, Notice, Row, Top};
 pub use search::Search;
@@ -247,6 +249,8 @@ pub enum Sign {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Subject {
+    /// What all the shelves have.
+    Everything,
     /// All that a shelf has, or one of its categories.
     Category(ShelfId, Option<Category>),
     Search(String),
@@ -468,6 +472,7 @@ pub struct State {
     grids: Vec<Grid>,
     search: Search,
     downloads: Downloads,
+    everything: Everything,
     asks_for_words: bool,
     series: Option<SeriesPage>,
     /// The book that is read: one of these at most is there.
@@ -519,6 +524,7 @@ impl State {
             grids: Vec::new(),
             search: Search::default(),
             downloads: Downloads::default(),
+            everything: Everything::default(),
             asks_for_words: false,
             series: None,
             reading: None,
@@ -559,7 +565,7 @@ impl State {
             Top::Settings => Page::Settings,
             Top::Search => Page::Search,
             Top::Home => Page::Home,
-            Top::Category(..) => Page::Grid,
+            Top::Everything | Top::Category(..) => Page::Grid,
             Top::Downloads => Page::Downloads,
         }
     }
@@ -852,6 +858,7 @@ impl State {
                     self.home.copied.insert(shelf, copied);
                     self.arrange_downloads();
                     self.home.arrange(&self.shelves());
+                    self.show_everything();
                 }
             }
             News::Copying(shelf, states) => {
@@ -910,7 +917,7 @@ impl State {
             Ok(rows) => {
                 self.home.brought.insert(shelf, rows);
                 self.home.trouble.remove(&shelf);
-                if shelf != DRIVES {
+                if shelf != DRIVES && !self.home.is_joined {
                     let request = self.next_request();
                     self.home.genres_asked.insert(shelf, request);
                     self.orders.push(Order::Genres(request, shelf));
@@ -919,6 +926,7 @@ impl State {
                 let told = self.home.told.iter_mut();
                 let its_own = told.filter(|(key, _)| key.shelf == shelf);
                 its_own.for_each(|(_, told)| told.is_asked = false);
+                self.list_again(shelf);
             }
             // What it brought before is still there to see.
             Err(error) => {
@@ -932,6 +940,9 @@ impl State {
     }
 
     fn learn_part(&mut self, request: Request, part: usize, result: shelf::Result<Part>) {
+        let Some(result) = self.learn_listing(request, part, result) else {
+            return;
+        };
         // One that is under others is seen again.
         let awaits = |grid: &&mut Grid| grid.request == request;
         let Some(grid) = self.grids.iter_mut().find(awaits) else {
@@ -1120,6 +1131,7 @@ impl State {
         self.servers.retain(|(id, _)| *id != shelf);
         self.home.forget(shelf);
         self.arrange_downloads();
+        self.forget_listing(shelf);
     }
 
     // What the reader does.
@@ -1211,12 +1223,6 @@ impl State {
         }
         self.preferences.text = text;
         self.orders.push(Order::Keep(self.preferences));
-    }
-
-    /// Keeps the drives in the menu, even while there is no book on them.
-    pub fn keep_drives_in_menu(&mut self) {
-        self.home.has_drives = true;
-        self.home.arrange(&self.shelves());
     }
 
     pub fn set_columns(&mut self, columns: usize) {
@@ -1618,6 +1624,7 @@ impl State {
 
     fn open_top(&mut self, top: Top) {
         match top {
+            Top::Everything => self.open_everything(),
             Top::Category(shelf, category) => self.open_category(shelf, category),
             Top::Search if self.asks_for_words => self.ask_text(Question::Search),
             Top::Search => self.open_search(),
@@ -1974,7 +1981,8 @@ impl State {
         }
     }
 
-    fn copy_books(&mut self, books: Vec<shelf::Key>) {
+    /// Copies these books of the series that is open to this device.
+    pub fn copy_books(&mut self, books: Vec<shelf::Key>) {
         let details = self.series.as_ref().and_then(|page| page.details.clone());
         if let Some(details) = details {
             let shelf = details.series.key.shelf;

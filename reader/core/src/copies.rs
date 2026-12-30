@@ -17,7 +17,8 @@ use crate::archive::Source;
 use crate::files;
 use crate::naming::{self, Name};
 use crate::shelf::{
-    self, Book, Cover, Details, Error, Flow, Key, Mark, Pages, Progress, Result, Series, ShelfId,
+    self, Book, Cover, Details, Error, Flow, Key, Kind, Mark, Pages, Progress, Result, Series,
+    ShelfId,
 };
 use crate::way::Way;
 
@@ -112,6 +113,7 @@ struct KeptSeries {
     genres: Vec<String>,
     summary: String,
     flow: Option<Flow>,
+    kind: Option<Kind>,
     /// In the order in which they are read.
     books: Vec<KeptBook>,
 }
@@ -413,6 +415,7 @@ impl Copies {
             genres: details.genres.clone(),
             summary: details.summary.clone(),
             flow: details.flow,
+            kind: details.series.kind,
             books: wanted,
         };
         writing.change(|all| all.keep(id, series))
@@ -829,7 +832,10 @@ impl Copies {
                 year: series.year,
                 unread: Some(unread),
                 books: Some(books.len()),
-                kind: None,
+                kind: series.kind.or_else(|| {
+                    let is_novel = books.iter().all(|book| book.is_novel);
+                    Some(Kind::told(is_novel, series.flow))
+                }),
                 added: None,
                 read: books.iter().filter_map(|book| book.progress.at).max(),
             },

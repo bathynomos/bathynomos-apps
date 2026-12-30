@@ -524,7 +524,9 @@ impl Shelf for Jellyfin {
             Some(_) => return Err(shelf::Error::Gone),
             None => {
                 for library in self.libraries()? {
-                    let listed = self.list(&library.id, part)?;
+                    let mut listed = self.list(&library.id, part)?;
+                    let kind = shelf::Kind::named(&library.name);
+                    listed.series.iter_mut().for_each(|it| it.kind = kind);
                     all.series.extend(listed.series);
                     all.more |= listed.more;
                 }

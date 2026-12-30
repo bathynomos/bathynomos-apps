@@ -18,6 +18,8 @@ pub enum Top {
     Search,
     /// The rows of this screen.
     Home,
+    /// What all the shelves have.
+    Everything,
     /// All that a shelf has, or a library of a server.
     Category(ShelfId, Option<Category>),
     /// What was downloaded.
@@ -137,8 +139,8 @@ pub struct Home {
     /// one when the page was opened, or the reader moved it since.
     pub(super) is_led: bool,
     pub menu: Menu<Top>,
-    /// Whether the drives are in the menu without any book too.
-    pub(super) has_drives: bool,
+    /// Whether the shelves make one library, which has the series of the servers.
+    pub(super) is_joined: bool,
     /// Changes with what the menu and the rows hold, and not with the focus.
     pub edition: i32,
 }
@@ -205,10 +207,11 @@ impl Home {
             let rows = self.brought.get(shelf);
             rows.map_or(Vec::new(), |rows| latest(shelf, &rows.latest))
         };
+        let notice = |shelf: &ShelfId| Some(Row::Notice(*shelf, *self.trouble.get(shelf)?));
         let served = |shelf: &ShelfId| {
             let mut rows = brought(shelf);
             // Where the reader would look for what it does not bring.
-            rows.extend(self.trouble.get(shelf).map(|it| Row::Notice(*shelf, *it)));
+            rows.extend(notice(shelf));
             rows
         };
         let genres = |shelf: &ShelfId| {
@@ -219,9 +222,13 @@ impl Home {
         let mut rows = vec![Row::Started(started)];
         // What was just plugged in comes first.
         rows.extend(brought(&DRIVES));
-        rows.push(Row::Copies(copied));
-        rows.extend(servers(shelves).flat_map(served));
-        rows.extend(servers(shelves).flat_map(genres));
+        if self.is_joined {
+            rows.extend(servers(shelves).filter_map(notice));
+        } else {
+            rows.push(Row::Copies(copied));
+            rows.extend(servers(shelves).flat_map(served));
+            rows.extend(servers(shelves).flat_map(genres));
+        }
         rows.retain(|row| rows::Row::count(row) > 0);
         if rows.is_empty() && self.awaited.is_empty() {
             rows.push(Row::Link);
@@ -248,19 +255,18 @@ impl Home {
 
     fn arrange_top(&mut self, shelves: &[ShelfId]) {
         let mut tops = vec![Top::Settings, Top::Search, Top::Home];
-        let drives = Top::Category(DRIVES, None);
-        if self.has_drives {
-            tops.push(drives.clone());
+        if self.is_joined {
+            tops.push(Top::Everything);
         }
-        for shelf in [DRIVES].iter().chain(servers(shelves)) {
+        let apart = [DRIVES].into_iter().chain(servers(shelves).copied());
+        for shelf in apart.filter(|_| !self.is_joined) {
             let latest = self
                 .brought
-                .get(shelf)
+                .get(&shelf)
                 .into_iter()
                 .flat_map(|it| &it.latest);
             let filled = latest.filter(|(_, part)| part.more || !part.series.is_empty());
-            let filled = filled.map(|(category, _)| Top::Category(*shelf, category.clone()));
-            tops.extend(filled.filter(|it| !self.has_drives || *it != drives));
+            tops.extend(filled.map(|(category, _)| Top::Category(shelf, category.clone())));
         }
         if self.copied.values().any(|it| !it.books.is_empty()) {
             tops.push(Top::Downloads);

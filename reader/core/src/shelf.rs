@@ -55,11 +55,33 @@ pub struct Series {
 }
 
 /// What the books of a series are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Manga,
     Comic,
     Novel,
+}
+
+impl Kind {
+    /// That of a directory or of a library which has the name of a kind.
+    pub fn named(name: &str) -> Option<Self> {
+        match name.to_lowercase().as_str() {
+            "manga" | "mangas" => Some(Self::Manga),
+            "comic" | "comics" | "bd" | "bandes dessinées" => Some(Self::Comic),
+            "novel" | "novels" | "light novels" | "roman" | "romans" | "books" | "ebooks"
+            | "livres" => Some(Self::Novel),
+            _ => None,
+        }
+    }
+
+    /// That of books of which nothing else is known.
+    pub fn told(is_novel: bool, flow: Option<Flow>) -> Self {
+        match flow {
+            _ if is_novel => Self::Novel,
+            Some(Flow::RightToLeft) => Self::Manga,
+            _ => Self::Comic,
+        }
+    }
 }
 
 impl Series {

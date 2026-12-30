@@ -718,6 +718,7 @@ fn blake(first: &str) -> Answer {
     let body = match path {
         "/api/v1/series/blake" => json!({
             "id": "blake",
+            "libraryId": "comics",
             "booksCount": 2,
             "booksReadCount": 0,
             "metadata": { "title": "Blake", "summary": "", "readingDirection": "", "genres": [] },

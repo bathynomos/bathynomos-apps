@@ -452,15 +452,85 @@ fn a_book_that_is_closed_leads_back_to_its_series() {
 #[test]
 fn the_drives_are_listed_again_once_a_book_of_them_is_read() {
     let mut state = state();
-    state.keep_drives_in_menu();
-    let top = state.place_of(&Top::Category(DRIVES, None));
+    state.join_shelves();
+    let top = state.place_of(&Top::Everything);
     state.choose_top(top.unwrap_or_default());
     assert_eq!(state.page(), Page::Grid);
     state.take_orders();
     state.learn(News::Settled(DRIVES));
+    let asked = state.home.awaited[&DRIVES];
+    state.learn(News::Home(asked, DRIVES, Ok(HomeRows::default())));
     let orders = state.take_orders();
     let is_listed = |it: &Order| matches!(it, Order::Part { shelf: DRIVES, .. });
     assert!(orders.iter().any(is_listed), "{orders:?}");
+}
+
+#[test]
+fn all_the_shelves_make_one_library() -> TestResult {
+    let mut state = State::new(vec![(SERVER, linked()?)], PREFERENCES);
+    state.join_shelves();
+    let copied = Series {
+        books: Some(2),
+        ..series(SERVER, "Blake")
+    };
+    state.learn(News::Copies(
+        SERVER,
+        Copied {
+            series: vec![copied.clone()],
+            ..Copied::default()
+        },
+    ));
+    let top = state.place_of(&Top::Everything);
+    state.choose_top(top.ok_or("the menu has no library")?);
+    let titles = |state: &State| -> Vec<String> {
+        let grid = state.grid().map_or(&[][..], |grid| &grid.series);
+        grid.iter().map(|it| it.title.clone()).collect()
+    };
+    // What is on the device does not wait for the server.
+    assert_eq!(titles(&state), ["Blake"]);
+    let asked = |state: &mut State, shelf: ShelfId| {
+        let orders = state.take_orders();
+        orders.iter().rev().find_map(|order| match order {
+            Order::Part {
+                request,
+                shelf: of,
+                part,
+                ..
+            } if *of == shelf => Some((*request, *part)),
+            _ => None,
+        })
+    };
+    let (request, _) = asked(&mut state, SERVER).ok_or("the server is not asked")?;
+    let part = |names: &[&str], more| Part {
+        series: names.iter().map(|it| series(SERVER, it)).collect(),
+        more,
+    };
+    state.learn(News::Part(request, 0, Ok(part(&["Alone"], true))));
+    assert_eq!(titles(&state), ["Alone", "Blake"]);
+    assert_eq!(asked(&mut state, SERVER), Some((request, 1)));
+    state.learn(News::Part(request, 1, Ok(part(&["Blake", "Corto"], false))));
+    assert_eq!(titles(&state), ["Alone", "Blake", "Corto"]);
+
+    let grid = state.grid().ok_or("the library is closed")?;
+    let here: Vec<_> = grid.series.iter().map(|it| state.on_device(it)).collect();
+    assert_eq!(here, [None, Some(&copied), None]);
+
+    // It is asked again once it may have changed, and what it had stays meanwhile.
+    state.choose_top(state.place_of(&Top::Home).unwrap_or_default());
+    bring(&mut state, SERVER, Ok(HomeRows::default()));
+    assert_eq!(asked(&mut state, SERVER), None);
+    state.choose_top(top.unwrap_or_default());
+    let (again, _) = asked(&mut state, SERVER).ok_or("the server is not asked again")?;
+    assert_eq!(titles(&state), ["Alone", "Blake", "Corto"]);
+    let gone = server::Error::Unreachable(ureq::Error::ConnectionFailed);
+    state.learn(News::Part(again, 0, Err(shelf::Error::Server(gone))));
+    assert_eq!(titles(&state), ["Alone", "Blake", "Corto"]);
+    assert_eq!(state.trouble(SERVER), Some(Notice::Unreachable));
+
+    state.ask(Dialog::SignOut(SERVER));
+    press(&mut state, &[Button::Right, Button::Confirm]);
+    assert!(titles(&state).is_empty());
+    Ok(())
 }
 
 #[test]

@@ -22,16 +22,6 @@ pub struct Inside {
     pub(super) flow: Option<Flow>,
 }
 
-/// The directories at the top of a drive whose name is that of a kind of books.
-fn kind_of(directory: &str) -> Option<Kind> {
-    match directory.to_lowercase().as_str() {
-        "manga" | "mangas" => Some(Kind::Manga),
-        "comic" | "comics" | "bd" => Some(Kind::Comic),
-        "novel" | "novels" | "roman" | "romans" => Some(Kind::Novel),
-        _ => None,
-    }
-}
-
 /// What the directories that lead to a book tell: under a kind there may be authors,
 /// and their series under them.
 struct Way<'a> {
@@ -45,7 +35,7 @@ struct Way<'a> {
 impl<'a> Way<'a> {
     fn of(folder: &'a Folder) -> Self {
         let mut directories = folder.directories.iter();
-        let kind = folder.directories.first().and_then(|it| kind_of(it));
+        let kind = folder.directories.first().and_then(|it| Kind::named(it));
         if kind.is_some() {
             directories.next();
         }
@@ -106,7 +96,7 @@ pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
                     continue;
                 }
             };
-            one.kind = kind.or_else(|| Some(kind_told(is_novel, inside)));
+            one.kind = kind.or_else(|| Some(Kind::told(is_novel, inside.and_then(|it| it.flow))));
             // Until a novel is read, the directory may as well be that of its series.
             credit(&mut one, inside, inside.and(above).or(author));
             put(&mut folders, id, one);
@@ -117,7 +107,7 @@ pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
         let inside = rest.books.iter().find_map(|it| told.get(&it.id));
         rest.kind = kind.or_else(|| {
             let is_novel = rest.books.iter().all(|it| archive::is_novel(&it.path));
-            Some(kind_told(is_novel, inside))
+            Some(Kind::told(is_novel, inside.and_then(|it| it.flow)))
         });
         credit(&mut rest, inside, author);
         put(&mut folders, id.clone(), rest);
@@ -126,14 +116,6 @@ pub fn arranged(found: &Folders, told: &BTreeMap<String, Inside>) -> Folders {
         in_order(&mut folder.books);
     }
     folders
-}
-
-fn kind_told(is_novel: bool, inside: Option<&Inside>) -> Kind {
-    match inside.and_then(|it| it.flow) {
-        _ if is_novel => Kind::Novel,
-        Some(Flow::RightToLeft) => Kind::Manga,
-        _ => Kind::Comic,
-    }
 }
 
 /// Volumes follow their numbers, whatever their files are called.

@@ -2,7 +2,7 @@
 //! keys that stand for a password.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -21,8 +21,8 @@ use crate::archive::Source;
 use crate::naming::{Heading, Name};
 use crate::novel::PAGES;
 use crate::shelf::{
-    self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Pages, Part, Progress, Series,
-    Shelf, ShelfId, Size, Spot,
+    self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Kind, Pages, Part, Progress,
+    Series, Shelf, ShelfId, Size, Spot,
 };
 
 /// How many books or series a row of the home screen shows at most.
@@ -70,6 +70,8 @@ pub struct Komga {
     parts: Mutex<HashMap<String, Arc<Vec<PartOf>>>>,
     /// Tells the places of this device from those of the others.
     device: String,
+    /// What the libraries hold, where their names tell it, by their ids.
+    kinds: OnceLock<HashMap<String, Kind>>,
 }
 
 #[derive(Deserialize)]
@@ -88,6 +90,7 @@ struct LibraryDto {
 #[serde(rename_all = "camelCase")]
 struct SeriesDto {
     id: String,
+    library_id: String,
     books_count: usize,
     books_read_count: usize,
     metadata: SeriesMetadata,
@@ -209,6 +212,7 @@ impl Komga {
             shelf,
             files: Files::new(),
             parts: Mutex::default(),
+            kinds: OnceLock::new(),
         }
     }
 
@@ -219,7 +223,25 @@ impl Komga {
         }
     }
 
+    /// What the libraries hold. Asked again as long as the server does not tell.
+    fn kinds(&self) -> Result<&HashMap<String, Kind>> {
+        if let Some(kinds) = self.kinds.get() {
+            return Ok(kinds);
+        }
+        let libraries: Vec<LibraryDto> = self.site.get("api/v1/libraries", &[])?;
+        let kinds = libraries.into_iter();
+        let kinds = kinds.filter_map(|it| Some((it.id, Kind::named(&it.name)?)));
+        let kinds = kinds.collect();
+        Ok(self.kinds.get_or_init(|| kinds))
+    }
+
     fn series(&self, series: SeriesDto) -> Series {
+        let kinds = self.kinds.get();
+        let named_kind = kinds.and_then(|kinds| kinds.get(&series.library_id).copied());
+        let kind = named_kind.unwrap_or_else(|| {
+            // The books tell whether they are novels, and not their series.
+            Kind::told(false, flow(&series.metadata.reading_direction))
+        });
         let named = Series::named(self.key(series.id), &series.metadata.title);
         let authors = series.books_metadata.authors.into_iter();
         let writers = authors.filter(|author| author.role == "writer");
@@ -232,6 +254,8 @@ impl Komga {
                 .map(Date::year)
                 .or(named.year),
             unread: Some(series.books_count.saturating_sub(series.books_read_count)),
+            books: Some(series.books_count),
+            kind: Some(kind),
             ..named
         }
     }
@@ -349,6 +373,7 @@ impl Komga {
     }
 
     fn list_series(&self, query: &[(&str, &str)], search: &Value) -> Result<Part> {
+        self.kinds()?;
         let listed = self.site.post("api/v1/series/list", query, search)?;
         Ok(self.part(listed))
     }
@@ -479,14 +504,19 @@ impl Shelf for Komga {
         };
         let genres = series.metadata.genres.iter().map(|it| named(it)).collect();
         let flow = flow(&series.metadata.reading_direction);
-        let series = self.series(series);
+        self.kinds()?;
+        let mut series = self.series(series);
+        let books = self.books(listed);
+        if !books.is_empty() && books.iter().all(|book| book.is_novel) {
+            series.kind = Some(Kind::Novel);
+        }
         Ok(Details {
             authors: series.made_by(authors),
             summary,
             genres,
             flow,
             series,
-            books: self.books(listed),
+            books,
         })
     }
 

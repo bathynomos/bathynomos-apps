@@ -1,7 +1,8 @@
 //! Kavita (<https://www.kavitareader.com/docs/api/>), 0.8.9 or later, which
 //! takes its keys in a header.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -25,8 +26,9 @@ const PART: usize = 200;
 
 /// Of the servers' own numbers: what a series is made of.
 const EPUB: u32 = 3;
-/// The kinds of libraries that hold manga.
+/// The kinds of libraries that hold manga, and those that hold novels.
 const MANGA: u32 = 0;
+const NOVELS: [u32; 2] = [2, 4];
 /// What a volume or a chapter without a number has instead.
 const NO_NUMBER: f64 = -100_000.0;
 const SPECIAL: f64 = 100_000.0;
@@ -58,12 +60,16 @@ pub struct Kavita {
     key: String,
     shelf: ShelfId,
     files: Files,
+    /// What each library holds, by their ids.
+    kinds: OnceLock<HashMap<u32, shelf::Kind>>,
 }
 
 #[derive(Deserialize)]
 struct LibraryDto {
     id: u32,
     name: String,
+    #[serde(rename = "type")]
+    holds: u32,
 }
 
 #[derive(Deserialize)]
@@ -252,6 +258,11 @@ impl Contents {
     }
 }
 
+fn kind(library: u32) -> shelf::Kind {
+    let flow = (library == MANGA).then_some(Flow::RightToLeft);
+    shelf::Kind::told(NOVELS.contains(&library), flow)
+}
+
 impl Kavita {
     pub(super) fn new(site: Site, key: &str, shelf: ShelfId) -> Self {
         Self {
@@ -259,6 +270,7 @@ impl Kavita {
             key: key.to_owned(),
             shelf,
             files: Files::new(),
+            kinds: OnceLock::new(),
         }
     }
 
@@ -273,9 +285,21 @@ impl Kavita {
         Series::named(self.key(id.to_string()), &title)
     }
 
-    fn series(&self, series: Vec<SeriesDto>) -> Vec<Series> {
-        let series = series.into_iter();
-        series.map(|it| self.one(it.id, it.title())).collect()
+    /// What each library holds. Asked again as long as the server does not tell.
+    fn kinds(&self) -> Result<&HashMap<u32, shelf::Kind>> {
+        if let Some(kinds) = self.kinds.get() {
+            return Ok(kinds);
+        }
+        let libraries: Vec<LibraryDto> = self.site.get("api/Library/libraries", &[])?;
+        let kinds = libraries.iter().map(|it| (it.id, kind(it.holds))).collect();
+        Ok(self.kinds.get_or_init(|| kinds))
+    }
+
+    fn series(&self, series: &SeriesDto) -> Result<Series> {
+        Ok(Series {
+            kind: self.kinds()?.get(&series.library_id).copied(),
+            ..self.one(series.id, series.title())
+        })
     }
 
     fn mentions(&self, series: Vec<Mention>) -> Vec<Series> {
@@ -305,7 +329,10 @@ impl Kavita {
         let listed: Vec<SeriesDto> = self.site.post("api/Series/all-v2", &query, &filter)?;
         Ok(Part {
             more: listed.len() == size,
-            series: self.series(listed),
+            series: listed
+                .iter()
+                .map(|it| self.series(it))
+                .collect::<Result<_>>()?,
         })
     }
 
@@ -438,7 +465,7 @@ impl Shelf for Kavita {
         let about: Metadata = self.site.get("api/Series/metadata", &[("seriesId", id)])?;
         let (books, library) = self.books(&series)?;
         let people = about.writers.into_iter().chain(about.pencillers);
-        let series = self.one(series.id, series.title());
+        let series = self.series(&series)?;
         Ok(Details {
             authors: series.made_by(people.map(|person| person.name)),
             series,
