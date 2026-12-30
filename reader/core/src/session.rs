@@ -20,8 +20,8 @@ use crate::shelf;
 use crate::state::{DRIVES, News, Page, Preferences, State};
 use crate::worker::{Kept, Tell, Workers};
 
-/// How many spreads after the one that is seen are read before they are asked
-/// for.
+/// How many spreads next to the one that is seen, the way the reader goes, are read
+/// before they are asked for.
 const AHEAD: usize = 3;
 
 pub struct Session {
@@ -140,9 +140,12 @@ impl Session {
         });
         if self.prepared != ahead {
             if let Some(reading) = self.state.reading()
-                && let Some((book, _)) = &ahead
+                && let Some((book, pages)) = &ahead
             {
-                gallery.follow(book, reading.page()..reading.page_count());
+                let pages = pages.iter().map(|(page, _)| *page);
+                let first = pages.min().filter(|_| reading.goes_back());
+                let first = first.unwrap_or(reading.page());
+                gallery.follow(book, first..reading.page_count());
             }
             gallery.prepare(ahead.clone());
             self.prepared = ahead;

@@ -52,7 +52,8 @@ struct Reading {
     /// Tells it from the same book opened before: a page that was on its way then is
     /// not one of this time.
     opening: u64,
-    /// The page that is seen, and all those that follow.
+    /// The page that is seen, or those before it when the reader goes back, and all
+    /// those that follow.
     wanted: Range<usize>,
     pages: Pages,
     /// Those that the reader waits for: the others let them go first.
@@ -170,7 +171,7 @@ impl Ahead {
         }))
     }
 
-    /// The reader sees the first of these pages of a book, and will want the others.
+    /// The reader sees one of these pages of a book, and will want the others.
     pub fn follow(&self, book: &str, wanted: Range<usize>) {
         let mut state = self.0.lock();
         if state.is_over {

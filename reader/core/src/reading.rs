@@ -151,7 +151,7 @@ pub struct Reading {
     spread: usize,
     /// The first page that is seen.
     page: usize,
-    /// The last page was turned towards the start of the book.
+    /// The reader goes towards the start of the book, since they last jumped.
     goes_back: bool,
     /// The first page that was seen before a jump.
     origin: Origin<usize>,
@@ -247,15 +247,20 @@ impl Reading {
         self.spreads.get(self.spread).map_or(&[], Vec::as_slice)
     }
 
-    /// The pages that are seen, those of the spreads that come next the way the reader
-    /// goes, up to so many, and that of the other way: with their widths on the
-    /// screen. Only those that are seen are as large as they are enlarged: large pages
-    /// take a lot of memory.
+    pub fn goes_back(&self) -> bool {
+        self.goes_back
+    }
+
+    /// The pages that are seen, then those of up to so many spreads the way the reader
+    /// goes, then a page the other way: with their widths on the screen. Only those
+    /// that are seen are as large as they are enlarged: large pages take a lot of
+    /// memory.
     pub fn ahead(&self, spreads: usize) -> Vec<(usize, f64)> {
-        // These are so large that only the next one is worth its memory.
+        // These may be so large that one more would take the place of the next one.
         let (spreads, others) = match self.display() {
             Display::Across => (spreads.min(1), 0),
-            _ => (spreads, 1),
+            Display::Strip | Display::Two => (spreads, 0),
+            Display::One => (spreads, 1),
         };
         let (after, before) = if self.goes_back {
             (others, spreads)
@@ -740,7 +745,8 @@ impl Reading {
     /// The strip moved, and this page is now at its middle.
     pub fn see(&mut self, page: usize) {
         if self.display() == Display::Strip && page != self.page && page < self.page_count() {
-            self.origin.turn(page > self.page);
+            self.goes_back = page < self.page;
+            self.origin.turn(!self.goes_back);
             (self.spread, self.page) = (page, page);
             self.arrive();
         }
@@ -1261,7 +1267,7 @@ mod tests {
         comic.press(Button::Right);
         comic.set_zoom(3.0);
         let widths: Vec<_> = comic.ahead(1).iter().map(|(_, width)| *width).collect();
-        assert_eq!(widths, [2160.0, 2160.0, 720.0, 720.0, 720.0]);
+        assert_eq!(widths, [2160.0, 2160.0, 720.0, 720.0]);
     }
 
     #[test]
@@ -1280,6 +1286,18 @@ mod tests {
         assert_eq!(ahead(&comic), [10, 11, 12, 13, 9]);
         comic.seek_to(19);
         assert_eq!(ahead(&comic), [19, 18]);
+
+        let tall = Size {
+            width: 800,
+            height: 9000,
+        };
+        let mut webtoon = read(20, tall, None, Progress::default());
+        webtoon.see(10);
+        assert_eq!(ahead(&webtoon), [10, 11, 12, 13]);
+        webtoon.see(9);
+        assert_eq!(ahead(&webtoon), [9, 8, 7, 6]);
+        webtoon.see(10);
+        assert_eq!(ahead(&webtoon), [10, 11, 12, 13]);
     }
 
     #[test]

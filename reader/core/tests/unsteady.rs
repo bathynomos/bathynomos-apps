@@ -238,12 +238,8 @@ impl Passage for Through {
         &self.proxy
     }
 
-    fn is_open(&self) -> bool {
-        true
-    }
-
-    fn hold(&self) -> Hold {
-        Box::new(())
+    fn hold(&self) -> Option<Hold> {
+        Some(Box::new(()))
     }
 }
 
