@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use ureq::Body;
 use ureq::http::Response;
-use ureq::http::header::{CONTENT_RANGE, ETAG, HeaderName, LAST_MODIFIED, RANGE};
+use ureq::http::header::{CONTENT_LENGTH, CONTENT_RANGE, ETAG, HeaderName, LAST_MODIFIED, RANGE};
 
 use super::{ANSWER_WITHIN, Error, Result, bytes};
 use crate::archive::{Archive, Source};
@@ -286,8 +286,9 @@ impl Remote {
     fn fetch_whole(&mut self, directory: &Path) -> shelf::Result<()> {
         let mut answer = (self.ask)(WHOLE_WITHIN, &[])?;
         self.version = version(&answer);
-        let length = answer.body().content_length().unwrap_or_default();
-        files::make_sure_of_room(directory, length)?;
+        let length = answer.headers().get(CONTENT_LENGTH);
+        let length = length.and_then(|it| it.to_str().ok()?.parse().ok());
+        files::make_sure_of_room(directory, length.unwrap_or_default())?;
         let body = answer.body_mut().with_config().limit(LARGEST);
         let mut body = body.reader();
         let mut some = vec![0; 1 << 16];

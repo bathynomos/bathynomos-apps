@@ -2,7 +2,7 @@
 //! elsewhere, or only the latter. A server is asked, and all that is kept of it is named,
 //! as if it were always where the reader first signed in: only this module knows better.
 
-use std::io;
+use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -41,6 +41,27 @@ pub trait Tunnel: Send + Sync {
 pub trait Passage: Send + Sync {
     /// The address of the HTTP proxy that leads there.
     fn proxy(&self) -> &str;
+
+    /// It may close by itself after a while without anything coming through it. The
+    /// tunnel is then asked for another.
+    fn is_open(&self) -> bool;
+
+    /// Something comes through it until this is gone.
+    fn hold(&self) -> Hold;
+}
+
+pub type Hold = Box<dyn Send + Sync>;
+
+/// What an answer says, as it comes through a passage.
+struct Through<R> {
+    content: R,
+    _hold: Hold,
+}
+
+impl<R: Read> Read for Through<R> {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        self.content.read(into)
+    }
 }
 
 /// Where the reader is when a server is at one of its addresses.
@@ -102,6 +123,10 @@ impl Way {
         let passage = self.passage.as_ref();
         passage.map(|it| Proxy::new(it.proxy())).transpose()
     }
+
+    fn is_open(&self) -> bool {
+        self.passage.as_ref().is_none_or(|it| it.is_open())
+    }
 }
 
 impl Taken {
@@ -123,7 +148,8 @@ impl Taken {
         };
         // The clock of the system goes on while the device sleeps.
         let is_recent = self.used.elapsed().is_ok_and(|since| since < lasts);
-        !self.is_doubted && is_recent && self.from == here()
+        let is_open = self.way.as_ref().is_none_or(Way::is_open);
+        !self.is_doubted && is_recent && is_open && self.from == here()
     }
 }
 
@@ -216,6 +242,7 @@ impl Route {
             let config = config.ok_or(ureq::Error::ConnectionFailed)?;
             request = config.proxy(Some(proxy)).build();
         }
+        let hold = way.passage.as_ref().map(|it| it.hold());
         let answer = next.handle(request);
         let is_there = match &answer {
             Ok(answer) => !leads_elsewhere(answer) && !is_page(answer),
@@ -226,7 +253,15 @@ impl Route {
         if !is_there {
             self.doubt(look);
         }
-        answer
+        let Some(hold) = hold else {
+            return answer;
+        };
+        Ok(answer?.map(|body| {
+            Body::builder().reader(Through {
+                content: body.into_reader(),
+                _hold: hold,
+            })
+        }))
     }
 
     fn doubt(&self, look: u64) {
@@ -318,7 +353,38 @@ pub(super) fn open(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use super::*;
+
+    struct Door(AtomicBool);
+
+    impl Passage for Door {
+        fn proxy(&self) -> &str {
+            "http://127.0.0.1:1"
+        }
+
+        fn is_open(&self) -> bool {
+            self.0.load(Ordering::Relaxed)
+        }
+
+        fn hold(&self) -> Hold {
+            Box::new(())
+        }
+    }
+
+    #[test]
+    fn a_way_through_what_has_closed_is_looked_for_again() {
+        let door = Arc::new(Door(AtomicBool::new(true)));
+        let way = Way {
+            side: Side::Away,
+            passage: Some(Arc::clone(&door) as Arc<dyn Passage>),
+        };
+        let taken = Taken::now(0, Some(way), here());
+        assert!(taken.is_sure());
+        door.0.store(false, Ordering::Relaxed);
+        assert!(!taken.is_sure());
+    }
 
     #[test]
     fn a_way_is_not_doubted_for_what_an_older_one_did() -> Result<(), &'static str> {

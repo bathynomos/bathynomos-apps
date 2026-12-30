@@ -16,6 +16,7 @@ What a player notices in each version, the newest first.
 - Komga, Kavita and Jellyfin can have a second address, for when you are not at home: choose the server in the settings, then “Address away from home”. Reader takes the right one by itself, with the same books, places and downloads.
 - A comic read from Komga, Kavita or a catalogue comes far ahead of you, several pages at once: a slow server no longer makes you wait at each page. On mobile data, only the next pages come.
 - Turning the pages of a comic fast, even one that you downloaded, no longer leaves you waiting: the pages that you pass are let go, and the one where you stop comes first.
+- Going back in a comic is as fast as going on.
 - “Text”, over a novel, is now called “Font and size”.
 - Reader no longer has a version of its own for Kindle e-readers: BathynomOS Paper, a system for them, takes its place.
 

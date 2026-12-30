@@ -25,7 +25,7 @@ use bathynomos_reader_core::marks::{Choice, Marks, Owed};
 use bathynomos_reader_core::naming::Name;
 use bathynomos_reader_core::novel::Novels;
 use bathynomos_reader_core::novel::text::Text;
-use bathynomos_reader_core::server::{self, Account, Found, Passage, Places, Side, Tunnel};
+use bathynomos_reader_core::server::{self, Account, Found, Hold, Passage, Places, Side, Tunnel};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
     self, Book, Category, CategoryKind, Cover, Key, Kind, Progress, Shelf, ShelfId, Size,
@@ -236,6 +236,14 @@ impl Tunnel for Proxied {
 impl Passage for Through {
     fn proxy(&self) -> &str {
         &self.proxy
+    }
+
+    fn is_open(&self) -> bool {
+        true
+    }
+
+    fn hold(&self) -> Hold {
+        Box::new(())
     }
 }
 
