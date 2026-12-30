@@ -2,7 +2,7 @@
 //! elsewhere, or only the latter. A server is asked, and all that is kept of it is named,
 //! as if it were always where the reader first signed in: only this module knows better.
 
-use std::io;
+use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -41,6 +41,24 @@ pub trait Tunnel: Send + Sync {
 pub trait Passage: Send + Sync {
     /// The address of the HTTP proxy that leads there.
     fn proxy(&self) -> &str;
+
+    /// It does not close by itself while this is held, but may after a while without:
+    /// this is then `None`, and the tunnel is asked for another.
+    fn hold(&self) -> Option<Hold>;
+}
+
+pub type Hold = Box<dyn Send + Sync>;
+
+/// What an answer says, as it comes through a passage.
+struct Through<R> {
+    content: R,
+    _hold: Hold,
+}
+
+impl<R: Read> Read for Through<R> {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        self.content.read(into)
+    }
 }
 
 /// Where the reader is when a server is at one of its addresses.
@@ -209,7 +227,7 @@ impl Route {
         mut request: Request<SendBody>,
         next: MiddlewareNext,
     ) -> Result<Response<Body>, ureq::Error> {
-        let (look, way) = self.take().ok_or(ureq::Error::ConnectionFailed)?;
+        let (look, way, hold) = self.enter().ok_or(ureq::Error::ConnectionFailed)?;
         *request.uri_mut() = self.moved(request.uri(), way.side)?;
         if let Some(proxy) = way.proxy()? {
             let config = request.middleware_config();
@@ -226,7 +244,15 @@ impl Route {
         if !is_there {
             self.doubt(look);
         }
-        answer
+        let Some(hold) = hold else {
+            return answer;
+        };
+        Ok(answer?.map(|body| {
+            Body::builder().reader(Through {
+                content: body.into_reader(),
+                _hold: hold,
+            })
+        }))
     }
 
     fn doubt(&self, look: u64) {
@@ -247,6 +273,24 @@ impl Route {
         let (path, to) = path.ok_or_else(|| ureq::Error::BadUri(uri.clone()))?;
         let moved = format!("{to}{path}");
         moved.parse().map_err(|_| ureq::Error::BadUri(moved))
+    }
+
+    /// A way that stays open while what it gives is held, and the look that found it.
+    fn enter(&self) -> Option<(u64, Way, Option<Hold>)> {
+        let (look, way) = self.take()?;
+        let Some(passage) = &way.passage else {
+            return Some((look, way, None));
+        };
+        if let Some(hold) = passage.hold() {
+            return Some((look, way, Some(hold)));
+        }
+        self.doubt(look);
+        let (look, way) = self.take()?;
+        let hold = match &way.passage {
+            Some(passage) => Some(passage.hold()?),
+            None => None,
+        };
+        Some((look, way, hold))
     }
 
     /// A way, and the look that found it.
@@ -301,6 +345,7 @@ impl Route {
     }
 
     fn answers(&self, address: &str, within: Duration, passage: Option<&dyn Passage>) -> bool {
+        let _hold = passage.map(Passage::hold);
         looker(0, Some(within), passage).is_ok_and(|agent| {
             let answer = self.kind.answers(&Site::asked_by(agent, address));
             matches!(answer, Ok(Some(_)))
@@ -318,7 +363,108 @@ pub(super) fn open(
 
 #[cfg(test)]
 mod tests {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::thread;
+
     use super::*;
+
+    const AWAY: &str = "http://comics.away:25600";
+
+    #[derive(Default)]
+    struct Door {
+        proxy: String,
+        is_closed: AtomicBool,
+        held: Arc<()>,
+    }
+
+    impl Passage for Door {
+        fn proxy(&self) -> &str {
+            &self.proxy
+        }
+
+        fn hold(&self) -> Option<Hold> {
+            let is_open = !self.is_closed.load(Ordering::Relaxed);
+            is_open.then(|| Box::new(Arc::clone(&self.held)) as Hold)
+        }
+    }
+
+    struct Doors {
+        last: Mutex<Arc<Door>>,
+        opened: AtomicUsize,
+    }
+
+    impl Tunnel for Doors {
+        fn open(&self, _: &str) -> io::Result<Option<Arc<dyn Passage>>> {
+            let mut last = lock(&self.last);
+            *last = Arc::new(Door {
+                proxy: last.proxy.clone(),
+                ..Door::default()
+            });
+            self.opened.fetch_add(1, Ordering::Relaxed);
+            Ok(Some(Arc::clone(&*last) as Arc<dyn Passage>))
+        }
+    }
+
+    /// A Komga that anyone enters, behind a proxy.
+    fn proxied() -> io::Result<String> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let proxy = format!("http://{}", listener.local_addr()?);
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let lines = BufReader::new(&stream).lines().map_while(Result::ok);
+                lines.take_while(|line| !line.is_empty()).for_each(drop);
+                let body = r#"{"isClaimed":true}"#;
+                // Who asked may have left.
+                let _ = write!(
+                    &stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                     Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        Ok(proxy)
+    }
+
+    #[test]
+    fn a_passage_is_held_until_an_answer_is_read_and_another_opens_once_it_has_closed()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let door = Arc::new(Door {
+            proxy: proxied()?,
+            ..Door::default()
+        });
+        let doors = Arc::new(Doors {
+            last: Mutex::new(door),
+            opened: AtomicUsize::default(),
+        });
+        let server = Found {
+            kind: Kind::Komga,
+            address: AWAY.to_owned(),
+            side: Side::Away,
+            other: None,
+            router: None,
+            is_open: false,
+        };
+        let tunnel = Arc::clone(&doors) as Arc<dyn Tunnel>;
+        let agent = Route::to(&server, Some(tunnel)).ok_or("no way")?.agent();
+        let holders = || Arc::strong_count(&lock(&doors.last).held) - 1;
+
+        let answer = agent.get(format!("{AWAY}/file")).call()?;
+        assert_eq!(holders(), 1);
+        let mut body = answer.into_body();
+        assert_eq!(body.read_to_string()?, r#"{"isClaimed":true}"#);
+        drop(body);
+        assert_eq!(holders(), 0);
+        agent.get(format!("{AWAY}/file")).call()?;
+        assert_eq!(doors.opened.load(Ordering::Relaxed), 1);
+
+        lock(&doors.last).is_closed.store(true, Ordering::Relaxed);
+        agent.get(format!("{AWAY}/file")).call()?;
+        assert_eq!(doors.opened.load(Ordering::Relaxed), 2);
+        Ok(())
+    }
 
     #[test]
     fn a_way_is_not_doubted_for_what_an_older_one_did() -> Result<(), &'static str> {

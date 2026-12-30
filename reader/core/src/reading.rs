@@ -1,6 +1,8 @@
 //! What the reader of a book sees and does, without Qt: the pages on the
 //! screen, the way through them, and the controls over them.
 
+use std::iter;
+
 use bathynomos_controller::buttons::{Button, Repeat};
 use bathynomos_design::navigation::Direction;
 use jiff::Timestamp;
@@ -149,6 +151,8 @@ pub struct Reading {
     spread: usize,
     /// The first page that is seen.
     page: usize,
+    /// The reader goes towards the start of the book, since they last jumped.
+    goes_back: bool,
     /// The first page that was seen before a jump.
     origin: Origin<usize>,
     zoom: f64,
@@ -193,6 +197,7 @@ impl Reading {
             spreads: Spreads::new(),
             spread: 0,
             page,
+            goes_back: false,
             origin: Origin::default(),
             zoom: LEAST_ZOOM,
             corner: (0.0, 0.0),
@@ -242,17 +247,35 @@ impl Reading {
         self.spreads.get(self.spread).map_or(&[], Vec::as_slice)
     }
 
-    /// The pages that are seen and those of the spreads that follow, up to so
-    /// many, with their widths on the screen. Only those that are seen are as
-    /// large as they are enlarged: large pages take a lot of memory.
+    pub fn goes_back(&self) -> bool {
+        self.goes_back
+    }
+
+    /// The pages that are seen, then those of up to so many spreads the way the reader
+    /// goes, then a page the other way: with their widths on the screen. Only those
+    /// that are seen are as large as they are enlarged: large pages take a lot of
+    /// memory.
     pub fn ahead(&self, spreads: usize) -> Vec<(usize, f64)> {
-        // These are so large that only the next one is worth its memory.
-        let spreads = match self.display() {
-            Display::Across => spreads.min(1),
-            _ => spreads,
+        // These may be so large that one more would take the place of the next one.
+        let (spreads, others) = match self.display() {
+            Display::Across => (spreads.min(1), 0),
+            Display::Strip | Display::Two => (spreads, 0),
+            Display::One => (spreads, 1),
+        };
+        let (after, before) = if self.goes_back {
+            (others, spreads)
+        } else {
+            (spreads, others)
+        };
+        let after = self.spread + 1..=self.spread + after;
+        let before = (self.spread.saturating_sub(before)..self.spread).rev();
+        let next: Vec<usize> = if self.goes_back {
+            before.chain(after).collect()
+        } else {
+            after.chain(before).collect()
         };
         let mut ahead = Vec::new();
-        for spread in self.spread..=self.spread + spreads {
+        for spread in iter::once(self.spread).chain(next) {
             let zoom = if spread == self.spread {
                 self.zoom
             } else {
@@ -722,7 +745,8 @@ impl Reading {
     /// The strip moved, and this page is now at its middle.
     pub fn see(&mut self, page: usize) {
         if self.display() == Display::Strip && page != self.page && page < self.page_count() {
-            self.origin.turn(page > self.page);
+            self.goes_back = page < self.page;
+            self.origin.turn(!self.goes_back);
             (self.spread, self.page) = (page, page);
             self.arrive();
         }
@@ -943,6 +967,7 @@ impl Paged for Reading {
     }
 
     fn turn(&mut self, forward: bool) {
+        self.goes_back = !forward;
         if forward {
             if self.spread + 1 < self.spreads.len() {
                 self.origin.turn(true);
@@ -970,6 +995,7 @@ impl Paged for Reading {
         let spread = spread.min(self.spreads.len().saturating_sub(1));
         if spread != self.spread {
             self.origin.jump_from(self.page);
+            self.goes_back = false;
         }
         self.show(spread);
         self.wishes.push(Wish::Place(self.page));
@@ -1242,6 +1268,36 @@ mod tests {
         comic.set_zoom(3.0);
         let widths: Vec<_> = comic.ahead(1).iter().map(|(_, width)| *width).collect();
         assert_eq!(widths, [2160.0, 2160.0, 720.0, 720.0]);
+    }
+
+    #[test]
+    fn the_pages_come_next_the_way_that_the_reader_goes() {
+        let mut comic = read(20, UPRIGHT, None, Progress::default());
+        comic.resize((600.0, 800.0), 1.0);
+        let ahead = |comic: &Reading| -> Vec<usize> {
+            comic.ahead(3).iter().map(|(page, _)| *page).collect()
+        };
+        assert_eq!(ahead(&comic), [0, 1, 2, 3]);
+        comic.seek_to(10);
+        assert_eq!(ahead(&comic), [10, 11, 12, 13, 9]);
+        comic.turn(false);
+        assert_eq!(ahead(&comic), [9, 8, 7, 6, 10]);
+        comic.turn(true);
+        assert_eq!(ahead(&comic), [10, 11, 12, 13, 9]);
+        comic.seek_to(19);
+        assert_eq!(ahead(&comic), [19, 18]);
+
+        let tall = Size {
+            width: 800,
+            height: 9000,
+        };
+        let mut webtoon = read(20, tall, None, Progress::default());
+        webtoon.see(10);
+        assert_eq!(ahead(&webtoon), [10, 11, 12, 13]);
+        webtoon.see(9);
+        assert_eq!(ahead(&webtoon), [9, 8, 7, 6]);
+        webtoon.see(10);
+        assert_eq!(ahead(&webtoon), [10, 11, 12, 13]);
     }
 
     #[test]

@@ -27,7 +27,7 @@ use ureq::typestate::{AgentScope, WithoutBody};
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
-pub use self::route::{Passage, Route, Side, Tunnel};
+pub use self::route::{Hold, Passage, Route, Side, Tunnel};
 use crate::shelf::{self, Shelf, ShelfId};
 
 /// How the application names itself to a server.
@@ -314,6 +314,7 @@ pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
         let router = router::here();
         return Ok(Found { router, ..found });
     };
+    let _hold = passage.hold();
     let looker = route::looker(MOST_REDIRECTS, None, Some(&*passage))?;
     let kinds = Kind::ALL.into_iter().filter(|kind| kind.has_two_sides());
     let found = find_one(&typed, &kinds.collect::<Vec<_>>(), &looker)?;
@@ -378,6 +379,7 @@ pub(crate) fn find_other(
     let leads = tunnel.as_deref().filter(|_| side == Side::Away);
     let typed = without_name(typed.trim().trim_end_matches('/'));
     let passage = route::open(leads, &typed).map_err(closed)?;
+    let _hold = passage.as_ref().map(|it| it.hold());
     let looker = route::looker(MOST_REDIRECTS, None, passage.as_deref())?;
     let found = find_one(&typed, &[account.kind], &looker)?;
     let passage = route::open(leads, &found.address).map_err(closed)?;
