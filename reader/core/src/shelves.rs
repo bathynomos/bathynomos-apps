@@ -107,7 +107,7 @@ impl Shelves {
         let mut linked = self.linked();
         let id = linked.next;
         linked.next += 1;
-        let route = Route::of(account, self.tunnel.clone());
+        let route = Route::to(&Found::from(account), self.tunnel.clone());
         let open = || server::open(account, id, &self.places, route.as_ref());
         let (mut shelf, from) = (open()?, open()?);
         let before = linked.servers.iter().position(|it| it.owner == owner);
@@ -138,17 +138,22 @@ impl Shelves {
         Ok(id)
     }
 
+    /// As [`server::find`] does.
+    pub fn find(&self, typed: &str) -> server::Result<Found> {
+        server::find(typed, self.tunnel.as_deref())
+    }
+
     /// As [`server::sign_in`] does.
     pub fn sign_in(&self, found: &Found, name: &str, password: &str) -> server::Result<Account> {
         server::sign_in(found, name, password, self.tunnel.clone())
     }
 
-    /// Looks for the server of this account at a second address.
-    pub fn find_away(&self, account: &Account, typed: &str) -> server::Result<Account> {
-        server::find_away(account, typed, self.tunnel.clone(), &self.places)
+    /// Looks for the server of this account on its other side.
+    pub fn find_other(&self, account: &Account, typed: &str) -> server::Result<Account> {
+        server::find_other(account, typed, self.tunnel.clone(), &self.places)
     }
 
-    /// Which of its two addresses this server answered at last, if it has two.
+    /// On which side this server answered at last, unless it is only at home.
     pub fn side(&self, id: ShelfId) -> Option<Side> {
         self.linked().server(id)?.route.as_ref()?.side()
     }

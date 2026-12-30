@@ -6,7 +6,7 @@ use bathynomos_design::text_entry::{
 use bathynomos_kit::servers::{Account as _, Linked};
 
 use super::{Dialog, Order, Page, Request, Sign, State, Subject, Top};
-use crate::server::{self, Account, Found, Password};
+use crate::server::{self, Account, Found, Password, Side};
 use crate::shelf::ShelfId;
 
 /// Longer than any address, name, password or title, in characters.
@@ -20,8 +20,9 @@ pub enum Question {
     Search,
     /// What a server is to be called.
     ServerName,
-    /// Where a server is away from home; nothing when it has no such address.
-    Away,
+    /// Where a server that has an address on the other side is on this one; nothing when
+    /// it has no such address.
+    OtherAddress(Side),
 }
 
 /// Why what was typed did not do.
@@ -107,7 +108,7 @@ impl State {
             return;
         };
         let found = found.map(|found| Found {
-            away: known.and_then(|known| known.away.filter(|_| known.address == found.address)),
+            other: known.and_then(|known| known.other.filter(|_| known.address == found.address)),
             ..found
         });
         match found {
@@ -133,10 +134,10 @@ impl State {
             return;
         };
         match account {
-            Ok(account) if asking.question == Question::Away => {
+            Ok(account) if matches!(asking.question, Question::OtherAddress(_)) => {
                 let before = asking.way.linked;
                 self.go_back();
-                self.orders.push(Order::Link { account, before });
+                self.order_link(account, before);
             }
             Ok(account) => {
                 let before = asking.way.linked;
@@ -148,7 +149,7 @@ impl State {
                         }
                         self.ask(Dialog::Replace(before));
                     }
-                    _ => self.order_link(account, before),
+                    _ => self.enter(account, before),
                 }
             }
             Err(error) => asking.trouble = Some(Trouble::from(&error)),
@@ -159,14 +160,25 @@ impl State {
     pub(super) fn replace(&mut self, before: ShelfId) {
         let asking = self.asking.as_mut();
         if let Some(account) = asking.and_then(|asking| asking.account.take()) {
-            self.order_link(account, Some(before));
+            self.enter(account, Some(before));
         }
     }
 
-    fn order_link(&mut self, account: Account, before: Option<ShelfId>) {
+    /// Shows the books of a server that the reader signed in to.
+    fn enter(&mut self, account: Account, before: Option<ShelfId>) {
         self.asking = None;
         self.open_page_of_menu(Top::Home);
+        self.order_link(account, before);
+    }
+
+    fn order_link(&mut self, account: Account, before: Option<ShelfId>) {
+        self.is_linking = true;
         self.orders.push(Order::Link { account, before });
+    }
+
+    /// Whether a server is about to be among [`State::servers`].
+    pub fn is_linking(&self) -> bool {
+        self.is_linking
     }
 
     pub(super) fn link(&mut self, shelf: ShelfId, replaced: &[ShelfId], account: Account) {
@@ -219,20 +231,22 @@ impl State {
         self.ask_on(Question::ServerName, way);
     }
 
-    /// Asks for the second address of a server.
-    pub(super) fn ask_away(&mut self, server: ShelfId) {
-        let account = self.account(server);
-        let away = account.and_then(|account| account.away.clone());
+    /// Asks for the address of a server on its other side.
+    pub(super) fn ask_other_address(&mut self, server: ShelfId) {
+        let Some(account) = self.account(server) else {
+            return;
+        };
+        let side = account.side.other();
         let way = Way {
-            address: away.unwrap_or_default(),
+            address: account.other.clone().unwrap_or_default(),
             linked: Some(server),
             ..Way::default()
         };
-        self.ask_on(Question::Away, way);
+        self.ask_on(Question::OtherAddress(side), way);
     }
 
-    /// Gives a server its second address, or takes it back.
-    fn move_away(&mut self, address: String) {
+    /// Gives a server its address on the other side, or takes it back.
+    fn change_other_address(&mut self, address: String) {
         let request = self.next_request();
         let Some(asking) = &mut self.asking else {
             return;
@@ -243,18 +257,14 @@ impl State {
         };
         if address.is_empty() {
             self.go_back();
-            if account.away.is_some() {
-                account.away = None;
-                self.orders.push(Order::Link {
-                    account,
-                    before: server,
-                });
+            if account.other.take().is_some() {
+                self.order_link(account, server);
             }
             return;
         }
         if let Some(asking) = &mut self.asking {
             asking.request = Some(request);
-            self.orders.push(Order::FindAway {
+            self.orders.push(Order::FindOther {
                 request,
                 account,
                 address,
@@ -264,7 +274,7 @@ impl State {
 
     fn ask_on(&mut self, question: Question, way: Way) {
         let (text, kind, charset) = match question {
-            Question::Address | Question::Away => {
+            Question::Address | Question::OtherAddress(_) => {
                 (&*way.address, Kind::Address, Charset::VisibleAscii)
             }
             Question::Name | Question::ServerName => (&*way.name, Kind::Text, Charset::Any),
@@ -275,7 +285,10 @@ impl State {
             text: text.to_owned(),
             kind,
             // Without a name, a server is called as it is by itself.
-            min_chars: usize::from(!matches!(question, Question::ServerName | Question::Away)),
+            min_chars: usize::from(!matches!(
+                question,
+                Question::ServerName | Question::OtherAddress(_)
+            )),
             max: Limit::Chars(LONGEST),
             charset,
         };
@@ -341,9 +354,10 @@ impl State {
             Reply::Cancelled => match asking.question {
                 Question::Password => self.ask_text(Question::Name),
                 Question::Name => self.ask_text(Question::Address),
-                Question::Address | Question::Search | Question::ServerName | Question::Away => {
-                    self.go_back()
-                }
+                Question::Address
+                | Question::Search
+                | Question::ServerName
+                | Question::OtherAddress(_) => self.go_back(),
             },
             Reply::Done(text) => {
                 // It stays open under the answer, which may ask to correct it.
@@ -367,7 +381,7 @@ impl State {
     fn typed(&mut self, text: String) {
         let request = self.next_request();
         let known = self.known().filter(|known| known.address == text);
-        let elsewhere = known.filter(|known| known.away.is_some()).map(Found::from);
+        let elsewhere = known.filter(|known| known.other.is_some()).map(Found::from);
         let Some(asking) = &mut self.asking else {
             return;
         };
@@ -405,7 +419,7 @@ impl State {
                 self.go_back();
                 self.search_whole(text);
             }
-            Question::Away => self.move_away(text.trim().to_owned()),
+            Question::OtherAddress(_) => self.change_other_address(text.trim().to_owned()),
             Question::ServerName => {
                 let server = asking.way.linked;
                 self.go_back();

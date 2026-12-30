@@ -174,7 +174,8 @@ impl Kind {
         Ok(address.map(|address| Found {
             kind: self,
             address,
-            away: None,
+            side: Side::Home,
+            other: None,
             is_open: false,
         }))
     }
@@ -186,8 +187,10 @@ pub struct Found {
     pub kind: Kind,
     /// Without a slash at its end, but for that of a catalogue.
     pub address: String,
-    /// Its second address, when it is known already.
-    pub away: Option<String>,
+    /// Where the reader is when it is at this address.
+    pub side: Side,
+    /// Its address on the other side, when it is known already.
+    pub other: Option<String>,
     /// Whether anyone can read there, without a name nor a password.
     pub is_open: bool,
 }
@@ -197,7 +200,8 @@ impl From<&Account> for Found {
         Self {
             kind: account.kind,
             address: account.address.clone(),
-            away: account.away.clone(),
+            side: account.side,
+            other: account.other.clone(),
             is_open: false,
         }
     }
@@ -207,10 +211,14 @@ impl From<&Account> for Found {
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     pub kind: Kind,
+    /// The one where the reader first signed in, whatever other it has since.
     pub address: String,
-    /// Where the same server is from elsewhere, when it is not at its address.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub away: Option<String>,
+    /// Where the reader is when the server is at this address.
+    #[serde(default)]
+    pub side: Side,
+    /// Where the same server is on the other side.
+    #[serde(default, alias = "away", skip_serializing_if = "Option::is_none")]
+    pub other: Option<String>,
     pub name: String,
     key: Secret,
 }
@@ -222,6 +230,17 @@ pub struct Account {
 enum Secret {
     Key(String),
     Jellyfin(bathynomos_kit::jellyfin::Account),
+}
+
+impl Account {
+    /// The address of the server on this side, if it has one there.
+    pub fn at(&self, side: Side) -> Option<&str> {
+        if side == self.side {
+            Some(&self.address)
+        } else {
+            self.other.as_deref()
+        }
+    }
 }
 
 impl servers::Account for Account {
@@ -265,19 +284,36 @@ impl fmt::Debug for Account {
 /// people leave out: "http://", and the port. What it finds is where the server
 /// itself is, and no address that only leads there; but for a catalogue behind a
 /// password, which is found by [`sign_in`].
-pub fn find(typed: &str) -> Result<Found> {
+///
+/// One that the tunnel leads to is only reached away from home.
+pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
     let typed = without_name(typed.trim().trim_end_matches('/'));
-    find_one(&typed, None, &agent(MOST_REDIRECTS))
+    let Some(passage) = route::open(tunnel, &typed).map_err(closed)? else {
+        return find_one(&typed, &Kind::ALL, &agent(MOST_REDIRECTS));
+    };
+    let looker = route::looker(MOST_REDIRECTS, None, Some(&*passage))?;
+    let kinds = Kind::ALL.into_iter().filter(|kind| kind.has_two_sides());
+    let found = find_one(&typed, &kinds.collect::<Vec<_>>(), &looker)?;
+    let is_away = route::open(tunnel, &found.address)
+        .map_err(closed)?
+        .is_some();
+    let side = if is_away { Side::Away } else { Side::Home };
+    Ok(Found { side, ..found })
 }
 
-/// The same, for a server `of` a kind only, if it is known.
-fn find_one(typed: &str, of: Option<Kind>, agent: &Agent) -> Result<Found> {
+/// Nothing leads to the server.
+fn closed(error: io::Error) -> Error {
+    Error::Unreachable(ureq::Error::Io(error))
+}
+
+/// The same, for a server of these kinds only.
+fn find_one(typed: &str, of: &[Kind], agent: &Agent) -> Result<Found> {
     let mut failure = None;
     let mut is_something_there = false;
     for (kinds, address) in candidates(typed) {
         let site = Site::asked_by(agent.clone(), &address);
         for kind in kinds {
-            if of.is_some_and(|of| of != kind) {
+            if !of.contains(&kind) {
                 continue;
             }
             match kind.answers(&site) {
@@ -298,26 +334,28 @@ fn find_one(typed: &str, of: Option<Kind>, agent: &Agent) -> Result<Found> {
         .unwrap_or(Error::Unknown))
 }
 
-/// Gives an account a second address, where the server has to be the same: it knows
-/// the key that it gave. The password is not asked for again.
-pub(crate) fn find_away(
+/// Gives an account its address on the other side, where the server has to be the same:
+/// it knows the key that it gave. The password is not asked for again.
+pub(crate) fn find_other(
     account: &Account,
     typed: &str,
     tunnel: Option<Arc<dyn Tunnel>>,
     places: &Places,
 ) -> Result<Account> {
-    let closed = |error| Error::Unreachable(ureq::Error::Io(error));
+    let side = account.side.other();
+    // At home, nothing stands between.
+    let leads = tunnel.as_deref().filter(|_| side == Side::Away);
     let typed = without_name(typed.trim().trim_end_matches('/'));
-    let passage = route::open(tunnel.as_deref(), &typed).map_err(closed)?;
+    let passage = route::open(leads, &typed).map_err(closed)?;
     let looker = route::looker(MOST_REDIRECTS, None, passage.as_deref())?;
-    let found = find_one(&typed, Some(account.kind), &looker)?;
-    let passage = route::open(tunnel.as_deref(), &found.address).map_err(closed)?;
+    let found = find_one(&typed, &[account.kind], &looker)?;
+    let passage = route::open(leads, &found.address).map_err(closed)?;
     let account = Account {
-        away: Some(found.address),
+        other: Some(found.address),
         ..account.clone()
     };
-    let route = Route::of(&account, tunnel).ok_or(Error::Unknown)?;
-    route.leave_home(passage);
+    let route = Route::to(&Found::from(&account), tunnel).ok_or(Error::Unknown)?;
+    route.go(side, passage);
     let shelf = open(&account, 0, places, Some(&route)).map_err(closed)?;
     match shelf.libraries() {
         Ok(_) => Ok(account),
@@ -374,8 +412,7 @@ pub fn sign_in(
     password: &str,
     tunnel: Option<Arc<dyn Tunnel>>,
 ) -> Result<Account> {
-    let away = found.away.as_ref();
-    let route = away.map(|away| Route::between(found.kind, &found.address, away, tunnel));
+    let route = Route::to(found, tunnel);
     let site = Site::asked_by(asker(route.as_ref()), &found.address);
     let address = found.address.clone();
     let (address, key) = match found.kind {
@@ -396,7 +433,8 @@ pub fn sign_in(
     Ok(Account {
         kind: found.kind,
         address,
-        away: found.away.clone(),
+        side: found.side,
+        other: found.other.clone(),
         name: name.to_owned(),
         key,
     })
@@ -425,7 +463,7 @@ impl Places {
 
 /// What the reader of this account can read. Where they are in each book is kept
 /// among the `places` when the server cannot be told, which is asked by its `route`
-/// if it has two addresses.
+/// if it has one.
 pub fn open(
     account: &Account,
     shelf: ShelfId,

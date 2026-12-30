@@ -109,8 +109,8 @@ pub enum Order {
         request: Request,
         address: String,
     },
-    /// Look for the server of this account at a second address too.
-    FindAway {
+    /// Look for the server of this account on its other side too.
+    FindOther {
         request: Request,
         account: Account,
         address: String,
@@ -361,8 +361,8 @@ pub enum ServerOption {
     Rename,
     /// Sign in again, or as someone else.
     Account,
-    /// Its second address, away from home.
-    Away,
+    /// Its address on the side where it has none at first: away from home, or at home.
+    OtherAddress,
     SignOut,
 }
 
@@ -476,6 +476,7 @@ pub struct State {
     /// The last that was made of a server.
     request: Request,
     asking: Option<Asking>,
+    is_linking: bool,
     /// `None` where every application may read the drives.
     access: Option<Access>,
     /// Whether the downloads may use it. `None` where nothing is billed by the byte.
@@ -523,6 +524,7 @@ impl State {
             opening: None,
             request: 0,
             asking: None,
+            is_linking: false,
             access: None,
             mobile_data: None,
             show_updates: None,
@@ -837,7 +839,10 @@ impl State {
                 shelf,
                 replaced,
                 account,
-            } => self.link(shelf, &replaced, account),
+            } => {
+                self.is_linking = false;
+                self.link(shelf, &replaced, account);
+            }
             News::Copies(shelf, copied) => {
                 if self.is_server(shelf) {
                     self.change_books();
@@ -2187,11 +2192,11 @@ impl State {
     /// What can be done with this server, as its dialog lists it.
     pub fn server_options(&self, server: ShelfId) -> Vec<ServerOption> {
         let account = self.account(server);
-        let may_be_away = account.is_some_and(|account| account.kind.has_two_sides());
+        let has_two_sides = account.is_some_and(|account| account.kind.has_two_sides());
         [
             (ServerOption::Rename, true),
             (ServerOption::Account, true),
-            (ServerOption::Away, may_be_away),
+            (ServerOption::OtherAddress, has_two_sides),
             (ServerOption::SignOut, true),
         ]
         .into_iter()
@@ -2235,7 +2240,7 @@ impl State {
                     Dialog::Server(server) => match self.server_options(server).get(focus) {
                         Some(ServerOption::Rename) => self.ask_name(server),
                         Some(ServerOption::Account) => self.ask_server(Some(server)),
-                        Some(ServerOption::Away) => self.ask_away(server),
+                        Some(ServerOption::OtherAddress) => self.ask_other_address(server),
                         Some(ServerOption::SignOut) => self.ask(Dialog::SignOut(server)),
                         None => {}
                     },

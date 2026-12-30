@@ -234,7 +234,7 @@ fn shelves(state: &Path) -> io::Result<Arc<Shelves>> {
 fn read_away(account: &Account, address: &str) -> TestResult {
     let state = tempfile::tempdir()?;
     let shelves = shelves(state.path())?;
-    let account = shelves.find_away(account, address)?;
+    let account = shelves.find_other(account, address)?;
     let nowhere = serde_json::to_string(&account)?.replace(&account.address, "http://localhost:9");
     let account = serde_json::from_str(&nowhere)?;
     let id = shelves.link(&account)?;
@@ -314,7 +314,7 @@ fn first_series(shelf: &dyn Shelf) -> Result<Details, Box<dyn std::error::Error>
 #[ignore = "needs servers"]
 fn a_reader_reads_from_each_catalogue() -> TestResult {
     for address in env::var("BATHYNOMOS_READER_CATALOGUES")?.split_whitespace() {
-        let found = server::find(address)?;
+        let found = server::find(address, None)?;
         assert_eq!(found.kind, server::Kind::Opds);
         let name = if found.is_open {
             ""
@@ -384,7 +384,7 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
 #[ignore = "needs servers"]
 fn a_reader_reads_from_each_server() -> TestResult {
     for address in env::var("BATHYNOMOS_READER_SERVERS")?.split_whitespace() {
-        let found = server::find(address)?;
+        let found = server::find(address, None)?;
         println!("{found:?}");
         let reader = match found.kind {
             server::Kind::Komga => "reader@example.org",
@@ -416,6 +416,6 @@ fn a_reader_reads_from_each_server() -> TestResult {
 #[test]
 fn an_address_without_a_server_says_so() {
     // Nothing listens to this port.
-    let found = server::find("http://127.0.0.1:9");
+    let found = server::find("http://127.0.0.1:9", None);
     assert!(matches!(found, Err(Error::Unreachable(_))), "{found:?}");
 }

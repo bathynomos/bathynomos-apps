@@ -1,18 +1,19 @@
-//! The way to a server that has two addresses: the one at home, and the one it has
-//! from elsewhere. Only this module knows of the second: a server is asked, and all
-//! that is kept of it is named, as if it were at home.
+//! The way to a server that has two addresses, the one at home and the one it has from
+//! elsewhere, or only the latter. A server is asked, and all that is kept of it is named,
+//! as if it were always where the reader first signed in: only this module knows better.
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
+use serde::{Deserialize, Serialize};
 use tracing::warn;
 use ureq::http::{Request, Response, Uri};
 use ureq::middleware::MiddlewareNext;
 use ureq::{Agent, Body, Proxy, RequestExt, SendBody};
 
-use super::{Account, Error, Kind, Site, config, is_page, leads_elsewhere};
+use super::{Error, Found, Kind, Site, config, is_page, leads_elsewhere};
 
 /// A server of the same network, which is awake, answers well before.
 const HOME_WITHIN: Duration = Duration::from_secs(2);
@@ -41,18 +42,31 @@ pub trait Passage: Send + Sync {
     fn proxy(&self) -> &str;
 }
 
-/// Which of its two addresses a server is reached at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where the reader is when a server is at one of its addresses.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Side {
+    #[default]
     Home,
     Away,
 }
 
-/// The way to a server that has two addresses, for all that ask it something.
+impl Side {
+    pub fn other(self) -> Self {
+        match self {
+            Self::Home => Self::Away,
+            Self::Away => Self::Home,
+        }
+    }
+}
+
+/// The way to a server that is not only at home, for all that ask it something.
 pub struct Route {
     kind: Kind,
-    home: String,
-    away: String,
+    /// Where all that is asked is asked.
+    asked: String,
+    home: Option<String>,
+    away: Option<String>,
     tunnel: Option<Arc<dyn Tunnel>>,
     /// Held while a way is looked for.
     taken: Mutex<Option<Taken>>,
@@ -136,35 +150,29 @@ pub(super) fn looker(
 }
 
 impl Route {
-    /// The way to the server of this account, if it has two addresses.
-    pub fn of(account: &Account, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
-        let away = account.away.as_ref()?;
-        let route = Self::between(account.kind, &account.address, away, tunnel);
-        Some(route)
-    }
-
-    pub(super) fn between(
-        kind: Kind,
-        home: &str,
-        away: &str,
-        tunnel: Option<Arc<dyn Tunnel>>,
-    ) -> Arc<Self> {
-        Arc::new(Self {
-            kind,
-            home: home.to_owned(),
-            away: away.to_owned(),
-            tunnel,
-            taken: Mutex::default(),
-            side: Mutex::default(),
+    /// The way to this server, unless it is only at home.
+    pub fn to(server: &Found, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
+        let first = Some(server.address.clone());
+        let (home, away) = match server.side {
+            Side::Home => (first, server.other.clone()),
+            Side::Away => (server.other.clone(), first),
+        };
+        away.is_some().then(|| {
+            Arc::new(Self {
+                kind: server.kind,
+                asked: server.address.clone(),
+                home,
+                away,
+                tunnel,
+                taken: Mutex::default(),
+                side: Mutex::default(),
+            })
         })
     }
 
-    /// Takes the way of the second address, without a look at the first.
-    pub(super) fn leave_home(&self, passage: Option<Arc<dyn Passage>>) {
-        let way = Way {
-            side: Side::Away,
-            passage,
-        };
+    /// Takes the way of this side, without a look at the other.
+    pub(super) fn go(&self, side: Side, passage: Option<Arc<dyn Passage>>) {
+        let way = Way { side, passage };
         *lock(&self.taken) = Some(Taken::now(0, Some(way)));
     }
 
@@ -174,7 +182,7 @@ impl Route {
         *lock(&self.side)
     }
 
-    /// Asks the server wherever it is what it is asked at home.
+    /// Asks the server wherever it is what it is asked at its first address.
     pub(super) fn agent(self: &Arc<Self>) -> Agent {
         let route = Arc::clone(self);
         let carry =
@@ -188,13 +196,11 @@ impl Route {
         next: MiddlewareNext,
     ) -> Result<Response<Body>, ureq::Error> {
         let (look, way) = self.take().ok_or(ureq::Error::ConnectionFailed)?;
-        if way.side == Side::Away {
-            *request.uri_mut() = self.moved(request.uri())?;
-            if let Some(proxy) = way.proxy()? {
-                let config = request.middleware_config();
-                let config = config.ok_or(ureq::Error::ConnectionFailed)?;
-                request = config.proxy(Some(proxy)).build();
-            }
+        *request.uri_mut() = self.moved(request.uri(), way.side)?;
+        if let Some(proxy) = way.proxy()? {
+            let config = request.middleware_config();
+            let config = config.ok_or(ureq::Error::ConnectionFailed)?;
+            request = config.proxy(Some(proxy)).build();
         }
         let answer = next.handle(request);
         let is_there = match &answer {
@@ -216,12 +222,16 @@ impl Route {
         }
     }
 
-    /// What is at this address at home, away from it.
-    fn moved(&self, uri: &Uri) -> Result<Uri, ureq::Error> {
+    /// Where what is asked is on this side.
+    fn moved(&self, uri: &Uri, side: Side) -> Result<Uri, ureq::Error> {
+        let to = match side {
+            Side::Home => &self.home,
+            Side::Away => &self.away,
+        };
         let uri = uri.to_string();
-        let path = uri.strip_prefix(&self.home);
-        let path = path.ok_or_else(|| ureq::Error::BadUri(uri.clone()))?;
-        let moved = format!("{}{path}", self.away);
+        let path = uri.strip_prefix(&self.asked).zip(to.as_ref());
+        let (path, to) = path.ok_or_else(|| ureq::Error::BadUri(uri.clone()))?;
+        let moved = format!("{to}{path}");
         moved.parse().map_err(|_| ureq::Error::BadUri(moved))
     }
 
@@ -247,7 +257,8 @@ impl Route {
     /// The key only goes where a server of this kind answered without it.
     fn look(&self) -> Option<Way> {
         let at_home = |within| {
-            self.answers(&self.home, within, None).then_some(Way {
+            let home = self.home.as_ref()?;
+            self.answers(home, within, None).then_some(Way {
                 side: Side::Home,
                 passage: None,
             })
@@ -259,10 +270,11 @@ impl Route {
     }
 
     fn look_away(&self) -> Option<Way> {
-        let passage = open(self.tunnel.as_deref(), &self.away)
+        let away = self.away.as_ref()?;
+        let passage = open(self.tunnel.as_deref(), away)
             .inspect_err(|error| warn!(%error, "the server is out of reach away from home"))
             .ok()?;
-        let is_there = self.answers(&self.away, WAKES_WITHIN, passage.as_deref());
+        let is_there = self.answers(away, WAKES_WITHIN, passage.as_deref());
         is_there.then_some(Way {
             side: Side::Away,
             passage,
@@ -290,8 +302,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_way_is_not_doubted_for_what_an_older_one_did() {
-        let route = Route::between(Kind::Komga, "http://home", "http://away", None);
+    fn a_way_is_not_doubted_for_what_an_older_one_did() -> Result<(), &'static str> {
+        let server = Found {
+            kind: Kind::Komga,
+            address: "http://home".to_owned(),
+            side: Side::Home,
+            other: Some("http://away".to_owned()),
+            is_open: false,
+        };
+        let route = Route::to(&server, None).ok_or("no way")?;
         let way = Way {
             side: Side::Home,
             passage: None,
@@ -302,5 +321,6 @@ mod tests {
         assert!(is_sure());
         route.doubt(2);
         assert!(!is_sure());
+        Ok(())
     }
 }

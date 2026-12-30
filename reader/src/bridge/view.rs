@@ -708,7 +708,8 @@ pub fn asking(state: &State) -> Described {
         Question::Password => "password",
         Question::Search => "search",
         Question::ServerName => "server-name",
-        Question::Away => "away",
+        // Nothing tells this device that a first address is not at home.
+        Question::OtherAddress(_) => "away",
     };
     let trouble = asking.trouble.map(|trouble| match trouble {
         Trouble::Unreachable => "unreachable",
