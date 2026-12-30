@@ -140,10 +140,9 @@ impl Session {
         });
         if self.prepared != ahead {
             if let Some(reading) = self.state.reading()
-                && let Some((book, seen)) = &ahead
-                && let Some(first) = seen.iter().map(|(page, _)| *page).min()
+                && let Some((book, _)) = &ahead
             {
-                gallery.follow(book, first..reading.page_count());
+                gallery.follow(book, reading.page()..reading.page_count());
             }
             gallery.prepare(ahead.clone());
             self.prepared = ahead;
