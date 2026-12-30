@@ -106,11 +106,11 @@ impl Way {
 }
 
 impl Taken {
-    fn now(look: u64, way: Option<Way>) -> Self {
+    fn now(look: u64, way: Option<Way>, from: Here) -> Self {
         Self {
             look,
             way,
-            from: here(),
+            from,
             used: SystemTime::now(),
             is_doubted: false,
         }
@@ -186,7 +186,7 @@ impl Route {
             away: at(Side::Away).map(str::to_owned),
             router: None,
             tunnel: None,
-            taken: Mutex::new(Some(Taken::now(0, Some(Way { side, passage })))),
+            taken: Mutex::new(Some(Taken::now(0, Some(Way { side, passage }), here()))),
             side: Mutex::default(),
         })
     }
@@ -262,10 +262,12 @@ impl Route {
             return Some((taken.look, taken.way.clone()?));
         }
         let look = taken.as_ref().map_or(0, |taken| taken.look + 1);
+        // Before the look: the device may go to another network meanwhile.
+        let from = here();
         let way = self.look();
         *lock(&self.side) = way.as_ref().map(|way| way.side);
         // The tunnel that was open until now is only let go here: it may serve again.
-        *taken = Some(Taken::now(look, way.clone()));
+        *taken = Some(Taken::now(look, way.clone(), from));
         Some((look, way?))
     }
 
@@ -334,7 +336,7 @@ mod tests {
             side: Side::Home,
             passage: None,
         };
-        *lock(&route.taken) = Some(Taken::now(2, Some(way)));
+        *lock(&route.taken) = Some(Taken::now(2, Some(way), here()));
         let is_sure = || lock(&route.taken).as_ref().is_some_and(Taken::is_sure);
         route.doubt(1);
         assert!(is_sure());
