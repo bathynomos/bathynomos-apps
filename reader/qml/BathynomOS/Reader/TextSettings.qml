@@ -44,7 +44,7 @@ Appearing {
                 metrics: root.metrics
                 textStyle: UiText.Title
                 //: Settings of how the text of a novel looks.
-                text: qsTr("Text")
+                text: qsTr("Font and size")
             }
 
             Setting {

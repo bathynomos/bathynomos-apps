@@ -3,8 +3,8 @@ import BathynomOS.Design
 import BathynomOS.Kit
 
 // Asks for what a server needs: its "address", then the "name" and the "password" of
-// an account there, "their-name" for someone who is invited, or the
-// "server-name" that it is to be given.
+// an account there, "their-name" for someone who is invited, the "server-name"
+// that it is to be given, or its second address, "away" from home.
 TypingView {
     id: root
 
@@ -20,7 +20,7 @@ TypingView {
     // Something else answers at this address.
     property string noServer: ""
     // Why what was typed did not do: "unreachable", "untrusted", "starting",
-    // "no-server", "too-old", "refused", "forbidden", "no-tokens" or "failed".
+    // "no-server", "another-server", "too-old", "refused", "forbidden", "no-tokens" or "failed".
     property string wrong: ""
 
     title: {
@@ -36,6 +36,8 @@ TypingView {
             return whose !== "" ? qsTr("What is the password of %1?").arg(whose) : qsTr("What is the password?");
         case "server-name":
             return qsTr("What do you want to call this server?");
+        case "away":
+            return qsTr("What is the address of this server away from home?");
         default:
             return "";
         }
@@ -43,6 +45,8 @@ TypingView {
     help: {
         if (question === "address")
             return examples;
+        if (question === "away")
+            return qsTr("The one it has on Tailscale, for example. Leave it empty if there is none.");
         if (question !== "name" || server === "")
             return "";
         if (byMail)
@@ -63,6 +67,8 @@ TypingView {
             return qsTr("The server is starting. Try again in a moment.");
         case "no-server":
             return noServer;
+        case "another-server":
+            return qsTr("The server at this address doesn't know your account.");
         case "too-old":
             return qsTr("This server is too old. Its owner can update it.");
         case "refused":
@@ -76,7 +82,7 @@ TypingView {
     }
     pending: qsTr("Connecting…")
     hints: {
-        if (question === "address")
+        if (question === "address" || question === "away")
             return Qt.ImhUrlCharactersOnly;
         return byMail && question === "name" ? Qt.ImhEmailCharactersOnly : Qt.ImhNone;
     }

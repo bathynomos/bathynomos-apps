@@ -6,6 +6,7 @@ pub mod jellyfin;
 pub mod kavita;
 pub mod komga;
 pub mod opds;
+mod route;
 
 use std::fmt;
 use std::io::{self, Read as _};
@@ -18,12 +19,14 @@ use bathynomos_kit::notes::Notes;
 use bathynomos_kit::servers;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use ureq::config::ConfigBuilder;
 use ureq::http::Response;
 use ureq::http::header::CONTENT_TYPE;
-use ureq::typestate::WithoutBody;
+use ureq::typestate::{AgentScope, WithoutBody};
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
+pub use self::route::{Passage, Route, Side, Tunnel};
 use crate::shelf::{self, Shelf, ShelfId};
 
 /// How the application names itself to a server.
@@ -52,6 +55,9 @@ pub enum Error {
     TooOld,
     #[error("no known server answers at this address")]
     Unknown,
+    /// It is not the one that this reader is signed in to, or not any more.
+    #[error("the server at this address does not know this reader")]
+    Another,
     #[error("the server failed: {0}")]
     Failed(#[source] ureq::Error),
 }
@@ -92,7 +98,7 @@ impl Error {
     pub fn is_passing(&self) -> bool {
         match self {
             Self::Unreachable(_) | Self::Untrusted(_) => true,
-            Self::Refused | Self::Unknown | Self::TooOld => false,
+            Self::Refused | Self::Unknown | Self::Another | Self::TooOld => false,
             Self::Failed(error) => {
                 matches!(error, ureq::Error::StatusCode(429 | 502..=504))
             }
@@ -136,6 +142,12 @@ impl Kind {
         self != Self::Opds
     }
 
+    /// Whether it can have a second address. A catalogue is full of its own, which
+    /// only lead somewhere where it is.
+    pub fn has_two_sides(self) -> bool {
+        self != Self::Opds
+    }
+
     /// Whether it tells the last series that changed, or only lists them.
     pub fn tells_what_is_new(self) -> bool {
         self != Self::Opds
@@ -162,6 +174,7 @@ impl Kind {
         Ok(address.map(|address| Found {
             kind: self,
             address,
+            away: None,
             is_open: false,
         }))
     }
@@ -173,8 +186,21 @@ pub struct Found {
     pub kind: Kind,
     /// Without a slash at its end, but for that of a catalogue.
     pub address: String,
+    /// Its second address, when it is known already.
+    pub away: Option<String>,
     /// Whether anyone can read there, without a name nor a password.
     pub is_open: bool,
+}
+
+impl From<&Account> for Found {
+    fn from(account: &Account) -> Self {
+        Self {
+            kind: account.kind,
+            address: account.address.clone(),
+            away: account.away.clone(),
+            is_open: false,
+        }
+    }
 }
 
 /// A reader who is signed in, to be kept from one run to the next.
@@ -182,6 +208,9 @@ pub struct Found {
 pub struct Account {
     pub kind: Kind,
     pub address: String,
+    /// Where the same server is from elsewhere, when it is not at its address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<String>,
     pub name: String,
     key: Secret,
 }
@@ -238,11 +267,19 @@ impl fmt::Debug for Account {
 /// password, which is found by [`sign_in`].
 pub fn find(typed: &str) -> Result<Found> {
     let typed = without_name(typed.trim().trim_end_matches('/'));
+    find_one(&typed, None, &agent(MOST_REDIRECTS))
+}
+
+/// The same, for a server `of` a kind only, if it is known.
+fn find_one(typed: &str, of: Option<Kind>, agent: &Agent) -> Result<Found> {
     let mut failure = None;
     let mut is_something_there = false;
-    for (kinds, address) in candidates(&typed) {
-        let site = Site::unknown(&address);
+    for (kinds, address) in candidates(typed) {
+        let site = Site::asked_by(agent.clone(), &address);
         for kind in kinds {
+            if of.is_some_and(|of| of != kind) {
+                continue;
+            }
             match kind.answers(&site) {
                 Ok(Some(found)) => return Ok(found),
                 Ok(None) => is_something_there = true,
@@ -259,6 +296,35 @@ pub fn find(typed: &str) -> Result<Found> {
     Err(failure
         .filter(|_| !is_something_there)
         .unwrap_or(Error::Unknown))
+}
+
+/// Gives an account a second address, where the server has to be the same: it knows
+/// the key that it gave. The password is not asked for again.
+pub(crate) fn find_away(
+    account: &Account,
+    typed: &str,
+    tunnel: Option<Arc<dyn Tunnel>>,
+    places: &Places,
+) -> Result<Account> {
+    let closed = |error| Error::Unreachable(ureq::Error::Io(error));
+    let typed = without_name(typed.trim().trim_end_matches('/'));
+    let passage = route::open(tunnel.as_deref(), &typed).map_err(closed)?;
+    let looker = route::looker(MOST_REDIRECTS, None, passage.as_deref())?;
+    let found = find_one(&typed, Some(account.kind), &looker)?;
+    let passage = route::open(tunnel.as_deref(), &found.address).map_err(closed)?;
+    let account = Account {
+        away: Some(found.address),
+        ..account.clone()
+    };
+    let route = Route::of(&account, tunnel).ok_or(Error::Unknown)?;
+    route.leave_home(passage);
+    let shelf = open(&account, 0, places, Some(&route)).map_err(closed)?;
+    match shelf.libraries() {
+        Ok(_) => Ok(account),
+        Err(shelf::Error::Server(Error::Refused)) => Err(Error::Another),
+        Err(shelf::Error::Server(error)) => Err(error),
+        Err(_) => Err(Error::Unknown),
+    }
 }
 
 /// Leaves out the name and the password that an address may hold: they are asked
@@ -301,9 +367,16 @@ fn candidates(typed: &str) -> Vec<(Vec<Kind>, String)> {
         .collect()
 }
 
-/// Signs a reader in.
-pub fn sign_in(found: &Found, name: &str, password: &str) -> Result<Account> {
-    let site = Site::new(&found.address, None);
+/// Signs a reader in, wherever the server is.
+pub fn sign_in(
+    found: &Found,
+    name: &str,
+    password: &str,
+    tunnel: Option<Arc<dyn Tunnel>>,
+) -> Result<Account> {
+    let away = found.away.as_ref();
+    let route = away.map(|away| Route::between(found.kind, &found.address, away, tunnel));
+    let site = Site::asked_by(asker(route.as_ref()), &found.address);
     let address = found.address.clone();
     let (address, key) = match found.kind {
         Kind::Komga => (address, Secret::Key(komga::sign_in(&site, name, password)?)),
@@ -323,6 +396,7 @@ pub fn sign_in(found: &Found, name: &str, password: &str) -> Result<Account> {
     Ok(Account {
         kind: found.kind,
         address,
+        away: found.away.clone(),
         name: name.to_owned(),
         key,
     })
@@ -350,14 +424,24 @@ impl Places {
 }
 
 /// What the reader of this account can read. Where they are in each book is kept
-/// among the `places` when the server cannot be told.
-pub fn open(account: &Account, shelf: ShelfId, places: &Places) -> io::Result<Arc<dyn Shelf>> {
-    let site = |key: &str| Site::new(&account.address, Some(key));
+/// among the `places` when the server cannot be told, which is asked by its `route`
+/// if it has two addresses.
+pub fn open(
+    account: &Account,
+    shelf: ShelfId,
+    places: &Places,
+    route: Option<&Arc<Route>>,
+) -> io::Result<Arc<dyn Shelf>> {
+    let agent = asker(route);
+    let site = |key: &str| Site {
+        key: Some(key.to_owned()),
+        ..Site::asked_by(agent.clone(), &account.address)
+    };
     Ok(match (account.kind, &account.key) {
         (Kind::Komga, Secret::Key(key)) => Arc::new(komga::Komga::new(site(key), key, shelf)),
         (Kind::Kavita, Secret::Key(key)) => Arc::new(kavita::Kavita::new(site(key), key, shelf)),
         (Kind::Jellyfin, Secret::Jellyfin(account)) => {
-            Arc::new(jellyfin::Jellyfin::new(account, shelf))
+            Arc::new(jellyfin::Jellyfin::new(account, agent, shelf))
         }
         (Kind::Opds, Secret::Key(key)) => {
             let catalogue = opds::Opds::new(account, key, shelf, places.clone());
@@ -367,12 +451,17 @@ pub fn open(account: &Account, shelf: ShelfId, places: &Places) -> io::Result<Ar
     })
 }
 
+fn config(redirects: u32) -> ConfigBuilder<AgentScope> {
+    http::config().max_redirects(redirects).user_agent(NAME)
+}
+
 fn agent(redirects: u32) -> Agent {
-    http::config()
-        .max_redirects(redirects)
-        .user_agent(NAME)
-        .build()
-        .into()
+    config(redirects).build().into()
+}
+
+/// What asks a server that is known. What is told to it goes nowhere else.
+fn asker(route: Option<&Arc<Route>>) -> Agent {
+    route.map_or_else(|| agent(0), Route::agent)
 }
 
 /// Where a server is, and the key that opens it. Its calls block.
@@ -384,19 +473,9 @@ struct Site {
 }
 
 impl Site {
-    /// Where a server is known to be. What is told to it goes nowhere else.
-    fn new(address: &str, key: Option<&str>) -> Self {
+    fn asked_by(agent: Agent, address: &str) -> Self {
         Self {
-            agent: agent(0),
-            address: address.to_owned(),
-            key: key.map(str::to_owned),
-        }
-    }
-
-    /// Where there may be a server, or what leads to one.
-    fn unknown(address: &str) -> Self {
-        Self {
-            agent: agent(MOST_REDIRECTS),
+            agent,
             address: address.to_owned(),
             key: None,
         }
@@ -474,15 +553,24 @@ impl Site {
     }
 }
 
+fn leads_elsewhere(answer: &Response<Body>) -> bool {
+    answer.status().is_redirection()
+}
+
+/// Whether this is a page of the web.
+fn is_page(answer: &Response<Body>) -> bool {
+    let kind = answer.headers().get(CONTENT_TYPE);
+    kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/html"))
+}
+
 /// An address that leads to another one does not do what it was asked, and a page
 /// of the web is not the server: it may be where one signs in to a network.
 fn answered(answer: std::result::Result<Response<Body>, ureq::Error>) -> Result<Response<Body>> {
     let answer = answer?;
-    if answer.status().is_redirection() {
+    if leads_elsewhere(&answer) {
         return Err(Error::Failed(ureq::Error::TooManyRedirects));
     }
-    let kind = answer.headers().get(CONTENT_TYPE);
-    if kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/html")) {
+    if is_page(&answer) {
         return Err(Error::Unknown);
     }
     Ok(answer)

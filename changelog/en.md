@@ -13,6 +13,8 @@ What a player notices in each version, the newest first.
 - Titles that start with “L’” are in order without it, and an author that a book calls “Morel, Ada” is now Ada Morel.
 - Once a volume is finished, the next one of its series is first among what you read. A volume that you gave up before finishing the next ones is no longer offered in their place, and volume 10.5 comes between 10 and 11. With Komga, the next volume that you have not opened stays after the books under way.
 - The pages of a novel are counted once: their number is there as soon as you open it again. The page numbers of the printed book are closer to those of a paperback, and stay when you change the size of the text.
+- Komga, Kavita and Jellyfin can have a second address, for when you are not at home: choose the server in the settings, then “Address away from home”. Reader takes the right one by itself, with the same books, places and downloads.
+- “Text”, over a novel, is now called “Font and size”.
 
 ## 0.4.5
 

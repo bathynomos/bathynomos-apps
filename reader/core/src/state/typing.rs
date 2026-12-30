@@ -20,6 +20,8 @@ pub enum Question {
     Search,
     /// What a server is to be called.
     ServerName,
+    /// Where a server is away from home; nothing when it has no such address.
+    Away,
 }
 
 /// Why what was typed did not do.
@@ -29,6 +31,8 @@ pub enum Trouble {
     Untrusted,
     /// Something else answers at this address.
     NoServer,
+    /// A server of the same kind does, which does not know this reader.
+    AnotherServer,
     TooOld,
     Refused,
     Failed,
@@ -42,6 +46,7 @@ impl From<&server::Error> for Trouble {
             server::Error::Refused => Self::Refused,
             server::Error::TooOld => Self::TooOld,
             server::Error::Unknown => Self::NoServer,
+            server::Error::Another => Self::AnotherServer,
             server::Error::Failed(_) => Self::Failed,
         }
     }
@@ -91,10 +96,20 @@ impl State {
         Some(asking)
     }
 
+    /// The account that the server had before what is typed, if any.
+    fn known(&self) -> Option<&Account> {
+        self.account(self.asking.as_ref()?.way.linked?)
+    }
+
     pub(super) fn learn_found(&mut self, request: Request, found: server::Result<Found>) {
+        let known = self.known().cloned();
         let Some(asking) = self.answered(request) else {
             return;
         };
+        let found = found.map(|found| Found {
+            away: known.and_then(|known| known.away.filter(|_| known.address == found.address)),
+            ..found
+        });
         match found {
             Ok(found) if found.is_open => {
                 asking.request = Some(request);
@@ -118,6 +133,11 @@ impl State {
             return;
         };
         match account {
+            Ok(account) if asking.question == Question::Away => {
+                let before = asking.way.linked;
+                self.go_back();
+                self.orders.push(Order::Link { account, before });
+            }
             Ok(account) => {
                 let before = asking.way.linked;
                 let known = before.and_then(|before| Some((before, self.account(before)?)));
@@ -199,9 +219,54 @@ impl State {
         self.ask_on(Question::ServerName, way);
     }
 
+    /// Asks for the second address of a server.
+    pub(super) fn ask_away(&mut self, server: ShelfId) {
+        let account = self.account(server);
+        let away = account.and_then(|account| account.away.clone());
+        let way = Way {
+            address: away.unwrap_or_default(),
+            linked: Some(server),
+            ..Way::default()
+        };
+        self.ask_on(Question::Away, way);
+    }
+
+    /// Gives a server its second address, or takes it back.
+    fn move_away(&mut self, address: String) {
+        let request = self.next_request();
+        let Some(asking) = &mut self.asking else {
+            return;
+        };
+        let server = asking.way.linked;
+        let Some(mut account) = server.and_then(|server| self.account(server)).cloned() else {
+            return self.go_back();
+        };
+        if address.is_empty() {
+            self.go_back();
+            if account.away.is_some() {
+                account.away = None;
+                self.orders.push(Order::Link {
+                    account,
+                    before: server,
+                });
+            }
+            return;
+        }
+        if let Some(asking) = &mut self.asking {
+            asking.request = Some(request);
+            self.orders.push(Order::FindAway {
+                request,
+                account,
+                address,
+            });
+        }
+    }
+
     fn ask_on(&mut self, question: Question, way: Way) {
         let (text, kind, charset) = match question {
-            Question::Address => (&*way.address, Kind::Address, Charset::VisibleAscii),
+            Question::Address | Question::Away => {
+                (&*way.address, Kind::Address, Charset::VisibleAscii)
+            }
             Question::Name | Question::ServerName => (&*way.name, Kind::Text, Charset::Any),
             Question::Password => ("", Kind::Password, Charset::Any),
             Question::Search => ("", Kind::Text, Charset::Any),
@@ -210,7 +275,7 @@ impl State {
             text: text.to_owned(),
             kind,
             // Without a name, a server is called as it is by itself.
-            min_chars: usize::from(question != Question::ServerName),
+            min_chars: usize::from(!matches!(question, Question::ServerName | Question::Away)),
             max: Limit::Chars(LONGEST),
             charset,
         };
@@ -276,7 +341,9 @@ impl State {
             Reply::Cancelled => match asking.question {
                 Question::Password => self.ask_text(Question::Name),
                 Question::Name => self.ask_text(Question::Address),
-                Question::Address | Question::Search | Question::ServerName => self.go_back(),
+                Question::Address | Question::Search | Question::ServerName | Question::Away => {
+                    self.go_back()
+                }
             },
             Reply::Done(text) => {
                 // It stays open under the answer, which may ask to correct it.
@@ -299,11 +366,18 @@ impl State {
 
     fn typed(&mut self, text: String) {
         let request = self.next_request();
+        let known = self.known().filter(|known| known.address == text);
+        let elsewhere = known.filter(|known| known.away.is_some()).map(Found::from);
         let Some(asking) = &mut self.asking else {
             return;
         };
         asking.trouble = None;
         match asking.question {
+            // It may not be at this address for now, where nobody needs to find it.
+            Question::Address if elsewhere.is_some() => {
+                asking.way.found = elsewhere;
+                self.ask_text(Question::Name);
+            }
             Question::Address => {
                 asking.way.address.clone_from(&text);
                 asking.request = Some(request);
@@ -331,6 +405,7 @@ impl State {
                 self.go_back();
                 self.search_whole(text);
             }
+            Question::Away => self.move_away(text.trim().to_owned()),
             Question::ServerName => {
                 let server = asking.way.linked;
                 self.go_back();

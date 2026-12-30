@@ -392,12 +392,20 @@ impl Desk {
                 News::Details(request, inside)
             }
             Order::Find { request, address } => News::Found(request, server::find(&address)),
+            Order::FindAway {
+                request,
+                account,
+                address,
+            } => {
+                let found = self.shelves.find_away(&account, &address);
+                News::SignedIn(request, found)
+            }
             Order::SignIn {
                 request,
                 found,
                 name,
                 password,
-            } => News::SignedIn(request, server::sign_in(&found, &name, &password.0)),
+            } => News::SignedIn(request, self.shelves.sign_in(&found, &name, &password.0)),
             _ => return None,
         })
     }
@@ -699,7 +707,7 @@ impl Desk {
                     self.keep(PREFERENCES, &preferences);
                     Ok(())
                 }
-                Order::Find { .. } | Order::SignIn { .. } => {
+                Order::Find { .. } | Order::FindAway { .. } | Order::SignIn { .. } => {
                     self.look_for(order).map_err(shelf::Error::from)
                 }
                 Order::Pages { request, book } => {

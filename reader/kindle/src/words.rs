@@ -69,7 +69,7 @@ words! {
     warmth: "Warmth", "Chaleur";
     airplane: "Airplane mode", "Mode avion";
     contents: "Contents", "Sommaire";
-    text: "Text", "Texte";
+    text: "Font and size", "Police et taille";
     typeface: "Typeface", "Police";
     size: "Size", "Taille";
     margins: "Margins", "Marges";
@@ -153,6 +153,7 @@ words! {
     link_a_server: "Link a server", "Relier un serveur";
     rename: "Rename", "Renommer";
     change_account: "Change account", "Changer de compte";
+    away: "Address away from home", "Adresse loin de la maison";
     reconnect: "Sign in again", "Se reconnecter";
     connected: "Connected", "Connecté";
     not_answering: "Not answering", "Ne répond pas";
@@ -165,6 +166,10 @@ words! {
     ask_name: "What is the name of your account?", "Quel est le nom de votre compte\u{a0}?";
     ask_server_name: "What do you want to call this server?",
         "Comment voulez-vous appeler ce serveur\u{a0}?";
+    ask_away: "What is the address of this server away from home?",
+        "Quelle est l’adresse de ce serveur loin de la maison\u{a0}?";
+    away_detail: "The one it has on Tailscale, for example. Leave it empty if there is none.",
+        "Celle qu’il a sur Tailscale, par exemple. Laissez vide s’il n’en a pas.";
     ask_password: "What is the password?", "Quel est le mot de passe\u{a0}?";
     address_detail: "Komga, Kavita, Jellyfin or an OPDS catalogue, such as 192.168.1.5 or comics.example.org",
         "Komga, Kavita, Jellyfin ou un catalogue OPDS, par exemple 192.168.1.5 ou comics.example.org";
@@ -173,6 +178,8 @@ words! {
         "Le certificat de ce serveur n’est pas fiable.";
     no_server: "There is no server of comics or novels at this address.",
         "Il n’y a pas de serveur de BD ou de romans à cette adresse.";
+    another_server: "The server at this address doesn't know your account.",
+        "Le serveur à cette adresse ne connaît pas votre compte.";
     too_old: "This server is too old. Its owner can update it.",
         "Ce serveur est trop ancien. Son propriétaire peut le mettre à jour.";
     wrong_password: "The name or the password is wrong.",

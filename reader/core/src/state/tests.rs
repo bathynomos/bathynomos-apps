@@ -1,4 +1,4 @@
-use bathynomos_design::text_entry::{Button as Key, Input};
+use bathynomos_design::text_entry::{Button as Key, Edit, Input};
 use bathynomos_kit::item;
 use serde_json::json;
 
@@ -1296,6 +1296,7 @@ fn a_server_is_linked_step_by_step() -> TestResult {
     let found = Found {
         kind: server::Kind::Komga,
         address: "http://example.org".to_owned(),
+        away: None,
         is_open: false,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1342,6 +1343,7 @@ fn a_late_answer_is_not_taken_for_another() -> TestResult {
         Ok(Found {
             kind: server::Kind::Komga,
             address: address.to_owned(),
+            away: None,
             is_open: false,
         })
     };
@@ -1371,6 +1373,7 @@ fn a_catalogue_that_is_open_asks_for_no_name() -> TestResult {
     let found = Found {
         kind: server::Kind::Opds,
         address: "http://example.org/opds".to_owned(),
+        away: None,
         is_open: true,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1849,6 +1852,58 @@ fn only_the_letter_that_erases_acts_again_while_it_is_held() -> TestResult {
 }
 
 #[test]
+fn who_signs_in_again_keeps_the_second_address() -> TestResult {
+    let mut state = two_servers()?;
+    let mut known = account()?;
+    known.away = Some("http://comics.away".to_owned());
+    state.learn(News::Linked {
+        shelf: 3,
+        replaced: vec![SERVER],
+        account: known.clone(),
+    });
+    state.choose_top(0);
+    state.choose(0, 0);
+    state.choose(0, 0);
+    state.choose(0, 1);
+    // Their server may be out of reach at its first address.
+    type_text(&mut state, "");
+    assert_eq!(question(&state), Some(Question::Name));
+    type_text(&mut state, "");
+    type_text(&mut state, "password");
+    let orders = state.take_orders();
+    let Some(Order::SignIn { found, .. }) = orders.last() else {
+        return Err(format!("{orders:?}").into());
+    };
+    assert_eq!(found.away, known.away);
+    state.learn(News::SignedIn(state.request, Ok(known.clone())));
+    let link = Order::Link {
+        account: known.clone(),
+        before: Some(3),
+    };
+    assert_eq!(state.take_orders(), [link]);
+
+    // Nothing in its place takes it back.
+    state.choose_top(0);
+    state.choose(0, 0);
+    state.choose(0, 0);
+    state.choose(0, 2);
+    for _ in 0.."http://comics.away".len() {
+        for pressed in [true, false] {
+            let edit = Edit::Backspace;
+            state.type_in(0, Input::Edit { edit, pressed });
+        }
+    }
+    type_text(&mut state, "");
+    known.away = None;
+    let link = Order::Link {
+        account: known,
+        before: Some(3),
+    };
+    assert_eq!(state.take_orders(), [link]);
+    Ok(())
+}
+
+#[test]
 fn each_server_is_named_and_left_by_itself() -> TestResult {
     let mut state = two_servers()?;
     state.choose_top(0);
@@ -1863,6 +1918,28 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     assert_eq!(state.take_orders(), [Order::Rename(OTHER, named)]);
     assert_eq!(state.server_names(), ["Komga", "Kavita 2"]);
 
+    // It is the same away from home, and keeps its name.
+    state.choose(1, 0);
+    state.choose(0, 2);
+    assert_eq!(question(&state), Some(Question::Away));
+    type_text(&mut state, "comics.away");
+    let known = state.account(OTHER).ok_or("no server")?.clone();
+    let look = Order::FindAway {
+        request: state.request,
+        account: known.clone(),
+        address: "comics.away".to_owned(),
+    };
+    assert_eq!(state.take_orders(), [look]);
+    let mut moved = known.clone();
+    moved.away = Some("http://comics.away".to_owned());
+    state.learn(News::SignedIn(state.request, Ok(moved.clone())));
+    let link = |account| Order::Link {
+        account,
+        before: Some(OTHER),
+    };
+    assert_eq!(state.take_orders(), [link(moved.clone())]);
+    assert_eq!(state.page(), Page::Servers);
+
     // Another account takes its place, and keeps its name.
     state.choose(1, 0);
     state.choose(0, 1);
@@ -1870,6 +1947,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     let found = Found {
         kind: server::Kind::Komga,
         address: "http://example.org".to_owned(),
+        away: None,
         is_open: true,
     };
     let sign_in = |state: &mut State| -> TestResult {
@@ -1903,7 +1981,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
     state.choose(0, 0);
     state.take_orders();
     state.choose(0, 0);
-    state.choose(0, 2);
+    state.choose(0, 3);
     state.choose(0, 1);
     assert_eq!(state.take_orders(), [Order::SignOut(SERVER)]);
     assert_eq!(state.server_names(), ["Kavita 2"]);

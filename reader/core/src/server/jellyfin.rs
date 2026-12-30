@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::json;
 use ureq::http::Response;
 use ureq::http::header::{AUTHORIZATION, HeaderName};
-use ureq::{Body, RequestBuilder};
+use ureq::{Agent, Body, RequestBuilder};
 use uuid::Uuid;
 
 use super::file::{Ask, Files};
@@ -59,7 +59,8 @@ const WIDEST_COVER: &str = "600";
 
 pub(super) fn answers(site: &Site) -> Result<Option<String>> {
     // Nobody signs in yet.
-    match Server::at(APPLICATION, &site.address, "") {
+    let server = Server::new(APPLICATION, &site.address, "");
+    match server.through(site.agent.clone()).identify() {
         Ok(server) => Ok(Some(server.address().to_owned())),
         Err(
             error @ (http::Error::Unreachable(_)
@@ -72,7 +73,7 @@ pub(super) fn answers(site: &Site) -> Result<Option<String>> {
 
 pub(super) fn sign_in(site: &Site, name: &str, password: &str) -> Result<Account> {
     let device = Uuid::new_v4().to_string();
-    let server = Server::new(APPLICATION, &site.address, &device);
+    let server = Server::new(APPLICATION, &site.address, &device).through(site.agent.clone());
     let session = server.sign_in(name, password)?;
     Ok(Account::new(&server, session))
 }
@@ -269,10 +270,10 @@ fn add(series: &mut Vec<Series>, others: impl IntoIterator<Item = Series>) {
 }
 
 impl Jellyfin {
-    pub(super) fn new(account: &Account, shelf: ShelfId) -> Self {
+    pub(super) fn new(account: &Account, agent: Agent, shelf: ShelfId) -> Self {
         Self {
             client: Client {
-                server: account.server(APPLICATION),
+                server: account.server(APPLICATION).through(agent),
                 session: account.session.clone(),
             },
             shelf,

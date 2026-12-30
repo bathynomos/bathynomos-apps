@@ -27,7 +27,7 @@ Appearing {
             return qsTr("Contents");
         default:
             //: How the text of a book is shown.
-            return qsTr("Text");
+            return qsTr("Font and size");
         }
     }
 

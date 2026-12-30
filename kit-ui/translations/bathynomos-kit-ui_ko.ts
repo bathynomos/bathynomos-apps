@@ -70,6 +70,18 @@
         <source>Connecting…</source>
         <translation>연결 중…</translation>
     </message>
+    <message>
+        <source>What is the address of this server away from home?</source>
+        <translation>집 밖에서 쓰는 이 서버의 주소가 무엇인가요?</translation>
+    </message>
+    <message>
+        <source>The one it has on Tailscale, for example. Leave it empty if there is none.</source>
+        <translation>예를 들어 Tailscale에서의 주소예요. 없으면 비워 두세요.</translation>
+    </message>
+    <message>
+        <source>The server at this address doesn&apos;t know your account.</source>
+        <translation>이 주소의 서버는 이 계정을 알지 못해요.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

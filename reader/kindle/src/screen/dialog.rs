@@ -3,7 +3,7 @@
 use bathynomos_ink::canvas::{BLACK, Rect};
 use bathynomos_ink::text::Align;
 use bathynomos_reader_core::copies::Copy;
-use bathynomos_reader_core::state::{Dialog, Notice, State, Unreadable};
+use bathynomos_reader_core::state::{Dialog, Notice, ServerOption, State, Unreadable};
 
 use super::Scene;
 use super::parts::label;
@@ -33,14 +33,19 @@ fn question(state: &State, dialog: Dialog, words: &Words) -> Option<Question> {
         Dialog::Server(server) => ask(
             &state.server_name(server)?,
             "",
-            &[
-                words.rename,
-                match state.trouble(server) {
-                    Some(Notice::SignInAgain) => words.reconnect,
-                    _ => words.change_account,
-                },
-                words.sign_out,
-            ],
+            &state
+                .server_options(server)
+                .into_iter()
+                .map(|option| match option {
+                    ServerOption::Rename => words.rename,
+                    ServerOption::Account => match state.trouble(server) {
+                        Some(Notice::SignInAgain) => words.reconnect,
+                        _ => words.change_account,
+                    },
+                    ServerOption::Away => words.away,
+                    ServerOption::SignOut => words.sign_out,
+                })
+                .collect::<Vec<_>>(),
         ),
         Dialog::SignOut(server) | Dialog::Replace(server) => {
             let is_told = state.account(server)?.kind.is_told_places();
