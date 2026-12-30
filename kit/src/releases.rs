@@ -1,5 +1,5 @@
-//! The releases of the applications, which GitHub keeps: whether one is newer
-//! than the version that runs, and its file.
+//! The releases of the applications and of what is built on them, which GitHub keeps:
+//! whether one is newer than the version that runs, and its file.
 
 use std::fmt;
 use std::str::FromStr;
@@ -8,9 +8,9 @@ use serde::Deserialize;
 
 use crate::http;
 
-/// The newest first. The number of the repository stays when it or its owner is
-/// renamed, and an installed application asks here for as long as it is kept.
-const RELEASES: &str = "https://api.github.com/repositories/1508327701/releases?per_page=100";
+/// That of the applications. The number of a repository stays when it or its owner is
+/// renamed, and an installed application asks there for as long as it is kept.
+const APPLICATIONS: u64 = 1_508_327_701;
 /// Where a person finds them.
 pub const PAGE: &str = "github.com/bathynomos/bathynomos-apps/releases";
 
@@ -102,12 +102,14 @@ struct Asset {
 /// The newest release that has a file of the application for this system.
 /// `application` is what its files start with.
 pub fn newest(application: &str) -> http::Result<Option<Release>> {
-    newest_at(RELEASES, application)
+    newest_in(APPLICATIONS, &file(application))
 }
 
-fn newest_at(address: &str, application: &str) -> http::Result<Option<Release>> {
+/// The newest release of this repository that has this file.
+pub fn newest_in(repository: u64, file: &str) -> http::Result<Option<Release>> {
+    let address = format!("https://api.github.com/repositories/{repository}/releases?per_page=100");
     let told: Vec<Told> = http::read(http::agent().get(address).call()?)?;
-    Ok(newest_of(told, &file(application)))
+    Ok(newest_of(told, file))
 }
 
 fn newest_of(told: Vec<Told>, file: &str) -> Option<Release> {
