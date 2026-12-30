@@ -47,9 +47,10 @@ fn open_covers(directory: PathBuf, most: u64) -> Option<Arc<Covers>> {
         .ok()
 }
 
-/// How much is free there, in bytes.
+/// How much is free there, in bytes, even before the directory is made.
 pub fn room(directory: &Path) -> io::Result<u64> {
-    let there = rustix::fs::statvfs(directory)?;
+    let there = directory.ancestors().find(|it| it.exists());
+    let there = rustix::fs::statvfs(there.unwrap_or(directory))?;
     Ok(there.f_bavail.saturating_mul(there.f_frsize))
 }
 
@@ -68,4 +69,16 @@ pub fn make_sure_of_room(directory: &Path, length: u64) -> io::Result<()> {
         return Err(io::ErrorKind::StorageFull.into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_room_is_told_before_the_directory_is_made() -> io::Result<()> {
+        let place = tempfile::tempdir()?;
+        assert!(room(&place.path().join("downloads/books"))? > 0);
+        Ok(())
+    }
 }
