@@ -33,7 +33,7 @@ They are made for [BathynomOS](https://github.com/bathynomos/bathynomos), which 
 | **Reader** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-android.apk) | | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-x86_64.AppImage), [64-bit ARM](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-aarch64.AppImage) |
 | **Music** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-music-android.apk) | | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-music-x86_64.AppImage) |
 
-Reader also has a [file for a jailbroken Kindle](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-kindle.zip) with a touch screen ([how to install it](packaging/kindle/README.md)).
+A Kindle has a system of its own, [BathynomOS Paper](https://github.com/bathynomos/bathynomos-paper), with the books, the servers and the places of Reader.
 
 > [!NOTE]
 > These are early versions: some things may not work as they should on your device. If so, [tell us](https://github.com/bathynomos/bathynomos-apps/issues).
@@ -53,7 +53,7 @@ cargo run -p bathynomos-reader -- comics    # Reader, with a directory in the pl
 cargo run -p bathynomos-music               # Music
 ```
 
-To build a package, follow the instructions for [Linux](packaging/linux/README.md), [Windows](packaging/windows/README.md), [Android](packaging/android/README.md) or a [Kindle](packaging/kindle/README.md). Before changing the code, read the [working rules](AGENTS.md).
+To build a package, follow the instructions for [Linux](packaging/linux/README.md), [Windows](packaging/windows/README.md) or [Android](packaging/android/README.md). Before changing the code, read the [working rules](AGENTS.md).
 
 ## Licence
 

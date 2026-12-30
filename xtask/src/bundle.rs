@@ -2,7 +2,6 @@
 //! and the licences.
 
 pub mod android;
-pub mod kindle;
 pub mod linux;
 pub mod windows;
 

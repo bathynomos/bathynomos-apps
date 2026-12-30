@@ -28,10 +28,10 @@ use bathynomos_reader_core::novel::text::Text;
 use bathynomos_reader_core::server::{self, Account, Found, Passage, Places, Side, Tunnel};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
-    self, Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
+    self, Book, Category, CategoryKind, Cover, Key, Kind, Progress, Shelf, ShelfId, Size,
 };
 use bathynomos_reader_core::shelves::Shelves;
-use bathynomos_reader_core::state::{DRIVES, News, Preferences};
+use bathynomos_reader_core::state::{DRIVES, News, Preferences, State};
 use bathynomos_reader_core::worker::Kept;
 
 use serde_json::json;
@@ -718,6 +718,7 @@ fn blake(first: &str) -> Answer {
     let body = match path {
         "/api/v1/series/blake" => json!({
             "id": "blake",
+            "libraryId": "comics",
             "booksCount": 2,
             "booksReadCount": 0,
             "metadata": { "title": "Blake", "summary": "", "readingDirection": "", "genres": [] },
@@ -1650,6 +1651,46 @@ fn a_page_may_come_later_unless_the_server_answered() -> TestResult {
     Ok(())
 }
 
+/// The session of a reader whose choices and servers are in this directory.
+fn session_in(state: &Path) -> Result<Session, Box<dyn std::error::Error>> {
+    let kept = Kept::new(state.to_owned());
+    let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
+    let preferences = Preferences {
+        pairs: true,
+        arrangement: Arrangement::Qwerty,
+        text: Text::default(),
+    };
+    let store = Store::new(state.join("books"));
+    let library = Library::open(&kept, store, None, None, drives)?;
+    Ok(Session::open(kept, library, preferences)?)
+}
+
+#[test]
+fn a_joined_library_does_not_ask_for_what_home_leaves_out() -> TestResult {
+    let (server, asked) = serve(blake)?;
+    let state = tempfile::tempdir()?;
+    let account = serde_json::to_vec(&sign_in(server)?)?;
+    fs::write(state.path().join("account.json"), account)?;
+    let mut session = session_in(state.path())?;
+    session.act(State::join_shelves);
+    while asked.try_recv().is_ok() {}
+    let (tells, told) = mpsc::channel();
+    let empty = tempfile::tempdir()?;
+    session.start(
+        vec![empty.path().to_owned()],
+        Limits::default(),
+        Arc::new(move |news| tells.send(news).is_ok()),
+    )?;
+    let is_there = |news: &News| matches!(news, News::Home(_, shelf, _) if *shelf != DRIVES);
+    while !is_there(&told.recv_timeout(Duration::from_secs(10))?) {}
+    let asked: Vec<String> = asked.try_iter().map(|it| it[0].clone()).collect();
+    assert!(
+        !asked.is_empty() && asked.iter().all(|it| it.contains("/books/")),
+        "{asked:?}"
+    );
+    Ok(())
+}
+
 /// The server that was linked before there could be several is still there, and one
 /// that never answers keeps nobody waiting.
 #[test]
@@ -1660,19 +1701,7 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     let mut account = serde_json::to_value(sign_in(server)?)?;
     let file = |name: &str| state.path().join(name);
     fs::write(file("account.json"), account.to_string())?;
-    let open = || -> Result<Session, Box<dyn std::error::Error>> {
-        let kept = Kept::new(state.path().to_owned());
-        let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
-        let preferences = Preferences {
-            pairs: true,
-            arrangement: Arrangement::Qwerty,
-            text: Text::default(),
-        };
-        let store = Store::new(file("books"));
-        let library = Library::open(&kept, store, None, None, drives)?;
-        Ok(Session::open(kept, library, preferences)?)
-    };
-    assert_eq!(open()?.state.server_names(), ["Komga"]);
+    assert_eq!(session_in(state.path())?.state.server_names(), ["Komga"]);
     assert!(!file("account.json").exists());
 
     let mut servers: Vec<serde_json::Value> =
@@ -1680,7 +1709,7 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     account["address"] = json!(format!("http://{}", silent.local_addr()?));
     servers.insert(0, json!({ "name": null, "account": account }));
     fs::write(file("servers.json"), serde_json::to_vec(&servers)?)?;
-    let mut session = open()?;
+    let mut session = session_in(state.path())?;
     let [silent_one, answers] = [0, 1].map(|at| session.state.servers()[at].0);
     let (tells, told) = mpsc::channel();
     // More than what works for one server.
@@ -1716,14 +1745,14 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     let copy = file("books").join("copy");
     fs::create_dir_all(&copy)?;
     fs::write(file("servers.json"), "[")?;
-    assert!(open()?.state.servers().is_empty());
+    assert!(session_in(state.path())?.state.servers().is_empty());
     assert!(copy.exists());
     // Nor once the first of them is linked again.
     fs::write(file("servers.json"), "[]")?;
-    open()?;
+    session_in(state.path())?;
     assert!(copy.exists());
     fs::remove_file(file("servers.damaged"))?;
-    open()?;
+    session_in(state.path())?;
     assert!(!copy.exists());
     Ok(())
 }
@@ -1777,5 +1806,57 @@ fn the_copies_leave_a_billed_network_alone() -> TestResult {
     assert_eq!(library.underway(), None);
     assert_eq!(copies.states().len(), 1);
     assert!(copies.states().contains_key(&books[0]));
+    Ok(())
+}
+
+#[test]
+fn a_library_that_has_only_novels_is_one_of_novels() -> TestResult {
+    let has_others = AtomicBool::new(false);
+    let (address, asked) = serve(move |first| {
+        let series = |id: &str, library: &str| {
+            json!({
+                "id": id,
+                "libraryId": library,
+                "booksCount": 1,
+                "booksReadCount": 0,
+                "metadata": { "title": id, "readingDirection": "", "genres": [], "summary": "" },
+                "booksMetadata": { "authors": [], "summary": "" },
+            })
+        };
+        if first.starts_with("get /api/v1/libraries") {
+            let libraries = json!([
+                { "id": "words", "name": "Romans SF" },
+                { "id": "both", "name": "Shelf" },
+                { "id": "named", "name": "Mangas" },
+            ]);
+            plain(200, &libraries.to_string())
+        } else if first.starts_with("post /api/v1/series/list") {
+            let all = [("a", "words"), ("b", "both"), ("c", "named")];
+            let content: Vec<_> = all.map(|(id, library)| series(id, library)).into();
+            plain(
+                200,
+                &json!({ "content": content, "last": true }).to_string(),
+            )
+        } else if first.starts_with("post /api/v1/books/list") {
+            // The first library that is asked has nothing but EPUB, and not the second.
+            let others = vec![0; has_others.swap(true, Ordering::Relaxed).into()];
+            plain(200, &json!({ "content": others, "last": true }).to_string())
+        } else {
+            komga(first)
+        }
+    })?;
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), None)?;
+    let server = shelves.link(&sign_in(address)?)?;
+    let kinds = || -> shelf::Result<Vec<Option<Kind>>> {
+        let listed = shelves.of(server)?.all(None, 0)?.series;
+        Ok(listed.iter().map(|it| it.kind).collect())
+    };
+    let expected = [Kind::Novel, Kind::Comic, Kind::Manga].map(Some);
+    assert_eq!(kinds()?, expected);
+    while asked.try_recv().is_ok() {}
+    // What the libraries hold is only asked once.
+    assert_eq!(kinds()?, expected);
+    assert_eq!(asked.try_iter().count(), 1);
     Ok(())
 }

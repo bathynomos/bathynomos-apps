@@ -31,10 +31,6 @@ jobs:
     uses: ./.github/workflows/reader.yml
     secrets: inherit
 
-  kindle:
-    name: Reader for Kindle
-    uses: ./.github/workflows/kindle.yml
-
   music:
     name: Music
     uses: ./.github/workflows/music.yml
@@ -42,7 +38,7 @@ jobs:
 
   release:
     name: Release
-    needs: [tests, linux, windows, android, reader, kindle, music]
+    needs: [tests, linux, windows, android, reader, music]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -64,7 +60,6 @@ jobs:
             - **Linux**: a PC (x86_64) with glibc 2.39 or later. BathynomOS Reader is also for 64-bit ARM (aarch64).
             - **Windows**: version 10 or later, for BathynomOS Cinema.
             - **Android**: a phone, a tablet or a television with version 9 or later.
-            - **Kindle**: BathynomOS Reader, on one with a touch screen, firmware 5.12.4 or later and a jailbreak. Extract the archive at the root of its drive. It has not been tried on a real Kindle yet.
 
             The .sources.txt files tell where the sources of what each program holds are, and the licences are in it.
         run: |

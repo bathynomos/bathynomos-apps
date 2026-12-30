@@ -117,11 +117,10 @@ impl Session {
         &self.library
     }
 
-    /// Gives the threads what the state asks for.
+    /// Gives the threads what the state asks for, once they are there.
     fn obey(&mut self) {
-        let orders = self.state.take_orders();
         if let Some(workers) = &self.workers {
-            for order in orders {
+            for order in self.state.take_orders() {
                 workers.send(order);
             }
         }

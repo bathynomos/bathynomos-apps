@@ -9,6 +9,7 @@ use base64::engine::general_purpose::STANDARD;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 use ureq::http::header::AUTHORIZATION;
 
@@ -21,8 +22,8 @@ use crate::archive::Source;
 use crate::naming::{Heading, Name};
 use crate::novel::PAGES;
 use crate::shelf::{
-    self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Pages, Part, Progress, Series,
-    Shelf, ShelfId, Size, Spot,
+    self, Book, Category, CategoryKind, Cover, Details, Flow, Key, Kind, Pages, Part, Progress,
+    Series, Shelf, ShelfId, Size, Spot,
 };
 
 /// How many books or series a row of the home screen shows at most.
@@ -70,6 +71,8 @@ pub struct Komga {
     parts: Mutex<HashMap<String, Arc<Vec<PartOf>>>>,
     /// Tells the places of this device from those of the others.
     device: String,
+    /// What each library holds, where something tells it, by their ids.
+    kinds: Mutex<HashMap<String, Option<Kind>>>,
 }
 
 #[derive(Deserialize)]
@@ -88,6 +91,7 @@ struct LibraryDto {
 #[serde(rename_all = "camelCase")]
 struct SeriesDto {
     id: String,
+    library_id: String,
     books_count: usize,
     books_read_count: usize,
     metadata: SeriesMetadata,
@@ -209,6 +213,7 @@ impl Komga {
             shelf,
             files: Files::new(),
             parts: Mutex::default(),
+            kinds: Mutex::default(),
         }
     }
 
@@ -219,11 +224,40 @@ impl Komga {
         }
     }
 
-    fn series(&self, series: SeriesDto) -> Series {
+    /// What a library holds. The server is asked for those that are new.
+    fn kind_in(&self, library: &str) -> Result<Option<Kind>> {
+        let mut kinds = self.kinds.lock().unwrap_or_else(PoisonError::into_inner);
+        if !kinds.contains_key(library) {
+            let libraries: Vec<LibraryDto> = self.site.get("api/v1/libraries", &[])?;
+            let named = libraries.into_iter().find(|it| it.id == library);
+            let kind = match named.and_then(|it| Kind::named(&it.name)) {
+                None if self.has_only_epub(library)? => Some(Kind::Novel),
+                named => named,
+            };
+            kinds.insert(library.to_owned(), kind);
+        }
+        Ok(kinds[library])
+    }
+
+    fn has_only_epub(&self, library: &str) -> Result<bool> {
+        let is_other = json!({ "mediaProfile": { "operator": "isNot", "value": "EPUB" } });
+        let others: Listed<IgnoredAny> = self.site.post(
+            "api/v1/books/list",
+            &[("size", "1")],
+            &json!({ "condition": { "allOf": [is("libraryId", library), is_other] } }),
+        )?;
+        Ok(others.content.is_empty())
+    }
+
+    fn series(&self, series: SeriesDto) -> Result<Series> {
+        let kind = self.kind_in(&series.library_id)?.unwrap_or_else(|| {
+            // The books tell whether they are novels, and not their series.
+            Kind::told(false, flow(&series.metadata.reading_direction))
+        });
         let named = Series::named(self.key(series.id), &series.metadata.title);
         let authors = series.books_metadata.authors.into_iter();
         let writers = authors.filter(|author| author.role == "writer");
-        Series {
+        Ok(Series {
             // What its books tell is more exact than its name.
             authors: named.made_by(writers.map(|author| author.name)),
             year: series
@@ -232,8 +266,10 @@ impl Komga {
                 .map(Date::year)
                 .or(named.year),
             unread: Some(series.books_count.saturating_sub(series.books_read_count)),
+            books: Some(series.books_count),
+            kind: Some(kind),
             ..named
-        }
+        })
     }
 
     fn book(&self, book: BookDto) -> Book {
@@ -349,19 +385,18 @@ impl Komga {
     }
 
     fn list_series(&self, query: &[(&str, &str)], search: &Value) -> Result<Part> {
-        let listed = self.site.post("api/v1/series/list", query, search)?;
-        Ok(self.part(listed))
+        self.part(self.site.post("api/v1/series/list", query, search)?)
     }
 
-    fn part(&self, listed: Listed<SeriesDto>) -> Part {
-        Part {
+    fn part(&self, listed: Listed<SeriesDto>) -> Result<Part> {
+        Ok(Part {
             more: !listed.last && !listed.content.is_empty(),
             series: listed
                 .content
                 .into_iter()
                 .map(|it| self.series(it))
-                .collect(),
-        }
+                .collect::<Result<_>>()?,
+        })
     }
 }
 
@@ -479,14 +514,18 @@ impl Shelf for Komga {
         };
         let genres = series.metadata.genres.iter().map(|it| named(it)).collect();
         let flow = flow(&series.metadata.reading_direction);
-        let series = self.series(series);
+        let mut series = self.series(series)?;
+        let books = self.books(listed);
+        if !books.is_empty() && books.iter().all(|book| book.is_novel) {
+            series.kind = Some(Kind::Novel);
+        }
         Ok(Details {
             authors: series.made_by(authors),
             summary,
             genres,
             flow,
             series,
-            books: self.books(listed),
+            books,
         })
     }
 

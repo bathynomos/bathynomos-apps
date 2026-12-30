@@ -10,7 +10,7 @@
 
 </div>
 
-Reader opens the books on a USB drive, and the library of a [Komga](https://komga.org), [Kavita](https://www.kavitareader.com) or [Jellyfin](https://jellyfin.org) server, or of any other with an [OPDS](https://opds.io) catalogue. It reads CBZ, CBR, PDF and EPUB files, and runs on Android, Linux and a jailbroken Kindle.
+Reader opens the books on a USB drive, and the library of a [Komga](https://komga.org), [Kavita](https://www.kavitareader.com) or [Jellyfin](https://jellyfin.org) server, or of any other with an [OPDS](https://opds.io) catalogue. It reads CBZ, CBR, PDF and EPUB files, and runs on Android and Linux. Its core also reads the books of [BathynomOS Paper](https://github.com/bathynomos/bathynomos-paper).
 
 - **Plug in a drive and read.** Series and volumes are recognised from their file names, with no server or network.
 - **All your servers together,** with one search. Your page follows you between your devices, except on an OPDS catalogue, which cannot keep it.

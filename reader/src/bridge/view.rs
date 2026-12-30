@@ -68,7 +68,7 @@ pub fn home_top(state: &State, top: usize) -> Described {
         Some(Top::Downloads) => ("downloads", None),
         Some(Top::Search) => ("search", None),
         Some(Top::Home) => ("home", None),
-        Some(Top::Category(_, None)) => ("drives", None),
+        Some(Top::Everything | Top::Category(_, None)) => ("drives", None),
         Some(Top::Category(shelf, Some(category))) => {
             ("category", Some(state.category_name(*shelf, category)))
         }
@@ -249,6 +249,7 @@ fn described_grid(state: &State, grid: Option<&Grid>, place: usize) -> Described
     };
     let server = grid.trouble.and_then(|(it, _)| state.server_among(it));
     let described = match &grid.subject {
+        Subject::Everything => Described::default().text("key", "everything"),
         Subject::Category(shelf, category) => {
             let name = category.as_ref();
             let name = name.map(|category| state.category_name(*shelf, category));
@@ -301,7 +302,7 @@ pub fn grid_card(state: &State, place: usize, index: usize) -> Described {
             "server",
             &state.server_among(one.key.shelf).unwrap_or_default(),
         ),
-        Subject::Category(..) => series(one),
+        Subject::Everything | Subject::Category(..) => series(one),
     }
 }
 

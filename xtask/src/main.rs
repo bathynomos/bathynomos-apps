@@ -45,13 +45,6 @@ enum Bundle {
         /// The directory to make.
         directory: PathBuf,
     },
-    Kindle {
-        /// What `packaging/kindle/dependencies.sh` made.
-        #[arg(long)]
-        fbink: PathBuf,
-        /// The directory to make.
-        directory: PathBuf,
-    },
     Linux {
         application: Application,
         /// Where `packaging/linux/dependencies.sh` installed what it built.
@@ -107,9 +100,6 @@ fn main() -> anyhow::Result<()> {
             &toolchain,
             &directory,
         ),
-        Task::Bundle(Bundle::Kindle { fbink, directory }) => {
-            bundle::kindle::make(&root, &fbink, &directory)
-        }
         Task::Bundle(Bundle::Linux {
             application,
             dependencies,

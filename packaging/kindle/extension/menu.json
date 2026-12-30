@@ -1,9 +1,0 @@
-{
-  "items": [
-    {
-      "name": "Reader",
-      "action": "./start.sh",
-      "exitmenu": true
-    }
-  ]
-}

@@ -2,6 +2,7 @@
 //! the reader asks for, without Qt, files or servers.
 
 mod downloads;
+mod everything;
 mod home;
 mod search;
 pub mod sorting;
@@ -32,6 +33,7 @@ use crate::shelf::{
 };
 
 pub use downloads::Downloads;
+use everything::Everything;
 use home::notice;
 pub use home::{About, Featured, Home, Notice, Row, Top};
 pub use search::Search;
@@ -67,6 +69,8 @@ pub type Request = u64;
 pub enum Order {
     /// The rows of the home screen that come from this shelf.
     Home(Request, ShelfId),
+    /// The same, with nothing but the books that are under way.
+    Started(Request, ShelfId),
     /// The rows of the genres of a server, which come after the others.
     Genres(Request, ShelfId),
     /// What the home screen tells of a series.
@@ -160,6 +164,7 @@ impl Order {
     pub(crate) fn is_about(&self) -> Option<ShelfId> {
         match self {
             Self::Home(_, shelf)
+            | Self::Started(_, shelf)
             | Self::Genres(_, shelf)
             | Self::Part { shelf, .. }
             | Self::Search { shelf, .. } => Some(*shelf),
@@ -247,6 +252,8 @@ pub enum Sign {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Subject {
+    /// What all the shelves have.
+    Everything,
     /// All that a shelf has, or one of its categories.
     Category(ShelfId, Option<Category>),
     Search(String),
@@ -302,6 +309,19 @@ impl Grid {
     /// The series at a place among those that are shown.
     pub fn shown(&self, place: usize) -> Option<&Series> {
         self.series.get(self.sorted.index(place))
+    }
+
+    /// Changes the series. The focus stays on its own, whatever comes around it.
+    fn change(&mut self, change: impl FnOnce(&mut Vec<Series>)) {
+        let held = self.shown(self.focus).map(|it| it.key.clone());
+        change(&mut self.series);
+        self.sorted.follow(&self.series);
+        let same = held.and_then(|held| {
+            let index = self.series.iter().position(|one| one.key == held)?;
+            self.sorted.place(index)
+        });
+        let last = self.count().saturating_sub(1);
+        self.focus = same.unwrap_or(self.focus.min(last));
     }
 
     /// Shows other series, from the first.
@@ -468,6 +488,7 @@ pub struct State {
     grids: Vec<Grid>,
     search: Search,
     downloads: Downloads,
+    everything: Everything,
     asks_for_words: bool,
     series: Option<SeriesPage>,
     /// The book that is read: one of these at most is there.
@@ -519,6 +540,7 @@ impl State {
             grids: Vec::new(),
             search: Search::default(),
             downloads: Downloads::default(),
+            everything: Everything::default(),
             asks_for_words: false,
             series: None,
             reading: None,
@@ -559,7 +581,7 @@ impl State {
             Top::Settings => Page::Settings,
             Top::Search => Page::Search,
             Top::Home => Page::Home,
-            Top::Category(..) => Page::Grid,
+            Top::Everything | Top::Category(..) => Page::Grid,
             Top::Downloads => Page::Downloads,
         }
     }
@@ -762,7 +784,11 @@ impl State {
     fn load_row(&mut self, shelf: ShelfId) {
         let request = self.next_request();
         self.home.awaited.insert(shelf, request);
-        self.orders.push(Order::Home(request, shelf));
+        self.orders.push(if self.home.is_joined && shelf != DRIVES {
+            Order::Started(request, shelf)
+        } else {
+            Order::Home(request, shelf)
+        });
     }
 
     /// Asks again for the series that is open.
@@ -852,6 +878,7 @@ impl State {
                     self.home.copied.insert(shelf, copied);
                     self.arrange_downloads();
                     self.home.arrange(&self.shelves());
+                    self.show_everything();
                 }
             }
             News::Copying(shelf, states) => {
@@ -910,7 +937,7 @@ impl State {
             Ok(rows) => {
                 self.home.brought.insert(shelf, rows);
                 self.home.trouble.remove(&shelf);
-                if shelf != DRIVES {
+                if shelf != DRIVES && !self.home.is_joined {
                     let request = self.next_request();
                     self.home.genres_asked.insert(shelf, request);
                     self.orders.push(Order::Genres(request, shelf));
@@ -919,6 +946,7 @@ impl State {
                 let told = self.home.told.iter_mut();
                 let its_own = told.filter(|(key, _)| key.shelf == shelf);
                 its_own.for_each(|(_, told)| told.is_asked = false);
+                self.list_again(shelf);
             }
             // What it brought before is still there to see.
             Err(error) => {
@@ -932,6 +960,9 @@ impl State {
     }
 
     fn learn_part(&mut self, request: Request, part: usize, result: shelf::Result<Part>) {
+        let Some(result) = self.learn_listing(request, part, result) else {
+            return;
+        };
         // One that is under others is seen again.
         let awaits = |grid: &&mut Grid| grid.request == request;
         let Some(grid) = self.grids.iter_mut().find(awaits) else {
@@ -939,25 +970,16 @@ impl State {
         };
         match result {
             Ok(listed) => {
-                // The drives may have changed since they were asked before.
-                let held = grid.shown(grid.focus).map(|it| it.key.clone());
-                let before = if part == 0 {
-                    std::mem::take(&mut grid.series)
-                } else {
-                    Vec::new()
-                };
                 grid.parts = part + 1;
                 grid.waiting = listed.more;
-                grid.series.extend(listed.series);
-                // The focus stays on its series, whatever comes around it.
-                grid.sorted.follow(&grid.series);
-                let same = held.and_then(|held| {
-                    let mut series = grid.series.iter();
-                    let index = series.position(|one| one.key == held)?;
-                    grid.sorted.place(index)
+                let mut before = Vec::new();
+                grid.change(|series| {
+                    // The drives may have changed since they were asked before.
+                    if part == 0 {
+                        before = std::mem::take(series);
+                    }
+                    series.extend(listed.series);
                 });
-                let last = grid.count().saturating_sub(1);
-                grid.focus = same.unwrap_or(grid.focus.min(last));
                 if grid.waiting
                     && let Subject::Category(shelf, category) = grid.subject.clone()
                 {
@@ -1120,6 +1142,7 @@ impl State {
         self.servers.retain(|(id, _)| *id != shelf);
         self.home.forget(shelf);
         self.arrange_downloads();
+        self.forget_listing(shelf);
     }
 
     // What the reader does.
@@ -1211,12 +1234,6 @@ impl State {
         }
         self.preferences.text = text;
         self.orders.push(Order::Keep(self.preferences));
-    }
-
-    /// Keeps the drives in the menu, even while there is no book on them.
-    pub fn keep_drives_in_menu(&mut self) {
-        self.home.has_drives = true;
-        self.home.arrange(&self.shelves());
     }
 
     pub fn set_columns(&mut self, columns: usize) {
@@ -1618,6 +1635,7 @@ impl State {
 
     fn open_top(&mut self, top: Top) {
         match top {
+            Top::Everything => self.open_everything(),
             Top::Category(shelf, category) => self.open_category(shelf, category),
             Top::Search if self.asks_for_words => self.ask_text(Question::Search),
             Top::Search => self.open_search(),
@@ -1974,7 +1992,8 @@ impl State {
         }
     }
 
-    fn copy_books(&mut self, books: Vec<shelf::Key>) {
+    /// Copies these books of the series that is open to this device.
+    pub fn copy_books(&mut self, books: Vec<shelf::Key>) {
         let details = self.series.as_ref().and_then(|page| page.details.clone());
         if let Some(details) = details {
             let shelf = details.series.key.shelf;
