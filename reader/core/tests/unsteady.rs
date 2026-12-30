@@ -379,6 +379,53 @@ fn a_server_is_first_met_away_from_home() -> TestResult {
 }
 
 #[test]
+fn another_server_at_the_address_of_home_is_left() -> TestResult {
+    let is_stranger = Arc::new(AtomicBool::new(false));
+    let refuses = Arc::clone(&is_stranger);
+    let (home, asked) = serve(move |first| {
+        let is_for_all = first.starts_with("get /api/v1/claim");
+        if refuses.load(Ordering::Relaxed) && !is_for_all {
+            plain(401, "")
+        } else {
+            komga(first)
+        }
+    })?;
+    let away = "http://comics.away:25600";
+    let (proxy, _asked) = serve(move |first| komga(&first.replacen(away, "", 1)))?;
+    let tunnel = Proxied {
+        proxy: format!("http://{proxy}"),
+        is_open: Arc::default(),
+    };
+    let state = tempfile::tempdir()?;
+    let shelves = shelves(state.path(), Some(Arc::new(tunnel)))?;
+    let mut account = shelves.find_other(&sign_in(home)?, away)?;
+    is_stranger.store(true, Ordering::Relaxed);
+
+    // It refuses the key: the reader is not told that theirs is of no use.
+    let shelf = shelves.of(shelves.link(&account)?)?;
+    let refused = shelf.libraries();
+    assert!(matches!(refused, Err(shelf::Error::Server(error)) if error.is_passing()));
+    shelf.libraries()?;
+    assert!(is_told_a_secret(&asked));
+    // Nor that their password is wrong.
+    shelves.sign_in(&Found::from(&account), "reader", "password")?;
+
+    // A machine without a network does not tell where it is.
+    let routes = std::fs::read_to_string("/proc/net/route")?;
+    if !routes.contains("\t00000000\t") {
+        return Ok(());
+    }
+    // Behind another router, it is not even asked.
+    asked.try_iter().for_each(drop);
+    account.router = Some("02:00:00:00:00:01".to_owned());
+    let server = shelves.link(&account)?;
+    shelves.of(server)?.libraries()?;
+    assert_eq!(shelves.side(server), Some(Side::Away));
+    assert!(asked.try_recv().is_err());
+    Ok(())
+}
+
+#[test]
 fn a_second_address_leads_to_the_same_server() -> TestResult {
     let (home, _asked) = serve(komga)?;
     let (other, _asked) = serve(|first| {

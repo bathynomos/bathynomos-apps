@@ -1299,6 +1299,7 @@ fn a_server_is_linked_step_by_step() -> TestResult {
         address: "http://example.org".to_owned(),
         side: Side::Home,
         other: None,
+        router: None,
         is_open: false,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -1347,6 +1348,7 @@ fn a_late_answer_is_not_taken_for_another() -> TestResult {
             address: address.to_owned(),
             side: Side::Home,
             other: None,
+            router: None,
             is_open: false,
         })
     };
@@ -1378,6 +1380,7 @@ fn a_catalogue_that_is_open_asks_for_no_name() -> TestResult {
         address: "http://example.org/opds".to_owned(),
         side: Side::Home,
         other: None,
+        router: None,
         is_open: true,
     };
     state.learn(News::Found(2, Ok(found.clone())));
@@ -2006,6 +2009,7 @@ fn each_server_is_named_and_left_by_itself() -> TestResult {
         address: "http://example.org".to_owned(),
         side: Side::Home,
         other: None,
+        router: None,
         is_open: true,
     };
     let sign_in = |state: &mut State| -> TestResult {

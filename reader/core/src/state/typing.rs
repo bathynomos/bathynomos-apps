@@ -112,9 +112,14 @@ impl State {
         let Some(asking) = self.answered(request) else {
             return;
         };
-        let found = found.map(|found| Found {
-            other: known.and_then(|known| known.other.filter(|_| known.address == found.address)),
-            ..found
+        let found = found.map(|found| {
+            let known = known.filter(|known| known.address == found.address);
+            let (other, router) = known.map_or((None, None), |it| (it.other, it.router));
+            Found {
+                other,
+                router: found.router.clone().or(router),
+                ..found
+            }
         });
         match found {
             Ok(found) if found.is_open => {

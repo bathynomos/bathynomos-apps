@@ -7,6 +7,7 @@ pub mod kavita;
 pub mod komga;
 pub mod opds;
 mod route;
+mod router;
 
 use std::fmt;
 use std::io::{self, Read as _};
@@ -176,6 +177,7 @@ impl Kind {
             address,
             side: Side::Home,
             other: None,
+            router: None,
             is_open: false,
         }))
     }
@@ -191,6 +193,8 @@ pub struct Found {
     pub side: Side,
     /// Its address on the other side, when it is known already.
     pub other: Option<String>,
+    /// The router of home, when the server was found there and it is known.
+    pub router: Option<String>,
     /// Whether anyone can read there, without a name nor a password.
     pub is_open: bool,
 }
@@ -218,6 +222,7 @@ impl From<&Account> for Found {
             address: account.address.clone(),
             side: account.side,
             other: account.other.clone(),
+            router: account.router.clone(),
             is_open: false,
         }
     }
@@ -235,6 +240,10 @@ pub struct Account {
     /// Where the same server is on the other side.
     #[serde(default, alias = "away", skip_serializing_if = "Option::is_none")]
     pub other: Option<String>,
+    /// The router of home, by the address of its hardware: with an address elsewhere
+    /// too, the server is only asked at that of home behind this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub router: Option<String>,
     pub name: String,
     key: Secret,
 }
@@ -301,7 +310,9 @@ impl fmt::Debug for Account {
 pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
     let typed = without_name(typed.trim().trim_end_matches('/'));
     let Some(passage) = route::open(tunnel, &typed).map_err(closed)? else {
-        return find_one(&typed, &Kind::ALL, &agent(MOST_REDIRECTS));
+        let found = find_one(&typed, &Kind::ALL, &agent(MOST_REDIRECTS))?;
+        let router = router::of_home(&found.address);
+        return Ok(Found { router, ..found });
     };
     let looker = route::looker(MOST_REDIRECTS, None, Some(&*passage))?;
     let kinds = Kind::ALL.into_iter().filter(|kind| kind.has_two_sides());
@@ -309,8 +320,16 @@ pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
     let is_away = route::open(tunnel, &found.address)
         .map_err(closed)?
         .is_some();
-    let side = if is_away { Side::Away } else { Side::Home };
-    Ok(Found { side, ..found })
+    let (side, router) = if is_away {
+        (Side::Away, None)
+    } else {
+        (Side::Home, router::of_home(&found.address))
+    };
+    Ok(Found {
+        side,
+        router,
+        ..found
+    })
 }
 
 /// Nothing leads to the server.
@@ -363,11 +382,14 @@ pub(crate) fn find_other(
     let found = find_one(&typed, &[account.kind], &looker)?;
     let passage = route::open(leads, &found.address).map_err(closed)?;
     let account = Account {
+        router: match side {
+            Side::Home => router::of_home(&found.address),
+            Side::Away => account.router.clone(),
+        },
         other: Some(found.address),
         ..account.clone()
     };
-    let route = Route::to(&Found::from(&account), tunnel).ok_or(Error::Unknown)?;
-    route.go(side, passage);
+    let route = Route::only(&Found::from(&account), side, passage);
     let shelf = open(&account, 0, places, Some(&route)).map_err(closed)?;
     match shelf.libraries() {
         Ok(_) => Ok(account),
@@ -426,15 +448,22 @@ pub fn sign_in(
 ) -> Result<Account> {
     let route = Route::to(found, tunnel);
     let site = Site::asked_by(asker(route.as_ref()), &found.address);
+    let signed = sign_in_to(found, &site, name, password);
+    // Another server refused them at the address of home: this one is elsewhere.
+    let has_left = route.is_some_and(|route| route.side() == Some(Side::Away));
+    match signed {
+        Err(error) if has_left && error.is_passing() => sign_in_to(found, &site, name, password),
+        signed => signed,
+    }
+}
+
+fn sign_in_to(found: &Found, site: &Site, name: &str, password: &str) -> Result<Account> {
     let address = found.address.clone();
     let (address, key) = match found.kind {
-        Kind::Komga => (address, Secret::Key(komga::sign_in(&site, name, password)?)),
-        Kind::Kavita => (
-            address,
-            Secret::Key(kavita::sign_in(&site, name, password)?),
-        ),
+        Kind::Komga => (address, Secret::Key(komga::sign_in(site, name, password)?)),
+        Kind::Kavita => (address, Secret::Key(kavita::sign_in(site, name, password)?)),
         Kind::Jellyfin => {
-            let account = jellyfin::sign_in(&site, name, password)?;
+            let account = jellyfin::sign_in(site, name, password)?;
             (address, Secret::Jellyfin(account))
         }
         Kind::Opds => {
@@ -447,6 +476,7 @@ pub fn sign_in(
         address,
         side: found.side,
         other: found.other.clone(),
+        router: found.router.clone(),
         name: name.to_owned(),
         key,
     })
