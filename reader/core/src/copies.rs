@@ -75,6 +75,9 @@ pub struct Copies {
     shelf: ShelfId,
     directory: PathBuf,
     kept: Mutex<Kept>,
+    /// Held by whoever writes, before what is kept: who only reads, as a page that is
+    /// turned, does not wait for the drive.
+    writing: Mutex<()>,
     /// Taken by the pages that are read from the server: the copies wait for them.
     pub(crate) way: Way,
 }
@@ -173,6 +176,7 @@ impl Store {
         let directory = self.own(name);
         let copies = Copies {
             shelf,
+            writing: Mutex::default(),
             way: Way::default(),
             kept: Mutex::new(Kept {
                 series: Notes::open(directory.join(NOTES))?,
@@ -252,6 +256,32 @@ fn remove(directory: &Path) -> io::Result<()> {
     }
 }
 
+/// The turn of whoever writes.
+struct Writing<'a> {
+    copies: &'a Copies,
+    _turn: MutexGuard<'a, ()>,
+}
+
+impl Writing<'_> {
+    /// Writes the change, then has the others see it.
+    fn change(&self, change: impl FnOnce(&mut Notes<KeptSeries>) -> io::Result<()>) -> Result<()> {
+        let mut series = self.copies.kept().series.clone();
+        let changed = change(&mut series);
+        self.copies.kept().series = series;
+        Ok(changed?)
+    }
+
+    fn change_books(&self, change: impl Fn(&mut KeptBook)) -> Result<()> {
+        self.change(|series| {
+            let mut all = series.all();
+            for series in all.values_mut() {
+                series.books.iter_mut().for_each(&change);
+            }
+            series.keep_all(all)
+        })
+    }
+}
+
 impl Copies {
     pub fn shelf(&self) -> ShelfId {
         self.shelf
@@ -283,30 +313,43 @@ impl Copies {
         fs::read(self.place_of_page(book, index)).ok()
     }
 
+    fn series(&self, id: &str) -> Option<KeptSeries> {
+        self.kept().series.of(id)
+    }
+
     /// The directory of a book or a series, whatever its id holds.
     fn place(&self, id: &str) -> PathBuf {
         let name = Uuid::new_v5(&Uuid::NAMESPACE_URL, id.as_bytes());
         self.directory.join(name.to_string())
     }
 
-    /// What is kept, to change it, unless the copies are closed.
-    fn change(&self) -> Result<MutexGuard<'_, Kept>> {
-        let kept = self.kept();
-        if kept.is_closed {
+    fn write(&self) -> Writing<'_> {
+        let turn = self.writing.lock();
+        Writing {
+            copies: self,
+            _turn: turn.unwrap_or_else(PoisonError::into_inner),
+        }
+    }
+
+    /// To change what is kept, unless the copies are closed.
+    fn change(&self) -> Result<Writing<'_>> {
+        let writing = self.write();
+        if self.kept().is_closed {
             return Err(Error::Unwanted);
         }
-        Ok(kept)
+        Ok(writing)
     }
 
     /// Nothing is written any more, by whoever still holds the copies.
     pub fn close(&self) {
+        let _writing = self.write();
         self.kept().is_closed = true;
     }
 
     /// Finds the size of the books that came before it was remembered.
     fn measure(&self) {
-        let measured = self.change().and_then(|mut kept| {
-            Self::change_books(&mut kept, |book| {
+        let measured = self.change().and_then(|writing| {
+            writing.change_books(|book| {
                 if book.stage == Stage::Whole && book.size.is_none() {
                     book.size = files::size(&self.place(&book.id)).ok();
                 }
@@ -322,9 +365,11 @@ impl Copies {
     /// Has these books of a series copied, beside those that are already.
     pub fn want(&self, details: &Details, books: &[Key]) -> Result<()> {
         let id = &details.series.key.id;
-        let mut kept = self.change()?;
+        let writing = self.change()?;
+        let kept = self.kept();
         let before = kept.series.of(id).map_or(Vec::new(), |series| series.books);
         let last = Self::queue(&kept).last().map(|(_, book)| book.turn);
+        drop(kept);
         let turn = last.map_or(0, |last| last + 1);
         let mut wanted = Vec::new();
         for book in &details.books {
@@ -359,7 +404,7 @@ impl Copies {
         let is_gone = |book: &KeptBook| wanted.iter().all(|it| it.id != book.id);
         let gone: Vec<KeptBook> = before.into_iter().filter(is_gone).collect();
         wanted.extend(gone);
-        kept.room_left = None;
+        self.kept().room_left = None;
         let series = KeptSeries {
             title: details.series.title.clone(),
             authors: details.authors.clone(),
@@ -370,23 +415,23 @@ impl Copies {
             flow: details.flow,
             books: wanted,
         };
-        Ok(kept.series.keep(id, series)?)
+        writing.change(|all| all.keep(id, series))
     }
 
     /// Removes these books of a series from the device.
     pub fn drop_books(&self, series: &str, books: &[Key]) -> Result<()> {
-        let mut kept = self.change()?;
-        kept.room_left = None;
-        let Some(mut note) = kept.series.of(series) else {
+        let writing = self.change()?;
+        self.kept().room_left = None;
+        let Some(mut note) = self.series(series) else {
             return Ok(());
         };
         note.books
             .retain(|book| books.iter().all(|it| it.id != book.id));
         if note.books.is_empty() {
-            kept.series.forget(series)?;
+            writing.change(|all| all.forget(series))?;
             remove(&self.place(series))?;
         } else {
-            kept.series.keep(series, note)?;
+            writing.change(|all| all.keep(series, note))?;
         }
         for book in books {
             remove(&self.place(&book.id))?;
@@ -396,7 +441,7 @@ impl Copies {
 
     /// Removes a series from the device, with the books that are not there yet.
     pub fn drop_series(&self, series: &str) -> Result<()> {
-        let books = self.kept().series.of(series).map(|it| it.books);
+        let books = self.series(series).map(|it| it.books);
         let books = books.into_iter().flatten().map(|book| self.key(&book.id));
         self.drop_books(series, &books.collect::<Vec<_>>())
     }
@@ -418,7 +463,8 @@ impl Copies {
 
     /// Copies the books in this order, and those that are not in it after them.
     pub fn arrange(&self, order: &[Key]) -> Result<()> {
-        let mut kept = self.change()?;
+        let writing = self.change()?;
+        let mut kept = self.kept();
         let turn_of = |id: &str| order.iter().position(|it| it.id == id);
         let queue = Self::queue(&kept);
         let mut ids: Vec<String> = queue.iter().map(|(_, book)| book.id.clone()).collect();
@@ -426,7 +472,8 @@ impl Copies {
         // The server is asked again even for those that it did not give.
         kept.later.clear();
         kept.room_left = None;
-        Self::change_books(&mut kept, |book| {
+        drop(kept);
+        writing.change_books(|book| {
             if let Some(turn) = ids.iter().position(|id| *id == book.id) {
                 book.turn = turn;
             }
@@ -435,9 +482,9 @@ impl Copies {
 
     /// Has these books wait until the reader says otherwise, or go on.
     pub fn pause(&self, books: &[Key], is_paused: bool) -> Result<()> {
-        let mut kept = self.change()?;
-        kept.room_left = None;
-        Self::change_books(&mut kept, |book| {
+        let writing = self.change()?;
+        self.kept().room_left = None;
+        writing.change_books(|book| {
             if books.iter().any(|it| it.id == book.id) {
                 let before = book.paused.unwrap_or_else(|| self.count_pages(&book.id));
                 book.paused = is_paused.then_some(before);
@@ -584,7 +631,8 @@ impl Copies {
         Self::is_due(&self.kept(), book)
     }
 
-    fn is_wanted(kept: &Kept, book: &str) -> bool {
+    fn wants(&self, book: &str) -> bool {
+        let kept = self.kept();
         let mut all = kept.series.values().flat_map(|series| &series.books);
         !kept.is_closed && all.any(|it| it.id == book)
     }
@@ -610,8 +658,8 @@ impl Copies {
     /// Starts to copy a book, or goes on when it is still the same one: pages of
     /// two files do not go together. The server may not have told how many there are.
     pub fn begin(&self, book: &str, pages: &Pages) -> Result<()> {
-        let mut kept = self.kept();
-        if Self::is_wanted(&kept, book) {
+        let writing = self.write();
+        if self.wants(book) {
             let place = self.place(book);
             let before = bathynomos_kit::files::read(&place.join(PAGES))
                 .ok()
@@ -620,7 +668,7 @@ impl Copies {
                 remove(&place)?;
                 bathynomos_kit::files::keep(&place.join(PAGES), pages)?;
             }
-            Self::change_books(&mut kept, |it| {
+            writing.change_books(|it| {
                 if it.id == book {
                     it.pages = pages.sizes.len();
                 }
@@ -632,8 +680,8 @@ impl Copies {
     /// Keeps a page, unless the book is not wanted any more.
     pub fn put_page(&self, book: &str, index: usize, picture: &[u8]) -> Result<()> {
         // Held so that a book that is removed does not come back.
-        let kept = self.kept();
-        if Self::is_wanted(&kept, book) {
+        let _writing = self.write();
+        if self.wants(book) {
             files::make_sure_of_room(&self.directory, picture.len() as u64)?;
             bathynomos_kit::files::replace(&self.place(book).join(index.to_string()), picture)?;
         }
@@ -642,7 +690,7 @@ impl Copies {
 
     /// Keeps the file of a novel, unless it is not wanted any more.
     pub fn put_novel(&self, book: &str, novel: &mut dyn Source) -> Result<()> {
-        if !Self::is_wanted(&self.kept(), book) {
+        if !self.wants(book) {
             return Ok(());
         }
         let place = self.place(book);
@@ -652,10 +700,10 @@ impl Copies {
         novel.rewind()?;
         let copied = bathynomos_kit::files::copy(&place, novel)?;
         // Held so that a book that is removed does not come back.
-        let kept = self.kept();
-        if Self::is_wanted(&kept, book) {
+        let _writing = self.write();
+        if self.wants(book) {
             copied.persist(place.join(NOVEL)).map_err(io::Error::from)?;
-        } else if !kept.is_closed {
+        } else if !self.kept().is_closed {
             // Once closed, the place is that of another who has the same name.
             remove(&place)?;
         }
@@ -663,10 +711,10 @@ impl Copies {
     }
 
     pub fn put_cover(&self, of: &Cover, picture: &[u8]) -> Result<()> {
-        let kept = self.kept();
+        let _writing = self.write();
         let is_wanted = match of {
-            Cover::Series(id) => !kept.is_closed && kept.series.of(id).is_some(),
-            Cover::Book(id) => Self::is_wanted(&kept, id),
+            Cover::Series(id) => !self.kept().is_closed && self.series(id).is_some(),
+            Cover::Book(id) => self.wants(id),
         };
         if is_wanted {
             bathynomos_kit::files::replace(&self.cover_place(of), picture)?;
@@ -700,16 +748,18 @@ impl Copies {
         book: &str,
         change: impl FnOnce(&mut KeptBook) -> Result<()>,
     ) -> Result<()> {
-        let mut kept = self.change()?;
+        let writing = self.change()?;
+        let mut kept = self.kept();
         kept.under_way = None;
         kept.later.remove(book);
-        let Some(mut note) = kept.series.of(series) else {
+        drop(kept);
+        let Some(mut note) = self.series(series) else {
             return Ok(());
         };
         if let Some(book) = note.books.iter_mut().find(|it| it.id == book) {
             change(book)?;
         }
-        Ok(kept.series.keep(series, note)?)
+        writing.change(|all| all.keep(series, note))
     }
 
     /// How far each book is copied, of those that are to be.
@@ -822,7 +872,7 @@ impl Copies {
     }
 
     pub fn details(&self, series: &str) -> Option<Details> {
-        let details = self.describe(series, &self.kept().series.of(series)?);
+        let details = self.describe(series, &self.series(series)?);
         (!details.books.is_empty()).then_some(details)
     }
 
@@ -879,7 +929,7 @@ impl Copies {
 
     /// Remembers where the reader is, for when the server cannot tell it.
     pub fn mark(&self, book: &str, progress: Progress) -> Result<()> {
-        Self::change_books(&mut *self.change()?, |it| {
+        self.change()?.change_books(|it| {
             if it.id == book {
                 it.progress = progress;
             }
@@ -888,19 +938,39 @@ impl Copies {
 
     /// Remembers what the server tells of a series.
     pub fn refresh(&self, books: &[Book]) -> Result<()> {
-        Self::change_books(&mut *self.change()?, |it| {
+        self.change()?.change_books(|it| {
             if let Some(book) = books.iter().find(|book| book.key.id == it.id) {
                 it.progress = book.progress;
                 it.mark = book.mark;
             }
         })
     }
+}
 
-    fn change_books(kept: &mut Kept, change: impl Fn(&mut KeptBook)) -> Result<()> {
-        let mut all = kept.series.all();
-        for series in all.values_mut() {
-            series.books.iter_mut().for_each(&change);
-        }
-        Ok(kept.series.keep_all(all)?)
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn a_page_does_not_wait_for_what_is_written()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let copies = Store::new(directory.path().to_owned()).open("reader", 1)?;
+        thread::scope(|scope| {
+            copies.write().change(|_| {
+                let (tells, told) = mpsc::channel();
+                scope.spawn(|| {
+                    let _ = tells.send(copies.is_whole("book"));
+                    drop(tells);
+                });
+                let is_whole = told.recv_timeout(Duration::from_secs(10));
+                assert_eq!(is_whole, Ok(false));
+                Ok(())
+            })
+        })?;
+        Ok(())
     }
 }

@@ -661,7 +661,15 @@ impl Desk {
     /// Writes where the reader is, and what they chose. The books are opened and
     /// closed there too, in the order that the reader does it.
     fn write(self: &Arc<Self>, orders: &Receiver<Order>, attendants: &mut Attendants) {
-        for order in orders {
+        let mut next = None;
+        while let Some(order) = next.take().or_else(|| orders.recv().ok()) {
+            next = orders.try_recv().ok();
+            // Many pages may be turned while one place is written.
+            if let Order::Mark { book, .. } = &order
+                && matches!(&next, Some(Order::Mark { book: next, .. }) if next == book)
+            {
+                continue;
+            }
             let written = match order {
                 Order::Mark {
                     book,

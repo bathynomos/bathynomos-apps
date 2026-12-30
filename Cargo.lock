@@ -435,6 +435,8 @@ dependencies = [
  "url",
  "uuid",
  "zip",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

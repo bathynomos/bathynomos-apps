@@ -10,7 +10,7 @@ use serde::de::DeserializeOwned;
 use crate::files::{self, aside, remove};
 
 /// One note for each of them, in a file.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Notes<T> {
     file: PathBuf,
     notes: BTreeMap<String, T>,

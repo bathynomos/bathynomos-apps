@@ -20,6 +20,7 @@ use bathynomos_reader_core::library::Library;
 use bathynomos_reader_core::novel::MANROPE;
 use bathynomos_reader_core::novel::reading::{Control, Novel, Over};
 use bathynomos_reader_core::novel::text::{Text, Theme};
+use bathynomos_reader_core::picture::Tones;
 use bathynomos_reader_core::reading::{Display, Paged};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::Key;
@@ -59,6 +60,7 @@ const LIMITS: Limits = Limits {
     fitted: 24 << 20,
     decoded: 48 << 20,
     largest: 96 << 20,
+    tones: Tones::Greys,
 };
 
 pub enum Happening {
