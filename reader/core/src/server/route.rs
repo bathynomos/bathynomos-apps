@@ -42,8 +42,8 @@ pub trait Passage: Send + Sync {
     /// The address of the HTTP proxy that leads there.
     fn proxy(&self) -> &str;
 
-    /// It stays open for as long as this is held, but may close by itself after a
-    /// while without: this is then `None`, and the tunnel is asked for another.
+    /// It does not close by itself while this is held, but may after a while without:
+    /// this is then `None`, and the tunnel is asked for another.
     fn hold(&self) -> Option<Hold>;
 }
 

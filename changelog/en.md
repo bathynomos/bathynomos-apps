@@ -14,7 +14,7 @@ What a player notices in each version, the newest first.
 - Once a volume is finished, the next one of its series is first among what you read. A volume that you gave up before finishing the next ones is no longer offered in their place, and volume 10.5 comes between 10 and 11. With Komga, the next volume that you have not opened stays after the books under way.
 - The pages of a novel are counted once: their number is there as soon as you open it again. The page numbers of the printed book are closer to those of a paperback, and stay when you change the size of the text.
 - Komga, Kavita and Jellyfin can have a second address, for when you are not at home: choose the server in the settings, then “Address away from home”. Reader takes the right one by itself, with the same books, places and downloads.
-- A comic read from Komga, Kavita or a catalogue comes far ahead of you, several pages at once: a slow server no longer makes you wait at each page. On mobile data, only the next pages come.
+- A comic read from Komga, Kavita or a catalogue comes far ahead of you, several pages at once: a slow server no longer makes you wait at each page. On mobile data, only the pages near yours come.
 - Turning the pages of a comic fast, even one that you downloaded, no longer leaves you waiting: the pages that you pass are let go, and the one where you stop comes first.
 - Going back in a comic is as fast as going forward.
 - “Text”, over a novel, is now called “Font and size”.
