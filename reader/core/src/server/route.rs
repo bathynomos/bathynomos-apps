@@ -13,6 +13,7 @@ use ureq::http::{Request, Response, Uri};
 use ureq::middleware::MiddlewareNext;
 use ureq::{Agent, Body, Proxy, RequestExt, SendBody};
 
+use super::router::{is_behind, routers};
 use super::{Error, Found, Kind, Site, config, is_page, leads_elsewhere};
 
 /// A server of the same network, which is awake, answers well before.
@@ -67,6 +68,8 @@ pub struct Route {
     asked: String,
     home: Option<String>,
     away: Option<String>,
+    /// That of home, if it is known.
+    router: Option<String>,
     tunnel: Option<Arc<dyn Tunnel>>,
     /// Held while a way is looked for.
     taken: Mutex<Option<Taken>>,
@@ -79,12 +82,14 @@ struct Taken {
     look: u64,
     /// `None` when the server answered nowhere.
     way: Option<Way>,
-    /// The address of this device then: another one tells another network.
-    from: Option<IpAddr>,
+    from: Here,
     used: SystemTime,
     /// The server did not answer there since.
     is_doubted: bool,
 }
+
+/// What tells the network where this device is: its address there, and the routers.
+type Here = (Option<IpAddr>, Vec<String>);
 
 #[derive(Clone)]
 struct Way {
@@ -122,11 +127,13 @@ impl Taken {
     }
 }
 
-/// The address of this device on its network, if it has one. Nothing is sent.
-fn here() -> Option<IpAddr> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-    socket.connect(ELSEWHERE).ok()?;
-    Some(socket.local_addr().ok()?.ip())
+/// Nothing is sent.
+fn here() -> Here {
+    let address = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).and_then(|socket| {
+        socket.connect(ELSEWHERE)?;
+        socket.local_addr()
+    });
+    (address.ok().map(|address| address.ip()), routers())
 }
 
 fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -160,6 +167,7 @@ impl Route {
                 asked: server.address.clone(),
                 home,
                 away,
+                router: server.router.clone(),
                 tunnel,
                 taken: Mutex::default(),
                 side: Mutex::default(),
@@ -167,10 +175,19 @@ impl Route {
         })
     }
 
-    /// Takes the way of this side, without a look at the other.
-    pub(super) fn go(&self, side: Side, passage: Option<Arc<dyn Passage>>) {
-        let way = Way { side, passage };
-        *lock(&self.taken) = Some(Taken::now(0, Some(way)));
+    /// The way of this side, whatever the other is.
+    pub(super) fn only(server: &Found, side: Side, passage: Option<Arc<dyn Passage>>) -> Arc<Self> {
+        let at = |wanted| server.at(wanted).filter(|_| wanted == side);
+        Arc::new(Self {
+            kind: server.kind,
+            asked: server.address.clone(),
+            home: at(Side::Home).map(str::to_owned),
+            away: at(Side::Away).map(str::to_owned),
+            router: None,
+            tunnel: None,
+            taken: Mutex::new(Some(Taken::now(0, Some(Way { side, passage })))),
+            side: Mutex::default(),
+        })
     }
 
     /// Where the server answered when it was last looked for, if it did. It does not
@@ -209,7 +226,30 @@ impl Route {
         if !is_there {
             self.doubt(look);
         }
+        let is_refused = matches!(answer, Err(ureq::Error::StatusCode(401)));
+        if is_refused && way.side == Side::Home && self.leave_home(look) {
+            return Err(ureq::Error::ConnectionFailed);
+        }
         answer
+    }
+
+    /// The server that refuses the key at home may be another one, of a network that
+    /// has the same addresses: tells whether there is one elsewhere, which is asked
+    /// from now on.
+    fn leave_home(&self, look: u64) -> bool {
+        let mut taken = lock(&self.taken);
+        if taken.as_ref().is_some_and(|taken| taken.look != look) {
+            return true;
+        }
+        if self.is_home() == Some(true) {
+            return false;
+        }
+        let Some(way) = self.look_away() else {
+            return false;
+        };
+        *lock(&self.side) = Some(way.side);
+        *taken = Some(Taken::now(look + 1, Some(way)));
+        true
     }
 
     fn doubt(&self, look: u64) {
@@ -253,8 +293,9 @@ impl Route {
 
     /// The key only goes where a server of this kind answered without it.
     fn look(&self) -> Option<Way> {
+        let home = self.home.as_ref().filter(|_| self.is_home() != Some(false));
         let at_home = |within| {
-            let home = self.home.as_ref()?;
+            let home = home?;
             self.answers(home, within, None).then_some(Way {
                 side: Side::Home,
                 passage: None,
@@ -264,6 +305,11 @@ impl Route {
         at_home(HOME_WITHIN)
             .or_else(|| self.look_away())
             .or_else(|| at_home(WAKES_WITHIN))
+    }
+
+    /// Whether this device is at home, if it can tell.
+    fn is_home(&self) -> Option<bool> {
+        is_behind(self.router.as_deref()?)
     }
 
     fn look_away(&self) -> Option<Way> {
@@ -305,6 +351,7 @@ mod tests {
             address: "http://home".to_owned(),
             side: Side::Home,
             other: Some("http://away".to_owned()),
+            router: None,
             is_open: false,
         };
         let route = Route::to(&server, None).ok_or("no way")?;

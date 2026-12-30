@@ -160,6 +160,7 @@ pub(super) fn answers(typed: &str) -> Result<Option<Found>> {
                     address,
                     side: Side::Home,
                     other: None,
+                    router: None,
                     is_open: true,
                 }));
             }
@@ -170,6 +171,7 @@ pub(super) fn answers(typed: &str) -> Result<Option<Found>> {
                     address: typed.to_owned(),
                     side: Side::Home,
                     other: None,
+                    router: None,
                     is_open: false,
                 });
             }
