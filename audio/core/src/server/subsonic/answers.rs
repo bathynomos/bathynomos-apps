@@ -141,6 +141,7 @@ impl From<Song> for library::Song {
             track: number(song.track),
             year: number(song.year),
             length: Duration::from_secs(song.duration),
+            published: None,
             cover: text(song.cover_art),
             added: song.created,
             kind: library::Kind::Music,

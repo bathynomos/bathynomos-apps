@@ -11,11 +11,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use bathynomos_audio_core::book::{Book, Bookmark};
+use bathynomos_audio_core::directory::{Directory, Suggestion};
 use bathynomos_audio_core::downloads::{Downloads, Progress};
 use bathynomos_audio_core::library::{Album, Kind, Song};
 use bathynomos_audio_core::listing;
 use bathynomos_audio_core::lyrics::Lyrics;
+use bathynomos_audio_core::podcasts::Podcast;
 use bathynomos_audio_core::server::account::{self, Account, Found};
+use bathynomos_audio_core::server::feeds;
 use bathynomos_audio_core::server::scoped::scope_of;
 use bathynomos_audio_core::server::{self, Error, Stop, Trouble};
 use bathynomos_controller::buttons::Button;
@@ -37,7 +40,7 @@ use serde::de::DeserializeOwned;
 use tracing::{error, info, warn};
 
 use crate::books::Books;
-use crate::browsing::{self, Browsing, Leaf, Section, Start};
+use crate::browsing::{self, Browsing, Leaf, Section, Start, Suggested};
 use crate::covers::Covers;
 use crate::hearing::{self, Hearing};
 use crate::held::{Act, Held};
@@ -87,6 +90,18 @@ pub enum News {
     Downloads,
     Found(Number, http::Result<Found>),
     SignedIn(Number, server::Result<Account>),
+    /// The podcasts that a directory has under some words.
+    Suggested(Number, http::Result<Vec<Suggestion>>),
+    Podcast(Sought, http::Result<Box<Podcast>>),
+}
+
+/// How the listener asked for a podcast.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Sought {
+    /// They typed its address.
+    Typed(Number),
+    /// They chose the one at this address, among those that were found.
+    Suggested(String),
 }
 
 /// What the listener is asked.
@@ -99,6 +114,8 @@ pub enum Question {
     Removal,
     /// Whether the system may be asked to open the drives to the application.
     Drives,
+    /// Whether to stop following a podcast.
+    LeavePodcast,
     /// Whether to remove what was written down of what was heard.
     EraseHistory,
 }
@@ -120,6 +137,8 @@ pub enum Notice {
     Unlisted,
     DownloadStarted,
     DownloadCancelled,
+    /// A podcast cannot be followed.
+    NoPodcast,
 }
 
 /// Takes the news, from any thread.
@@ -185,6 +204,10 @@ pub struct Stage {
     question: Option<(Question, bool)>,
     /// The songs whose downloads they are asked about.
     to_remove: HashSet<String>,
+    /// The shelf of the podcast that they are asked about.
+    to_leave: Option<String>,
+    /// That of the podcast to show as soon as it is there.
+    to_show: Option<String>,
     has_left: bool,
     /// The system only lets the application read the drives as this tells.
     access: Option<Access>,
@@ -227,7 +250,8 @@ impl Stage {
         if let Some(kept) = &self.kept_covers
             && servers.are_all()
         {
-            let owners: Vec<&str> = owners.iter().map(String::as_str).collect();
+            let owners = owners.iter().map(String::as_str);
+            let owners: Vec<&str> = owners.chain([feeds::OWNER]).collect();
             // Those of a listener who has left.
             if let Err(error) = kept.remove_others(&owners) {
                 warn!(%error, "covers that nobody sees are left on this device");
@@ -266,6 +290,7 @@ impl Stage {
                 Kept {
                     copies: downloads.copies().clone(),
                     keys: downloads.keys().clone(),
+                    feeds: Arc::clone(downloads.feeds()),
                     covers: self.kept_covers.clone(),
                 },
                 RETRY_AFTER,
@@ -436,17 +461,14 @@ impl Stage {
             }) => {
                 self.is_ready = true;
                 self.awaits_server = awaits_server;
-                if let Some(threads) = &self.threads {
-                    // What plays may be gone, and is still seen.
-                    let queue = self.playing.queue().songs();
-                    threads.covers.know(records.tracks().chain(queue));
-                }
                 let is_whole = !awaits_server && !records.albums().is_empty();
                 if is_whole && self.plays_all {
                     self.play(Queue::new(records.all(), 0));
                 }
                 self.browsing.renew(*records);
+                self.know_covers();
                 self.follow_stops();
+                self.show_followed();
                 self.hand_list();
                 self.edition += 1;
             }
@@ -468,8 +490,115 @@ impl Stage {
                 }
             }
             News::SignedIn(number, account) => self.learn_account(number, account),
+            News::Suggested(number, found) => self.learn_suggested(number, found),
+            News::Podcast(sought, found) => self.learn_podcast(&sought, found),
         }
         self.obey();
+    }
+
+    fn know_covers(&self) {
+        if let Some(threads) = &self.threads {
+            // What plays may be gone, and is still seen.
+            let queue = self.playing.queue().songs();
+            let tracks = self.browsing.records().tracks().chain(queue);
+            let suggested = self.browsing.suggested().iter().map(|it| &it.face);
+            threads.covers.know(tracks.chain(suggested));
+        }
+    }
+
+    fn learn_suggested(&mut self, number: Number, found: http::Result<Vec<Suggestion>>) {
+        let trouble = match &found {
+            Ok(found) if found.is_empty() => Some(Trouble::NoServer),
+            Ok(_) => None,
+            Err(error) => Some(error.into()),
+        };
+        let linking = self.linking.as_mut();
+        if !linking.is_some_and(|it| it.learn_podcasts(number, trouble)) {
+            return;
+        }
+        self.linking = None;
+        if let (Some(threads), Ok(found)) = (&self.threads, found) {
+            let found = found.into_iter().map(|suggestion| Suggested {
+                face: threads.sources.face_of(&suggestion),
+                suggestion,
+            });
+            self.browsing.suggest(found.collect());
+        }
+        self.know_covers();
+        self.edition += 1;
+    }
+
+    fn learn_podcast(&mut self, sought: &Sought, found: http::Result<Box<Podcast>>) {
+        let is_awaited = match sought {
+            Sought::Typed(number) => {
+                let trouble = found.as_ref().err().map(Trouble::from);
+                let linking = self.linking.as_mut();
+                let is_done = linking.is_some_and(|it| it.learn_podcasts(*number, trouble));
+                if is_done {
+                    self.linking = None;
+                }
+                is_done
+            }
+            Sought::Suggested(address) => self.browsing.end_adding(address),
+        };
+        // They gave up before it answered.
+        if !is_awaited {
+            return;
+        }
+        match (found, &self.threads) {
+            (Ok(podcast), Some(threads)) => match threads.downloads.feeds().follow(*podcast) {
+                Ok(shelf) => {
+                    threads.sources.show_podcasts();
+                    self.to_show = Some(shelf);
+                }
+                Err(error) => {
+                    error!(%error, "a podcast is not followed");
+                    self.notice = Some(Notice::NoPodcast);
+                }
+            },
+            (Err(_), _) => self.notice = Some(Notice::NoPodcast),
+            (Ok(_), None) => {}
+        }
+    }
+
+    /// Shows the podcast that was just added, once it is there.
+    fn show_followed(&mut self) {
+        let shelf = self.to_show.take();
+        self.to_show = shelf.filter(|shelf| !self.browsing.show_podcast(shelf));
+    }
+
+    fn find_podcast(&self, sought: Sought, address: String) {
+        if let Some(threads) = &self.threads {
+            let feeds = Arc::clone(threads.downloads.feeds());
+            threads.link(move || News::Podcast(sought, feeds.find(&address).map(Box::new)));
+        }
+    }
+
+    fn leave_podcast(&mut self) {
+        let Some(shelf) = self.to_leave.take() else {
+            return;
+        };
+        let is_of_it = |song: &Song| song.shelf == shelf;
+        let song = self.playing.song().map(Track::song);
+        if song.is_some_and(is_of_it) {
+            self.playing.play(Queue::default());
+            let heard = self.hearing.stop();
+            self.tell(heard);
+        }
+        let Some(threads) = &self.threads else {
+            return;
+        };
+        if let Some(podcast) = feeds::podcast_of(&shelf)
+            && let Err(error) = threads.downloads.feeds().leave(podcast)
+        {
+            warn!(%error, "a podcast that was left is still kept");
+        }
+        // Those that are still to be copied too.
+        let songs = threads.downloads.copies().all().into_iter();
+        let songs = songs.map(|it| it.song).filter(is_of_it).map(|it| it.id);
+        threads.downloads.remove(songs.collect());
+        threads.sources.show_podcasts();
+        self.follow_downloads();
     }
 
     fn learn_account(&mut self, number: Number, account: server::Result<Account>) {
@@ -611,9 +740,16 @@ impl Stage {
             return;
         }
         match self.browsing.lead() {
-            Some(Card::Book(book)) => self.listen(book, Start::Resume),
+            Some(Card::Book(book) | Card::Episode(book)) => self.listen(book, Start::Resume),
             Some(Card::Album(album)) => self.resume_album(album),
-            _ => return,
+            Some(Card::Podcast(podcast)) => match self.browsing.next_episode(podcast) {
+                Some(episode) => self.listen(episode, Start::Resume),
+                None => return,
+            },
+            Some(Card::FindPodcast) => {
+                self.linking = Some(Linking::of_podcast(self.arrangement()));
+            }
+            Some(Card::Artist(_)) | None => return,
         }
         self.obey();
     }
@@ -679,6 +815,15 @@ impl Stage {
                 if let Some(threads) = &self.threads {
                     threads
                         .link(move || News::Found(number, account::find(&address, &http::agent())));
+                }
+            }
+            Some(Wish::FindPodcast { number, words }) if is_address(&words) => {
+                self.find_podcast(Sought::Typed(number), words);
+            }
+            Some(Wish::FindPodcast { number, words }) => {
+                if let Some(threads) = &self.threads {
+                    threads
+                        .link(move || News::Suggested(number, Directory::default().find(&words)));
                 }
             }
             Some(Wish::SignIn {
@@ -872,13 +1017,28 @@ impl Stage {
                     browsing::Sign::Fill => self.fill(),
                     browsing::Sign::Chapters(book) => self.read_chapters(book),
                     browsing::Sign::Opened(book) => {
-                        let book = self.browsing.records().books().get(book);
+                        let book = self.browsing.records().readings().get(book);
                         let owner = book.and_then(|book| scope_of(&book.id)).map(str::to_owned);
                         self.find_stops(owner.as_deref().unwrap_or_default());
                     }
+                    browsing::Sign::FindPodcast => {
+                        self.linking = Some(Linking::of_podcast(self.arrangement()));
+                    }
+                    browsing::Sign::AddPodcast(place) => {
+                        let suggested = self.browsing.suggested().get(place);
+                        if let Some(suggested) = suggested {
+                            let address = suggested.suggestion.address.clone();
+                            self.find_podcast(Sought::Suggested(address.clone()), address);
+                        }
+                    }
+                    browsing::Sign::LeavePodcast(place) => {
+                        let podcast = self.browsing.records().podcasts().get(place);
+                        self.to_leave = podcast.map(|it| it.show.shelf.clone());
+                        self.question = Some((Question::LeavePodcast, false));
+                    }
                     browsing::Sign::Marked(book) => {
                         // Its place in the player would undo that.
-                        let book = self.browsing.records().books().get(book);
+                        let book = self.browsing.records().readings().get(book);
                         if let Some(id) = book.map(|book| book.id.clone()) {
                             self.playing.give_up(&id);
                             self.tell_stop(&id);
@@ -944,6 +1104,7 @@ impl Stage {
         let is_seen = match self.browsing.leaf() {
             Some(Leaf::Songs { focus, .. }) => focus.held().is_none(),
             Some(Leaf::Book { focus, .. }) => focus.held().is_none(),
+            Some(Leaf::Podcast { focus, .. }) => focus.held().is_none(),
             Some(Leaf::Kept) => true,
             _ => self.browsing.section() == Section::Downloads,
         };
@@ -1033,7 +1194,7 @@ impl Stage {
     /// Looks for the chapters of the book at this place in its files.
     fn read_chapters(&self, place: usize) {
         let records = self.browsing.records();
-        if let (Some(album), Some(threads)) = (records.books().get(place), &self.threads) {
+        if let (Some(album), Some(threads)) = (records.readings().get(place), &self.threads) {
             threads.read_book(album.id.clone(), records.tracks_of(album));
         }
     }
@@ -1042,7 +1203,7 @@ impl Stage {
     fn listen(&mut self, place: usize, start: Start) {
         let records = self.browsing.records();
         let books = self.browsing.books();
-        let Some(album) = records.books().get(place) else {
+        let Some(album) = records.readings().get(place) else {
             return;
         };
         let Some(book) = books.of(album) else {
@@ -1083,7 +1244,7 @@ impl Stage {
     fn read_book(&mut self, place: usize, from: (usize, Duration)) {
         let books = self.browsing.books();
         let records = self.browsing.records();
-        let Some(album) = records.books().get(place) else {
+        let Some(album) = records.readings().get(place) else {
             return;
         };
         let Some(book) = books.of(album) else {
@@ -1099,7 +1260,7 @@ impl Stage {
     }
 
     fn keep_book(&mut self, id: &str, mut bookmark: Bookmark) {
-        let mut books = self.browsing.records().books().iter();
+        let mut books = self.browsing.records().readings().iter();
         let book = books.find(|album| album.id == id);
         let known = book.and_then(|book| self.browsing.books().bookmark(book));
         let known = known.map(|it| it.place);
@@ -1139,7 +1300,7 @@ impl Stage {
             return;
         }
         if let Some(id) = &read {
-            let books = self.browsing.records().books();
+            let books = self.browsing.records().readings();
             let book = books.iter().find(|book| book.id == *id);
             let place = book.and_then(|book| self.browsing.books().bookmark(book));
             let since = place.map(|it| it.place.heard);
@@ -1159,7 +1320,7 @@ impl Stage {
     /// Tells the server of this book where the listener is in it now.
     fn tell_stop(&mut self, id: &str) {
         let account = scope_of(id).and_then(|owner| self.account(owner)).cloned();
-        let books = self.browsing.records().books();
+        let books = self.browsing.records().readings();
         let stop = books.iter().find(|book| book.id == id);
         let stop = stop.and_then(|book| self.browsing.books().stop(book));
         if let (Some(account), Some(stop), Some(threads)) = (account, stop, &mut self.threads) {
@@ -1196,10 +1357,10 @@ impl Stage {
                 continue;
             }
             let records = self.browsing.records();
-            let Some(place) = records.books().iter().position(|book| book.id == *id) else {
+            let Some(place) = records.readings().iter().position(|book| book.id == *id) else {
                 continue;
             };
-            let album = &records.books()[place];
+            let album = &records.readings()[place];
             let books = self.browsing.books();
             let (Some(book), Some(bookmark)) = (books.of(album), books.bookmark(album)) else {
                 continue;
@@ -1250,9 +1411,7 @@ impl Stage {
     /// The one that this file is of.
     fn book_of(&self, file: &Song) -> Option<&Album> {
         let records = self.browsing.records();
-        let is_book = file.kind == Kind::Book;
-        let place = records.book_of(&file.id).filter(|_| is_book);
-        records.books().get(place?)
+        records.readings().get(records.reading_of(&file.id)?)
     }
 
     fn remember(&mut self) {
@@ -1285,6 +1444,7 @@ impl Stage {
                         self.follow_downloads();
                     }
                     Question::Drives => self.ask_for_drives(),
+                    Question::LeavePodcast => self.leave_podcast(),
                     Question::EraseHistory => self.erase_history(),
                 }
             }
@@ -1350,11 +1510,15 @@ impl Stage {
 
     /// Signs in again to the server at this place, or to another one without any there.
     fn ask_for_server(&mut self, place: usize) {
-        let letters = self.letters.as_ref();
-        let arrangement = letters.map_or(Arrangement::Qwerty, Letters::arrangement);
         let account = self.servers().get(place).map(|it| it.account.clone());
         let (address, name) = account.map_or_else(Default::default, |it| (it.address, it.name));
-        self.linking = Some(Linking::new(arrangement, address, name));
+        self.linking = Some(Linking::new(self.arrangement(), address, name));
+    }
+
+    /// Where the letters of the keyboard are.
+    fn arrangement(&self) -> Arrangement {
+        let letters = self.letters.as_ref();
+        letters.map_or(Arrangement::Qwerty, Letters::arrangement)
     }
 
     /// Whether some of what plays comes from the server of this owner.
@@ -1486,6 +1650,15 @@ impl Stage {
     }
 }
 
+/// Whether someone typed where a podcast is, rather than its name. In doubt it is: an
+/// address can hold a key, which is not for a directory to know.
+fn is_address(words: &str) -> bool {
+    let words = words.trim();
+    words.contains("://")
+        || (words.contains('?') && words.contains('='))
+        || (!words.contains(char::is_whitespace) && words.contains(['.', '/', '?', '@', ':']))
+}
+
 fn key(id: &str) -> String {
     Item::key(&[scope_of(id).unwrap_or_default(), id])
 }
@@ -1508,6 +1681,20 @@ fn item(song: &Song) -> Item {
 }
 
 fn item_of_book(book: &Album) -> Item {
+    let episode = book.songs.first().filter(|it| it.kind == Kind::Episode);
+    if let Some(song) = episode {
+        return Item {
+            kind: activity::Kind::Podcast,
+            key: key(&book.id),
+            title: song.title.clone(),
+            details: ItemDetails {
+                series: song.album.clone(),
+                makers: song.artist.clone().into_iter().collect(),
+                length: Some(song.length.as_secs()).filter(|seconds| *seconds > 0),
+                ..ItemDetails::default()
+            },
+        };
+    }
     Item {
         kind: activity::Kind::Audiobook,
         key: key(&book.id),
@@ -1669,7 +1856,7 @@ mod tests {
 
     use super::*;
     use crate::browsing::Setting;
-    use crate::records::{Records, Shelf};
+    use crate::records::{Followed, Records, Shelf};
     use crate::track::Source;
     use crate::track::test::track;
 
@@ -1738,6 +1925,42 @@ mod tests {
             is_finished: false,
             heard,
         }])
+    }
+
+    #[test]
+    fn a_podcast_is_looked_for_by_its_name_or_its_address() {
+        for address in [
+            "https://sea.example/feed",
+            " sea.example/feed",
+            "feed:sea.example",
+            "nas:8080/feed?key=1",
+            "sea.example/feed?key=1 2",
+            "https://sea.example/private 2",
+        ] {
+            assert!(is_address(address), "{address}");
+        }
+        for name in ["Harbour", "The Dr. Deep Show", "99 % Sea"] {
+            assert!(!is_address(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_podcast_that_is_not_found_is_asked_for_again() {
+        let mut stage = Stage::default();
+        stage.linking = Some(Linking::of_podcast(Arrangement::Qwerty));
+        for letter in "sea".chars() {
+            stage.type_in(Input::Typed(letter));
+        }
+        stage.type_in(Input::Done);
+        let is_waiting = |stage: &Stage| stage.linking().is_some_and(Linking::is_waiting);
+        assert!(is_waiting(&stage));
+        // Of an earlier question.
+        stage.learn(News::Suggested(Number::MAX, Ok(Vec::new())));
+        assert!(is_waiting(&stage));
+        let number = (0..).find(|it| stage.linking().is_some_and(|linking| linking.awaits(*it)));
+        stage.learn(News::Suggested(number.unwrap_or_default(), Ok(Vec::new())));
+        let trouble = stage.linking().and_then(Linking::trouble);
+        assert_eq!(trouble, Some(Trouble::NoServer));
     }
 
     #[test]
@@ -2218,7 +2441,12 @@ mod tests {
         let list = Target::Playing(playing::Target::List);
         for is_listed in [true, false] {
             stage.touch(list, Button::Confirm);
-            stage.learn(records(Records::join(&drive, &[], &stage.list)));
+            stage.learn(records(Records::join(
+                &drive,
+                &[],
+                &Followed::default(),
+                &stage.list,
+            )));
             assert_eq!(stage.is_song_listed(), is_listed);
         }
         // It is above the bar.
@@ -2257,7 +2485,12 @@ mod tests {
         };
         let mut stage = linked([account.clone()])?;
         // The server is still to give its music.
-        stage.learn(records(Records::join(&drive, &[], &[])));
+        stage.learn(records(Records::join(
+            &drive,
+            &[],
+            &Followed::default(),
+            &[],
+        )));
         for track in [&drive.tracks[0], &drive.tracks[1], &drive.tracks[0]] {
             stage.put_in_list(std::slice::from_ref(track), true);
         }
@@ -2265,10 +2498,20 @@ mod tests {
         // It cannot be told of it.
         let refused = Trouble::Refused;
         stage.troubles.insert(account.owner(), refused);
-        stage.learn(records(Records::join(&drive, &[&server], &stage.list)));
+        stage.learn(records(Records::join(
+            &drive,
+            &[&server],
+            &Followed::default(),
+            &stage.list,
+        )));
         assert_eq!(stage.list, ["b", "a"]);
         stage.troubles.clear();
-        stage.learn(records(Records::join(&drive, &[&server], &stage.list)));
+        stage.learn(records(Records::join(
+            &drive,
+            &[&server],
+            &Followed::default(),
+            &stage.list,
+        )));
         assert_eq!(stage.list, ["b"]);
         stage.put_in_list(&drive.tracks, true);
         assert_eq!(stage.list, ["b"]);

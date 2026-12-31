@@ -44,10 +44,15 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
             is_whole = false;
             Told::default()
         });
+        let beside = track.marks().unwrap_or_else(|error| {
+            warn!(%error, "the chapters beside a file are not read");
+            is_whole = false;
+            None
+        });
         File {
             // The tags of some files tell another one.
             length: told.length.unwrap_or(song.length),
-            marks: told.marks,
+            marks: beside.unwrap_or(told.marks),
             ..song.into()
         }
     });

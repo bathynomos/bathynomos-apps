@@ -3,6 +3,7 @@
 #[path = "../../kit/tests/server/mod.rs"]
 mod server;
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -12,6 +13,7 @@ use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
 use bathynomos_audio_core::downloads::Copies;
 use bathynomos_audio_core::server::Trouble;
 use bathynomos_audio_core::server::account::{Account, Password, find, sign_in};
+use bathynomos_audio_core::server::feeds::Feeds;
 use bathynomos_audio_core::server::keys::Keyring;
 use bathynomos_kit::http;
 use bathynomos_kit::servers::Account as _;
@@ -90,6 +92,7 @@ fn open(accounts: impl IntoIterator<Item = Account>) -> std::io::Result<(Sources
         Kept {
             copies: Copies::default(),
             keys: Keyring::default(),
+            feeds: Arc::new(Feeds::open(PathBuf::new())),
             covers: None,
         },
         SHORTLY,

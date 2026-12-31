@@ -23,6 +23,7 @@ use bathynomos_audio_core::library::Song;
 use bathynomos_audio_core::listing::Listing;
 use bathynomos_audio_core::server::Trouble;
 use bathynomos_audio_core::server::account::{Account, KEPT};
+use bathynomos_audio_core::server::feeds::Feeds;
 use bathynomos_audio_core::server::keys::Keyring;
 use bathynomos_audio_core::server::subsonic;
 use bathynomos_controller::buttons::Button;
@@ -712,6 +713,7 @@ fn follow(account: &Account, copies: &Copies) -> std::io::Result<(Sources, Recei
         Kept {
             copies: copies.clone(),
             keys: Keyring::default(),
+            feeds: Arc::new(Feeds::open(PathBuf::new())),
             covers: None,
         },
         PATIENCE,

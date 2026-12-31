@@ -19,6 +19,7 @@ Column {
         height: width
         metrics: root.metrics
         cover: root.audio.song.cover ?? ""
+        icon: Words.icon(root.audio.song)
     }
 
     UiText {

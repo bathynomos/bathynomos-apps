@@ -1,5 +1,6 @@
 //! What the listener types to link the server that has their music: its address,
-//! then their name there, then their password.
+//! then their name there, then their password. Or to add a podcast: its name, or the
+//! address of its feed.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -19,6 +20,7 @@ pub enum Question {
     Address,
     Name,
     Password,
+    Podcast,
 }
 
 /// Tells what is asked of a server apart from all the rest, as long as the
@@ -37,6 +39,11 @@ pub enum Wish {
         found: Found,
         name: String,
         password: Password,
+    },
+    /// The podcasts that these words name, or the one at this address.
+    FindPodcast {
+        number: Number,
+        words: String,
     },
     /// Keep the letters of the keyboard as they now stand.
     Arrange(Arrangement),
@@ -71,6 +78,13 @@ impl Linking {
             address,
             name,
         }
+    }
+
+    /// Asks for a podcast.
+    pub fn of_podcast(arrangement: Arrangement) -> Self {
+        let mut linking = Self::new(arrangement, String::new(), String::new());
+        linking.ask(Question::Podcast);
+        linking
     }
 
     pub fn question(&self) -> Question {
@@ -118,6 +132,16 @@ impl Linking {
         }
     }
 
+    /// Whether podcasts were found, and so whether nothing is left to ask. The listener is
+    /// told why not.
+    pub fn learn_podcasts(&mut self, number: Number, trouble: Option<Trouble>) -> bool {
+        if !self.is_answered(number) {
+            return false;
+        }
+        self.trouble = trouble;
+        trouble.is_none()
+    }
+
     /// Gives the account once the listener is let in.
     pub fn learn_account(&mut self, number: Number, account: Result<Account>) -> Option<Account> {
         if !self.is_answered(number) {
@@ -154,7 +178,7 @@ impl Linking {
                 match self.question {
                     Question::Password => self.ask(Question::Name),
                     Question::Name => self.ask(Question::Address),
-                    Question::Address => return Some(Wish::Leave),
+                    Question::Address | Question::Podcast => return Some(Wish::Leave),
                 }
                 None
             }
@@ -182,6 +206,10 @@ impl Linking {
                     address: text,
                 })
             }
+            Question::Podcast => Some(Wish::FindPodcast {
+                number: self.wait(),
+                words: text,
+            }),
             Question::Name => {
                 self.name = text;
                 self.ask(Question::Password);
@@ -210,7 +238,7 @@ impl Linking {
         let text = match question {
             Question::Address => &self.address,
             Question::Name => &self.name,
-            Question::Password => "",
+            Question::Password | Question::Podcast => "",
         };
         self.entry = entry(question, text, self.arrangement);
         self.question = question;
@@ -221,7 +249,7 @@ impl Linking {
 fn entry(question: Question, text: &str, arrangement: Arrangement) -> TextEntry {
     let (kind, charset) = match question {
         Question::Address => (Kind::Address, Charset::VisibleAscii),
-        Question::Name => (Kind::Text, Charset::Any),
+        Question::Name | Question::Podcast => (Kind::Text, Charset::Any),
         Question::Password => (Kind::Password, Charset::Any),
     };
     let request = Request {

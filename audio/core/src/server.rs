@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod audiobookshelf;
+pub mod feeds;
 pub mod jellyfin;
 pub mod keys;
 pub mod scoped;
@@ -20,6 +21,7 @@ use tracing::warn;
 use ureq::http::Response;
 use ureq::{Body, http::header::CONTENT_TYPE};
 
+use crate::book::Mark;
 use crate::library::{Clue, Song};
 use crate::lyrics::Lyrics;
 
@@ -169,12 +171,25 @@ pub trait Server: Send + Sync {
         Ok(())
     }
 
+    /// The chapters of a file, when they are told beside it.
+    fn marks(&self, _: &str) -> Result<Option<Vec<Mark>>> {
+        Ok(None)
+    }
+
     /// Where the file of a song is, as the server has it; `None` when it is only read
     /// [in parts](Self::part). It can let anyone in: it must not be written down.
     fn address_of(&self, song: &str) -> Option<String>;
 
     /// The same file from `start` on, as [`Part::request`] asks for it.
     fn part(&self, song: &str, start: u64, length: u64, version: Option<&str>) -> Result<Part>;
+}
+
+/// The error, unless it would write the address down, with the token in it.
+pub(crate) fn without_address(error: ureq::Error) -> http::Error {
+    match error {
+        ureq::Error::BadUri(_) => http::Error::AnotherServer,
+        error => error.into(),
+    }
 }
 
 /// Reads all the songs, from pages that start after so many songs.

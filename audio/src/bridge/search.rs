@@ -48,6 +48,8 @@ impl Audio {
                     Kind::Artists => ffi::Kind::Artists,
                     Kind::Albums => ffi::Kind::Albums,
                     Kind::Books => ffi::Kind::Books,
+                    Kind::Podcasts => ffi::Kind::Podcasts,
+                    Kind::Episodes => ffi::Kind::Episodes,
                 };
                 describe(kind)
                     .number("count", places.len())
@@ -70,7 +72,12 @@ impl Audio {
         };
         match hit() {
             Some(
-                Hit::Artist(place) | Hit::Album(place) | Hit::Book(place) | Hit::Song(place, _),
+                Hit::Artist(place)
+                | Hit::Album(place)
+                | Hit::Book(place)
+                | Hit::Podcast(place)
+                | Hit::Episode(place)
+                | Hit::Song(place, _),
             ) => number(place),
             None => index_or_none(None),
         }

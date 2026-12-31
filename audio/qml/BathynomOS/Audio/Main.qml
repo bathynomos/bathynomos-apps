@@ -316,8 +316,16 @@ Item {
         }
 
         Question {
+            about: Playing.LeavingPodcast
+            //: %1 is a podcast.
+            title: qsTr("Remove %1?").arg(root.audio.podcastAt(root.browse.podcast ?? -1).title ?? "")
+            details: qsTr("Its downloads are removed too.")
+            answers: [qsTr("Cancel"), qsTr("Remove")]
+        }
+
+        Question {
             about: Playing.RemovingDownloads
-            title: qsTr("Remove the download of %n song(s)?", "", root.audio.removed)
+            title: qsTr("Remove %n download(s)?", "", root.audio.removed)
             details: qsTr("To listen away from home, download again.")
             answers: [qsTr("Cancel"),
                 //: Removes the download.

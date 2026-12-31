@@ -12,6 +12,7 @@ use bathynomos_audio_core::library::{
     ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song, sort_key,
 };
 use bathynomos_audio_core::listing::Listing;
+use bathynomos_audio_core::server::feeds::Show;
 use bathynomos_audio_core::server::{self, Row, Server, unless_absent};
 use tracing::warn;
 
@@ -29,6 +30,26 @@ pub struct Shelf {
     pub added: Vec<Clue>,
     pub played: Vec<Clue>,
     pub playlists: Vec<Listing>,
+}
+
+/// The podcasts that the listener follows, and their episodes.
+#[derive(Default)]
+pub struct Followed {
+    pub shows: Vec<Show>,
+    pub episodes: Vec<Track>,
+    /// Those that were copied, and that the feeds do not have any more.
+    pub kept: Vec<Track>,
+    /// What makes tracks of the names of the podcasts.
+    pub source: Option<Source>,
+}
+
+/// A podcast, with its episodes that are here.
+pub struct Podcast {
+    pub show: Show,
+    /// Has its cover.
+    pub face: Option<Track>,
+    /// Their places among [`Records::readings`], the latest first.
+    pub episodes: Vec<usize>,
 }
 
 impl Shelf {
@@ -76,14 +97,23 @@ pub struct Playlist {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Card {
     Album(usize),
+    /// This one and the next are among [`Records::readings`].
     Book(usize),
+    Episode(usize),
+    Podcast(usize),
     Artist(usize),
+    /// Leads to those that the listener could follow.
+    FindPodcast,
 }
 
 #[derive(Default)]
 pub struct Records {
     library: Library,
-    books: Library,
+    /// The books, then the episodes, each as an album of its files.
+    readings: Library,
+    /// How many of those are books.
+    books: usize,
+    podcasts: Vec<Podcast>,
     artists: Vec<Artist>,
     names: Names,
     /// The album of each song and the book of each file, by their identifiers.
@@ -108,7 +138,7 @@ impl Records {
     /// What the drives and the servers have, together. A song that several have is
     /// played from a drive, or else from the server that it was copied from, or from the
     /// first one. `list` has the songs of the drives that the listener put in their list.
-    pub fn join(drives: &Shelf, servers: &[&Shelf], list: &[String]) -> Self {
+    pub fn join(drives: &Shelf, servers: &[&Shelf], followed: &Followed, list: &[String]) -> Self {
         let mut tracks = drives.tracks.clone();
         let mut twins = Twins::default();
         for server in servers {
@@ -120,7 +150,9 @@ impl Records {
             twins.shelves.extend(found.shelves);
         }
         twins.prefer_copied(&mut tracks, servers);
+        tracks.extend(followed.episodes.iter().chain(&followed.kept).cloned());
         let mut records = Self::new(tracks, &[]);
+        records.follow(followed);
         let shelves = || iter::once(drives).chain(servers.iter().copied());
         let clues = |clues: &[Clue]| clues.iter().map(|clue| twins.of(clue)).collect::<Vec<_>>();
         let added = shelves().map(|it| records.cards_of(clues(&it.added).into_iter()));
@@ -177,16 +209,24 @@ impl Records {
             let songs = tracks.iter().map(Track::song);
             Library::new(songs.filter(|song| song.kind == kind).cloned())
         };
-        let (library, books) = (of(Kind::Music), of(Kind::Book));
+        let (library, mut readings) = (of(Kind::Music), of(Kind::Book));
+        let books = readings.albums.len();
+        let songs = tracks.iter().map(Track::song);
+        let episodes = songs.filter(|song| song.kind == Kind::Episode);
+        readings.albums.extend(episodes.map(episode));
         let albums = library.albums.iter().enumerate();
         let albums = albums.map(|(place, album)| (Card::Album(place), album));
-        let read = books.albums.iter().enumerate();
-        let read = read.map(|(place, book)| (Card::Book(place), book));
+        let read = readings.albums.iter().enumerate();
+        let read = read.map(|(place, album)| (reading(place, books), album));
         let places = albums.chain(read).flat_map(|(card, album)| {
             let songs = album.songs.iter();
             songs.map(move |song| (song.id.clone(), card))
         });
         let artists = library.artists();
+        let names = {
+            let (books, episodes) = readings.albums.split_at(books);
+            Names::of(&library, &artists, books, episodes)
+        };
         let mut songs: Vec<_> = library.songs().collect();
         songs.sort_by_cached_key(|song| {
             let artist = song.artist.as_deref().map(sort_key);
@@ -195,7 +235,7 @@ impl Records {
         let songs = songs.into_iter().map(|song| song.id.clone()).collect();
         let mut records = Self {
             songs,
-            names: Names::of(&library, &books, &artists),
+            names,
             artists,
             places: places.collect(),
             added: Vec::new(),
@@ -207,7 +247,9 @@ impl Records {
                 .map(|track| (track.song().id.clone(), track))
                 .collect(),
             library,
+            readings,
             books,
+            podcasts: Vec::new(),
         };
         records.added = records.cards_of(added.iter().cloned());
         records
@@ -215,24 +257,76 @@ impl Records {
 
     /// What these clues lead to, each once and in the same order.
     fn cards_of(&self, clues: impl Iterator<Item = Clue>) -> Vec<Card> {
-        let (albums, books) = (self.library.places(), self.books.places());
+        let (albums, books) = (self.library.places(), self.readings.places());
         each_once(clues.filter_map(|clue| {
             let album = albums.get(&clue).map(|&it| Card::Album(it));
-            album.or_else(|| books.get(&clue).map(|&it| Card::Book(it)))
+            album.or_else(|| books.get(&clue).map(|&it| self.card_of_reading(it)))
         }))
+    }
+
+    /// Finds the episodes of these podcasts.
+    fn follow(&mut self, followed: &Followed) {
+        let mut episodes = HashMap::<&str, Vec<usize>>::new();
+        for (place, album) in self.readings.albums.iter().enumerate().skip(self.books) {
+            if let Some(song) = album.songs.first() {
+                episodes.entry(&*song.shelf).or_default().push(place);
+            }
+        }
+        let podcasts = followed.shows.iter().map(|show| {
+            let mut episodes = episodes.remove(&*show.shelf).unwrap_or_default();
+            // Those of the same time stay as the feed has them.
+            episodes.sort_by_key(|&place| Reverse(self.readings.albums[place].songs[0].published));
+            let face = Song {
+                id: show.shelf.clone(),
+                title: show.title.clone(),
+                kind: Kind::Episode,
+                cover: show.cover.clone(),
+                ..Song::default()
+            };
+            Podcast {
+                show: show.clone(),
+                face: followed.source.clone().map(|it| Track::new(face, it)),
+                episodes,
+            }
+        });
+        self.podcasts = podcasts.collect();
+        let shows = followed.shows.iter();
+        let names = shows.map(|show| (&*show.title, show.author.as_deref()));
+        self.names.learn_podcasts(names);
+    }
+
+    /// The card of what is at this place among the readings.
+    pub fn card_of_reading(&self, place: usize) -> Card {
+        reading(place, self.books)
     }
 
     /// What is read to the listener, each as an album of its files.
     pub fn books(&self) -> &[Album] {
-        &self.books.albums
+        &self.readings.albums[..self.books]
     }
 
-    /// The place of the book of a file.
-    pub fn book_of(&self, file: &str) -> Option<usize> {
+    /// All that goes on from where the listener stopped: the books, then the episodes.
+    pub fn readings(&self) -> &[Album] {
+        &self.readings.albums
+    }
+
+    /// The place of the reading of a file.
+    pub fn reading_of(&self, file: &str) -> Option<usize> {
         match self.places.get(file)? {
-            Card::Book(place) => Some(*place),
-            Card::Album(_) | Card::Artist(_) => None,
+            Card::Book(place) | Card::Episode(place) => Some(*place),
+            _ => None,
         }
+    }
+
+    /// By their titles.
+    pub fn podcasts(&self) -> &[Podcast] {
+        &self.podcasts
+    }
+
+    /// The podcast of the episode at this place among the readings.
+    pub fn podcast_of(&self, reading: usize) -> Option<usize> {
+        let shelf = &self.readings().get(reading)?.songs.first()?.shelf;
+        self.podcasts.iter().position(|it| it.show.shelf == *shelf)
     }
 
     pub fn albums(&self) -> &[Album] {
@@ -268,7 +362,7 @@ impl Records {
         let artist = |card: &Card| match *card {
             Card::Album(album) => self.artist_of(album),
             Card::Artist(artist) => Some(artist),
-            Card::Book(_) => None,
+            _ => None,
         };
         each_once(cards.iter().filter_map(artist))
     }
@@ -286,7 +380,7 @@ impl Records {
     pub fn album_of(&self, song: &str) -> Option<usize> {
         match self.places.get(song)? {
             Card::Album(place) => Some(*place),
-            Card::Book(_) | Card::Artist(_) => None,
+            _ => None,
         }
     }
 
@@ -314,9 +408,14 @@ impl Records {
         songs.find_map(|song| self.album_of(self.song_as_in(before, &song.id)?))
     }
 
-    pub fn book_as_in(&self, before: &Self, place: usize) -> Option<usize> {
-        let mut files = before.books().get(place)?.songs.iter();
-        files.find_map(|file| self.book_of(self.song_as_in(before, &file.id)?))
+    pub fn reading_as_in(&self, before: &Self, place: usize) -> Option<usize> {
+        let mut files = before.readings().get(place)?.songs.iter();
+        files.find_map(|file| self.reading_of(self.song_as_in(before, &file.id)?))
+    }
+
+    pub fn podcast_as_in(&self, before: &Self, place: usize) -> Option<usize> {
+        let shelf = &before.podcasts.get(place)?.show.shelf;
+        self.podcasts.iter().position(|it| it.show.shelf == *shelf)
     }
 
     pub fn artist_as_in(&self, before: &Self, place: usize) -> Option<usize> {
@@ -335,8 +434,10 @@ impl Records {
         songs.filter_map(|song| self.track(song)).cloned().collect()
     }
 
+    /// All that has a cover.
     pub fn tracks(&self) -> impl Iterator<Item = &Track> {
-        self.tracks.values()
+        let faces = self.podcasts.iter().filter_map(|it| it.face.as_ref());
+        self.tracks.values().chain(faces)
     }
 
     /// The song that has this identifier.
@@ -396,9 +497,14 @@ impl Records {
         self.tracks.get(&album.id)
     }
 
-    /// The one that has the cover of the album of a song.
+    /// The one that has the cover of a song, which is that of its album.
     pub fn face_of_song(&self, song: &Song) -> Option<&Track> {
-        self.face_of(self.albums().get(self.album_of(&song.id)?)?)
+        let album = match self.places.get(&song.id)? {
+            Card::Book(place) | Card::Episode(place) => self.readings().get(*place),
+            Card::Album(place) => self.albums().get(*place),
+            _ => None,
+        };
+        self.face_of(album?)
     }
 
     fn faces_of(&self, tracks: &[Track]) -> Vec<Track> {
@@ -411,6 +517,28 @@ impl Records {
 
     fn track(&self, song: &Song) -> Option<&Track> {
         self.find(&song.id)
+    }
+}
+
+/// The card of the reading at this place, when so many are books.
+fn reading(place: usize, books: usize) -> Card {
+    if place < books {
+        Card::Book(place)
+    } else {
+        Card::Episode(place)
+    }
+}
+
+/// An episode, as an album of its only file.
+fn episode(song: &Song) -> Album {
+    Album {
+        id: song.id.clone(),
+        title: Some(song.title.clone()),
+        artist: song.album.clone(),
+        has_several_artists: false,
+        year: None,
+        length: song.length,
+        songs: vec![song.clone()],
     }
 }
 
@@ -623,10 +751,10 @@ mod tests {
         assert_eq!((records.albums().len(), records.all().len()), (1, 1));
         assert_eq!(records.added(), [Card::Book(0)]);
         assert_eq!(records.books().len(), 1);
-        assert_eq!(records.book_of("two"), Some(0));
-        assert_eq!(records.book_of("song"), None);
+        assert_eq!(records.reading_of("two"), Some(0));
+        assert_eq!(records.reading_of("song"), None);
         let after = Records::new(vec![of_album("two", Kind::Book)], &[]);
-        assert_eq!(after.book_as_in(&records, 0), Some(0));
+        assert_eq!(after.reading_as_in(&records, 0), Some(0));
     }
 
     #[test]
@@ -641,11 +769,11 @@ mod tests {
             song.set_modified(ago(hours))?;
         }
         let shelf = Shelf::of_directories(&[directory.path().to_owned()]);
-        let records = Records::join(&shelf, &[], &[]);
+        let records = Records::join(&shelf, &[], &Followed::default(), &[]);
         let titles = records.added().iter().map(|it| match it {
             Card::Album(it) => &records.albums()[*it].title,
             Card::Book(it) => &records.books()[*it].title,
-            Card::Artist(_) => &None,
+            _ => &None,
         });
         let titles: Vec<_> = titles.flatten().collect();
         assert_eq!(titles, ["Dusk", "Moon", "Dawn"]);
@@ -699,7 +827,7 @@ mod tests {
         let drives = shelf("drive", "Dawn", &["Low", "High"]);
         let mut server = shelf("server", "Dawn", &["Low", "High (live)", "Slack"]);
         server.played = vec![Clue::Shelf("server Dawn".to_owned())];
-        let records = Records::join(&drives, &[&server], &[]);
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
         assert_eq!(
             songs(&records),
             [["drive Dawn 1", "drive Dawn 2", "server Dawn 3"]]
@@ -726,7 +854,7 @@ mod tests {
             listing(None, &["gone"]),
             listing(Some("Night"), &[high, "gone", low, high]),
         ];
-        let records = Records::join(&drives, &[&server], &[]);
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
         let [night] = records.playlists() else {
             panic!("only one has songs");
         };
@@ -754,8 +882,8 @@ mod tests {
     fn a_song_is_the_same_when_a_drive_brings_it_or_takes_it_away() {
         let drives = shelf("drive", "Dawn", &["Low"]);
         let server = shelf("server", "Dawn", &["Low", "High"]);
-        let without = Records::join(&Shelf::default(), &[&server], &[]);
-        let with = Records::join(&drives, &[&server], &[]);
+        let without = Records::join(&Shelf::default(), &[&server], &Followed::default(), &[]);
+        let with = Records::join(&drives, &[&server], &Followed::default(), &[]);
         let (on_drive, on_server) = ("drive Dawn 1", "server Dawn 1");
         assert_eq!(with.song_as_in(&without, on_server), Some(on_drive));
         assert_eq!(without.song_as_in(&with, on_drive), Some(on_server));
@@ -774,7 +902,7 @@ mod tests {
             });
             let list = listing(None, &["server Dawn 1"]);
             server.playlists = iter::once(list).chain(night).collect();
-            Records::join(&Shelf::default(), &[&server], &[])
+            Records::join(&Shelf::default(), &[&server], &Followed::default(), &[])
         };
         let here = "server Dawn 1";
         let before = read(&[("1", here), ("2", here), ("3", here)]);
@@ -788,7 +916,7 @@ mod tests {
     fn another_album_with_the_same_title_is_not_hidden() {
         let drives = shelf("drive", "Ada", &["Blue", "Navy", "Sky"]);
         let server = shelf("server", "Ada", &["Green", "Lime"]);
-        let records = Records::join(&drives, &[&server], &[]);
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
         let counts: Vec<_> = songs(&records).iter().map(Vec::len).collect();
         assert_eq!(counts, [3, 2]);
     }
@@ -808,7 +936,12 @@ mod tests {
             }
             blue
         };
-        let records = Records::join(&both("drive"), &[&both("server")], &[]);
+        let records = Records::join(
+            &both("drive"),
+            &[&both("server")],
+            &Followed::default(),
+            &[],
+        );
         let songs = records.all();
         assert_eq!(songs.len(), 4);
         assert!(songs.iter().all(|it| it.song().id.starts_with("drive")));
@@ -825,7 +958,7 @@ mod tests {
             })
         }));
         let server = shelf("server", "Tides", &["Low", "High"]);
-        let records = Records::join(&drives, &[&server], &[]);
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
         assert_eq!(songs(&records), [["drive Tides 1", "drive Tides 2"]]);
     }
 
@@ -851,7 +984,7 @@ mod tests {
         server
             .tracks
             .extend(loose(shelf("server", "Dusk", &["Flow"])));
-        let records = Records::join(&drives, &[&server], &[]);
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
         assert!(records.all().iter().any(|it| it.song().title == "Flow"));
         assert_eq!(records.all().len(), 5);
     }
@@ -866,7 +999,7 @@ mod tests {
         };
         let drives = join(["C", "A"].map(|album| shelf("drive", album, &["Low"])));
         let server = join(["D", "B"].map(|album| shelf("server", album, &["Low"])));
-        let records = Records::join(&drives, &[&server], &[]);
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
         assert_eq!(records.added(), [2, 3, 0, 1].map(Card::Album));
     }
 
@@ -882,7 +1015,7 @@ mod tests {
     fn a_song_of_a_drive_is_put_in_the_list_of_the_server() {
         let drives = shelf("drive", "Dawn", &["Low"]);
         let mut server = shelf("server", "Dawn", &["Low", "High"]);
-        let join = |server: &Shelf| Records::join(&drives, &[server], &[]);
+        let join = |server: &Shelf| Records::join(&drives, &[server], &Followed::default(), &[]);
         let records = join(&server);
         let tracks = records.tracks_of(&records.albums()[0]);
         assert_eq!(records.on_servers(&tracks[0]), ["server Dawn 1"]);
@@ -899,15 +1032,15 @@ mod tests {
             Listing::put_in_list(&mut server.playlists, song, false);
         }
         assert!(join(&server).playlists().is_empty());
-        let alone = Records::join(&drives, &[], &[]);
+        let alone = Records::join(&drives, &[], &Followed::default(), &[]);
         assert!(alone.on_servers(&tracks[0]).is_empty());
         // It is then kept here.
         let list = ["gone", "drive Dawn 1"].map(str::to_owned);
-        let alone = Records::join(&drives, &[], &list);
+        let alone = Records::join(&drives, &[], &Followed::default(), &list);
         assert!(alone.is_in_list(&tracks[0]));
         assert_eq!(alone.playlists()[0].tracks.len(), 1);
         Listing::put_in_list(&mut server.playlists, "server Dawn 1", true);
-        let both = Records::join(&drives, &[&server], &list);
+        let both = Records::join(&drives, &[&server], &Followed::default(), &list);
         assert_eq!(both.playlists()[0].tracks.len(), 1);
         // The server has two copies of the album.
         let mut copies = shelf("copy", "Dawn", &["Low"]);

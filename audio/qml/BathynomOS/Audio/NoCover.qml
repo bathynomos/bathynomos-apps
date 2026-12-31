@@ -2,10 +2,12 @@ import QtQuick
 import BathynomOS.Design
 import BathynomOS.Kit
 
-// Notes in place of a cover.
+// An icon of KitIcons in place of a cover.
 PathShape {
+    property string icon: "music-notes-fill"
+
     anchors.centerIn: parent
-    path: KitIcons.path("music-notes-fill")
+    path: KitIcons.path(icon)
     drawingSize: Icons.viewBoxSize
     size: parent.width / 3
     color: Tokens.textTertiary

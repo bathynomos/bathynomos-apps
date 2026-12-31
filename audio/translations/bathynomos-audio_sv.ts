@@ -27,6 +27,10 @@
         <source>There is no server of music or audiobooks at this address.</source>
         <translation>Det finns ingen server för musik eller ljudböcker på den adressen.</translation>
     </message>
+    <message>
+        <source>No podcast was found. Check its name, or type the address of its feed.</source>
+        <translation>Ingen podcast hittades. Kontrollera namnet eller skriv adressen till flödet.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
@@ -113,6 +117,10 @@
     <message>
         <source>Restart</source>
         <translation>Från början</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Lägg till</translation>
     </message>
 </context>
 <context>
@@ -225,6 +233,10 @@
         <source>Music</source>
         <translation>Musik</translation>
     </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcasts</translation>
+    </message>
 </context>
 <context>
     <name>HomePage</name>
@@ -249,6 +261,22 @@
     <message>
         <source>Listen</source>
         <translation>Lyssna</translation>
+    </message>
+    <message>
+        <source>New episodes</source>
+        <translation>Nya avsnitt</translation>
+    </message>
+    <message>
+        <source>My podcasts</source>
+        <translation>Mina podcasts</translation>
+    </message>
+    <message>
+        <source>Add a podcast</source>
+        <translation>Lägg till en podcast</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Lägg till</translation>
     </message>
 </context>
 <context>
@@ -281,13 +309,6 @@
     <message>
         <source>Sign out</source>
         <translation>Logga ut</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove the download of %n song(s)?</source>
-        <translation>
-            <numerusform>Ta bort nedladdningen av %n låt?</numerusform>
-            <numerusform>Ta bort nedladdningen av %n låtar?</numerusform>
-        </translation>
     </message>
     <message>
         <source>To listen away from home, download again.</source>
@@ -326,6 +347,22 @@
     <message>
         <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
         <translation>Din musik och dina ljudböcker finns kvar på servern. Nedladdningarna tas bort.</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <extracomment>%1 is a podcast.</extracomment>
+        <translation>Ta bort %1?</translation>
+    </message>
+    <message>
+        <source>Its downloads are removed too.</source>
+        <translation>Nedladdningarna tas också bort.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n download(s)?</source>
+        <translation>
+            <numerusform>Ta bort %n nedladdning?</numerusform>
+            <numerusform>Ta bort %n nedladdningar?</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -404,6 +441,10 @@
         <source>Download cancelled</source>
         <translation>Nedladdningen avbröts</translation>
     </message>
+    <message>
+        <source>This podcast isn&apos;t answering</source>
+        <translation>Den här podcasten svarar inte</translation>
+    </message>
 </context>
 <context>
     <name>OptionsView</name>
@@ -444,6 +485,19 @@
     <message>
         <source>See the artist</source>
         <translation>Visa artisten</translation>
+    </message>
+    <message>
+        <source>Mark listened</source>
+        <translation>Markera lyssnad</translation>
+    </message>
+    <message>
+        <source>Mark not listened</source>
+        <extracomment>Takes back that an episode was heard.</extracomment>
+        <translation>Markera ej lyssnad</translation>
+    </message>
+    <message>
+        <source>See the podcast</source>
+        <translation>Visa podcasten</translation>
     </message>
 </context>
 <context>
@@ -531,6 +585,28 @@
     </message>
 </context>
 <context>
+    <name>PodcastPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Lyssna</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <extracomment>Under a button: the podcast is among those of the listener.</extracomment>
+        <translation>Tillagd</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of the new episodes of a podcast.</extracomment>
+        <translation>Nedladdade</translation>
+    </message>
+    <message>
+        <source>Download new</source>
+        <extracomment>Copies the new episodes of a podcast.</extracomment>
+        <translation>Ladda ned nya</translation>
+    </message>
+</context>
+<context>
     <name>QueueFace</name>
     <message>
         <source>Up next</source>
@@ -565,17 +641,25 @@
         <translation>Nyligen tillagda</translation>
     </message>
     <message>
-        <source>Audiobook, artist, album or song</source>
-        <extracomment>What can be looked for.</extracomment>
-        <translation>Ljudbok, artist, album eller låt</translation>
-    </message>
-    <message>
         <source>Continue listening</source>
         <translation>Fortsätt lyssna</translation>
     </message>
     <message>
         <source>Audiobooks</source>
         <translation>Ljudböcker</translation>
+    </message>
+    <message>
+        <source>Audiobook, podcast, artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Ljudbok, podcast, artist, album eller låt</translation>
+    </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcasts</translation>
+    </message>
+    <message>
+        <source>Episodes</source>
+        <translation>Avsnitt</translation>
     </message>
 </context>
 <context>
@@ -664,6 +748,18 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Mer</translation>
+    </message>
+</context>
+<context>
+    <name>SuggestionsPage</name>
+    <message>
+        <source>Add a podcast</source>
+        <extracomment>A list of podcasts that were found.</extracomment>
+        <translation>Lägg till en podcast</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>Läggs till…</translation>
     </message>
 </context>
 <context>
@@ -772,6 +868,44 @@
         <source>Resume %1</source>
         <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
         <translation>Fortsätt %1</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>I dag</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>I går</translation>
+    </message>
+    <message>
+        <source>MMMM d</source>
+        <extracomment>How a day is written, without its year: &quot;December 24&quot;.</extracomment>
+        <translation>d MMMM</translation>
+    </message>
+    <message>
+        <source>MMMM d, yyyy</source>
+        <extracomment>The same with its year: &quot;December 24, 2025&quot;.</extracomment>
+        <translation>d MMMM yyyy</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s)</source>
+        <extracomment>How many episodes a podcast has.</extracomment>
+        <translation>
+            <numerusform>%n avsnitt</numerusform>
+            <numerusform>%n avsnitt</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new</source>
+        <extracomment>Under a podcast: how many new episodes it has.</extracomment>
+        <translation>
+            <numerusform>%n nytt</numerusform>
+            <numerusform>%n nya</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>By its name, or by the address of its feed.</source>
+        <translation>Med dess namn eller adressen till flödet.</translation>
     </message>
 </context>
 <context>

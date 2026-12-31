@@ -2,7 +2,7 @@
 
 # Audio
 
-**Your audiobooks and your music, on a television or in your hands.**
+**Your audiobooks, your podcasts and your music, on a television or in your hands.**
 
 [Download](../README.md#download) · [What is new](../changelog/en.md)
 
@@ -14,11 +14,12 @@ Audio plays the audiobooks and the songs on a USB drive, the music of your [Navi
 
 - **Plug in a drive and listen.** Albums are put together from what is written in the files, or from their names. FLAC, MP3, M4A, Ogg, Opus and WAV files play, among others.
 - **Books that wait for you.** Each audiobook starts again where you stopped, at the speed you chose for it, with its chapters. With Audiobookshelf, that is where you stopped on any device.
+- **Podcasts,** found by their names or added by their addresses, straight from those who make them.
 - **To fall asleep.** A timer lowers the sound and stops, after some minutes or at the end of the chapter.
 - **Your servers too,** as many as you have, with their playlists, and one search for everything.
 - **No gap between the songs** of an album.
 - **The words of a song,** line after line, when it comes with them.
-- **Away from home.** Download an album or a book, and listen without a connection.
+- **Away from home.** Download an album, a book or an episode, and listen without a connection.
 - **On a phone,** it goes on while the screen is off, and stops for a call.
 - **A controller or a finger.** Either is enough for everything.
 

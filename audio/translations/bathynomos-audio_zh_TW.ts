@@ -27,6 +27,10 @@
         <source>There is no server of music or audiobooks at this address.</source>
         <translation>此網址沒有音樂或有聲書伺服器。</translation>
     </message>
+    <message>
+        <source>No podcast was found. Check its name, or type the address of its feed.</source>
+        <translation>找不到 Podcast。請檢查名稱，或輸入其摘要的網址。</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
@@ -113,6 +117,10 @@
     <message>
         <source>Restart</source>
         <translation>從頭播放</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>加入</translation>
     </message>
 </context>
 <context>
@@ -225,6 +233,10 @@
         <source>Music</source>
         <translation>音樂</translation>
     </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcast</translation>
+    </message>
 </context>
 <context>
     <name>HomePage</name>
@@ -249,6 +261,22 @@
     <message>
         <source>Listen</source>
         <translation>聆聽</translation>
+    </message>
+    <message>
+        <source>New episodes</source>
+        <translation>新單集</translation>
+    </message>
+    <message>
+        <source>My podcasts</source>
+        <translation>我的 Podcast</translation>
+    </message>
+    <message>
+        <source>Add a podcast</source>
+        <translation>加入 Podcast</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>加入</translation>
     </message>
 </context>
 <context>
@@ -281,12 +309,6 @@
     <message>
         <source>Sign out</source>
         <translation>登出</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove the download of %n song(s)?</source>
-        <translation>
-            <numerusform>要移除 %n 首歌曲的下載內容嗎？</numerusform>
-        </translation>
     </message>
     <message>
         <source>To listen away from home, download again.</source>
@@ -325,6 +347,21 @@
     <message>
         <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
         <translation>您的音樂和有聲書仍在伺服器上。下載內容會移除。</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <extracomment>%1 is a podcast.</extracomment>
+        <translation>移除 %1？</translation>
+    </message>
+    <message>
+        <source>Its downloads are removed too.</source>
+        <translation>其下載內容也會移除。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n download(s)?</source>
+        <translation>
+            <numerusform>移除 %n 項下載內容？</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -403,6 +440,10 @@
         <source>Download cancelled</source>
         <translation>已取消下載</translation>
     </message>
+    <message>
+        <source>This podcast isn&apos;t answering</source>
+        <translation>此 Podcast 沒有回應</translation>
+    </message>
 </context>
 <context>
     <name>OptionsView</name>
@@ -443,6 +484,19 @@
     <message>
         <source>See the artist</source>
         <translation>查看藝人</translation>
+    </message>
+    <message>
+        <source>Mark listened</source>
+        <translation>標為已聽</translation>
+    </message>
+    <message>
+        <source>Mark not listened</source>
+        <extracomment>Takes back that an episode was heard.</extracomment>
+        <translation>標為未聽</translation>
+    </message>
+    <message>
+        <source>See the podcast</source>
+        <translation>查看 Podcast</translation>
     </message>
 </context>
 <context>
@@ -530,6 +584,28 @@
     </message>
 </context>
 <context>
+    <name>PodcastPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>聆聽</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <extracomment>Under a button: the podcast is among those of the listener.</extracomment>
+        <translation>已加入</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of the new episodes of a podcast.</extracomment>
+        <translation>已下載</translation>
+    </message>
+    <message>
+        <source>Download new</source>
+        <extracomment>Copies the new episodes of a podcast.</extracomment>
+        <translation>下載新單集</translation>
+    </message>
+</context>
+<context>
     <name>QueueFace</name>
     <message>
         <source>Up next</source>
@@ -564,17 +640,25 @@
         <translation>最近加入</translation>
     </message>
     <message>
-        <source>Audiobook, artist, album or song</source>
-        <extracomment>What can be looked for.</extracomment>
-        <translation>有聲書、藝人、專輯或歌曲</translation>
-    </message>
-    <message>
         <source>Continue listening</source>
         <translation>繼續聆聽</translation>
     </message>
     <message>
         <source>Audiobooks</source>
         <translation>有聲書</translation>
+    </message>
+    <message>
+        <source>Audiobook, podcast, artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>有聲書、Podcast、藝人、專輯或歌曲</translation>
+    </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcast</translation>
+    </message>
+    <message>
+        <source>Episodes</source>
+        <translation>單集</translation>
     </message>
 </context>
 <context>
@@ -663,6 +747,18 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>更多</translation>
+    </message>
+</context>
+<context>
+    <name>SuggestionsPage</name>
+    <message>
+        <source>Add a podcast</source>
+        <extracomment>A list of podcasts that were found.</extracomment>
+        <translation>加入 Podcast</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>正在加入…</translation>
     </message>
 </context>
 <context>
@@ -769,6 +865,42 @@
         <source>Resume %1</source>
         <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
         <translation>繼續%1</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>今天</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>昨天</translation>
+    </message>
+    <message>
+        <source>MMMM d</source>
+        <extracomment>How a day is written, without its year: &quot;December 24&quot;.</extracomment>
+        <translation>M月d日</translation>
+    </message>
+    <message>
+        <source>MMMM d, yyyy</source>
+        <extracomment>The same with its year: &quot;December 24, 2025&quot;.</extracomment>
+        <translation>yyyy年M月d日</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s)</source>
+        <extracomment>How many episodes a podcast has.</extracomment>
+        <translation>
+            <numerusform>%n 個單集</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new</source>
+        <extracomment>Under a podcast: how many new episodes it has.</extracomment>
+        <translation>
+            <numerusform>%n 個新單集</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>By its name, or by the address of its feed.</source>
+        <translation>透過名稱或摘要的網址。</translation>
     </message>
 </context>
 <context>

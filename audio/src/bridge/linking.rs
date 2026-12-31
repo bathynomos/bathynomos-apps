@@ -41,7 +41,7 @@ impl Audio {
         Described::default().list("servers", described)
     }
 
-    /// The `question`: `address`, `name` or `password`; whether the server is to
+    /// The `question`: `address`, `name`, `password` or `podcast`; whether the server is to
     /// answer (`waiting`), why what was typed did not do (`trouble`), and the kind
     /// of the server once it is found (`server`).
     pub fn asking(&self) -> Described {
@@ -52,6 +52,7 @@ impl Audio {
             Question::Address => "address",
             Question::Name => "name",
             Question::Password => "password",
+            Question::Podcast => "podcast",
         };
         Described::default()
             .text("question", question)

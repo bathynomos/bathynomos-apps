@@ -30,6 +30,12 @@ Menu {
             shown: browse.books > 0
         },
         {
+            place: Browse.Podcasts,
+            icon: "microphone",
+            name: qsTr("Podcasts"),
+            shown: true
+        },
+        {
             place: Browse.Music,
             icon: "music-notes",
             name: qsTr("Music"),

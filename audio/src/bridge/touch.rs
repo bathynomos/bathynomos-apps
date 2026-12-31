@@ -9,7 +9,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 use super::audio::ffi::{self, Audio};
-use crate::browsing::{self, Action, BookAction, Section, Setting, Spot, Tab};
+use crate::browsing::{self, Action, BookAction, PodcastAction, Section, Setting, Spot, Tab};
 use crate::playing::{self, Choice, Control, Face, Way};
 use crate::stage::Target;
 
@@ -18,6 +18,7 @@ fn page(section: i32) -> Option<Section> {
     match section {
         ffi::Section::Home => Some(Section::Home),
         ffi::Section::Books => Some(Section::Books),
+        ffi::Section::Podcasts => Some(Section::Podcasts),
         ffi::Section::Music => Some(Section::Music),
         ffi::Section::Downloads => Some(Section::Downloads),
         ffi::Section::Search => Some(Section::Search),
@@ -90,6 +91,7 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
         ffi::Touched::More => Target::Browsing(Browsed::Spot(Spot::Action(Action::More))),
         ffi::Touched::Restart => Target::Browsing(Browsed::BookAction(BookAction::Restart)),
         ffi::Touched::Mark => Target::Browsing(Browsed::BookAction(BookAction::Mark)),
+        ffi::Touched::Leave => Target::Browsing(Browsed::PodcastAction(PodcastAction::Leave)),
         ffi::Touched::Song => Target::Browsing(Browsed::Spot(Spot::Song(place.ok()?))),
         ffi::Touched::Letter => Target::Browsing(Browsed::Key(place.ok()?)),
         ffi::Touched::Hit => Target::Browsing(Browsed::Found {

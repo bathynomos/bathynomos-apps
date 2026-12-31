@@ -88,6 +88,36 @@ see Restart
 b
 see Audiobooks
 
+# A podcast is added by its address, played and removed.
+b
+right
+a
+see Add a podcast
+a
+see Which podcast do you want to add?
+type $FEED
+a
+see By the sea.
+down
+menu
+see Mark listened
+b
+gone Mark listened
+a
+see Harbour
+see Pause
+b
+see Resume
+gone Download new
+up
+right
+a
+see Remove Harbour?
+right
+a
+gone Harbour
+see Add a podcast
+
 # The music: its tabs, and all the songs.
 b
 right

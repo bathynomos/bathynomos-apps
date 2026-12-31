@@ -3,6 +3,7 @@
 use bathynomos_kit::copying::Part;
 
 use super::{Moment, Playlist, Result, Row, Server, Stop};
+use crate::book::Mark;
 use crate::library::{Clue, Song};
 use crate::lyrics::Lyrics;
 
@@ -17,6 +18,11 @@ pub fn scope_of(name: &str) -> Option<&str> {
     Some(name.split_once('/')?.0)
 }
 
+/// What this name of a server is called outside.
+pub fn outside(scope: &str, name: &str) -> String {
+    format!("{scope}/{name}")
+}
+
 impl<S: Server> Scoped<S> {
     /// The scope has no `/`.
     pub fn new(server: S, scope: String) -> Self {
@@ -24,7 +30,7 @@ impl<S: Server> Scoped<S> {
     }
 
     fn outside(&self, name: &str) -> String {
-        format!("{}/{name}", self.scope)
+        outside(&self.scope, name)
     }
 
     fn inside<'a>(&self, name: &'a str) -> &'a str {
@@ -110,6 +116,10 @@ impl<S: Server> Server for Scoped<S> {
             shelf: self.inside(&stop.shelf).to_owned(),
             ..stop.clone()
         })
+    }
+
+    fn marks(&self, song: &str) -> Result<Option<Vec<Mark>>> {
+        self.server.marks(self.inside(song))
     }
 
     fn address_of(&self, song: &str) -> Option<String> {

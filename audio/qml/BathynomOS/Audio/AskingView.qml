@@ -3,7 +3,7 @@ import BathynomOS.Design
 import BathynomOS.Kit
 import BathynomOS.Audio
 
-// Asks for what the listener's server needs.
+// Asks for what the listener's server needs, or for a podcast.
 Item {
     id: root
 
@@ -25,7 +25,7 @@ Item {
         server: root.view.server ?? ""
         wrong: root.view.trouble ?? ""
         examples: qsTr("Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org")
-        noServer: qsTr("There is no server of music or audiobooks at this address.")
+        noServer: question === "podcast" ? qsTr("No podcast was found. Check its name, or type the address of its feed.") : qsTr("There is no server of music or audiobooks at this address.")
         waiting: root.view.waiting === true
         onRetyped: text => root.audio.retype(text)
         onAccepted: root.audio.acceptTyping()

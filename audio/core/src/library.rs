@@ -18,6 +18,8 @@ pub enum Kind {
     Music,
     /// A part of a book, or all of it.
     Book,
+    /// Of a podcast.
+    Episode,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +37,8 @@ pub struct Song {
     pub length: Duration,
     /// When its server first had it, where it tells.
     pub added: Option<Timestamp>,
+    /// When an episode came out.
+    pub published: Option<Timestamp>,
     /// What the server calls its cover. That of a song of a drive is looked for
     /// beside it.
     pub cover: Option<String>,

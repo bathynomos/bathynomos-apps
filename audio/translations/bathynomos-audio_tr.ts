@@ -27,6 +27,10 @@
         <source>There is no server of music or audiobooks at this address.</source>
         <translation>Bu adreste müzik veya sesli kitap sunucusu yok.</translation>
     </message>
+    <message>
+        <source>No podcast was found. Check its name, or type the address of its feed.</source>
+        <translation>Podcast bulunamadı. Adını denetleyin ya da akışının adresini yazın.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
@@ -113,6 +117,10 @@
     <message>
         <source>Restart</source>
         <translation>Baştan başlat</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ekle</translation>
     </message>
 </context>
 <context>
@@ -225,6 +233,10 @@
         <source>Music</source>
         <translation>Müzik</translation>
     </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcast’ler</translation>
+    </message>
 </context>
 <context>
     <name>HomePage</name>
@@ -249,6 +261,22 @@
     <message>
         <source>Listen</source>
         <translation>Dinle</translation>
+    </message>
+    <message>
+        <source>New episodes</source>
+        <translation>Yeni bölümler</translation>
+    </message>
+    <message>
+        <source>My podcasts</source>
+        <translation>Podcast’lerim</translation>
+    </message>
+    <message>
+        <source>Add a podcast</source>
+        <translation>Podcast ekle</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ekle</translation>
     </message>
 </context>
 <context>
@@ -281,12 +309,6 @@
     <message>
         <source>Sign out</source>
         <translation>Oturumu kapat</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove the download of %n song(s)?</source>
-        <translation>
-            <numerusform>%n şarkının indirmesi kaldırılsın mı?</numerusform>
-        </translation>
     </message>
     <message>
         <source>To listen away from home, download again.</source>
@@ -325,6 +347,21 @@
     <message>
         <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
         <translation>Müziğiniz ve sesli kitaplarınız sunucuda kalır. İndirmeler kaldırılır.</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <extracomment>%1 is a podcast.</extracomment>
+        <translation>%1 kaldırılsın mı?</translation>
+    </message>
+    <message>
+        <source>Its downloads are removed too.</source>
+        <translation>İndirilenleri de kaldırılır.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n download(s)?</source>
+        <translation>
+            <numerusform>%n indirme kaldırılsın mı?</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -403,6 +440,10 @@
         <source>Download cancelled</source>
         <translation>İndirme iptal edildi</translation>
     </message>
+    <message>
+        <source>This podcast isn&apos;t answering</source>
+        <translation>Bu podcast yanıt vermiyor</translation>
+    </message>
 </context>
 <context>
     <name>OptionsView</name>
@@ -443,6 +484,19 @@
     <message>
         <source>See the artist</source>
         <translation>Sanatçıya git</translation>
+    </message>
+    <message>
+        <source>Mark listened</source>
+        <translation>Dinlendi işaretle</translation>
+    </message>
+    <message>
+        <source>Mark not listened</source>
+        <extracomment>Takes back that an episode was heard.</extracomment>
+        <translation>Dinlenmedi işaretle</translation>
+    </message>
+    <message>
+        <source>See the podcast</source>
+        <translation>Podcast’e git</translation>
     </message>
 </context>
 <context>
@@ -530,6 +584,28 @@
     </message>
 </context>
 <context>
+    <name>PodcastPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Dinle</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <extracomment>Under a button: the podcast is among those of the listener.</extracomment>
+        <translation>Eklendi</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of the new episodes of a podcast.</extracomment>
+        <translation>İndirildi</translation>
+    </message>
+    <message>
+        <source>Download new</source>
+        <extracomment>Copies the new episodes of a podcast.</extracomment>
+        <translation>Yenileri indir</translation>
+    </message>
+</context>
+<context>
     <name>QueueFace</name>
     <message>
         <source>Up next</source>
@@ -564,17 +640,25 @@
         <translation>Son eklenenler</translation>
     </message>
     <message>
-        <source>Audiobook, artist, album or song</source>
-        <extracomment>What can be looked for.</extracomment>
-        <translation>Sesli kitap, sanatçı, albüm veya şarkı</translation>
-    </message>
-    <message>
         <source>Continue listening</source>
         <translation>Dinlemeye devam et</translation>
     </message>
     <message>
         <source>Audiobooks</source>
         <translation>Sesli kitaplar</translation>
+    </message>
+    <message>
+        <source>Audiobook, podcast, artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Sesli kitap, podcast, sanatçı, albüm veya şarkı</translation>
+    </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcast’ler</translation>
+    </message>
+    <message>
+        <source>Episodes</source>
+        <translation>Bölümler</translation>
     </message>
 </context>
 <context>
@@ -663,6 +747,18 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Diğer</translation>
+    </message>
+</context>
+<context>
+    <name>SuggestionsPage</name>
+    <message>
+        <source>Add a podcast</source>
+        <extracomment>A list of podcasts that were found.</extracomment>
+        <translation>Podcast ekle</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>Ekleniyor…</translation>
     </message>
 </context>
 <context>
@@ -769,6 +865,42 @@
         <source>Resume %1</source>
         <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
         <translation>Devam et: %1</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>Bugün</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>Dün</translation>
+    </message>
+    <message>
+        <source>MMMM d</source>
+        <extracomment>How a day is written, without its year: &quot;December 24&quot;.</extracomment>
+        <translation>d MMMM</translation>
+    </message>
+    <message>
+        <source>MMMM d, yyyy</source>
+        <extracomment>The same with its year: &quot;December 24, 2025&quot;.</extracomment>
+        <translation>d MMMM yyyy</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s)</source>
+        <extracomment>How many episodes a podcast has.</extracomment>
+        <translation>
+            <numerusform>%n bölüm</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new</source>
+        <extracomment>Under a podcast: how many new episodes it has.</extracomment>
+        <translation>
+            <numerusform>%n yeni</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>By its name, or by the address of its feed.</source>
+        <translation>Adıyla ya da akışının adresiyle.</translation>
     </message>
 </context>
 <context>

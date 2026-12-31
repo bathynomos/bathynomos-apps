@@ -1,5 +1,6 @@
 //! A song that can play, wherever it is kept.
 
+use bathynomos_audio_core::book::Mark;
 use bathynomos_audio_core::downloads::Copies;
 use bathynomos_audio_core::library::Song;
 use bathynomos_audio_core::lyrics::Lyrics;
@@ -124,6 +125,12 @@ impl Track {
             }
             (Source::Server(..), None) => Ok(None),
         }
+    }
+
+    /// Its chapters, when they are told beside its file.
+    pub fn marks(&self) -> server::Result<Option<Vec<Mark>>> {
+        let server = self.server();
+        server.map_or(Ok(None), |server| server.marks(&self.song().id))
     }
 
     pub fn lyrics(&self) -> Result<Option<Lyrics>, Error> {

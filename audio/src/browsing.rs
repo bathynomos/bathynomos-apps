@@ -1,11 +1,13 @@
 //! Where the listener is among all that they have: the pages of the menu, and the
 //! artist and the album that stand over them. It decides what each button does.
 
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 use bathynomos_audio_core::book::{Book, Bookmark};
+use bathynomos_audio_core::directory::Suggestion;
 use bathynomos_audio_core::downloads::{Copies, Download, Progress};
-use bathynomos_audio_core::library::Song;
+use bathynomos_audio_core::library::{ALBUMS_PER_ROW, Song};
 use bathynomos_audio_core::server::Stop;
 use bathynomos_controller::buttons::Button;
 use bathynomos_design::navigation::Direction;
@@ -14,6 +16,7 @@ use bathynomos_kit::grid::{self, Step};
 use bathynomos_kit::item::{Focus, Layout};
 use bathynomos_kit::menu::{self, Entry, Menu};
 use bathynomos_kit::rows::{self, Rows};
+use bathynomos_kit::shelf::Line;
 
 use crate::books::Books;
 use crate::kept::{Kept, Wish};
@@ -33,6 +36,7 @@ pub enum Section {
     #[default]
     Home,
     Books,
+    Podcasts,
     Music,
     /// What was downloaded from the server.
     Downloads,
@@ -109,8 +113,14 @@ pub enum Sign {
     Opened(usize),
     /// The chapters of this book are to be read in its files.
     Chapters(usize),
-    /// The listener marked the book at this place, as heard or not.
+    /// The listener marked what is at this place among the readings, as heard or not.
     Marked(usize),
+    /// They look for a podcast to add.
+    FindPodcast,
+    /// They add the one at this place among those that were found.
+    AddPodcast(usize),
+    /// They do not follow the one at this place any more.
+    LeavePodcast(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,9 +130,12 @@ pub enum About {
     /// Those of the albums of the rows above.
     Artists,
     Downloaded,
+    /// Episodes that came out since the listener follows their podcasts.
+    New,
+    Podcasts,
 }
 
-/// Cards side by side on the home.
+/// Cards side by side on the home, or on the page of the podcasts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub about: About,
@@ -161,6 +174,23 @@ pub enum BookAction {
     Download,
     /// Tells that they heard it all, or takes that back.
     Mark,
+}
+
+/// What the page of a podcast offers over its episodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PodcastAction {
+    /// To the one to go on with, or else to the next one.
+    Listen,
+    /// Of its new episodes.
+    Download,
+    Leave,
+}
+
+/// A podcast that was found, and that the listener can add.
+pub struct Suggested {
+    pub suggestion: Suggestion,
+    /// Has its cover.
+    pub face: Track,
 }
 
 /// Where a book is read from.
@@ -204,6 +234,15 @@ pub enum Leaf {
         book: usize,
         focus: Focus<BookAction>,
     },
+    /// The focus is on an episode, or on what is over them.
+    Podcast {
+        podcast: usize,
+        focus: Focus<PodcastAction>,
+    },
+    /// The podcasts that were found, and the one that has the focus.
+    Suggestions {
+        focus: usize,
+    },
     /// The songs of an album that were downloaded.
     Kept,
 }
@@ -235,6 +274,8 @@ pub enum Target {
     Spot(Spot),
     /// On the page of a book.
     BookAction(BookAction),
+    /// On the page of a podcast.
+    PodcastAction(PodcastAction),
     /// A letter of the search.
     Key(usize),
     Found {
@@ -260,6 +301,8 @@ enum On {
     Album(usize),
     Playlist(usize),
     Song(Of, usize),
+    /// By its place among the readings.
+    Episode(usize),
 }
 
 /// Where songs go among those that play.
@@ -279,6 +322,11 @@ pub struct Browsing {
     downloaded: Vec<String>,
     menu: Menu<Section>,
     rows: Rows<Row>,
+    /// Those of the page of the podcasts.
+    podcast_rows: Rows<Row>,
+    suggested: Vec<Suggested>,
+    /// The one of those that is being added.
+    adding: Option<usize>,
     /// Where the focus is in the grids of the pages.
     book: usize,
     album: usize,
@@ -333,6 +381,9 @@ impl Browsing {
             downloaded: Vec::new(),
             menu: Menu::new(vec![Section::Settings, Section::Home]),
             rows: Rows::default(),
+            podcast_rows: Rows::default(),
+            suggested: Vec::new(),
+            adding: None,
             book: 0,
             album: 0,
             artist: 0,
@@ -386,6 +437,15 @@ impl Browsing {
     pub fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
         self.books.keep(id, bookmark);
         self.arrange();
+        self.keep_action();
+    }
+
+    /// An episode that is begun is not new any more, and its podcast may offer less.
+    fn keep_action(&mut self) {
+        if let Some(Leaf::Podcast { podcast, mut focus }) = self.leaf() {
+            focus.keep_within(&self.podcast_layout(podcast, &self.podcast_actions(podcast)));
+            self.turn(Leaf::Podcast { podcast, focus });
+        }
     }
 
     /// A server tells where the listener stopped in its books.
@@ -408,16 +468,20 @@ impl Browsing {
         self.menu.focus(false)
     }
 
-    /// Those of what there is to play; none without any music.
+    /// Those of what there is to play; none without anything.
     pub fn pages(&self) -> Vec<Section> {
         let records = &self.records;
-        if records.albums().is_empty() && records.books().is_empty() {
+        if records.albums().is_empty()
+            && records.books().is_empty()
+            && records.podcasts().is_empty()
+        {
             return Vec::new();
         }
         let mut pages = vec![Section::Search, Section::Home];
         if !records.books().is_empty() {
             pages.push(Section::Books);
         }
+        pages.push(Section::Podcasts);
         if !records.albums().is_empty() {
             pages.push(Section::Music);
         }
@@ -456,7 +520,7 @@ impl Browsing {
         let mut entries = vec![Section::Settings];
         entries.extend(self.pages());
         if entries.len() == 1 {
-            entries.push(Section::Home);
+            entries.extend([Section::Home, Section::Podcasts]);
         }
         entries
     }
@@ -464,6 +528,31 @@ impl Browsing {
     /// The rows of the home.
     pub fn rows(&self) -> &Rows<Row> {
         &self.rows
+    }
+
+    /// Those of a page that has some.
+    pub fn rows_of(&self, section: Section) -> &Rows<Row> {
+        match section {
+            Section::Podcasts => &self.podcast_rows,
+            _ => &self.rows,
+        }
+    }
+
+    fn rows_mut(&mut self) -> &mut Rows<Row> {
+        match self.section() {
+            Section::Podcasts => &mut self.podcast_rows,
+            _ => &mut self.rows,
+        }
+    }
+
+    /// The podcasts that were found.
+    pub fn suggested(&self) -> &[Suggested] {
+        &self.suggested
+    }
+
+    /// Whether the one at this place is being added.
+    pub fn is_adding(&self, place: usize) -> bool {
+        self.adding == Some(place)
     }
 
     pub fn search(&self) -> &Search {
@@ -541,15 +630,16 @@ impl Browsing {
         }
     }
 
-    /// The card that the home tells about.
-    pub fn featured(&self) -> Option<Card> {
-        let (row, column) = self.rows.focused()?;
+    /// The card that the home, or the page of the podcasts, tells about.
+    pub fn featured(&self, section: Section) -> Option<Card> {
+        let (row, column) = self.rows_of(section).focused()?;
         row.cards.get(column).copied()
     }
 
-    /// What an upright home tells about to a finger, over the rows.
+    /// What such a page tells about to a finger in an upright window, over the rows.
     pub fn lead(&self) -> Option<Card> {
-        self.rows.all().first()?.cards.first().copied()
+        let rows = self.rows_of(self.section());
+        rows.all().first()?.cards.first().copied()
     }
 
     /// The songs of an album, from the last one that was played.
@@ -624,7 +714,8 @@ impl Browsing {
         let album = |place| after.album_as_in(&before, place);
         let artist = |place| after.artist_as_in(&before, place);
         let playlist = |place| after.playlist_as_in(&before, place);
-        let book = |place| after.book_as_in(&before, place);
+        let book = |place| after.reading_as_in(&before, place);
+        let podcast = |place| after.podcast_as_in(&before, place);
         let song = before.songs().get(self.song).and_then(|song| {
             let held = after.song_as_in(&before, song)?;
             after.songs().iter().position(|it| it == held)
@@ -638,16 +729,21 @@ impl Browsing {
         let card = |card: &Card| match *card {
             Card::Album(place) => album(place).map(Card::Album),
             Card::Book(place) => book(place).map(Card::Book),
+            Card::Episode(place) => book(place).map(Card::Episode),
+            Card::Podcast(place) => podcast(place).map(Card::Podcast),
             Card::Artist(place) => artist(place).map(Card::Artist),
+            Card::FindPodcast => Some(Card::FindPodcast),
         };
         let kept = |cards: &[Card]| -> Vec<_> { cards.iter().filter_map(card).collect() };
-        let rows = self.rows.all().iter().map(|row| Row {
-            about: row.about,
-            cards: kept(&row.cards),
-        });
-        self.rows.renew(rows.collect(), |old, column, _| {
-            Some(kept(&old.cards[..column]).len())
-        });
+        for all in [&mut self.rows, &mut self.podcast_rows] {
+            let rows = all.all().iter().map(|row| Row {
+                about: row.about,
+                cards: kept(&row.cards),
+            });
+            all.renew(rows.collect(), |old, column, _| {
+                Some(kept(&old.cards[..column]).len())
+            });
+        }
         let leaves = std::mem::take(&mut self.leaves).into_iter();
         self.leaves = leaves
             .map_while(|leaf| match leaf {
@@ -693,7 +789,25 @@ impl Browsing {
                     focus.keep_within(&self.book_layout(book, &self.book_actions(book)));
                     Some(Leaf::Book { book, focus })
                 }
-                Leaf::Kept => Some(leaf),
+                Leaf::Podcast {
+                    podcast: it,
+                    mut focus,
+                } => {
+                    let place = podcast(it)?;
+                    if let Some(old) = focus.held() {
+                        let held = before.podcasts().get(it)?.episodes.get(old);
+                        let held = held.and_then(|&held| book(held));
+                        let mut episodes = after.podcasts().get(place)?.episodes.iter();
+                        let held = episodes.position(|&it| Some(it) == held);
+                        focus.point_at_held(held.unwrap_or(old));
+                    }
+                    focus.keep_within(&self.podcast_layout(place, &self.podcast_actions(place)));
+                    Some(Leaf::Podcast {
+                        podcast: place,
+                        focus,
+                    })
+                }
+                Leaf::Suggestions { .. } | Leaf::Kept => Some(leaf),
             })
             .collect();
         self.keep_to_entries();
@@ -814,6 +928,138 @@ impl Browsing {
         }
     }
 
+    /// The buttons of the page of a podcast.
+    fn podcast_actions(&self, podcast: usize) -> Vec<PodcastAction> {
+        let mut actions = vec![PodcastAction::Listen, PodcastAction::Leave];
+        if self.has_new_download(podcast) {
+            actions.insert(1, PodcastAction::Download);
+        }
+        actions
+    }
+
+    /// The new episodes of a podcast, to copy.
+    fn new_tracks(&self, podcast: usize) -> Vec<Track> {
+        let new = self.new_episodes(podcast).into_iter();
+        let new = new.filter_map(|place| self.records.readings().get(place));
+        new.flat_map(|album| self.records.tracks_of(album))
+            .collect()
+    }
+
+    pub fn has_new_download(&self, podcast: usize) -> bool {
+        of_server(&self.new_tracks(podcast)).next().is_some()
+    }
+
+    /// How far they are, as [`Self::progress`].
+    pub fn progress_of_new(&self, podcast: usize) -> Option<Progress> {
+        self.progress(&self.new_tracks(podcast))
+    }
+
+    /// The page of a podcast, whose episodes are one under the other.
+    fn podcast_layout<'a>(
+        &self,
+        podcast: usize,
+        actions: &'a [PodcastAction],
+    ) -> Layout<'a, PodcastAction> {
+        let podcast = self.records.podcasts().get(podcast);
+        Layout {
+            actions,
+            held: podcast.map_or(0, |it| it.episodes.len()),
+            columns: 1,
+            is_upright: self.menu.is_upright,
+        }
+    }
+
+    /// The place among the readings of this episode of a podcast.
+    fn episode_of(&self, podcast: usize, place: usize) -> Option<usize> {
+        let podcast = self.records.podcasts().get(podcast)?;
+        podcast.episodes.get(place).copied()
+    }
+
+    /// The episodes of a podcast that the listener has not begun, among those that came
+    /// out since they follow it. Without any since, that is the first to listen to: the
+    /// last one, or the start of a story.
+    pub fn new_episodes(&self, podcast: usize) -> Vec<usize> {
+        let Some(podcast) = self.records.podcasts().get(podcast) else {
+            return Vec::new();
+        };
+        let episodes = &podcast.episodes;
+        let first = if podcast.show.is_serial {
+            episodes.last()
+        } else {
+            episodes.first()
+        };
+        let is_new = |place: &&usize| {
+            let Some(album) = self.records.readings().get(**place) else {
+                return false;
+            };
+            let published = album.songs.first().and_then(|it| it.published);
+            let is_since = published.is_some_and(|it| it > podcast.show.followed);
+            (is_since || Some(*place) == first) && self.books.bookmark(album).is_none()
+        };
+        episodes.iter().filter(is_new).copied().collect()
+    }
+
+    /// The episode of a podcast to listen to now: the last one that the listener is in, or
+    /// else a new one, or the next one of a story.
+    pub fn next_episode(&self, podcast: usize) -> Option<usize> {
+        let it = self.records.podcasts().get(podcast)?;
+        let mut under_way = self.books.under_way(&self.records).into_iter();
+        let under_way = under_way.find(|place| it.episodes.contains(place));
+        let is_unheard = |place: &&usize| {
+            let album = self.records.readings().get(**place);
+            album.is_some_and(|album| !self.books.is_finished(album))
+        };
+        let next = || {
+            let mut episodes = it.episodes.iter();
+            if it.show.is_serial {
+                episodes.rfind(is_unheard)
+            } else {
+                episodes.find(is_unheard)
+            }
+        };
+        let next = under_way.or_else(|| next().copied());
+        next.or_else(|| it.episodes.first().copied())
+    }
+
+    /// Shows the podcasts that were found.
+    pub fn suggest(&mut self, suggested: Vec<Suggested>) {
+        self.suggested = suggested;
+        self.adding = None;
+        self.leaves
+            .retain(|leaf| !matches!(leaf, Leaf::Suggestions { .. }));
+        self.leaves.push(Leaf::Suggestions { focus: 0 });
+    }
+
+    /// The podcast at this address is not being added any more. False when it was not.
+    pub fn end_adding(&mut self, address: &str) -> bool {
+        let adding = self.adding.and_then(|place| self.suggested.get(place));
+        let is_added = adding.is_some_and(|it| it.suggestion.address == address);
+        if is_added {
+            self.adding = None;
+        }
+        is_added
+    }
+
+    /// Opens the page of the podcast that has this shelf, once it is there. False before.
+    pub fn show_podcast(&mut self, shelf: &str) -> bool {
+        let mut podcasts = self.records.podcasts().iter();
+        let Some(podcast) = podcasts.position(|it| it.show.shelf == shelf) else {
+            return false;
+        };
+        self.adding = None;
+        self.suggested.clear();
+        self.leaves.clear();
+        self.options = None;
+        self.menu.open(Section::Podcasts);
+        self.open_podcast(podcast);
+        true
+    }
+
+    fn open_podcast(&mut self, podcast: usize) {
+        let focus = Focus::new(PodcastAction::Listen);
+        self.leaves.push(Leaf::Podcast { podcast, focus });
+    }
+
     /// Whether some of these songs can be copied.
     pub fn has_download(&self, of: Of) -> bool {
         of_server(&songs_of(&self.records, of)).next().is_some()
@@ -862,12 +1108,12 @@ impl Browsing {
             let kind = match row.about {
                 About::Played => Kind::Played,
                 About::Added => Kind::Added,
-                About::Artists => return None,
+                About::Artists | About::New | About::Podcasts => return None,
                 About::Downloaded => Kind::Downloaded,
             };
             let albums = row.cards.iter().filter_map(|card| match card {
                 Card::Album(place) => Some(*place),
-                Card::Book(_) | Card::Artist(_) => None,
+                _ => None,
             });
             Some(search::Row::cards(kind, albums.collect()))
         });
@@ -894,14 +1140,19 @@ impl Browsing {
     /// neighbour once it is gone.
     fn arrange(&mut self) {
         let albums = |albums: Vec<usize>| albums.into_iter().map(Card::Album);
-        let books = self.books.under_way(&self.records).into_iter();
+        let readings = self.books.under_way(&self.records).into_iter();
         let played = albums(self.records.played(&self.played));
-        let played: Vec<_> = books.map(Card::Book).chain(played).collect();
+        let played: Vec<_> = readings
+            .map(|it| self.records.card_of_reading(it))
+            .chain(played)
+            .collect();
         let added = self.records.added().to_vec();
         let artists = self.records.artists_of(&[&played[..], &added].concat());
         let downloaded = self.records.cards_with(&self.downloaded);
+        let new = self.all_new_episodes();
         let rows = [
             (About::Played, played),
+            (About::New, new.clone()),
             (About::Added, added),
             (
                 About::Artists,
@@ -914,6 +1165,31 @@ impl Browsing {
         self.rows.renew(rows, |old, column, new| {
             nearest(&old.cards, column, &new.cards)
         });
+        let podcasts = (0..self.records.podcasts().len()).map(Card::Podcast);
+        let rows = [
+            (About::New, new),
+            (
+                About::Podcasts,
+                podcasts.chain([Card::FindPodcast]).collect(),
+            ),
+        ];
+        let rows = rows.into_iter().filter(|(_, cards)| !cards.is_empty());
+        let rows = rows.map(|(about, cards)| Row { about, cards }).collect();
+        self.podcast_rows.renew(rows, |old, column, new| {
+            nearest(&old.cards, column, &new.cards)
+        });
+    }
+
+    /// Those of all the podcasts, the latest first.
+    fn all_new_episodes(&self) -> Vec<Card> {
+        let podcasts = 0..self.records.podcasts().len();
+        let mut new: Vec<_> = podcasts.flat_map(|it| self.new_episodes(it)).collect();
+        new.sort_by_key(|&place| {
+            let song = self.records.readings()[place].songs.first();
+            Reverse(song.and_then(|song| song.published))
+        });
+        let new = new.into_iter().take(ALBUMS_PER_ROW);
+        new.map(Card::Episode).collect()
     }
 
     /// Puts the focus on what a finger touches. False when it is not there any more.
@@ -930,8 +1206,10 @@ impl Browsing {
                 self.tab = tab;
                 self.is_on_tabs = true;
             }
-            (Target::Card { row, column }, None) if self.section() == Section::Home => {
-                if !self.rows.point(row, column) {
+            (Target::Card { row, column }, None)
+                if matches!(self.section(), Section::Home | Section::Podcasts) =>
+            {
+                if !self.rows_mut().point(row, column) {
                     return false;
                 }
             }
@@ -982,6 +1260,33 @@ impl Browsing {
                 }
                 focus.point_at_action(action);
                 self.turn(Leaf::Book { book, focus });
+            }
+            (Target::Cell(focus), Some(Leaf::Suggestions { .. })) => {
+                if focus >= self.suggested.len() {
+                    return false;
+                }
+                self.turn(Leaf::Suggestions { focus });
+            }
+            (Target::Spot(Spot::Song(episode)), Some(Leaf::Podcast { podcast, mut focus })) => {
+                if self.episode_of(podcast, episode).is_none() {
+                    return false;
+                }
+                focus.point_at_held(episode);
+                self.turn(Leaf::Podcast { podcast, focus });
+            }
+            (Target::Spot(Spot::Action(action)), Some(Leaf::Podcast { .. })) => {
+                return match action {
+                    Action::Listen => self.point(Target::PodcastAction(PodcastAction::Listen)),
+                    Action::Download => self.point(Target::PodcastAction(PodcastAction::Download)),
+                    Action::Shuffle | Action::More => false,
+                };
+            }
+            (Target::PodcastAction(action), Some(Leaf::Podcast { podcast, mut focus })) => {
+                if !self.podcast_actions(podcast).contains(&action) {
+                    return false;
+                }
+                focus.point_at_action(action);
+                self.turn(Leaf::Podcast { podcast, focus });
             }
             (Target::Key(key), None) if self.section() == Section::Search => {
                 if !self.search.point_at_key(key) {
@@ -1046,6 +1351,10 @@ impl Browsing {
             (Some(Leaf::Book { book, focus }), _) => {
                 self.press_on_book(book, focus, button, repeats);
             }
+            (Some(Leaf::Podcast { podcast, focus }), _) => {
+                self.press_on_podcast(podcast, focus, button, repeats);
+            }
+            (Some(Leaf::Suggestions { focus }), _) => self.press_on_suggestions(focus, button),
             (Some(Leaf::Kept), _) => self.press_on_kept(button),
             (None, Some(_)) => self.press_in_menu(button),
             (None, None) => self.press_on_page(button),
@@ -1126,8 +1435,10 @@ impl Browsing {
     pub fn go_home(&mut self) {
         self.leaves.clear();
         self.options = None;
+        self.adding = None;
         self.menu.open(Section::Home);
         self.rows.go_to_start();
+        self.podcast_rows.go_to_start();
     }
 
     fn open_options(&mut self, button: Button) {
@@ -1150,13 +1461,17 @@ impl Browsing {
                 (Spot::Action(_), Of::Playlist(playlist)) => On::Playlist(playlist),
                 (Spot::Action(_), Of::Songs) => return None,
             }),
-            (Some(Leaf::Kept | Leaf::Book { .. }), ..)
+            (Some(Leaf::Podcast { podcast, focus }), ..) => {
+                Some(On::Episode(self.episode_of(podcast, focus.held()?)?))
+            }
+            (Some(Leaf::Kept | Leaf::Book { .. } | Leaf::Suggestions { .. }), ..)
             | (None, Some(_), _)
             | (.., Section::Books | Section::Downloads | Section::Settings) => None,
-            (.., Section::Home) => match self.featured()? {
+            (.., section @ (Section::Home | Section::Podcasts)) => match self.featured(section)? {
                 Card::Album(album) => Some(On::Album(album)),
                 Card::Artist(artist) => Some(On::Artist(artist)),
-                Card::Book(_) => None,
+                Card::Episode(episode) => Some(On::Episode(episode)),
+                Card::Book(_) | Card::Podcast(_) | Card::FindPodcast => None,
             },
             (.., Section::Music) if self.is_on_tabs => None,
             (.., Section::Music) => Some(match self.tab {
@@ -1168,7 +1483,8 @@ impl Browsing {
             (.., Section::Search) => Some(match self.search.found()? {
                 Hit::Artist(artist) => On::Artist(artist),
                 Hit::Album(album) => On::Album(album),
-                Hit::Book(_) => return None,
+                Hit::Episode(episode) => On::Episode(episode),
+                Hit::Book(_) | Hit::Podcast(_) => return None,
                 Hit::Song(album, song) => On::Song(Of::Album(album), song),
             }),
         }
@@ -1198,6 +1514,7 @@ impl Browsing {
                 let song = (place < songs.len()).then(|| songs.swap_remove(place))?;
                 (Subject::Song, Some(song.song().title.clone()), vec![song])
             }
+            On::Episode(place) => return self.options_of_episode(place),
         };
         let album = tracks
             .first()
@@ -1223,6 +1540,34 @@ impl Browsing {
         Some(options).filter(|options| !options.tracks.is_empty())
     }
 
+    fn options_of_episode(&self, place: usize) -> Option<Options> {
+        let album = self.records.readings().get(place)?;
+        let tracks = self.records.tracks_of(album);
+        let podcast = self.records.podcast_of(place);
+        let is_open = |podcast| {
+            let mut leaves = self.leaves.iter();
+            leaves.any(|leaf| matches!(leaf, Leaf::Podcast { podcast: it, .. } if *it == podcast))
+        };
+        let leads = podcast.is_some_and(|podcast| !is_open(podcast));
+        let deeds = self.deeds_on(&tracks).into_iter().map(Choice::Download);
+        let mark = Choice::Mark(!self.books.is_finished(album));
+        let others = deeds.chain([mark]);
+        let others = others.chain(leads.then_some(Choice::Podcast));
+        let options = Options::new(Subject::Episode, album.title.clone(), tracks, others);
+        Some(options).filter(|options| !options.tracks.is_empty())
+    }
+
+    /// The listener heard all of what is at this place among the readings, or takes that
+    /// back.
+    fn mark(&mut self, reading: usize, is_finished: bool) {
+        if let Some(album) = self.records.readings().get(reading) {
+            self.books.mark(album, is_finished);
+            self.signs.push(Sign::Marked(reading));
+            self.arrange();
+            self.keep_action();
+        }
+    }
+
     fn is_on_artist(&self, artist: usize) -> bool {
         let mut leaves = self.leaves.iter();
         leaves.any(|leaf| matches!(leaf, Leaf::Artist { artist: it, .. } if *it == artist))
@@ -1244,6 +1589,20 @@ impl Browsing {
                 self.listed = options.tracks.into_iter().next().map(|song| (song, is_in));
             }
             Choice::Download(deed) => self.asked = Some((deed, theirs(&options.tracks))),
+            Choice::Mark(is_finished) => {
+                let song = options.tracks.first();
+                if let Some(place) = song.and_then(|it| self.records.reading_of(&it.song().id)) {
+                    self.mark(place, is_finished);
+                }
+            }
+            Choice::Podcast => {
+                let song = options.tracks.first();
+                let place = song.and_then(|it| self.records.reading_of(&it.song().id));
+                match place.and_then(|place| self.records.podcast_of(place)) {
+                    Some(podcast) => self.open_podcast(podcast),
+                    None => self.nudge(Button::Confirm),
+                }
+            }
             Choice::Album => match album() {
                 Some(album) => self.open(Of::Album(album)),
                 None => self.nudge(Button::Confirm),
@@ -1309,11 +1668,11 @@ impl Browsing {
             },
             (Button::Back, section) => {
                 self.menu.leave_page(button);
-                if section == Section::Home {
-                    self.rows.go_to_start();
+                if matches!(section, Section::Home | Section::Podcasts) {
+                    self.rows_mut().go_to_start();
                 }
             }
-            (_, Section::Home) => self.press_on_home(button),
+            (_, Section::Home | Section::Podcasts) => self.press_on_rows(button),
             (_, Section::Search) => self.press_on_search(button),
             (_, Section::Settings) => self.press_on_settings(button),
             (_, Section::Downloads) => self.press_on_kept(button),
@@ -1362,6 +1721,8 @@ impl Browsing {
             }
             Found::Open(Hit::Album(album)) => self.open(Of::Album(album)),
             Found::Open(Hit::Book(book)) => self.open_book(book),
+            Found::Open(Hit::Podcast(podcast)) => self.open_podcast(podcast),
+            Found::Open(Hit::Episode(episode)) => self.reading = Some((episode, Start::Resume)),
             // The rest of its album comes after it.
             Found::Open(Hit::Song(album, song)) => {
                 self.play(Of::Album(album), |tracks| Queue::new(tracks, song));
@@ -1385,19 +1746,25 @@ impl Browsing {
         }
     }
 
-    /// The book that the focus would open among what was downloaded.
-    fn kept_book(&self) -> Option<usize> {
+    /// The book or the episode that the focus would open among what was downloaded.
+    fn kept_reading(&self) -> Option<Card> {
         let shelf = self.kept.shelf();
         let line = shelf.lines().get(shelf.place())?;
         if shelf.on_action() {
             return None;
         }
-        self.records.book_of(&self.kept.of(line).first()?.song.id)
+        let place = self
+            .records
+            .reading_of(&self.kept.of(line).first()?.song.id)?;
+        let card = self.records.card_of_reading(place);
+        // Those of a podcast are one line, which opens on them.
+        let is_alone = matches!((card, line), (Card::Book(_), _) | (_, Line::One(_)));
+        is_alone.then_some(card)
     }
 
     fn choose_kept(&mut self) {
-        if let Some(book) = self.kept_book() {
-            return self.open_book(book);
+        if let Some(card) = self.kept_reading() {
+            return self.open_card(card);
         }
         match self.kept.confirm() {
             Some(Wish::Play(songs, start)) => {
@@ -1415,17 +1782,71 @@ impl Browsing {
         }
     }
 
-    fn press_on_home(&mut self, button: Button) {
+    fn press_on_rows(&mut self, button: Button) {
         if button == Button::Confirm
-            && let Some(card) = self.featured()
+            && let Some(card) = self.featured(self.section())
         {
-            match card {
-                Card::Album(album) => self.open(Of::Album(album)),
-                Card::Book(book) => self.open_book(book),
-                Card::Artist(artist) => self.leaves.push(Leaf::Artist { artist, focus: 0 }),
-            }
-        } else if !self.rows.press(button) {
+            self.open_card(card);
+        } else if !self.rows_mut().press(button) {
             self.leave_page(button);
+        }
+    }
+
+    /// Opens what a card shows. An episode has no page: it is listened to.
+    pub fn open_card(&mut self, card: Card) {
+        match card {
+            Card::Album(album) => self.open(Of::Album(album)),
+            Card::Book(book) => self.open_book(book),
+            Card::Episode(episode) => self.reading = Some((episode, Start::Resume)),
+            Card::Podcast(podcast) => self.open_podcast(podcast),
+            Card::Artist(artist) => self.leaves.push(Leaf::Artist { artist, focus: 0 }),
+            Card::FindPodcast => self.signs.push(Sign::FindPodcast),
+        }
+    }
+
+    fn press_on_podcast(
+        &mut self,
+        podcast: usize,
+        mut focus: Focus<PodcastAction>,
+        button: Button,
+        repeats: bool,
+    ) {
+        let actions = self.podcast_actions(podcast);
+        match (button, focus.held()) {
+            (Button::Back, _) => {
+                self.leaves.pop();
+            }
+            (Button::Confirm, Some(place)) => {
+                let episode = self.episode_of(podcast, place);
+                self.reading = episode.map(|it| (it, Start::Resume));
+            }
+            (Button::Confirm, None) => match focus.action() {
+                PodcastAction::Listen => match self.next_episode(podcast) {
+                    Some(episode) => self.reading = Some((episode, Start::Resume)),
+                    None => self.nudge(button),
+                },
+                PodcastAction::Download => self.ask_for(&self.new_tracks(podcast)),
+                PodcastAction::Leave => self.signs.push(Sign::LeavePodcast(podcast)),
+            },
+            _ if focus.press(button, repeats, &self.podcast_layout(podcast, &actions)) => {
+                self.turn(Leaf::Podcast { podcast, focus });
+            }
+            _ => self.nudge(button),
+        }
+    }
+
+    fn press_on_suggestions(&mut self, focus: usize, button: Button) {
+        match (button, walk(focus, self.suggested.len(), 1, button)) {
+            (Button::Back, _) => {
+                self.adding = None;
+                self.leaves.pop();
+            }
+            (Button::Confirm, _) if self.adding.is_none() => {
+                self.adding = Some(focus);
+                self.signs.push(Sign::AddPodcast(focus));
+            }
+            (_, Some(focus)) => self.turn(Leaf::Suggestions { focus }),
+            _ => self.nudge(button),
         }
     }
 
@@ -1502,9 +1923,7 @@ impl Browsing {
                 BookAction::Mark => {
                     if let Some(album) = self.records.books().get(book) {
                         let is_finished = self.books.is_finished(album);
-                        self.books.mark(album, !is_finished);
-                        self.signs.push(Sign::Marked(book));
-                        self.arrange();
+                        self.mark(book, !is_finished);
                         let actions = self.book_actions(book);
                         if !actions.contains(&focus.action()) {
                             focus.point_at_action(BookAction::Mark);
@@ -1538,7 +1957,7 @@ impl Browsing {
     /// Whether those of the book at this place are still to be looked for in its files.
     /// They are awaited from then on.
     pub fn await_chapters(&mut self, book: usize) -> bool {
-        let album = self.records.books().get(book);
+        let album = self.records.readings().get(book);
         album.is_some_and(|album| self.books.await_chapters(album))
     }
 
@@ -1631,11 +2050,13 @@ mod tests {
 
     use super::*;
     use crate::noting::{Noting, song};
-    use crate::records::Shelf;
+    use crate::records::{Followed, Shelf};
     use crate::track::Source;
     use crate::track::test::track;
-    use bathynomos_audio_core::library::{Clue, Song};
+    use bathynomos_audio_core::library::{self, Clue, Song};
     use bathynomos_audio_core::listing::Listing;
+    use bathynomos_audio_core::server::feeds::Show;
+    use jiff::Timestamp;
 
     /// Three artists: Ada has two albums, and the others one. Each has two songs.
     fn records(albums: &[(&str, &str)]) -> Records {
@@ -1782,7 +2203,7 @@ mod tests {
     #[test]
     fn the_menu_is_above_the_first_line_of_a_grid() {
         let mut browsing = browsing();
-        press(&mut browsing, &[Button::Up, Button::Right, Button::Confirm]);
+        press(&mut browsing, &TO_ARTISTS[..4]);
         press(&mut browsing, &[Button::Right, Button::Down, Button::Down]);
         assert_eq!(browsing.grid_focus(), 3);
         let down = Sign::Nudge(direction_of(Button::Down));
@@ -1797,8 +2218,9 @@ mod tests {
     }
 
     /// From the home.
-    const TO_ARTISTS: [Button; 6] = [
+    const TO_ARTISTS: [Button; 7] = [
         Button::Up,
+        Button::Right,
         Button::Right,
         Button::Confirm,
         Button::Up,
@@ -1953,15 +2375,17 @@ mod tests {
         browsing.renew(Records::join(
             &Shelf::default(),
             &[&server(Vec::new())],
+            &Followed::default(),
             &[],
         ));
         assert!(!browsing.tabs().contains(&Tab::Playlists));
         browsing.renew(Records::join(
             &Shelf::default(),
             &[&server(vec![night()])],
+            &Followed::default(),
             &[],
         ));
-        press(&mut browsing, &[Button::Up, Button::Right, Button::Confirm]);
+        press(&mut browsing, &TO_ARTISTS[..4]);
         press(&mut browsing, &[Button::Up, Button::Right, Button::Right]);
         assert_eq!(browsing.tab(), Tab::Playlists);
         press(&mut browsing, &[Button::Confirm, Button::Confirm]);
@@ -1971,6 +2395,7 @@ mod tests {
         browsing.renew(Records::join(
             &Shelf::default(),
             &[&server(vec![night()])],
+            &Followed::default(),
             &[],
         ));
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
@@ -2008,16 +2433,36 @@ mod tests {
         };
         let mut browsing = Browsing::default();
         let all = server(&["High", "Low", "Slack"]);
-        browsing.renew(Records::join(&Shelf::default(), &[&all], &[]));
+        browsing.renew(Records::join(
+            &Shelf::default(),
+            &[&all],
+            &Followed::default(),
+            &[],
+        ));
         let of = Of::Playlist(0);
         let focus = on_song(1);
         browsing.leaves.push(Leaf::Songs { of, focus });
-        browsing.renew(Records::join(&songs("drive", &["Low"]), &[&all], &[]));
+        browsing.renew(Records::join(
+            &songs("drive", &["Low"]),
+            &[&all],
+            &Followed::default(),
+            &[],
+        ));
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
-        browsing.renew(Records::join(&Shelf::default(), &[&all], &[]));
+        browsing.renew(Records::join(
+            &Shelf::default(),
+            &[&all],
+            &Followed::default(),
+            &[],
+        ));
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
         // The song is taken out of the list elsewhere.
-        browsing.renew(Records::join(&Shelf::default(), &[&server(&["High"])], &[]));
+        browsing.renew(Records::join(
+            &Shelf::default(),
+            &[&server(&["High"])],
+            &Followed::default(),
+            &[],
+        ));
         let focus = on_song(0);
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
     }
@@ -2128,7 +2573,7 @@ mod tests {
         press(&mut browsing, &[Button::Down]);
         let row = &browsing.rows().all()[browsing.rows().row()];
         assert_eq!(row.about, About::Artists);
-        let Some(Card::Artist(artist)) = browsing.featured() else {
+        let Some(Card::Artist(artist)) = browsing.featured(Section::Home) else {
             panic!("no artist has the focus");
         };
         press(&mut browsing, &[Button::Confirm]);
@@ -2148,7 +2593,7 @@ mod tests {
             }]
         ));
         press(&mut browsing, &[Button::Back]);
-        let name = |browsing: &Browsing| match browsing.featured() {
+        let name = |browsing: &Browsing| match browsing.featured(Section::Home) {
             Some(Card::Artist(it)) => Some(browsing.records().artists()[it].name.clone()),
             _ => None,
         };
@@ -2180,7 +2625,7 @@ mod tests {
         };
         let focus = |browsing: &Browsing| {
             let row = &browsing.rows().all()[browsing.rows().row()];
-            let Some(Card::Album(album)) = browsing.featured() else {
+            let Some(Card::Album(album)) = browsing.featured(Section::Home) else {
                 panic!("no album has the focus");
             };
             let album = browsing.records().albums()[album].title.clone();
@@ -2304,7 +2749,10 @@ mod tests {
         assert_eq!(browsing.entry(), Some(Section::Home));
         press(&mut browsing, &[Button::Left, Button::Down]);
         assert_eq!(browsing.entry(), Some(Section::Home));
-        press(&mut browsing, &[Button::Right, Button::Confirm]);
+        press(
+            &mut browsing,
+            &[Button::Right, Button::Right, Button::Confirm],
+        );
         assert_eq!(browsing.section(), Section::Music);
         press(&mut browsing, &[Button::Down, Button::Down]);
         assert_eq!(browsing.entry(), Some(Section::Music));
@@ -2359,7 +2807,7 @@ mod tests {
     #[test]
     fn a_book_opens_from_the_home_and_is_read_from_a_chapter() {
         let mut browsing = with_book();
-        assert_eq!(browsing.featured(), Some(Card::Book(0)));
+        assert_eq!(browsing.featured(Section::Home), Some(Card::Book(0)));
         press(&mut browsing, &[Button::Confirm]);
         assert!(matches!(browsing.leaf(), Some(Leaf::Book { book: 0, .. })));
         assert_eq!(browsing.take_signs(), [Sign::Opened(0), Sign::Chapters(0)]);
@@ -2423,7 +2871,7 @@ mod tests {
             size: None,
         }]);
         browsing.show_downloaded(vec!["a".to_owned()]);
-        assert_eq!(browsing.featured(), Some(Card::Book(0)));
+        assert_eq!(browsing.featured(Section::Home), Some(Card::Book(0)));
         assert!(browsing.point(Target::Entry(Section::Downloads)));
         press(&mut browsing, &[Button::Confirm, Button::Confirm]);
         assert!(matches!(browsing.leaf(), Some(Leaf::Book { book: 0, .. })));
@@ -2438,5 +2886,174 @@ mod tests {
         browsing.look_for("reef");
         let row = browsing.search().rows().first();
         assert_eq!(row.and_then(|row| row.hit(0)), Some(Hit::Book(0)));
+    }
+
+    /// A podcast whose episodes came out on the days that these say after it was followed.
+    fn podcast(is_serial: bool, days: &[i64]) -> Browsing {
+        podcast_of(is_serial, days, track)
+    }
+
+    fn podcast_of(is_serial: bool, days: &[i64], track: impl Fn(Song) -> Track) -> Browsing {
+        let day = |days: i64| Timestamp::from_second(days * 86_400).ok();
+        let mut browsing = Browsing::default();
+        browsing.renew(Records::join(
+            &Shelf::default(),
+            &[],
+            &Followed {
+                shows: vec![Show {
+                    shelf: "podcasts/sea".to_owned(),
+                    title: "Harbour".to_owned(),
+                    author: None,
+                    about: String::new(),
+                    cover: None,
+                    is_serial,
+                    followed: Timestamp::UNIX_EPOCH,
+                }],
+                episodes: days
+                    .iter()
+                    .map(|&days| {
+                        track(Song {
+                            id: format!("podcasts/sea/{days}"),
+                            title: format!("Day {days}"),
+                            kind: library::Kind::Episode,
+                            album: Some("Harbour".to_owned()),
+                            shelf: "podcasts/sea".to_owned(),
+                            published: day(days),
+                            length: Duration::from_secs(600),
+                            ..Song::default()
+                        })
+                    })
+                    .collect(),
+                ..Followed::default()
+            },
+            &[],
+        ));
+        browsing
+    }
+
+    fn titles(browsing: &Browsing, readings: impl IntoIterator<Item = usize>) -> Vec<String> {
+        let all = browsing.records().readings();
+        let titles = readings.into_iter().map(|it| all[it].title.clone());
+        titles.map(Option::unwrap_or_default).collect()
+    }
+
+    #[test]
+    fn what_came_out_since_a_podcast_is_followed_is_new_until_it_is_heard() {
+        let mut browsing = podcast(false, &[-9, -2, 1, 3]);
+        let new = browsing.new_episodes(0);
+        assert_eq!(titles(&browsing, new.iter().copied()), ["Day 3", "Day 1"]);
+        assert_eq!(browsing.next_episode(0), Some(new[0]));
+        browsing.mark(new[0], true);
+        assert_eq!(titles(&browsing, browsing.new_episodes(0)), ["Day 1"]);
+        assert_eq!(titles(&browsing, browsing.next_episode(0)), ["Day 1"]);
+        // Nothing came out since: there is still one to begin with.
+        let browsing = podcast(false, &[-9, -2]);
+        assert_eq!(titles(&browsing, browsing.new_episodes(0)), ["Day -2"]);
+    }
+
+    #[test]
+    fn a_story_is_heard_from_its_start() {
+        let mut browsing = podcast(true, &[-9, -5, -2]);
+        assert_eq!(titles(&browsing, browsing.new_episodes(0)), ["Day -9"]);
+        let first = browsing.next_episode(0).unwrap_or_default();
+        browsing.mark(first, true);
+        assert_eq!(titles(&browsing, browsing.next_episode(0)), ["Day -5"]);
+    }
+
+    #[test]
+    fn an_episode_is_heard_from_its_card_and_leads_to_its_podcast() {
+        let mut browsing = podcast(false, &[1, 3]);
+        assert!(browsing.pages().contains(&Section::Podcasts));
+        press(&mut browsing, &[Button::Confirm]);
+        let latest = browsing.records().podcasts()[0].episodes[0];
+        assert_eq!(browsing.take_reading(), Some((latest, Start::Resume)));
+        press(&mut browsing, &[Button::Menu]);
+        assert_eq!(choices(&browsing), [Choice::Mark(true), Choice::Podcast]);
+        press(&mut browsing, &[Button::Down, Button::Confirm]);
+        assert!(matches!(
+            browsing.leaf(),
+            Some(Leaf::Podcast { podcast: 0, .. })
+        ));
+        // It is there already.
+        press(&mut browsing, &[Button::Down, Button::Menu]);
+        assert_eq!(choices(&browsing), [Choice::Mark(true)]);
+    }
+
+    #[test]
+    fn the_focus_stays_where_something_is_when_an_episode_goes() {
+        let mut browsing = podcast(false, &[5, 4, 3, 2]);
+        browsing.show_podcast("podcasts/sea");
+        press(&mut browsing, &[Button::Down; 4]);
+        let held = |browsing: &Browsing| match browsing.leaf() {
+            Some(Leaf::Podcast { focus, .. }) => focus.held(),
+            _ => None,
+        };
+        assert_eq!(held(&browsing), Some(3));
+        // The feed keeps only the latest.
+        let mut after = podcast(false, &[6, 5, 4, 3]);
+        browsing.renew(std::mem::take(&mut after.records));
+        assert_eq!(held(&browsing), Some(3));
+    }
+
+    #[test]
+    fn the_focus_leaves_the_action_that_a_mark_takes_away() {
+        let source = Source::Server(Arc::new(Noting::default()), Copies::default(), None);
+        let of_server = |song| Track::new(song, source.clone());
+        let mut browsing = podcast_of(false, &[1], of_server);
+        browsing.show_podcast("podcasts/sea");
+        press(&mut browsing, &[Button::Right]);
+        let action = |browsing: &Browsing| match browsing.leaf() {
+            Some(Leaf::Podcast { focus, .. }) => Some(focus.action()),
+            _ => None,
+        };
+        assert_eq!(action(&browsing), Some(PodcastAction::Download));
+        press(&mut browsing, &[Button::Down, Button::Menu]);
+        let marks = choices(&browsing);
+        let mark = marks.iter().position(|it| *it == Choice::Mark(true));
+        press(&mut browsing, &vec![Button::Down; mark.unwrap_or_default()]);
+        press(&mut browsing, &[Button::Confirm, Button::Up]);
+        assert!(!browsing.has_new_download(0));
+        assert_ne!(action(&browsing), Some(PodcastAction::Download));
+    }
+
+    #[test]
+    fn a_podcast_is_added_and_left() {
+        let mut browsing = podcast(false, &[1]);
+        press(&mut browsing, &[Button::Up, Button::Right, Button::Confirm]);
+        press(
+            &mut browsing,
+            &[Button::Down, Button::Right, Button::Confirm],
+        );
+        assert_eq!(browsing.take_signs().last(), Some(&Sign::FindPodcast));
+        let suggested = ["One", "Two"].map(|title| Suggested {
+            suggestion: Suggestion {
+                address: title.to_lowercase(),
+                title: title.to_owned(),
+                author: None,
+                cover: None,
+            },
+            face: track(Song::default()),
+        });
+        browsing.suggest(suggested.into());
+        press(
+            &mut browsing,
+            &[Button::Down, Button::Confirm, Button::Confirm],
+        );
+        // Only one at a time.
+        assert_eq!(
+            browsing.take_signs(),
+            [Sign::AddPodcast(1), Sign::Nudge(None)]
+        );
+        assert!(browsing.is_adding(1));
+        assert!(!browsing.end_adding("one"));
+        assert!(browsing.end_adding("two"));
+        // That is told once.
+        assert!(!browsing.end_adding("two"));
+        assert!(!browsing.show_podcast("podcasts/land"));
+        assert!(browsing.show_podcast("podcasts/sea"));
+        press(&mut browsing, &[Button::Right, Button::Confirm]);
+        assert_eq!(browsing.take_signs(), [Sign::LeavePodcast(0)]);
+        browsing.renew(Records::default());
+        assert_eq!(browsing.leaf(), None);
     }
 }

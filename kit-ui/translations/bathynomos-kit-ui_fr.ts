@@ -82,6 +82,14 @@
         <source>The server at this address doesn&apos;t know your account.</source>
         <translation>Le serveur à cette adresse ne connaît pas votre compte.</translation>
     </message>
+    <message>
+        <source>Which podcast do you want to add?</source>
+        <translation>Quel podcast voulez-vous ajouter&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Its name, or the address of its feed.</source>
+        <translation>Son nom, ou l’adresse de son flux.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

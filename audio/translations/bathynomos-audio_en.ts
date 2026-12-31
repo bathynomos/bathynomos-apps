@@ -4,10 +4,10 @@
 <context>
     <name>Main</name>
     <message numerus="yes">
-        <source>Remove the download of %n song(s)?</source>
+        <source>Remove %n download(s)?</source>
         <translation>
-            <numerusform>Remove the download of %n song?</numerusform>
-            <numerusform>Remove the download of %n songs?</numerusform>
+            <numerusform>Remove %n download?</numerusform>
+            <numerusform>Remove %n downloads?</numerusform>
         </translation>
     </message>
 </context>
@@ -26,6 +26,22 @@
         <translation>
             <numerusform>%n album</numerusform>
             <numerusform>%n albums</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s)</source>
+        <extracomment>How many episodes a podcast has.</extracomment>
+        <translation>
+            <numerusform>%n episode</numerusform>
+            <numerusform>%n episodes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new</source>
+        <extracomment>Under a podcast: how many new episodes it has.</extracomment>
+        <translation>
+            <numerusform>%n new</numerusform>
+            <numerusform>%n new</numerusform>
         </translation>
     </message>
 </context>

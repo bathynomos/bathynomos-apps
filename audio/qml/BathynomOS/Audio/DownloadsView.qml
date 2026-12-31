@@ -25,7 +25,7 @@ DownloadList {
             line.name = qsTr("%1. %2").arg(line.number).arg(line.name);
         return line;
     }
-    details: line => [line.artist, Words.songs(line.count ?? 0)]
+    details: line => [line.artist, Words.songs(line.count ?? 0), Words.episodes(line.episodes ?? 0)]
     onLineChosen: line => audio.touch(Touching.Kept, line, 0)
     onActionChosen: line => audio.touch(Touching.KeptAction, line, 0)
 

@@ -107,6 +107,18 @@ void press(int key)
     nap(500);
 }
 
+// The keys of a keyboard.
+void type(const QString &text)
+{
+    for (const QChar letter : text) {
+        for (const auto type : { QEvent::KeyPress, QEvent::KeyRelease }) {
+            const int key = letter.toUpper().unicode();
+            there([&] { QCoreApplication::postEvent(window(), new QKeyEvent(type, key, Qt::NoModifier, letter)); });
+        }
+        nap(20);
+    }
+}
+
 // A finger taps this text. Tells whether it is on the screen.
 bool tap(const QString &text)
 {
@@ -157,6 +169,10 @@ void walk()
                 window()->resize(size);
             });
             nap(500);
+            continue;
+        }
+        if (verb == "type") {
+            type(QString(rest).replace("$FEED", qEnvironmentVariable("FEED")));
             continue;
         }
         if (verb == "tap" && tap(rest))

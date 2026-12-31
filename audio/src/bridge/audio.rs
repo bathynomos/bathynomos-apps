@@ -5,6 +5,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use bathynomos_audio_core::downloads::Downloads;
+use bathynomos_audio_core::library;
 use bathynomos_audio_core::lyrics::Lyrics;
 use bathynomos_controller::buttons::{Button, Device};
 use bathynomos_controller::labels::Labels;
@@ -131,6 +132,7 @@ pub mod ffi {
         RemovingDownloads,
         OpeningDrives,
         ErasingHistory,
+        LeavingPodcast,
     }
 
     /// What they have just done.
@@ -142,6 +144,7 @@ pub mod ffi {
         Unlisted,
         DownloadStarted,
         DownloadCancelled,
+        NoPodcast,
     }
 
     #[qml_element]
@@ -153,6 +156,7 @@ pub mod ffi {
     enum Section {
         Home,
         Books,
+        Podcasts,
         Music,
         Downloads,
         Search,
@@ -177,6 +181,8 @@ pub mod ffi {
         Added,
         AlbumArtists,
         Downloaded,
+        NewEpisodes,
+        Followed,
     }
 
     /// What stands over the page of the menu.
@@ -189,6 +195,8 @@ pub mod ffi {
         Playlist,
         Kept,
         Book,
+        Podcast,
+        Suggestions,
     }
 
     /// What has the focus on the page of an album or of a playlist.
@@ -202,6 +210,7 @@ pub mod ffi {
         Song,
         Restart,
         Mark,
+        Leave,
     }
 
     /// What the settings have, from the top to the bottom.
@@ -232,6 +241,8 @@ pub mod ffi {
         Albums,
         Songs,
         Books,
+        Podcasts,
+        Episodes,
     }
 
     #[qml_element]
@@ -251,6 +262,7 @@ pub mod ffi {
         More,
         Restart,
         Mark,
+        Leave,
         Song,
         Letter,
         Hit,
@@ -293,7 +305,8 @@ pub mod ffi {
         #[qproperty(bool, kept_on_action, cxx_name = "keptOnAction", READ = kept_on_action, NOTIFY = changed)]
         #[qproperty(Face, face, READ = face, NOTIFY = changed)]
         #[qproperty(Focus, focus, READ = focus, NOTIFY = changed)]
-        /// The one that plays: its `title`, `artist` and `album`, where it is in the
+        /// The one that plays: its `title`, `artist` and `album`, whether it is
+        /// of a `book` or an `episode`, where it is in the
         /// queue (`place`, from 1, and `count`), and its `cover`, an address
         /// without the width. Empty without any.
         #[qproperty(QMap_QString_QVariant, song, READ = song, NOTIFY = changed)]
@@ -442,18 +455,23 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "freeSpace"]
         fn free_space(self: &Audio) -> f64;
-        /// A row of the home: its `about`, and its `count`.
+        /// How many `rows` a `Browse.Section` has, the `row` that has the focus, and the
+        /// card that it tells about (`featured`).
+        #[qinvokable]
+        #[cxx_name = "rowsOf"]
+        fn rows_of(self: &Audio, section: i32) -> QMap_QString_QVariant;
+        /// One of them: its `about`, and its `count`.
         #[qinvokable]
         #[cxx_name = "rowAt"]
-        fn row_at(self: &Audio, row: i32) -> QMap_QString_QVariant;
+        fn row_at(self: &Audio, section: i32, row: i32) -> QMap_QString_QVariant;
         /// Where the focus is in a row, or comes back to.
         #[qinvokable]
         #[cxx_name = "columnOf"]
-        fn column_of(self: &Audio, row: i32) -> i32;
-        /// An album of a row.
+        fn column_of(self: &Audio, section: i32, row: i32) -> i32;
+        /// What a card of a row shows.
         #[qinvokable]
         #[cxx_name = "cardAt"]
-        fn card_at(self: &Audio, row: i32, column: i32) -> QMap_QString_QVariant;
+        fn card_at(self: &Audio, section: i32, row: i32, column: i32) -> QMap_QString_QVariant;
         /// The album with this place in the library.
         #[qinvokable]
         #[cxx_name = "albumAt"]
@@ -472,6 +490,21 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "chapterOf"]
         fn chapter_of(self: &Audio, book: i32, index: i32) -> QMap_QString_QVariant;
+        /// The podcast with this place, and one of its episodes.
+        #[qinvokable]
+        #[cxx_name = "podcastAt"]
+        fn podcast_at(self: &Audio, place: i32) -> QMap_QString_QVariant;
+        #[qinvokable]
+        #[cxx_name = "episodeOf"]
+        fn episode_of(self: &Audio, podcast: i32, index: i32) -> QMap_QString_QVariant;
+        /// An episode by its place among the books and the episodes.
+        #[qinvokable]
+        #[cxx_name = "episodeAt"]
+        fn episode_at(self: &Audio, place: i32) -> QMap_QString_QVariant;
+        /// A podcast that was found.
+        #[qinvokable]
+        #[cxx_name = "suggestedAt"]
+        fn suggested_at(self: &Audio, place: i32) -> QMap_QString_QVariant;
         /// A song of an album.
         #[qinvokable]
         #[cxx_name = "songOf"]
@@ -704,13 +737,15 @@ impl Audio {
         let playing = &self.stage.playing;
         if let Some(track) = playing.song() {
             let song = track.song();
+            let album = song.album.as_ref();
             // The bar at the bottom has the book, and not its file.
-            let book = song
-                .album
-                .as_ref()
-                .filter(|_| playing.listening().is_some());
+            let book = album.filter(|_| song.kind == library::Kind::Book);
+            let podcast = album.filter(|_| song.kind == library::Kind::Episode);
+            let artist = podcast.or(song.artist.as_ref());
+            described.put("book", &book.is_some());
+            described.put("episode", &podcast.is_some());
             described.put_text("title", book.unwrap_or(&song.title));
-            described.put_text_if("artist", song.artist.as_deref());
+            described.put_text_if("artist", artist.map(String::as_str));
             described.put_text_if("album", song.album.as_deref());
             let queue = playing.queue();
             described.put("place", &number(queue.place() + 1));
@@ -811,6 +846,7 @@ impl Audio {
             Some((Question::SignOut(_), _)) => ffi::Question::SigningOut,
             Some((Question::Removal, _)) => ffi::Question::RemovingDownloads,
             Some((Question::Drives, _)) => ffi::Question::OpeningDrives,
+            Some((Question::LeavePodcast, _)) => ffi::Question::LeavingPodcast,
             Some((Question::EraseHistory, _)) => ffi::Question::ErasingHistory,
         }
     }
@@ -992,6 +1028,7 @@ impl Audio {
                 Notice::Unlisted => ffi::Notice::Unlisted,
                 Notice::DownloadStarted => ffi::Notice::DownloadStarted,
                 Notice::DownloadCancelled => ffi::Notice::DownloadCancelled,
+                Notice::NoPodcast => ffi::Notice::NoPodcast,
             });
         }
         if self.stage.has_left() {

@@ -12,7 +12,8 @@ Rectangle {
     required property WindowMetrics metrics
 
     readonly property string cover: audio.song.cover ?? ""
-    readonly property var chapter: audio.reading.chapter
+    // Of a book that has several.
+    readonly property var chapter: audio.reading.chapters > 1 ? audio.reading.chapter : undefined
 
     // A finger stops the song there, in an upright window.
     width: metrics.upright ? parent.width : 514 * metrics.unit
@@ -65,6 +66,7 @@ Rectangle {
         address: root.cover
 
         NoCover {
+            icon: Words.icon(root.audio.song)
             visible: picture.address === "" || picture.status === Image.Error
         }
     }

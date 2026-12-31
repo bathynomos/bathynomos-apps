@@ -192,6 +192,7 @@ impl Found {
         let title = tags.title.unwrap_or_else(|| name.to_owned());
         let album = or_from_name(tags.album, album.filter(|_| !is_whole));
         Song {
+            published: None,
             id: self.id.clone(),
             kind,
             album: album.or_else(|| (kind == Kind::Book).then(|| title.clone())),

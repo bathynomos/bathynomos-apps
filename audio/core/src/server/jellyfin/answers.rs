@@ -78,6 +78,7 @@ impl From<Item> for Song {
         let own = song.image_tags.primary.map(|tag| (&song.id, tag));
         let cover = own.or(song.album_id.as_ref().zip(song.album_primary_image_tag));
         Self {
+            published: None,
             cover: cover.map(|(item, tag)| format!("{item}/{tag}")),
             title: song.name,
             artist: (!song.artists.is_empty()).then(|| song.artists.join(", ")),
