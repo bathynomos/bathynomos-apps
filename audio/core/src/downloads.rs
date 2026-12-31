@@ -27,9 +27,6 @@ use crate::server::scoped::scope_of;
 use crate::server::{Error, Server, Trouble};
 use place::{Place, safe};
 
-/// The directory of the keys of the servers.
-const KEYS: &str = "keys";
-
 /// What is remembered of a song.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Copied {
@@ -403,8 +400,8 @@ pub struct Downloads {
 }
 
 /// Those of the application, which may use mobile data as its owner chose. What it
-/// keeps is in `state`, the servers too. No cover is wider than `cover_width`, in pixels.
-pub fn open(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads> {
+/// keeps is in `state`, the servers too, but for `keys`. No cover is wider than `cover_width`, in pixels.
+pub fn open(state: &Path, directory: PathBuf, cover_width: u32, keys: Keyring) -> Arc<Downloads> {
     let downloads = Downloads {
         copies: Copies {
             directory,
@@ -413,7 +410,7 @@ pub fn open(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads
         each: Mutex::default(),
         report: Mutex::new(Arc::new(|| {})),
         allows_metered: AtomicBool::new(MobileData::new(state).is_allowed()),
-        keys: Keyring::new(state.join(KEYS)),
+        keys,
         cover_width,
     };
     let servers = Servers::<Account>::open(state.join(KEPT));
@@ -429,10 +426,15 @@ pub fn open(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads
 
 /// The same for the whole process, which on Android also copies without a window.
 #[cfg(target_os = "android")]
-pub fn of_process(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads> {
+pub fn of_process(
+    state: &Path,
+    directory: PathBuf,
+    cover_width: u32,
+    keys: Keyring,
+) -> Arc<Downloads> {
     static OPENED: Mutex<Option<Arc<Downloads>>> = Mutex::new(None);
     let mut opened = lock(&OPENED);
-    Arc::clone(opened.get_or_insert_with(|| open(state, directory, cover_width)))
+    Arc::clone(opened.get_or_insert_with(|| open(state, directory, cover_width, keys)))
 }
 
 impl Downloads {

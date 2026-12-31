@@ -677,7 +677,8 @@ impl Stage {
             }
             Some(Wish::Find { number, address }) => {
                 if let Some(threads) = &self.threads {
-                    threads.link(move || News::Found(number, account::find(&address)));
+                    threads
+                        .link(move || News::Found(number, account::find(&address, &http::agent())));
                 }
             }
             Some(Wish::SignIn {
@@ -688,7 +689,10 @@ impl Stage {
             }) => {
                 if let Some(threads) = &self.threads {
                     threads.link(move || {
-                        News::SignedIn(number, account::sign_in(&found, &name, &password))
+                        News::SignedIn(
+                            number,
+                            account::sign_in(&found, &name, &password, &http::agent()),
+                        )
                     });
                 }
             }

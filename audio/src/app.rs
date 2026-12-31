@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use bathynomos_audio_core::downloads;
+use bathynomos_audio_core::server::keys::{KEYS, Keyring};
 #[cfg(not(target_os = "android"))]
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::covers::{self, Covers};
@@ -160,10 +161,11 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     }
     #[cfg(target_os = "android")]
     stage.offer_mobile_data(MobileData::new(&kept_in).is_allowed());
+    let keys = Keyring::new(kept_in.join(KEYS));
     #[cfg(target_os = "android")]
-    let downloads = downloads::of_process(&kept_in, downloaded_in, WIDEST);
+    let downloads = downloads::of_process(&kept_in, downloaded_in, WIDEST, keys);
     #[cfg(not(target_os = "android"))]
-    let downloads = downloads::open(&kept_in, downloaded_in, WIDEST);
+    let downloads = downloads::open(&kept_in, downloaded_in, WIDEST, keys);
     let window = Window::open(stage, place, kept_in, downloads, language)?;
     info!("the window is open");
     listen(&window)?;

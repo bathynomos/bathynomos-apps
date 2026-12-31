@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::{Outcome, PICTURE, check_part, part, picture, server};
 
 fn at(address: &str) -> Server {
-    Server::new(Account::new(address, "Ada & Bo", "secret"))
+    Server::new(Account::new(address, "Ada & Bo", "secret"), http::agent())
 }
 
 /// Serves these answers, by method. Gives what is asked, without what lets the

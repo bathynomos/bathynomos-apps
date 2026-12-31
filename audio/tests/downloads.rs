@@ -264,7 +264,8 @@ fn open(directory: &Path, account: &Account) -> Opened {
     let state = directory.join("state");
     let linked = Servers::open(state.join(KEPT)).link(account.clone(), None);
     assert!(linked.is_ok(), "{linked:?}");
-    let downloads = downloads::open(&state, directory.to_owned(), WIDEST);
+    let keys = Keyring::default();
+    let downloads = downloads::open(&state, directory.to_owned(), WIDEST, keys);
     downloads.be([account]);
     Opened {
         downloads,
@@ -788,7 +789,12 @@ fn start(
     for &account in accounts {
         servers.link(account.clone(), None)?;
     }
-    let downloads = downloads::open(&kept_in, directory.join("downloads"), WIDEST);
+    let downloads = downloads::open(
+        &kept_in,
+        directory.join("downloads"),
+        WIDEST,
+        Keyring::default(),
+    );
     let (tell, news) = mpsc::channel();
     let tell = Mutex::new(tell);
     let tell = move |told| {

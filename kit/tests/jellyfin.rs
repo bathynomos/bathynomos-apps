@@ -9,6 +9,7 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::thread;
 
+use bathynomos_kit::http;
 use bathynomos_kit::jellyfin::{Application, Error, Server, Session, Trial};
 use once::give;
 use rustls::pki_types::PrivatePkcs8KeyDer;
@@ -122,7 +123,12 @@ fn a_certificate_that_nobody_signed_is_not_trusted() -> TestResult {
         Ok(())
     });
     assert!(matches!(
-        Server::at(APPLICATION, &format!("{name}:{port}"), "device"),
+        Server::at(
+            APPLICATION,
+            &format!("{name}:{port}"),
+            "device",
+            &http::agent()
+        ),
         Err(Error::Untrusted(_))
     ));
     Ok(())
@@ -161,7 +167,7 @@ fn a_server_is_known_by_the_address_it_sends_to() -> TestResult {
             ),
             _ => (200, json!("A page")),
         })?;
-        let server = Server::at(APPLICATION, &address, "device")?;
+        let server = Server::at(APPLICATION, &address, "device", &http::agent())?;
         assert_eq!(server.address(), format!("{address}/tv"));
     }
     Ok(())
@@ -174,7 +180,7 @@ fn a_server_that_starts_is_not_another_one() -> TestResult {
     for (status, answer) in starting.into_iter().chain([(200, late)]) {
         let address = serve(move |_| (status, answer.clone()))?;
         assert!(matches!(
-            Server::at(APPLICATION, &address, "device"),
+            Server::at(APPLICATION, &address, "device", &http::agent()),
             Err(Error::Starting)
         ));
     }
@@ -185,12 +191,12 @@ fn a_server_that_starts_is_not_another_one() -> TestResult {
 fn another_server_is_told_from_no_server() -> TestResult {
     let other = serve(|_| (200, json!("Welcome")))?;
     assert!(matches!(
-        Server::at(APPLICATION, &other, "device"),
+        Server::at(APPLICATION, &other, "device", &http::agent()),
         Err(Error::AnotherServer)
     ));
     let closed = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
     assert!(matches!(
-        Server::at(APPLICATION, &closed.to_string(), "device"),
+        Server::at(APPLICATION, &closed.to_string(), "device", &http::agent()),
         Err(Error::Unreachable(_))
     ));
     Ok(())

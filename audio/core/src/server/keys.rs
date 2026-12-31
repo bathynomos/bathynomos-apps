@@ -1,17 +1,22 @@
-//! The keys of the listener on the servers that change them all the time. Whoever opens
-//! a server shares its key: the server takes no other one than the last.
+//! The keys of the listener on the servers that change them all the time, and what asks
+//! each server. Whoever opens a server shares its key: the server takes no other one than
+//! the last.
 
 use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use bathynomos_kit::files;
+use bathynomos_kit::{files, http};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
+use ureq::Agent;
 use uuid::Uuid;
 
 use super::Result;
+
+/// The directory of the keys that are kept.
+pub const KEYS: &str = "keys";
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tokens {
@@ -30,10 +35,20 @@ pub struct Grant {
 }
 
 /// Has a file for each account, in a directory.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Keyring {
     directory: PathBuf,
     ring: Arc<Mutex<Ring>>,
+    agent_of: AgentOf,
+}
+
+/// Gives what asks the server that has this address.
+pub type AgentOf = Arc<dyn Fn(&str) -> Agent + Send + Sync>;
+
+impl Default for Keyring {
+    fn default() -> Self {
+        Self::new(PathBuf::new())
+    }
 }
 
 #[derive(Default)]
@@ -57,7 +72,17 @@ impl Keyring {
         Self {
             directory,
             ring: Arc::default(),
+            agent_of: Arc::new(|_| http::agent()),
         }
+    }
+
+    /// The servers are asked with these agents, which may know another way to them.
+    pub fn through(self, agent_of: AgentOf) -> Self {
+        Self { agent_of, ..self }
+    }
+
+    pub fn agent(&self, address: &str) -> Agent {
+        (self.agent_of)(address)
     }
 
     /// That of an account that was given this. The tokens that came after are in its file.
