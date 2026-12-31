@@ -48,9 +48,10 @@ struct Open {
 
 impl Open {
     fn count(&mut self, now: Now) {
-        let Some(since) = self.since.replace(now.instant) else {
+        let Some(since) = self.since else {
             return;
         };
+        self.since = Some(now.instant);
         let gap = now.instant.saturating_duration_since(since);
         let read = gap.min(PATIENCE);
         // They left after the time that counts, not now.
@@ -210,5 +211,20 @@ mod tests {
         attention.pick_up(at(3600));
         attention.follow(Some(&book("one", 1, false)), item, at(3630));
         assert_eq!(seconds(attention.follow(None, item, at(3640))), Some(40));
+    }
+
+    #[test]
+    fn a_page_that_moves_while_not_shown_does_not_start_the_clock() {
+        let start = Instant::now();
+        let at = |seconds| Now {
+            instant: start + Duration::from_secs(seconds),
+            date: Timestamp::UNIX_EPOCH + Duration::from_secs(seconds),
+        };
+        let mut attention = Attention::default();
+        attention.follow(Some(&book("one", 0, false)), item, at(0));
+        attention.set_down(at(20));
+        attention.follow(Some(&book("one", 1, false)), item, at(30));
+        let left = attention.follow(None, item, at(600));
+        assert_eq!(left.map(|it| it.spent.seconds()), Some(0));
     }
 }
