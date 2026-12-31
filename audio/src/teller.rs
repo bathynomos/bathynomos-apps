@@ -14,9 +14,7 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use crate::hearing::Heard;
-use crate::server::account::Account;
-use crate::server::keys::Keyring;
-use crate::server::{Error, Moment, Server, Stop};
+use crate::server::{self, Error, Moment, Server, Stop};
 use crate::track::Track;
 
 /// More than anyone hears while their server is away.
@@ -181,10 +179,10 @@ impl Teller {
         self.keep();
     }
 
-    /// Tells the server that this account is of no use any more, after all the rest.
-    pub fn leave(&self, account: Account, keys: Keyring) {
+    /// Tells the server that the listener leaves, after all the rest.
+    pub fn leave(&self, sign_out: impl FnOnce() -> server::Result<()> + Send + 'static) {
         self.worker.run(move || {
-            if let Err(error) = account.sign_out(&keys) {
+            if let Err(error) = sign_out() {
                 warn!(%error, "the server does not know that the listener left");
             }
         });

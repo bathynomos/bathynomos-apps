@@ -69,7 +69,7 @@ impl Books {
             (album.id.clone(), known)
         });
         self.books = books.collect();
-        self.follow_stops(records, |_, _| false);
+        self.follow_stops(records);
     }
 
     pub fn learn_stops(&mut self, stops: Vec<Stop>) {
@@ -79,13 +79,7 @@ impl Books {
 
     /// Goes to where the listener stopped on another device, in the books that are there.
     /// The last place that they were in wins.
-    /// `is_resumed` tells whether a book has just gone on from a place that was there
-    /// before the one of this time.
-    pub fn follow_stops(
-        &mut self,
-        records: &Records,
-        is_resumed: impl Fn(&str, Timestamp) -> bool,
-    ) {
+    pub fn follow_stops(&mut self, records: &Records) {
         if self.stops.is_empty() {
             return;
         }
@@ -101,7 +95,7 @@ impl Books {
             // A server does not tell less than a millisecond.
             let millisecond = |it: &Bookmark| it.place.heard.as_millisecond();
             let is_known = |it: &Bookmark| millisecond(it) >= stop.heard.as_millisecond();
-            if before.as_ref().is_some_and(is_known) && !is_resumed(&album.id, stop.heard) {
+            if before.as_ref().is_some_and(is_known) {
                 continue;
             }
             let place = if stop.is_finished {
@@ -313,19 +307,13 @@ mod tests {
         assert_eq!(books.stop(album), Some(stop(150, 10)));
         for before in [stop(20, 9), stop(150, 10)] {
             books.learn_stops(vec![before]);
-            books.follow_stops(&records, |_, _| false);
+            books.follow_stops(&records);
             assert!(books.take_moved().is_empty());
         }
         assert_eq!(books.stop(album), Some(stop(150, 10)));
-        // The book went on from the place before while the server was asked.
-        books.learn_stops(vec![stop(20, 9)]);
-        books.follow_stops(&records, |id, heard| {
-            id == "a" && heard == Timestamp::constant(9, 0)
-        });
-        assert_eq!(books.stop(album), Some(stop(20, 9)));
         // The place is in a file that is not there any more.
         books.learn_stops(vec![stop(150, 11)]);
-        books.follow_stops(&records, |_, _| false);
+        books.follow_stops(&records);
         books.renew(&Records::new(vec![file("a")], &[]));
         assert_eq!(books.stop(album), None);
     }

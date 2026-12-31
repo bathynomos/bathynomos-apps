@@ -188,7 +188,7 @@ fn a_key_that_ended_is_renewed_for_all_and_from_one_run_to_the_next() -> Outcome
     assert_eq!(other.songs()?.len(), 2);
     assert_eq!(account.open(&keys()).songs()?.len(), 2);
     assert_eq!(shelf.keys.load(Ordering::Relaxed), count);
-    account.sign_out(&ring)?;
+    account.sign_out(&ring)()?;
     assert_eq!(std::fs::read_dir(directory.path())?.count(), 0);
     Ok(())
 }

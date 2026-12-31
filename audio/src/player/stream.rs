@@ -155,6 +155,11 @@ impl Open {
             reading.answer = Some(answer);
             match told {
                 Ok(Told::Begun { size, version }) => {
+                    let is_same = reading.version.is_none() || reading.version == version;
+                    if !is_same || reading.size.is_some_and(|it| it != size) {
+                        warn!("a file of a server is not the one that was begun");
+                        return None;
+                    }
                     reading.version = version;
                     if reading.size.replace(size).is_none() {
                         return Some(());

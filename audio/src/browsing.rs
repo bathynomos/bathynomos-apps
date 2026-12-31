@@ -11,7 +11,6 @@ use bathynomos_kit::grid::{self, Step};
 use bathynomos_kit::item::{Focus, Layout};
 use bathynomos_kit::menu::{self, Entry, Menu};
 use bathynomos_kit::rows::{self, Rows};
-use jiff::Timestamp;
 
 use crate::books::Books;
 use crate::downloads::{Copies, Download, Progress};
@@ -388,10 +387,9 @@ impl Browsing {
     }
 
     /// A server tells where the listener stopped in its books.
-    /// `is_resumed` is that of [`Books::follow_stops`].
-    pub fn learn_stops(&mut self, stops: Vec<Stop>, is_resumed: impl Fn(&str, Timestamp) -> bool) {
+    pub fn learn_stops(&mut self, stops: Vec<Stop>) {
         self.books.learn_stops(stops);
-        self.books.follow_stops(&self.records, is_resumed);
+        self.books.follow_stops(&self.records);
         self.arrange();
     }
 

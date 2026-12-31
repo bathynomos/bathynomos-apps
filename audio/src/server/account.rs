@@ -123,24 +123,30 @@ impl Account {
         }
     }
 
-    /// Tells the server that this account is of no use any more.
-    pub fn sign_out(&self, keys: &Keyring) -> Result<()> {
-        match &self.access {
-            Access::Jellyfin(account) => {
-                let server = account.server(jellyfin::APPLICATION);
-                server.sign_out(&account.session)?;
-            }
-            Access::Subsonic(_) => {}
-            Access::Audiobookshelf(account) => {
-                let owner = servers::Account::owner(self);
-                let key = keys.key(&owner, &account.grant);
-                if let Err(error) = keys.remove(&owner, &account.grant) {
-                    warn!(%error, "the key of a server is left on this device");
-                }
-                audiobookshelf::Server::new(account.address.clone(), key).sign_out()?;
+    /// Forgets the keys of this account, which is of no use any more. The server is told by
+    /// what this gives.
+    pub fn sign_out(self, keys: &Keyring) -> impl FnOnce() -> Result<()> + Send + 'static {
+        let mut key = None;
+        if let Access::Audiobookshelf(account) = &self.access {
+            let owner = servers::Account::owner(&self);
+            key = Some(keys.key(&owner, &account.grant));
+            if let Err(error) = keys.remove(&owner, &account.grant) {
+                warn!(%error, "the key of a server is left on this device");
             }
         }
-        Ok(())
+        move || {
+            match (self.access, key) {
+                (Access::Jellyfin(account), _) => {
+                    let server = account.server(jellyfin::APPLICATION);
+                    server.sign_out(&account.session)?;
+                }
+                (Access::Audiobookshelf(account), Some(key)) => {
+                    audiobookshelf::Server::new(account.address, key).sign_out()?;
+                }
+                (Access::Subsonic(_) | Access::Audiobookshelf(_), _) => {}
+            }
+            Ok(())
+        }
     }
 }
 
