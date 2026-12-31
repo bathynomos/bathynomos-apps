@@ -11,7 +11,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ### Audio
 
-- Music s’appelle désormais Audio, et lit aussi vos livres audio. Sur Android, c’est une nouvelle application : installez-la, puis désinstallez Music.
+- Music s’appelle désormais Audio, et lit aussi vos livres audio. C’est une nouvelle application : installez-la, reliez votre serveur et téléchargez à nouveau votre musique, puis supprimez Music.
 - Les fichiers M4B, et ce qui est dans un dossier nommé « Audiobooks », ont leur page, avec leurs chapitres. Chaque livre reprend où vous vous êtes arrêté, à la vitesse que vous lui avez choisie.
 - Pour s’endormir avec un livre : la minuterie baisse le son, puis arrête la lecture, au bout de 15 minutes à une heure, ou à la fin du chapitre.
 - Les albums, les artistes et les playlists sont maintenant ensemble sous Musique, avec une page de tous vos titres.
@@ -25,6 +25,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Une BD lue depuis Komga, Kavita ou un catalogue arrive loin devant vous, plusieurs pages à la fois : un serveur lent ne vous fait plus attendre à chaque page. En données mobiles, seules les pages proches de la vôtre arrivent.
 - Tourner vite les pages d’une BD, même téléchargée, ne vous fait plus attendre : celles que vous passez sont laissées de côté, et celle où vous vous arrêtez arrive en premier.
 - Revenir en arrière dans une BD est aussi rapide que d’avancer.
+- Vos livres se téléchargent dans l’ordre où vous les avez demandés.
 - « Texte », au-dessus d’un roman, s’appelle désormais « Police et taille ».
 - Reader n’a plus de version à part pour les liseuses Kindle : BathynomOS Paper, un système fait pour elles, la remplace.
 - Les bibliothèques de Komga qui portent le nom d’un type de livres sont dans l’ordre romans, comics, mangas.
