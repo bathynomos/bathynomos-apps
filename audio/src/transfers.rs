@@ -31,8 +31,5 @@ pub fn prepare() {
         error!("there is no home directory");
         return;
     };
-    match downloads::of_process(&state, data) {
-        Ok(downloads) => transfers::provide(Songs(downloads)),
-        Err(error) => error!(%error, "nothing can be downloaded"),
-    }
+    transfers::provide(Songs(downloads::of_process(&state, data)));
 }

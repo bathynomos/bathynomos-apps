@@ -1,14 +1,15 @@
-//! The threads that read what the listener has, on the drives and on their server.
+//! The threads that read what the listener has, on the drives and on their servers.
 
-use bathynomos_kit::covers::{AccountCovers, Covers};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use std::{io, thread};
+use std::{io, mem, thread};
 
+use bathynomos_kit::covers::Covers;
 use bathynomos_kit::mounts::Mounts;
+use bathynomos_kit::servers::Account as _;
 use bathynomos_kit::worker::Worker;
 use tracing::{error, warn};
 
@@ -19,9 +20,6 @@ use crate::server::Server;
 use crate::server::account::Account;
 use crate::track::{Source, Track};
 
-/// The listener of a server, the server, and its covers where they are kept.
-type Linked = (Account, Arc<dyn Server>, Option<Arc<AccountCovers>>);
-
 /// What the device keeps of the servers.
 pub struct Kept {
     pub copies: Copies,
@@ -29,7 +27,7 @@ pub struct Kept {
     pub covers: Option<Arc<Covers>>,
 }
 
-/// Where the music is, beside the server.
+/// Where the music is, beside the servers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
     Directories(Vec<PathBuf>),
@@ -42,14 +40,14 @@ pub enum Told {
     /// All that the listener has now.
     Records {
         records: Box<Records>,
-        /// The server is still to give its music.
+        /// A server is still to give its music.
         awaits_server: bool,
     },
     /// Whether there are drives, which may be closed to the application. Before what
     /// is on them.
     Drives { are_plugged: bool },
-    /// Why the server does not give its music; `None` once it does.
-    Server(Option<Trouble>),
+    /// Why the server of this owner does not give its music; `None` once it does.
+    Server(String, Option<Trouble>),
 }
 
 type Tell = Arc<dyn Fn(Told) + Send + Sync>;
@@ -58,57 +56,67 @@ type Tell = Arc<dyn Fn(Told) + Send + Sync>;
 #[derive(Default)]
 struct Shelves {
     drives: Option<Shelf>,
-    server: Shelf,
-    /// The listener of the server.
-    linked: Option<Linked>,
+    /// In the order in which they were linked.
+    servers: Vec<Served>,
+    /// The songs of the drives that the listener put in their list.
+    list: Vec<String>,
+    /// The songs that are played from another server, with what it calls them.
+    twins: Vec<(String, String)>,
+}
+
+/// A server that is read.
+struct Served {
+    /// Of its account.
+    owner: String,
+    /// No other has it: a listener who signs in again has a new one.
+    turn: u64,
+    shelf: Shelf,
+    /// What makes tracks of its songs, once it is open.
+    source: Option<Source>,
     /// What the listener put in their list, or took out, since it was read. The last
     /// comes last.
     listed: Vec<(String, bool)>,
-    /// The songs of the drives that they put there.
-    list: Vec<String>,
-    awaits_server: bool,
+    is_awaited: bool,
 }
 
-impl Shelves {
+impl Served {
     /// The songs that were copied, and that the server does not give. Those that were
     /// there stay the same.
     fn kept(&self, copies: &Copies) -> Vec<Track> {
-        let Some((account, server, covers)) = &self.linked else {
+        let Some(source) = &self.source else {
             return Vec::new();
         };
-        let given = self.server.tracks.iter().map(|it| &*it.song().id);
+        let given = self.shelf.tracks.iter().map(|it| &*it.song().id);
         let given: HashSet<_> = given.collect();
-        let songs = copies.songs(account).into_iter();
+        let songs = copies.songs(&self.owner).into_iter();
         let songs = songs.filter(|song| !given.contains(&*song.id));
         let kept = songs.map(|song| {
-            let mut before = self.server.kept.iter();
+            let mut before = self.shelf.kept.iter();
             let same = before.find(|it| it.song().id == song.id).cloned();
-            same.unwrap_or_else(|| {
-                let covers = covers.clone();
-                let source = Source::Server(Arc::clone(server), copies.clone(), covers);
-                Track::new(song, source)
-            })
+            same.unwrap_or_else(|| Track::new(song, source.clone()))
         });
         kept.collect()
+    }
+
+    /// Remembers them, to have them without the server.
+    fn keep_playlists(&self, copies: &Copies) {
+        copies.keep_playlists(&self.owner, self.shelf.playlists.clone());
     }
 }
 
 /// The threads end with the application.
 pub struct Sources {
     shared: Shared,
-    retry_after: Duration,
-    /// Makes the records again after the listener changes them.
+    /// Follows what the listener changes, in order.
     worker: Worker,
 }
 
 impl Sources {
-    /// A server that does not answer is asked again after `retry_after`. It is still
-    /// to be told that some songs are `listed`, or not any more. `list` has those of
-    /// the drives.
+    /// A server that does not answer is asked again after `retry_after`. `list` has the
+    /// songs of the drives that the listener put in their list.
     pub fn open(
         place: Place,
-        account: Option<Account>,
-        listed: Vec<(String, bool)>,
+        servers: Vec<ToRead>,
         list: Vec<String>,
         kept: Kept,
         retry_after: Duration,
@@ -116,46 +124,45 @@ impl Sources {
     ) -> io::Result<Self> {
         let shared = Shared {
             shelves: Arc::new(Mutex::new(Shelves {
-                awaits_server: account.is_some(),
                 list,
                 ..Shelves::default()
             })),
-            turn: Arc::default(),
+            turns: Arc::default(),
             copies: kept.copies,
             covers: kept.covers,
+            retry_after,
             tell,
         };
-        let sources = Self {
-            shared: shared.clone(),
-            retry_after,
-            worker: Worker::new("records")?,
-        };
-        if account.is_some() {
-            sources.link(account, listed)?;
+        for server in servers {
+            shared.read(server);
         }
-        look_in(place, shared)?;
-        Ok(sources)
+        look_in(place, shared.clone())?;
+        Ok(Self {
+            shared,
+            worker: Worker::new("records")?,
+        })
     }
 
-    /// Reads the server as this listener, in place of the one before. It is still to be
-    /// told that some songs are `listed`, or not any more.
-    pub fn link(&self, account: Option<Account>, listed: Vec<(String, bool)>) -> io::Result<()> {
+    /// Reads a server, or reads it again.
+    pub fn read(&self, server: ToRead) {
         let shared = self.shared.clone();
-        let retry_after = self.retry_after;
-        let turn = shared.turn.fetch_add(1, Ordering::SeqCst) + 1;
-        // The one before may be stuck on a server that does not answer.
-        thread::Builder::new()
-            .name("server".to_owned())
-            .spawn(move || follow_server(&shared, turn, account.as_ref(), listed, retry_after))?;
-        Ok(())
+        self.worker.run(move || shared.read(server));
     }
 
-    /// Shows songs of the server in the list of the listener, or not any more.
-    pub fn put_in_list(&self, songs: Vec<String>, is_in: bool) {
+    /// Shows nothing more of the server of this owner.
+    pub fn leave(&self, owner: String) {
         let shared = self.shared.clone();
-        let turn = shared.turn.load(Ordering::SeqCst);
+        self.worker.run(move || {
+            shared.change(|shelves| shelves.servers.retain(|it| it.owner != owner));
+        });
+    }
+
+    /// Shows songs of the server of this owner in the list of the listener, or not any
+    /// more.
+    pub fn put_in_list(&self, owner: String, songs: Vec<String>, is_in: bool) {
+        let shared = self.shared.clone();
         self.worker
-            .run(move || shared.put_in_list(turn, songs, is_in));
+            .run(move || shared.put_in_list(&owner, songs, is_in));
     }
 
     /// Shows the songs that were copied since, or not those that were removed.
@@ -173,114 +180,152 @@ impl Sources {
     }
 }
 
+/// A server to read.
+pub struct ToRead {
+    pub account: Account,
+    /// Songs that it is still to be told are in the list of the listener, or not any
+    /// more.
+    pub listed: Vec<(String, bool)>,
+}
+
 #[derive(Clone)]
 struct Shared {
     shelves: Arc<Mutex<Shelves>>,
-    /// Grows each time that a listener takes the place of the one before.
-    turn: Arc<AtomicU64>,
+    /// Counts those that were given.
+    turns: Arc<AtomicU64>,
     copies: Copies,
     covers: Option<Arc<Covers>>,
+    retry_after: Duration,
     tell: Tell,
 }
 
 impl Shared {
-    /// Tells of all that there is, after this change.
-    fn change(&self, change: impl FnOnce(&mut Shelves)) {
-        self.change_in(&mut self.lock(), change);
-    }
-
-    /// The same, about what the server gives, unless another listener has taken their
-    /// turn.
-    fn change_server(&self, turn: u64, change: impl FnOnce(&mut Shelves)) {
-        let mut shelves = self.lock();
-        if self.is_current(turn) {
-            (self.tell)(Told::Server(None));
-            self.change_in(&mut shelves, change);
+    fn read(&self, server: ToRead) {
+        let owner = server.account.owner();
+        let turn = self.turns.fetch_add(1, Ordering::Relaxed);
+        let served = Served {
+            owner: owner.clone(),
+            turn,
+            shelf: Shelf::default(),
+            source: None,
+            listed: server.listed,
+            is_awaited: true,
+        };
+        self.change(|shelves| {
+            let mut servers = shelves.servers.iter_mut();
+            match servers.find(|it| it.owner == owner) {
+                Some(before) => *before = served,
+                None => shelves.servers.push(served),
+            }
+        });
+        let shared = self.clone();
+        // Another may be stuck on a server that does not answer.
+        let reading = thread::Builder::new().name("server".to_owned());
+        if let Err(error) = reading.spawn(move || follow_server(&shared, turn, &server.account)) {
+            error!(%error, "a server is not read");
         }
     }
 
-    /// Shows what was kept of the server, until it answers. It is still to be told of
-    /// what is `listed`.
-    fn put_listener(&self, turn: u64, linked: Option<Linked>, listed: Vec<(String, bool)>) {
-        let mut playlists = linked
-            .as_ref()
-            .map_or_else(Vec::new, |(account, ..)| self.copies.playlists(account));
-        put_all_in_list(&mut playlists, &listed);
-        self.change_server(turn, |shelves| {
-            shelves.awaits_server = linked.is_some();
-            shelves.linked = linked;
-            shelves.listed = listed;
-            shelves.server = Shelf {
-                playlists,
-                ..Shelf::default()
-            };
-            shelves.server.kept = shelves.kept(&self.copies);
+    /// Tells of all that there is, after this change.
+    fn change(&self, change: impl FnOnce(&mut Shelves)) {
+        self.change_if(|shelves| {
+            change(shelves);
+            true
         });
     }
 
-    fn put_songs(&self, turn: u64, server: Shelf) {
-        self.change_server(turn, |shelves| {
-            let before = std::mem::replace(&mut shelves.server, server);
-            shelves.server.playlists = before.playlists;
-            shelves.server.kept = shelves.kept(&self.copies);
-            shelves.awaits_server = false;
+    /// The same, if it says that it changed something.
+    fn change_if(&self, change: impl FnOnce(&mut Shelves) -> bool) {
+        let mut shelves = self.lock();
+        if change(&mut shelves) {
+            self.tell_of(&mut shelves);
+        }
+    }
+
+    /// The same, about what a server gives, unless the listener left it or signed in
+    /// again.
+    fn change_server(&self, turn: u64, change: impl FnOnce(&mut Served) -> bool) {
+        self.change_if(|shelves| {
+            let mut servers = shelves.servers.iter_mut();
+            servers.find(|it| it.turn == turn).is_some_and(change)
+        });
+    }
+
+    /// Shows what was kept of the server, until it answers.
+    fn put_source(&self, turn: u64, source: Source, mut playlists: Vec<Listing>) {
+        self.change_server(turn, |served| {
+            put_all_in_list(&mut playlists, &served.listed);
+            served.shelf.playlists = playlists;
+            served.source = Some(source);
+            served.shelf.kept = served.kept(&self.copies);
+            true
+        });
+    }
+
+    fn put_songs(&self, turn: u64, shelf: Shelf) {
+        self.change_server(turn, |served| {
+            (self.tell)(Told::Server(served.owner.clone(), None));
+            let before = mem::replace(&mut served.shelf, shelf);
+            served.shelf.playlists = before.playlists;
+            served.shelf.kept = served.kept(&self.copies);
+            served.is_awaited = false;
+            true
         });
     }
 
     /// They come after the songs, which the listener waits for.
     fn put_playlists(&self, turn: u64, mut playlists: Vec<Listing>) {
-        let mut shelves = self.lock();
-        put_all_in_list(&mut playlists, &shelves.listed);
-        if self.is_current(turn) && shelves.server.playlists != playlists {
-            self.change_in(&mut shelves, |shelves| shelves.server.playlists = playlists);
-            self.keep_playlists(&shelves);
-        }
-    }
-
-    /// Remembers them, to have them without the server.
-    fn keep_playlists(&self, shelves: &Shelves) {
-        if let Some((account, ..)) = &shelves.linked {
-            let playlists = shelves.server.playlists.clone();
-            self.copies.keep_playlists(account, playlists);
-        }
+        self.change_server(turn, |served| {
+            put_all_in_list(&mut playlists, &served.listed);
+            let is_new = served.shelf.playlists != playlists;
+            if is_new {
+                served.shelf.playlists = playlists;
+                served.keep_playlists(&self.copies);
+            }
+            is_new
+        });
     }
 
     fn follow_copies(&self) {
-        let mut shelves = self.lock();
-        let kept = shelves.kept(&self.copies);
-        if shelves.server.kept != kept {
-            self.change_in(&mut shelves, |shelves| shelves.server.kept = kept);
-        }
+        self.change_if(|shelves| {
+            let is_copied = |song: &str| self.copies.of(song).is_some();
+            let mut twins = shelves.twins.iter();
+            // It is to be played from where it was copied.
+            let mut is_new = twins.any(|(song, twin)| is_copied(song) && !is_copied(twin));
+            for served in &mut shelves.servers {
+                let kept = served.kept(&self.copies);
+                is_new |= served.shelf.kept != kept;
+                served.shelf.kept = kept;
+            }
+            is_new
+        });
     }
 
-    fn put_in_list(&self, turn: u64, songs: Vec<String>, is_in: bool) {
-        let mut shelves = self.lock();
-        if self.is_current(turn) {
-            self.change_in(&mut shelves, |shelves| {
-                for song in songs {
-                    Listing::put_in_list(&mut shelves.server.playlists, &song, is_in);
-                    shelves.listed.retain(|(it, _)| *it != song);
-                    shelves.listed.push((song, is_in));
-                }
-            });
-            self.keep_playlists(&shelves);
-        }
+    fn put_in_list(&self, owner: &str, songs: Vec<String>, is_in: bool) {
+        self.change(|shelves| {
+            let mut servers = shelves.servers.iter_mut();
+            let Some(served) = servers.find(|it| it.owner == owner) else {
+                return;
+            };
+            for song in songs {
+                Listing::put_in_list(&mut served.shelf.playlists, &song, is_in);
+                served.listed.retain(|(it, _)| *it != song);
+                served.listed.push((song, is_in));
+            }
+            served.keep_playlists(&self.copies);
+        });
     }
 
     /// The server does not give anything for now.
     fn give_up(&self, turn: u64, trouble: Trouble) {
-        let mut shelves = self.lock();
-        if !self.is_current(turn) {
-            return;
-        }
-        (self.tell)(Told::Server(Some(trouble)));
-        if shelves.awaits_server {
-            self.change_in(&mut shelves, |shelves| shelves.awaits_server = false);
-        }
+        self.change_server(turn, |served| {
+            (self.tell)(Told::Server(served.owner.clone(), Some(trouble)));
+            mem::take(&mut served.is_awaited)
+        });
     }
 
     fn is_current(&self, turn: u64) -> bool {
-        self.turn.load(Ordering::SeqCst) == turn
+        self.lock().servers.iter().any(|it| it.turn == turn)
     }
 
     fn lock(&self) -> MutexGuard<'_, Shelves> {
@@ -288,13 +333,15 @@ impl Shared {
     }
 
     /// Under the lock, so that what is told last is what there is.
-    fn change_in(&self, shelves: &mut Shelves, change: impl FnOnce(&mut Shelves)) {
-        change(shelves);
-        // The server may answer before the drives are read, which takes less time.
+    fn tell_of(&self, shelves: &mut Shelves) {
+        // A server may answer before the drives are read, which takes less time.
         if let Some(drives) = &shelves.drives {
+            let servers: Vec<_> = shelves.servers.iter().map(|it| &it.shelf).collect();
+            let records = Records::join(drives, &servers, &shelves.list);
+            shelves.twins = records.twins_on_servers();
             (self.tell)(Told::Records {
-                records: Box::new(Records::join(drives, &shelves.server, &shelves.list)),
-                awaits_server: shelves.awaits_server,
+                records: Box::new(records),
+                awaits_server: shelves.servers.iter().any(|it| it.is_awaited),
             });
         }
     }
@@ -338,28 +385,18 @@ fn look_in(place: Place, shared: Shared) -> io::Result<()> {
     Ok(())
 }
 
-/// Reads the server, until it gives its music or another listener takes their turn.
-fn follow_server(
-    shared: &Shared,
-    turn: u64,
-    account: Option<&Account>,
-    listed: Vec<(String, bool)>,
-    retry_after: Duration,
-) {
-    let linked = account.map(|account| {
-        let covers = shared.covers.as_ref();
-        let covers = covers.map(|covers| covers.of(&account.listener()));
-        (account.clone(), account.open(), covers)
-    });
-    shared.put_listener(turn, linked.clone(), listed);
-    let Some((_, server, covers)) = linked else {
-        return;
-    };
+/// Reads the server, until it gives its music or the listener leaves it.
+fn follow_server(shared: &Shared, turn: u64, account: &Account) {
+    let owner = account.owner();
+    let server = account.open();
+    let covers = shared.covers.as_ref().map(|covers| covers.of(&owner));
+    let source = Source::Server(Arc::clone(&server), shared.copies.clone(), covers);
+    shared.put_source(turn, source.clone(), shared.copies.playlists(&owner));
     while shared.is_current(turn) {
-        let error = match Shelf::of_server(&server, &shared.copies, covers.as_ref()) {
+        let error = match Shelf::of_server(&*server, &source) {
             Ok(shelf) => {
                 shared.put_songs(turn, shelf);
-                return follow_playlists(shared, turn, &*server, retry_after);
+                return follow_playlists(shared, turn, &*server);
             }
             Err(error) => error,
         };
@@ -370,17 +407,17 @@ fn follow_server(
         if trouble.is_of_account() {
             return;
         }
-        thread::sleep(retry_after);
+        thread::sleep(shared.retry_after);
     }
 }
 
 /// Reads them until the server gives them. Its songs can be played meanwhile.
-fn follow_playlists(shared: &Shared, turn: u64, server: &dyn Server, retry_after: Duration) {
+fn follow_playlists(shared: &Shared, turn: u64, server: &dyn Server) {
     while shared.is_current(turn) {
         match Listing::all_of_server(server, || shared.is_current(turn)) {
             Ok(playlists) => return shared.put_playlists(turn, playlists),
             Err(error) => warn!(%error, "the server does not give its playlists"),
         }
-        thread::sleep(retry_after);
+        thread::sleep(shared.retry_after);
     }
 }

@@ -7,7 +7,6 @@
 
 mod copier;
 
-use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::mem;
@@ -460,15 +459,6 @@ impl<C: Content> State<C> {
         self.sorted(|it| it.stage == Stage::Done)
     }
 
-    /// The same, the last asked for first, and in their order when they were asked for
-    /// together.
-    pub fn last_whole(&self) -> impl Iterator<Item = &C::What> {
-        let whole = self.downloads.values();
-        let mut whole: Vec<_> = whole.filter(|it| it.stage == Stage::Done).collect();
-        whole.sort_by_key(|it| (Reverse(it.about.asked), it.about.rank));
-        whole.into_iter().map(|it| &it.about.what)
-    }
-
     fn sorted(
         &self,
         is_told: impl Fn(&Download<C::What>) -> bool,
@@ -476,6 +466,11 @@ impl<C: Content> State<C> {
         let mut all: Vec<_> = self.downloads.values().filter(|it| is_told(it)).collect();
         all.sort_by_key(|it| it.turn());
         all.into_iter().map(|it| &it.about.what)
+    }
+
+    /// When it was asked for, and its rank among those that were asked for with it.
+    pub fn turn(&self, id: &str) -> Option<(Timestamp, usize)> {
+        self.downloads.get(id).map(Download::turn)
     }
 
     /// How far these are, together; `None` unless all were asked for.

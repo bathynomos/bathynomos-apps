@@ -273,12 +273,8 @@
         <translation>Дозволити</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Вийти з облікового запису на сервері?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Ваша музика залишиться на сервері.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Ваша музика залишиться на сервері. Завантаження буде видалено.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -318,8 +314,13 @@
         <translation>Відтворити вміст цього USB-диска?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Відтворення зупиниться. Ваша музика залишиться на сервері.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Відтворення зупиниться. Ваша музика залишиться на сервері. Завантаження буде видалено.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Вийти з облікового запису на %1?</translation>
     </message>
 </context>
 <context>
@@ -370,6 +371,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>На вашому сервері немає музики. Можна підключити USB-диск із музикою чи аудіокнигами.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>На ваших серверах немає музики. Можна підключити USB-диск із музикою чи аудіокнигами.</translation>
     </message>
 </context>
 <context>
@@ -572,15 +577,6 @@
         <translation>Ви ввійшли як %1 на %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Музичний сервер</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Додати</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB-диски</translation>
     </message>
@@ -627,6 +623,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Система вирішує, чи може Audio відтворювати вміст диска.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Увійти</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Вийти</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Додати музичний сервер</translation>
     </message>
 </context>
 <context>

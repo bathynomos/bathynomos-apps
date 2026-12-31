@@ -271,12 +271,8 @@
         <translation>許可</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>サーバーからサインアウトしますか？</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>音楽はサーバーに残ります。</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>音楽はサーバーに残ります。ダウンロードは削除されます。</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +310,13 @@
         <translation>このUSBメモリーの中身を再生しますか？</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>再生が停止します。音楽はサーバーに残ります。</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>再生が停止します。音楽はサーバーに残ります。ダウンロードは削除されます。</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>%1からサインアウトしますか？</translation>
     </message>
 </context>
 <context>
@@ -366,6 +367,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>サーバーに音楽がありません。音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>どのサーバーにも音楽がありません。音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
     </message>
 </context>
 <context>
@@ -568,15 +573,6 @@
         <translation>%1でサインイン中（%2）</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>音楽サーバー</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>登録</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USBメモリー</translation>
     </message>
@@ -623,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>AudioがUSBメモリーの中身を再生できるかは、システム側で決まります。</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>サインイン</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>サインアウト</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>音楽サーバーを登録</translation>
     </message>
 </context>
 <context>

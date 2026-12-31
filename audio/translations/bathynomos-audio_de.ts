@@ -272,12 +272,8 @@
         <translation>Erlauben</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Von deinem Server abmelden?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Deine Musik bleibt auf dem Server.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Deine Musik bleibt auf dem Server. Die Downloads werden entfernt.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -316,8 +312,13 @@
         <translation>Inhalt dieses USB-Sticks abspielen?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Die Wiedergabe stoppt. Deine Musik bleibt auf dem Server.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Die Wiedergabe stoppt. Deine Musik bleibt auf dem Server. Die Downloads werden entfernt.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Von %1 abmelden?</translation>
     </message>
 </context>
 <context>
@@ -368,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Dein Server hat keine Musik. Du kannst auch einen USB-Stick mit deiner Musik oder deinen Hörbüchern anschließen.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Deine Server haben keine Musik. Du kannst auch einen USB-Stick mit deiner Musik oder deinen Hörbüchern anschließen.</translation>
     </message>
 </context>
 <context>
@@ -570,15 +575,6 @@
         <translation>Angemeldet als %1 auf %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Musikserver</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Verknüpfen</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB-Sticks</translation>
     </message>
@@ -625,6 +621,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Das System entscheidet, ob Audio den Inhalt eines Sticks abspielen darf.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Anmelden</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Abmelden</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Musikserver verknüpfen</translation>
     </message>
 </context>
 <context>

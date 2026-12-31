@@ -10,12 +10,16 @@ Column {
     required property Audio audio
     required property Metrics metrics
 
-    readonly property var server: audio.server
+    readonly property var servers: audio.linked.servers
+    // That of the server where the listener is to sign in again comes first.
+    readonly property var trouble: (servers.find(it => it.trouble === "refused") ?? servers.find(it => it.trouble !== undefined))?.trouble
 
     function help(): string {
-        if (server.trouble !== undefined)
+        if (trouble !== undefined)
             return qsTr("You can also plug in a USB drive with your music or your audiobooks.");
-        if (server.kind !== undefined)
+        if (servers.length > 1)
+            return qsTr("Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.");
+        if (servers.length > 0)
             return qsTr("Your server has no music. You can also plug in a USB drive with your music or your audiobooks.");
         return qsTr("Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.");
     }
@@ -36,7 +40,7 @@ Column {
         wrapMode: Text.Wrap
         metrics: root.metrics
         textStyle: UiText.Title
-        text: root.server.trouble !== undefined ? Words.trouble(root.server.trouble) : qsTr("There is nothing to listen to here yet.")
+        text: root.trouble !== undefined ? Words.trouble(root.trouble) : qsTr("There is nothing to listen to here yet.")
     }
 
     UiText {
@@ -68,9 +72,9 @@ Column {
         }
 
         text: {
-            if (root.server.kind === undefined)
+            if (root.servers.length === 0)
                 return qsTr("Link a music server");
-            return root.server.trouble === "refused" ? qsTr("Sign in") : qsTr("Try again");
+            return root.trouble === "refused" ? qsTr("Sign in") : qsTr("Try again");
         }
     }
 }

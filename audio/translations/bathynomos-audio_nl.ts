@@ -272,12 +272,8 @@
         <translation>Toestaan</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Uitloggen bij je server?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Je muziek blijft op de server.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Je muziek blijft op de server. De downloads worden verwijderd.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -316,8 +312,13 @@
         <translation>Afspelen wat er op deze USB-stick staat?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Het afspelen stopt. Je muziek blijft op de server.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Het afspelen stopt. Je muziek blijft op de server. De downloads worden verwijderd.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Uitloggen bij %1?</translation>
     </message>
 </context>
 <context>
@@ -368,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Je server heeft geen muziek. Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Je servers hebben geen muziek. Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
     </message>
 </context>
 <context>
@@ -570,15 +575,6 @@
         <translation>Ingelogd als %1, op %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Muziekserver</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Koppelen</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB-sticks</translation>
     </message>
@@ -625,6 +621,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Het systeem bepaalt of Audio mag afspelen wat er op een stick staat.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Inloggen</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Uitloggen</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Muziekserver koppelen</translation>
     </message>
 </context>
 <context>

@@ -44,6 +44,12 @@ impl Place {
     }
 }
 
+/// Whether this directory is one that a [`Place`] has.
+pub fn is_of_listener(directory: &Path) -> bool {
+    let name = directory.file_name().and_then(|name| name.to_str());
+    name.is_some_and(|name| Uuid::parse_str(name).is_ok())
+}
+
 /// A name for a file, always the same for the same content.
 pub fn safe(content: &[u8]) -> String {
     Uuid::new_v5(&Uuid::NAMESPACE_URL, content).to_string()

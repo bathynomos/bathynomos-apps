@@ -271,12 +271,8 @@
         <translation>允许</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>要退出服务器登录吗？</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>音乐仍保留在服务器上。</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>音乐仍保留在服务器上。下载内容将被移除。</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +310,13 @@
         <translation>要播放此U盘中的内容吗？</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>播放将停止，音乐仍保留在服务器上。</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>播放将停止，音乐仍保留在服务器上。下载内容将被移除。</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>要退出 %1 的登录吗？</translation>
     </message>
 </context>
 <context>
@@ -366,6 +367,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>服务器上没有音乐。也可以插入存有音乐或有声书的U盘。</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>各服务器上都没有音乐。也可以插入存有音乐或有声书的U盘。</translation>
     </message>
 </context>
 <context>
@@ -568,15 +573,6 @@
         <translation>已在%2上以%1身份登录。</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>音乐服务器</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>关联</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>U盘</translation>
     </message>
@@ -623,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>由系统决定Audio能否播放U盘中的内容。</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>登录</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>退出登录</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>关联音乐服务器</translation>
     </message>
 </context>
 <context>

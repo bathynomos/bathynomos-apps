@@ -259,12 +259,8 @@
         <translation>Quitter</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Se déconnecter de votre serveur&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Votre musique reste sur le serveur.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Votre musique reste sur le serveur. Les téléchargements sont supprimés.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -316,8 +312,13 @@
         <translation>Écouter ce qu’il y a sur cette clé USB&#xa0;?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>La lecture s’arrête. Votre musique reste sur le serveur.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>La lecture s’arrête. Votre musique reste sur le serveur. Les téléchargements sont supprimés.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Se déconnecter de %1&#xa0;?</translation>
     </message>
 </context>
 <context>
@@ -368,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Votre serveur n’a pas de musique. Vous pouvez aussi brancher une clé USB avec votre musique ou vos livres audio.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Vos serveurs n’ont pas de musique. Vous pouvez aussi brancher une clé USB avec votre musique ou vos livres audio.</translation>
     </message>
 </context>
 <context>
@@ -570,15 +575,6 @@
         <translation>Connecté en tant que %1, à %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Serveur de musique</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Relier</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>Clés USB</translation>
     </message>
@@ -625,6 +621,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Le système décide si Audio peut lire ce qu’il y a sur une clé.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Se connecter</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Se déconnecter</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Relier un serveur de musique</translation>
     </message>
 </context>
 <context>

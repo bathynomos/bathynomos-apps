@@ -207,6 +207,8 @@ pub mod ffi {
     #[namespace = "bathynomos::Browse"]
     enum Setting {
         Server,
+        SignOut,
+        AnotherServer,
         Drives,
         MobileData,
         History,
@@ -336,9 +338,8 @@ pub mod ffi {
         #[qproperty(i32, removed, READ = removed, NOTIFY = changed)]
         /// Whether what the server has is still to come.
         #[qproperty(bool, awaiting_server, cxx_name = "awaitingServer", READ = awaiting_server, NOTIFY = changed)]
-        /// The server that is linked, and what is typed to link one: see
-        /// `src/bridge/linking.rs`.
-        #[qproperty(QMap_QString_QVariant, server, READ = server, NOTIFY = changed)]
+        /// The servers that are linked, and what is typed to link one: see `src/bridge/linking.rs`.
+        #[qproperty(QMap_QString_QVariant, linked, READ = linked, NOTIFY = changed)]
         #[qproperty(QMap_QString_QVariant, asking, READ = asking, NOTIFY = changed)]
         #[qproperty(*mut TextEntryView, text_entry, cxx_name = "textEntry", READ = text_entry, CONSTANT)]
         /// What the listener presses goes to the on-screen keyboard.
@@ -401,7 +402,7 @@ pub mod ffi {
         fn removed(self: &Audio) -> i32;
         #[cxx_name = "awaitingServer"]
         fn awaiting_server(self: &Audio) -> bool;
-        fn server(self: &Audio) -> QMap_QString_QVariant;
+        fn linked(self: &Audio) -> QMap_QString_QVariant;
         fn asking(self: &Audio) -> QMap_QString_QVariant;
         #[cxx_name = "textEntry"]
         fn text_entry(self: &Audio) -> *mut TextEntryView;
@@ -791,7 +792,7 @@ impl Audio {
         match self.stage.question() {
             None => ffi::Question::Nothing,
             Some((Question::Quit, _)) => ffi::Question::Quitting,
-            Some((Question::SignOut, _)) => ffi::Question::SigningOut,
+            Some((Question::SignOut(_), _)) => ffi::Question::SigningOut,
             Some((Question::Removal, _)) => ffi::Question::RemovingDownloads,
             Some((Question::Drives, _)) => ffi::Question::OpeningDrives,
             Some((Question::EraseHistory, _)) => ffi::Question::ErasingHistory,

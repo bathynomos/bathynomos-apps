@@ -271,12 +271,8 @@
         <translation>İzin ver</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Sunucunuzdaki oturum kapatılsın mı?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Müziğiniz sunucuda kalır.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Müziğiniz sunucuda kalır. İndirmeler kaldırılır.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +310,13 @@
         <translation>Bu USB sürücüdekiler oynatılsın mı?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Oynatma duracak. Müziğiniz sunucuda kalır.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Oynatma duracak. Müziğiniz sunucuda kalır. İndirmeler kaldırılır.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>%1 oturumu kapatılsın mı?</translation>
     </message>
 </context>
 <context>
@@ -366,6 +367,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Sunucunuzda müzik yok. Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Sunucularınızda müzik yok. Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
     </message>
 </context>
 <context>
@@ -568,15 +573,6 @@
         <translation>Oturum açan: %1, sunucu: %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Müzik sunucusu</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Bağla</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB sürücüler</translation>
     </message>
@@ -623,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Audio’nun sürücüdekileri oynatıp oynatamayacağını sistem belirler.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Oturum aç</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Oturumu kapat</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Müzik sunucusu bağla</translation>
     </message>
 </context>
 <context>

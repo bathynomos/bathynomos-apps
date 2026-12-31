@@ -11,16 +11,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use bathynomos_audio::browsing::{About, Action, Of, Section, Spot, Target};
-use bathynomos_audio::downloads::{self, Copies, Downloads, Progress};
+use bathynomos_audio::browsing::{About, Action, Of, Section, Setting, Spot, Target};
+use bathynomos_audio::downloads::{self, Copies, Copy, Downloads, Progress};
 use bathynomos_audio::library::Song;
+use bathynomos_audio::linking::Trouble;
 use bathynomos_audio::options::{Choice, Deed};
 use bathynomos_audio::records::{Listing, Records};
-use bathynomos_audio::server::account::Account;
+use bathynomos_audio::server::account::{Account, KEPT};
 use bathynomos_audio::server::subsonic;
-use bathynomos_audio::sources::{Kept, Place, Sources, Told};
+use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
 use bathynomos_audio::stage::{self, News, Notice, Question, Stage};
 use bathynomos_controller::buttons::Button;
+use bathynomos_kit::servers::{Account as _, Servers};
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -40,6 +42,8 @@ struct Shelf {
     is_slow: bool,
     /// Another page answers in its place.
     is_hidden: bool,
+    /// It does not name the artist of the album.
+    has_no_album_artist: bool,
     /// It lets nobody in.
     is_closed: bool,
     /// It tells this size for the song `one`, whatever it has.
@@ -129,8 +133,13 @@ fn reply(mut stream: TcpStream, shelf: &SharedShelf) -> std::io::Result<()> {
             give(&mut stream, "application/json", &words)
         }
         "/rest/search3" => {
-            let songs = ["one", "two"]
-                .map(|id| json!({ "id": id, "title": id, "album": "Tides", "albumId": "tides" }));
+            let artist = (!lock(shelf).has_no_album_artist).then_some("Ada");
+            let songs = [("one", 1), ("two", 2)].map(|(id, track)| {
+                json!({
+                    "id": id, "title": id, "track": track, "artist": "Ada",
+                    "album": "Tides", "albumId": "tides", "displayAlbumArtist": artist
+                })
+            });
             let is_first = query.contains("songOffset=0");
             let songs = if is_first { &songs[..] } else { &[] };
             let songs = answer("ok", "searchResult3", json!({ "song": songs }));
@@ -227,7 +236,8 @@ fn song(id: &str) -> Song {
 fn account_of(listener: &str, address: &str) -> serde_json::Result<Account> {
     let server = subsonic::Account::new(address, listener, "secret");
     serde_json::from_value(json!({
-        "server": "Navidrome", "name": listener, "access": { "subsonic": server }
+        "server": "Navidrome", "name": listener, "address": address,
+        "access": { "subsonic": server }
     }))
 }
 
@@ -235,21 +245,79 @@ fn account(address: &str) -> serde_json::Result<Account> {
     account_of("Ada", address)
 }
 
-fn open(directory: &Path, account: &Account) -> std::io::Result<Downloads> {
-    let downloads = Downloads::new(directory.to_owned(), || {})?;
-    downloads.be(Some(account));
-    Ok(downloads)
+/// What the application calls something of the server of this listener.
+fn named(account: &Account, name: &str) -> String {
+    format!("{}/{name}", account.owner())
 }
 
-fn progress(downloads: &Downloads, song: &str) -> Option<Progress> {
-    downloads.copies().progress([song])
+/// The downloads of a listener, by the names that their server gives.
+struct Opened {
+    downloads: Arc<Downloads>,
+    account: Account,
 }
 
-fn is_done(downloads: &Downloads, song: &str) -> bool {
+fn open(directory: &Path, account: &Account) -> Opened {
+    // Nothing else is kept.
+    let downloads = downloads::open(&directory.join("state"), directory.to_owned());
+    downloads.be([account]);
+    Opened {
+        downloads,
+        account: account.clone(),
+    }
+}
+
+impl Opened {
+    fn add(&self, songs: Vec<Song>) {
+        let songs = songs.into_iter().map(|song| Song {
+            id: named(&self.account, &song.id),
+            cover: song.cover.map(|cover| named(&self.account, &cover)),
+            ..song
+        });
+        self.downloads.add(songs.collect());
+    }
+
+    fn remove(&self, songs: &[&str]) {
+        let songs = songs.iter().map(|song| named(&self.account, song));
+        self.downloads.remove(songs.collect());
+    }
+
+    fn progress<const N: usize>(&self, songs: [&str; N]) -> Option<Progress> {
+        let songs = songs.map(|song| named(&self.account, song));
+        let songs = songs.iter().map(String::as_str);
+        self.downloads.copies().progress(songs)
+    }
+
+    fn of(&self, song: &str) -> Option<Copy> {
+        self.downloads.copies().of(&named(&self.account, song))
+    }
+
+    fn cover(&self, name: &str) -> Option<PathBuf> {
+        self.downloads.copies().cover(&named(&self.account, name))
+    }
+
+    /// Those that are whole.
+    fn songs(&self) -> Vec<String> {
+        let owner = self.account.owner();
+        let songs = self.downloads.copies().songs(&owner).into_iter();
+        songs
+            .map(|song| song.id.replace(&format!("{owner}/"), ""))
+            .collect()
+    }
+
+    fn resume(&self) {
+        self.downloads.resume(&self.account.owner());
+    }
+}
+
+fn progress(downloads: &Opened, song: &str) -> Option<Progress> {
+    downloads.progress([song])
+}
+
+fn is_done(downloads: &Opened, song: &str) -> bool {
     progress(downloads, song) == Some(Progress::Done)
 }
 
-fn is_begun(downloads: &Downloads, song: &str) -> bool {
+fn is_begun(downloads: &Opened, song: &str) -> bool {
     matches!(progress(downloads, song), Some(Progress::Copying(part)) if part > 0.2)
 }
 
@@ -259,10 +327,6 @@ fn wait(is_there: impl Fn() -> bool) {
         assert!(start.elapsed() < PATIENCE, "nothing comes");
         thread::sleep(Duration::from_millis(5));
     }
-}
-
-fn remove(downloads: &Downloads, songs: &[&str]) {
-    downloads.remove(songs.iter().map(|&song| song.to_owned()).collect());
 }
 
 /// What is in a directory of the only listener.
@@ -278,8 +342,8 @@ fn kept(directory: &Path, name: &str) -> Vec<PathBuf> {
 }
 
 /// The content of the file that plays.
-fn heard(downloads: &Downloads, song: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let copy = downloads.copies().of(song).ok_or("the song is not here")?;
+fn heard(downloads: &Opened, song: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let copy = downloads.of(song).ok_or("the song is not here")?;
     Ok(fs::read(copy.file)?)
 }
 
@@ -289,9 +353,9 @@ fn a_song_goes_on_where_it_was_cut_and_plays_without_the_server() -> TestResult 
     let shelf = shelf(sound(7));
     lock(&shelf).cut_after = Some(1_000_000);
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     downloads.add(vec![song("one")]);
-    assert!(downloads.copies().of("one").is_none());
+    assert!(downloads.of("one").is_none());
     wait(|| is_done(&downloads, "one"));
     let asked = ["cover-one", "one from 0", "one from 1000000"];
     assert_eq!(lock(&shelf).asked, asked);
@@ -299,15 +363,14 @@ fn a_song_goes_on_where_it_was_cut_and_plays_without_the_server() -> TestResult 
 
     // Another run of the application, without the server.
     lock(&shelf).song = None;
-    let downloads = open(directory.path(), &account)?;
-    let copies = downloads.copies();
+    let downloads = open(directory.path(), &account);
     wait(|| is_done(&downloads, "one"));
-    assert_eq!(copies.songs(&account), [song("one")]);
+    assert_eq!(downloads.songs(), ["one"]);
     assert_eq!(heard(&downloads, "one")?, sound(7));
-    let copy = copies.of("one").ok_or("the song is not here")?;
+    let copy = downloads.of("one").ok_or("the song is not here")?;
     let words = copy.lyrics()?.ok_or("no words")?;
     assert_eq!(words.lines()[0].at, Duration::from_secs(1));
-    let cover = copies.cover("cover-one").ok_or("no cover")?;
+    let cover = downloads.cover("cover-one").ok_or("no cover")?;
     assert_eq!(fs::read(cover)?, b"a cover");
     assert_eq!(lock(&shelf).asked.len(), 3);
     Ok(())
@@ -324,7 +387,7 @@ fn a_song_replaced_on_the_server_is_copied_from_its_beginning() -> TestResult {
             shelf.version = version.map(|_| "Monday".to_owned());
         }
         let account = account(&serve(&shelf)?)?;
-        let downloads = open(directory.path(), &account)?;
+        let downloads = open(directory.path(), &account);
         downloads.add(vec![song("one")]);
         wait(|| is_begun(&downloads, "one"));
         drop(downloads);
@@ -335,7 +398,7 @@ fn a_song_replaced_on_the_server_is_copied_from_its_beginning() -> TestResult {
             shelf.version = version.map(str::to_owned);
             shelf.is_slow = false;
         }
-        let downloads = open(directory.path(), &account)?;
+        let downloads = open(directory.path(), &account);
         wait(|| is_done(&downloads, "one"));
         assert!(heard(&downloads, "one")? == other);
     }
@@ -347,30 +410,33 @@ fn an_album_has_its_cover_once_and_is_copied_in_its_order() -> TestResult {
     let directory = tempfile::tempdir()?;
     let shelf = shelf(sound(7));
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
-    let copies = downloads.copies();
+    let downloads = open(directory.path(), &account);
     let ids = ["b", "a", "c"];
     downloads.add(ids.map(song).into());
-    assert_eq!(copies.progress(ids), Some(Progress::Waiting));
-    assert_eq!(copies.progress(["a", "other"]), None);
-    assert_eq!(copies.progress([]), None);
-    wait(|| copies.progress(ids) == Some(Progress::Done));
+    assert_eq!(downloads.progress(ids), Some(Progress::Waiting));
+    assert_eq!(downloads.progress(["a", "other"]), None);
+    assert_eq!(downloads.progress([]), None);
+    wait(|| downloads.progress(ids) == Some(Progress::Done));
     let asked = lock(&shelf).asked.clone();
     let songs = asked.iter().filter(|it| it.ends_with("from 0"));
     let songs: Vec<_> = songs.collect();
     assert_eq!(songs, ["b from 0", "a from 0", "c from 0"]);
-    let done = copies.songs(&account).into_iter().map(|song| song.id);
-    assert_eq!(done.collect::<Vec<_>>(), ids);
+    let done = downloads.songs();
+    assert_eq!(done, ids);
     assert_eq!(kept(directory.path(), "covers").len(), 1);
 
     // It stays for the songs that are left.
-    remove(&downloads, &["a", "b"]);
+    downloads.remove(&["a", "b"]);
     wait(|| kept(directory.path(), "songs").len() == 1);
-    assert!(copies.cover("cover-c").is_some_and(|cover| cover.exists()));
-    assert_eq!(copies.progress(ids), None);
-    remove(&downloads, &["c"]);
+    assert!(
+        downloads
+            .cover("cover-c")
+            .is_some_and(|cover| cover.exists())
+    );
+    assert_eq!(downloads.progress(ids), None);
+    downloads.remove(&["c"]);
     wait(|| kept(directory.path(), "covers").is_empty());
-    assert!(copies.songs(&account).is_empty());
+    assert!(downloads.songs().is_empty());
     Ok(())
 }
 
@@ -380,24 +446,20 @@ fn what_was_asked_for_is_not_forgotten_when_the_application_ends() -> TestResult
     let shelf = shelf(sound(7));
     lock(&shelf).is_slow = true;
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     let ids = ["d", "c", "b", "a"];
     downloads.add(ids.map(song).into());
     wait(|| is_begun(&downloads, "d"));
-    remove(&downloads, &["b"]);
+    downloads.remove(&["b"]);
     drop(downloads);
     lock(&shelf).is_slow = false;
     lock(&shelf).asked.clear();
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     wait(|| is_done(&downloads, "a"));
     let asked = lock(&shelf).asked.clone();
     assert!(!asked[0].ends_with("from 0"), "{asked:?}");
-    let songs = downloads
-        .copies()
-        .songs(&account)
-        .into_iter()
-        .map(|song| song.id);
-    assert_eq!(songs.collect::<Vec<_>>(), ["d", "c", "a"]);
+    let songs = downloads.songs();
+    assert_eq!(songs, ["d", "c", "a"]);
     assert_eq!(heard(&downloads, "d")?, sound(7));
     assert_eq!(kept(directory.path(), "songs").len(), 3);
     Ok(())
@@ -408,12 +470,12 @@ fn a_song_removed_before_the_downloads_are_read_does_not_come_back() -> TestResu
     let directory = tempfile::tempdir()?;
     let shelf = shelf(sound(7));
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     downloads.add(vec![song("one")]);
     wait(|| is_done(&downloads, "one"));
-    downloads.be(Some(&account));
+    downloads.downloads.be([&account]);
     downloads.add(vec![song("one")]);
-    remove(&downloads, &["one"]);
+    downloads.remove(&["one"]);
     wait(|| kept(directory.path(), "songs").is_empty());
     assert_eq!(progress(&downloads, "one"), None);
     Ok(())
@@ -425,18 +487,18 @@ fn a_song_asked_for_again_as_soon_as_it_is_cancelled_is_whole() -> TestResult {
     let shelf = shelf(sound(7));
     lock(&shelf).is_slow = true;
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     for _ in 0..3 {
         downloads.add(vec![song("one")]);
         wait(|| is_begun(&downloads, "one"));
-        remove(&downloads, &["one"]);
+        downloads.remove(&["one"]);
         downloads.add(vec![song("one")]);
-        remove(&downloads, &["one"]);
+        downloads.remove(&["one"]);
     }
     downloads.add(vec![song("one")]);
     wait(|| is_done(&downloads, "one"));
     assert_eq!(heard(&downloads, "one")?, sound(7));
-    assert!(downloads.copies().cover("cover-one").is_some());
+    assert!(downloads.cover("cover-one").is_some());
     Ok(())
 }
 
@@ -446,17 +508,17 @@ fn names_that_lead_elsewhere_stay_in_the_directory() -> TestResult {
     let shelf = shelf(sound(7));
     let address = serve(&shelf)?;
     let account = account_of("../../Ada", &address)?;
-    let downloads = open(&directory.path().join("songs"), &account)?;
+    let downloads = open(&directory.path().join("songs"), &account);
     let strange = Song {
         cover: Some("../../cover".to_owned()),
         ..song("../../../one")
     };
     downloads.add(vec![strange.clone(), song("ONE"), song("one")]);
     let ids = [&*strange.id, "ONE", "one"];
-    wait(|| downloads.copies().progress(ids) == Some(Progress::Done));
+    wait(|| downloads.progress(ids) == Some(Progress::Done));
     assert_eq!(fs::read_dir(directory.path())?.count(), 1);
     assert_eq!(kept(&directory.path().join("songs"), "songs").len(), 3);
-    remove(&downloads, &["..", ""]);
+    downloads.remove(&["..", ""]);
     downloads.add(vec![song("after")]);
     wait(|| is_done(&downloads, "after"));
     assert!(is_done(&downloads, "one"));
@@ -469,31 +531,71 @@ fn each_listener_has_their_own_downloads() -> TestResult {
     let shelf = shelf(sound(7));
     let address = serve(&shelf)?;
     let (ada, bo) = (account(&address)?, account_of("Bo", &address)?);
-    let downloads = open(directory.path(), &ada)?;
-    let copies = downloads.copies();
-    downloads.add(vec![song("one")]);
-    wait(|| is_done(&downloads, "one"));
+    let of_ada = open(directory.path(), &ada);
+    let of_bo = Opened {
+        downloads: Arc::clone(&of_ada.downloads),
+        account: bo.clone(),
+    };
+    of_ada.add(vec![song("one")]);
+    wait(|| is_done(&of_ada, "one"));
     let night = Listing {
         id: Some("night".to_owned()),
         title: Some("Night".to_owned()),
         songs: vec!["one".to_owned()],
     };
-    copies.keep_playlists(&ada, vec![night.clone()]);
-    downloads.be(Some(&bo));
-    assert!(copies.of("one").is_none() && copies.songs(&ada).is_empty());
-    downloads.add(vec![song("other")]);
-    wait(|| is_done(&downloads, "other"));
-    assert_eq!(copies.songs(&bo).len(), 1);
-    downloads.be(None);
-    assert!(copies.songs(&bo).is_empty() && copies.cover("cover-other").is_none());
-    downloads.add(vec![song("third")]);
-    assert_eq!(progress(&downloads, "third"), None);
+    let copies = of_ada.downloads.copies();
+    copies.keep_playlists(&ada.owner(), vec![night.clone()]);
+    of_ada.downloads.be([&bo]);
+    assert!(of_ada.of("one").is_none() && of_ada.songs().is_empty());
+    of_bo.add(vec![song("other")]);
+    wait(|| is_done(&of_bo, "other"));
+    assert_eq!(of_bo.songs(), ["other"]);
+    of_ada.downloads.be([]);
+    assert!(of_bo.songs().is_empty() && of_bo.cover("cover-other").is_none());
+    of_bo.add(vec![song("third")]);
+    assert_eq!(progress(&of_bo, "third"), None);
     // Signed in again, with another token.
-    downloads.be(Some(&account_of("ada", &address)?));
-    wait(|| is_done(&downloads, "one"));
-    assert_eq!(copies.songs(&ada).len(), 1);
-    assert_eq!(copies.playlists(&ada), [night]);
-    assert_eq!(copies.playlists(&bo), []);
+    of_ada.downloads.be([&account_of("ada", &address)?]);
+    wait(|| is_done(&of_ada, "one"));
+    assert_eq!(of_ada.songs(), ["one"]);
+    assert_eq!(copies.playlists(&ada.owner()), [night]);
+    assert_eq!(copies.playlists(&bo.owner()), []);
+    let listeners = || fs::read_dir(directory.path()).map_or(0, Iterator::count);
+    assert_eq!(listeners(), 2);
+    of_ada.downloads.forget(&ada.owner());
+    assert!(of_ada.songs().is_empty());
+    wait(|| listeners() == 1);
+    Ok(())
+}
+
+#[test]
+fn a_server_that_is_off_does_not_hold_the_downloads_of_another() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let (off, on) = (shelf(sound(7)), shelf(sound(3)));
+    lock(&off).is_hidden = true;
+    let (ada, bo) = (account(&serve(&off)?)?, account_of("Bo", &serve(&on)?)?);
+    let of_ada = open(directory.path(), &ada);
+    let of_bo = Opened {
+        downloads: Arc::clone(&of_ada.downloads),
+        account: bo.clone(),
+    };
+    of_ada.downloads.be([&ada, &bo]);
+    // The two servers give them the same names.
+    of_ada.add(vec![song("one")]);
+    of_bo.add(vec![song("one")]);
+    wait(|| is_done(&of_bo, "one"));
+    assert_eq!(progress(&of_ada, "one"), Some(Progress::Waiting));
+    let both = [named(&ada, "one"), named(&bo, "one")];
+    let copies = of_ada.downloads.copies();
+    let progress = || copies.progress(both.iter().map(String::as_str));
+    assert_eq!(progress(), Some(Progress::Waiting));
+    let asked = copies.all().into_iter().map(|it| it.song.id);
+    assert_eq!(asked.collect::<Vec<_>>(), both);
+
+    lock(&off).is_hidden = false;
+    of_ada.resume();
+    wait(|| progress() == Some(Progress::Done));
+    assert!(heard(&of_ada, "one")? == sound(7) && heard(&of_bo, "one")? == sound(3));
     Ok(())
 }
 
@@ -503,15 +605,14 @@ fn a_song_without_room_leaves_the_others_and_is_copied_once_one_is_removed() -> 
     let shelf = shelf(sound(7));
     lock(&shelf).told_size = Some(1 << 60);
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     let ids = ["one", "two"];
     downloads.add(ids.map(song).into());
-    let copies = downloads.copies();
-    wait(|| copies.progress(ids) == Some(Progress::NoRoom));
+    wait(|| downloads.progress(ids) == Some(Progress::NoRoom));
     assert!(is_done(&downloads, "two"));
     lock(&shelf).told_size = None;
-    remove(&downloads, &["other"]);
-    wait(|| copies.progress(ids) == Some(Progress::Done));
+    downloads.remove(&["other"]);
+    wait(|| downloads.progress(ids) == Some(Progress::Done));
     Ok(())
 }
 
@@ -521,16 +622,13 @@ fn a_song_that_the_server_has_no_more_does_not_hold_up_the_others() -> TestResul
     let shelf = shelf(sound(7));
     lock(&shelf).song = None;
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     downloads.add(vec![song("one")]);
     wait(|| progress(&downloads, "one") == Some(Progress::Gone));
     lock(&shelf).song = Some(sound(7));
     downloads.add(vec![song("two")]);
     wait(|| is_done(&downloads, "two"));
-    assert_eq!(
-        downloads.copies().progress(["one", "two"]),
-        Some(Progress::Gone)
-    );
+    assert_eq!(downloads.progress(["one", "two"]), Some(Progress::Gone));
     Ok(())
 }
 
@@ -540,16 +638,16 @@ fn a_page_in_place_of_the_server_is_not_kept() -> TestResult {
     let shelf = shelf(sound(7));
     lock(&shelf).is_hidden = true;
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     downloads.add(vec![song("one")]);
     thread::sleep(Duration::from_millis(200));
     assert_eq!(progress(&downloads, "one"), Some(Progress::Waiting));
     lock(&shelf).is_hidden = false;
     downloads.resume();
     wait(|| is_done(&downloads, "one"));
-    let copy = downloads.copies().of("one").ok_or("the song is not here")?;
+    let copy = downloads.of("one").ok_or("the song is not here")?;
     assert!(copy.lyrics()?.is_some());
-    assert!(downloads.copies().cover("cover-one").is_some());
+    assert!(downloads.cover("cover-one").is_some());
     Ok(())
 }
 
@@ -559,7 +657,7 @@ fn an_account_that_is_refused_is_not_tried_again() -> TestResult {
     let shelf = shelf(sound(7));
     lock(&shelf).is_closed = true;
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     downloads.add(vec![song("one"), song("two")]);
     wait(|| !lock(&shelf).asked.is_empty());
     for _ in 0..3 {
@@ -572,9 +670,9 @@ fn an_account_that_is_refused_is_not_tried_again() -> TestResult {
 
     // The listener signs in again.
     lock(&shelf).is_closed = false;
-    downloads.be(Some(&account));
+    downloads.downloads.be([&account]);
     let ids = ["one", "two", "three"];
-    wait(|| downloads.copies().progress(ids) == Some(Progress::Done));
+    wait(|| downloads.progress(ids) == Some(Progress::Done));
     Ok(())
 }
 
@@ -592,8 +690,10 @@ fn follow(account: &Account, copies: &Copies) -> std::io::Result<(Sources, Recei
     };
     let sources = Sources::open(
         Place::Directories(Vec::new()),
-        Some(account.clone()),
-        vec![("one".to_owned(), true)],
+        vec![ToRead {
+            account: account.clone(),
+            listed: vec![(named(account, "one"), true)],
+        }],
         Vec::new(),
         Kept {
             copies: copies.clone(),
@@ -620,24 +720,25 @@ fn without_the_server_there_is_what_was_copied() -> TestResult {
     let directory = tempfile::tempdir()?;
     let shelf = shelf(sound(7));
     let account = account(&serve(&shelf)?)?;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     downloads.add(vec![song("one"), song("two")]);
     wait(|| is_done(&downloads, "two"));
-    let copies = downloads.copies();
     let listing = |title: &str, songs: &[&str]| Listing {
         id: Some(title.to_owned()),
         title: Some(title.to_owned()),
-        songs: songs.iter().map(|&song| song.to_owned()).collect(),
+        songs: songs.iter().map(|song| named(&account, song)).collect(),
     };
     let night = listing("Night", &["gone", "two", "one"]);
-    copies.keep_playlists(&account, vec![night, listing("Day", &["gone"])]);
+    let playlists = vec![night, listing("Day", &["gone"])];
+    let copies = downloads.downloads.copies();
+    copies.keep_playlists(&account.owner(), playlists);
     drop(downloads);
 
     // Another run of the application.
     lock(&shelf).is_hidden = true;
-    let downloads = open(directory.path(), &account)?;
+    let downloads = open(directory.path(), &account);
     wait(|| is_done(&downloads, "two"));
-    let (sources, news) = follow(&account, downloads.copies())?;
+    let (sources, news) = follow(&account, downloads.downloads.copies())?;
     let records = records_of(&news, 2)?;
     let playlists = records.playlists().iter();
     let playlists: Vec<_> = playlists
@@ -645,30 +746,34 @@ fn without_the_server_there_is_what_was_copied() -> TestResult {
         .collect();
     // The server is still to be told that the first is in the list.
     assert_eq!(playlists, [(None, 1), (Some("Night"), 2)]);
-    let track = records.find("one").ok_or("the song is not here")?;
+    let track = records
+        .find(&named(&account, "one"))
+        .ok_or("the song is not here")?;
     assert!(track.server().is_some());
     assert_eq!(fs::read(track.address())?, sound(7));
     assert_eq!(track.cover(300)?.as_deref(), Some(&b"a cover"[..]));
     assert!(track.lyrics()?.is_some());
 
-    remove(&downloads, &["two"]);
+    downloads.remove(&["two"]);
     sources.follow_copies();
     let after = records_of(&news, 1)?;
-    assert_eq!(after.find("one"), Some(track));
-    remove(&downloads, &["one"]);
+    assert_eq!(after.find(&named(&account, "one")), Some(track));
+    downloads.remove(&["one"]);
     assert!(track.address().starts_with("http"));
     Ok(())
 }
 
-/// The application, whose listener is signed in, on the page of the only album.
-fn at_the_album(
+/// The application, whose listener is signed in to these servers.
+fn start(
     directory: &Path,
-    account: &Account,
+    accounts: &[&Account],
 ) -> Result<(Stage, Receiver<News>), Box<dyn std::error::Error>> {
     let kept_in = directory.join("kept");
-    let downloads = downloads::open(&kept_in, directory.join("downloads"))?;
-    fs::create_dir_all(&kept_in)?;
-    fs::write(kept_in.join("server.json"), serde_json::to_vec(account)?)?;
+    let mut servers = Servers::open(kept_in.join(KEPT));
+    for &account in accounts {
+        servers.link(account.clone(), None)?;
+    }
+    let downloads = downloads::open(&kept_in, directory.join("downloads"));
     let (tell, news) = mpsc::channel();
     let tell = Mutex::new(tell);
     let tell = move |told| {
@@ -680,6 +785,15 @@ fn at_the_album(
     let nowhere = Place::Directories(Vec::new());
     stage.start(nowhere, kept_in, downloads, "en", Arc::new(tell))?;
     until(&mut stage, &news, |stage| !stage.awaits_server())?;
+    Ok((stage, news))
+}
+
+/// On the page of the only album.
+fn at_the_album(
+    directory: &Path,
+    account: &Account,
+) -> Result<(Stage, Receiver<News>), Box<dyn std::error::Error>> {
+    let (mut stage, news) = start(directory, &[account])?;
     touch(&mut stage, Target::Entry(Section::Music));
     touch(&mut stage, Target::Cell(0));
     Ok((stage, news))
@@ -763,6 +877,7 @@ fn a_download_is_given_up_from_the_options_and_keeps_what_is_whole() -> TestResu
     let directory = tempfile::tempdir()?;
     let shelf = shelf(sound(7));
     let account = account(&serve(&shelf)?)?;
+    let one = named(&account, "one");
     let (mut stage, news) = at_the_album(directory.path(), &account)?;
     stage.touch(
         stage::Target::Browsing(Target::Spot(Spot::Song(0))),
@@ -771,7 +886,7 @@ fn a_download_is_given_up_from_the_options_and_keeps_what_is_whole() -> TestResu
     choose(&mut stage, Deed::Start)?;
     assert_eq!(stage.take_notice(), Some(Notice::DownloadStarted));
     until(&mut stage, &news, |stage| {
-        stage.browsing.is_downloaded("one")
+        stage.browsing.is_downloaded(&one)
     })?;
     assert_eq!(stage.browsing.progress_of(ALBUM), None);
 
@@ -784,7 +899,7 @@ fn a_download_is_given_up_from_the_options_and_keeps_what_is_whole() -> TestResu
     assert_eq!(deeds(&stage), [Deed::Cancel, Deed::Remove]);
     choose(&mut stage, Deed::Cancel)?;
     assert_eq!(stage.browsing.progress_of(ALBUM), None);
-    assert!(stage.browsing.is_downloaded("one"));
+    assert!(stage.browsing.is_downloaded(&one));
 
     // What is here can go too.
     stage.press(Button::Menu);
@@ -794,8 +909,132 @@ fn a_download_is_given_up_from_the_options_and_keeps_what_is_whole() -> TestResu
     assert_eq!(stage.removed(), 1);
     stage.press(Button::Right);
     stage.press(Button::Confirm);
-    assert!(!stage.browsing.is_downloaded("one") && !has_row(&stage));
+    assert!(!stage.browsing.is_downloaded(&one) && !has_row(&stage));
     stage.press(Button::Menu);
     assert_eq!(deeds(&stage), [Deed::Start]);
+    Ok(())
+}
+
+#[test]
+fn a_server_that_refuses_the_listener_is_left_without_the_others() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let (closed, open) = (shelf(sound(3)), shelf(sound(7)));
+    lock(&closed).is_closed = true;
+    let refused = account(&serve(&closed)?)?;
+    let kept = account(&serve(&open)?)?;
+    let (mut stage, news) = start(directory.path(), &[&refused, &kept])?;
+    until(&mut stage, &news, |stage| {
+        stage.trouble(&refused.owner()) == Some(Trouble::Refused)
+    })?;
+    assert_eq!(stage.trouble(&kept.owner()), None);
+    touch(&mut stage, Target::Entry(Section::Music));
+    touch(&mut stage, Target::Cell(0));
+    touch(&mut stage, BUTTON);
+    until(&mut stage, &news, is_all_done)?;
+
+    stage.press(Button::Back);
+    touch(&mut stage, Target::Entry(Section::Settings));
+    touch(&mut stage, Target::Setting(Setting::Server(1)));
+    assert_eq!(stage.question(), Some((Question::SignOut(1), false)));
+    stage.press(Button::Back);
+    touch(&mut stage, Target::Setting(Setting::SignOut(1)));
+    assert_eq!(stage.question(), None);
+
+    touch(&mut stage, Target::Setting(Setting::Server(0)));
+    assert!(stage.linking().is_some());
+    stage.press(Button::Back);
+    assert!(stage.linking().is_none());
+    touch(&mut stage, Target::Setting(Setting::SignOut(0)));
+    assert_eq!(stage.question(), Some((Question::SignOut(0), false)));
+    stage.press(Button::Right);
+    stage.press(Button::Confirm);
+    let owners = stage.servers().iter().map(|it| it.account.owner());
+    assert_eq!(owners.collect::<Vec<_>>(), [kept.owner()]);
+    assert_eq!(stage.browsing.setting(), Setting::Server(0));
+    until(&mut stage, &news, |stage| !stage.awaits_server())?;
+    assert!(is_all_done(&stage));
+    Ok(())
+}
+
+/// The songs of each album.
+fn songs(stage: &Stage) -> Vec<Vec<String>> {
+    let albums = stage.browsing.records().albums().iter();
+    let songs = albums.map(|it| it.songs.iter().map(|song| song.id.clone()).collect());
+    songs.collect()
+}
+
+/// To link them in another order.
+fn unlink(directory: &Path) -> std::io::Result<()> {
+    fs::remove_file(directory.join("kept").join(KEPT))
+}
+
+#[test]
+fn what_two_servers_have_is_played_from_the_one_that_it_was_copied_from() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let shelves = [shelf(sound(3)), shelf(sound(7))];
+    let ada = account(&serve(&shelves[0])?)?;
+    let bo = account_of("Bo", &serve(&shelves[1])?)?;
+    let (mut stage, news) = at_the_album(directory.path(), &bo)?;
+    let one = named(&bo, "one");
+    stage.touch(
+        stage::Target::Browsing(Target::Spot(Spot::Song(0))),
+        Button::Menu,
+    );
+    choose(&mut stage, Deed::Start)?;
+    until(&mut stage, &news, |stage| {
+        stage.browsing.is_downloaded(&one)
+    })?;
+    drop(stage);
+    unlink(directory.path())?;
+
+    let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
+    until(&mut stage, &news, |stage| {
+        stage.browsing.records().find(&one).is_some()
+    })?;
+    let two = named(&ada, "two");
+    assert_eq!(songs(&stage), [[one.clone(), two.clone()]]);
+    let copies = directory.path().join("downloads");
+    let listeners = || fs::read_dir(&copies).map_or(0, Iterator::count);
+    assert_eq!(listeners(), 1);
+
+    touch(&mut stage, Target::Entry(Section::Settings));
+    touch(&mut stage, Target::Setting(Setting::Server(1)));
+    stage.press(Button::Right);
+    stage.press(Button::Confirm);
+    until(&mut stage, &news, |stage| {
+        stage.browsing.records().find(&one).is_none()
+    })?;
+    assert_eq!(songs(&stage), [[named(&ada, "one"), two]]);
+    wait(|| listeners() == 0);
+    Ok(())
+}
+
+#[test]
+fn an_album_without_an_artist_changes_servers_as_a_whole() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let shelves = [shelf(sound(3)), shelf(sound(7))];
+    for shelf in &shelves {
+        lock(shelf).has_no_album_artist = true;
+    }
+    let ada = account(&serve(&shelves[0])?)?;
+    let bo = account_of("Bo", &serve(&shelves[1])?)?;
+    let of = |account| ["one", "two"].map(|song| named(account, song));
+    let of_bo = open(&directory.path().join("downloads"), &bo);
+    of_bo.add(vec![song("one")]);
+    wait(|| is_done(&of_bo, "one"));
+    let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
+    until(&mut stage, &news, |stage| {
+        stage.browsing.is_downloaded(&named(&bo, "one"))
+    })?;
+    while let Ok(news) = news.recv_timeout(Duration::from_millis(200)) {
+        stage.learn(news);
+    }
+    assert_eq!(songs(&stage), [of(&ada)]);
+    drop(stage);
+
+    of_bo.add(vec![song("two")]);
+    wait(|| is_done(&of_bo, "two"));
+    let (mut stage, news) = start(directory.path(), &[])?;
+    until(&mut stage, &news, |stage| songs(stage) == [of(&bo)])?;
     Ok(())
 }

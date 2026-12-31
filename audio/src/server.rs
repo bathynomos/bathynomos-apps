@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod jellyfin;
+pub mod scoped;
 pub mod subsonic;
 
 use std::collections::HashSet;

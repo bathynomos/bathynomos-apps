@@ -271,12 +271,8 @@
         <translation>허용</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>서버에서 로그아웃할까요?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>음악은 서버에 남아요.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>음악은 서버에 남아요. 다운로드는 삭제돼요.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +310,13 @@
         <translation>이 USB 드라이브에 있는 것을 재생할까요?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>재생이 멈춰요. 음악은 서버에 남아요.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>재생이 멈춰요. 음악은 서버에 남아요. 다운로드는 삭제돼요.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>%1에서 로그아웃할까요?</translation>
     </message>
 </context>
 <context>
@@ -366,6 +367,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>서버에 음악이 없어요. 음악이나 오디오북이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>어느 서버에도 음악이 없어요. 음악이나 오디오북이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
     </message>
 </context>
 <context>
@@ -568,15 +573,6 @@
         <translation>%1 계정으로 로그인됨(%2)</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>음악 서버</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>연결</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB 드라이브</translation>
     </message>
@@ -623,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Audio가 드라이브에 있는 것을 재생할 수 있는지는 시스템에서 정해요.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>로그인</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>로그아웃</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>음악 서버 연결</translation>
     </message>
 </context>
 <context>

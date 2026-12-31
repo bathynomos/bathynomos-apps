@@ -60,8 +60,13 @@ pub enum Tab {
 /// What the settings have, from the top to the bottom.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Setting {
+    /// The one at this place.
+    Server(usize),
+    /// Signs out of the one at this place, which refuses the listener.
+    SignOut(usize),
+    /// Links another one.
     #[default]
-    Server,
+    AnotherServer,
     /// Whether the application may read them.
     Drives,
     /// Whether the downloads may use it.
@@ -81,8 +86,12 @@ pub enum Sign {
     Nudge(Option<Direction>),
     /// The listener leaves the application.
     Leave,
-    /// They chose the server in the settings.
-    Server,
+    /// They chose the server at this place in the settings.
+    Server(usize),
+    /// They sign out of the server at this place.
+    SignOut(usize),
+    /// They link another one.
+    AnotherServer,
     /// They chose the drives there.
     Drives,
     /// They chose there whether the downloads may use mobile data.
@@ -280,6 +289,7 @@ pub struct Browsing {
     /// How many cards a line of a grid has.
     columns: usize,
     setting: Setting,
+    servers: Vec<bool>,
     /// The settings have the drives too.
     offers_drives: bool,
     offers_mobile_data: bool,
@@ -329,6 +339,7 @@ impl Browsing {
             options: None,
             columns: 1,
             setting: Setting::default(),
+            servers: Vec::new(),
             offers_drives: false,
             offers_mobile_data: false,
             offers_updates: false,
@@ -927,6 +938,9 @@ impl Browsing {
             }
             (Target::Button, None) if self.section() == Section::Home => {}
             (Target::Setting(setting), None) if self.section() == Section::Settings => {
+                if !self.settings().any(|it| it == setting) {
+                    return false;
+                }
                 self.setting = setting;
             }
             _ => return false,
@@ -1009,6 +1023,19 @@ impl Browsing {
         self.offers_history = offers_history;
     }
 
+    /// The settings have these servers, each with whether it refuses the listener.
+    pub fn show_servers(&mut self, servers: Vec<bool>) {
+        self.servers = servers;
+        if let Setting::Server(place) | Setting::SignOut(place) = self.setting
+            && !self.settings().any(|it| it == self.setting)
+        {
+            self.setting = match self.servers.get(place) {
+                Some(_) => Setting::Server(place),
+                None => Setting::AnotherServer,
+            };
+        }
+    }
+
     /// What the settings have here, from the top to the bottom.
     fn settings(&self) -> impl Iterator<Item = Setting> {
         let drives = self.offers_drives.then_some(Setting::Drives);
@@ -1016,10 +1043,14 @@ impl Browsing {
         let updates = self.offers_updates.then_some(Setting::Updates);
         let history = [Setting::History, Setting::EraseHistory]
             .map(|setting| self.offers_history.then_some(setting));
-        [Some(Setting::Server), drives, mobile_data, updates]
-            .into_iter()
-            .chain(history)
-            .flatten()
+        let others = [Some(Setting::AnotherServer), drives, mobile_data, updates];
+        let others = others.into_iter().chain(history).flatten();
+        let servers = self.servers.iter().enumerate();
+        let servers = servers.flat_map(|(place, is_refused)| {
+            let sign_out = is_refused.then_some(Setting::SignOut(place));
+            [Some(Setting::Server(place)), sign_out]
+        });
+        servers.flatten().chain(others)
     }
 
     /// The one that has the focus.
@@ -1162,7 +1193,9 @@ impl Browsing {
     fn press_on_settings(&mut self, button: Button) {
         match button {
             Button::Confirm => self.signs.push(match self.setting {
-                Setting::Server => Sign::Server,
+                Setting::Server(place) => Sign::Server(place),
+                Setting::SignOut(place) => Sign::SignOut(place),
+                Setting::AnotherServer => Sign::AnotherServer,
                 Setting::Drives => Sign::Drives,
                 Setting::MobileData => Sign::MobileData,
                 Setting::Updates => Sign::Updates,
@@ -1185,7 +1218,8 @@ impl Browsing {
             menu::Step::Moved | menu::Step::Home => {}
             menu::Step::Choose(section) => {
                 self.menu.open(section);
-                self.setting = Setting::default();
+                let first = self.settings().next();
+                self.setting = first.unwrap_or_default();
                 self.is_on_tabs = false;
             }
             menu::Step::Leave => self.signs.push(Sign::Leave),
@@ -1579,14 +1613,14 @@ mod tests {
         ];
         press(&mut browsing, &to_drives);
         let nowhere = Sign::Nudge(Some(Direction::Down));
-        assert_eq!(browsing.take_signs(), [nowhere, Sign::Server]);
+        assert_eq!(browsing.take_signs(), [nowhere, Sign::AnotherServer]);
 
         let mut browsing = Browsing::default();
         browsing.offer_drives(true);
         press(&mut browsing, &to_drives);
         assert_eq!(browsing.take_signs(), [Sign::Drives]);
         press(&mut browsing, &[Button::Up, Button::Confirm]);
-        assert_eq!(browsing.take_signs(), [Sign::Server]);
+        assert_eq!(browsing.take_signs(), [Sign::AnotherServer]);
     }
 
     #[test]
@@ -1828,11 +1862,15 @@ mod tests {
             songs: ["Dawn 2", "Dawn 1", "Dawn 2"].map(str::to_owned).into(),
         };
         let mut browsing = Browsing::default();
-        browsing.renew(Records::join(&Shelf::default(), &server(Vec::new()), &[]));
+        browsing.renew(Records::join(
+            &Shelf::default(),
+            &[&server(Vec::new())],
+            &[],
+        ));
         assert!(!browsing.tabs().contains(&Tab::Playlists));
         browsing.renew(Records::join(
             &Shelf::default(),
-            &server(vec![night()]),
+            &[&server(vec![night()])],
             &[],
         ));
         press(&mut browsing, &[Button::Up, Button::Right, Button::Confirm]);
@@ -1844,7 +1882,7 @@ mod tests {
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
         browsing.renew(Records::join(
             &Shelf::default(),
-            &server(vec![night()]),
+            &[&server(vec![night()])],
             &[],
         ));
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
@@ -1882,16 +1920,16 @@ mod tests {
         };
         let mut browsing = Browsing::default();
         let all = server(&["High", "Low", "Slack"]);
-        browsing.renew(Records::join(&Shelf::default(), &all, &[]));
+        browsing.renew(Records::join(&Shelf::default(), &[&all], &[]));
         let of = Of::Playlist(0);
         let focus = on_song(1);
         browsing.leaves.push(Leaf::Songs { of, focus });
-        browsing.renew(Records::join(&songs("drive", &["Low"]), &all, &[]));
+        browsing.renew(Records::join(&songs("drive", &["Low"]), &[&all], &[]));
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
-        browsing.renew(Records::join(&Shelf::default(), &all, &[]));
+        browsing.renew(Records::join(&Shelf::default(), &[&all], &[]));
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
         // The song is taken out of the list elsewhere.
-        browsing.renew(Records::join(&Shelf::default(), &server(&["High"]), &[]));
+        browsing.renew(Records::join(&Shelf::default(), &[&server(&["High"])], &[]));
         let focus = on_song(0);
         assert_eq!(browsing.leaf(), Some(Leaf::Songs { of, focus }));
     }

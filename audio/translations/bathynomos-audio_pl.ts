@@ -273,12 +273,8 @@
         <translation>Zezwól</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Wylogować się z serwera?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Twoja muzyka zostanie na serwerze.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Twoja muzyka zostanie na serwerze. Pobrane pliki zostaną usunięte.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -318,8 +314,13 @@
         <translation>Odtworzyć zawartość tej pamięci USB?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Odtwarzanie zostanie zatrzymane. Twoja muzyka zostanie na serwerze.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Odtwarzanie zostanie zatrzymane. Twoja muzyka zostanie na serwerze. Pobrane pliki zostaną usunięte.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Wylogować się z serwera %1?</translation>
     </message>
 </context>
 <context>
@@ -370,6 +371,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Na twoim serwerze nie ma muzyki. Możesz też podłączyć pamięć USB z muzyką lub audiobookami.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Na twoich serwerach nie ma muzyki. Możesz też podłączyć pamięć USB z muzyką lub audiobookami.</translation>
     </message>
 </context>
 <context>
@@ -572,15 +577,6 @@
         <translation>Zalogowano jako %1 na %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Serwer muzyki</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Połącz</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>Pamięci USB</translation>
     </message>
@@ -627,6 +623,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>To system decyduje, czy Audio może odtwarzać zawartość nośnika.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Zaloguj się</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Wyloguj się</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Połącz serwer muzyki</translation>
     </message>
 </context>
 <context>

@@ -160,9 +160,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     #[cfg(target_os = "android")]
     stage.offer_mobile_data(MobileData::new(&kept_in).is_allowed());
     #[cfg(target_os = "android")]
-    let downloads = downloads::of_process(&kept_in, downloaded_in)?;
+    let downloads = downloads::of_process(&kept_in, downloaded_in);
     #[cfg(not(target_os = "android"))]
-    let downloads = downloads::open(&kept_in, downloaded_in)?;
+    let downloads = downloads::open(&kept_in, downloaded_in);
     let window = Window::open(stage, place, kept_in, downloads, language)?;
     info!("the window is open");
     listen(&window)?;

@@ -2,6 +2,13 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.7
+
+### Audio
+
+- Audio lit ensemble la musique de plusieurs serveurs, dont ses réglages donnent la liste. Quand l’un est éteint ou vous refuse, les autres jouent toujours.
+- Votre serveur est à relier de nouveau, et votre musique à télécharger de nouveau.
+
 ## 0.4.6
 
 ### Pour les trois

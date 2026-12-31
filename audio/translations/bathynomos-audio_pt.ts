@@ -272,12 +272,8 @@
         <translation>Permitir</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Sair da conta no seu servidor?</translation>
-    </message>
-    <message>
-        <source>Your music stays on the server.</source>
-        <translation>Sua música fica no servidor.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Sua música fica no servidor. Os downloads são removidos.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -316,8 +312,13 @@
         <translation>Reproduzir o que há nesta unidade USB?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>A reprodução vai parar. Sua música fica no servidor.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>A reprodução vai parar. Sua música fica no servidor. Os downloads são removidos.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Sair da conta em %1?</translation>
     </message>
 </context>
 <context>
@@ -368,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Seu servidor não tem músicas. Você também pode conectar uma unidade USB com suas músicas ou seus audiolivros.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Seus servidores não têm músicas. Você também pode conectar uma unidade USB com suas músicas ou seus audiolivros.</translation>
     </message>
 </context>
 <context>
@@ -570,15 +575,6 @@
         <translation>Você entrou como %1, em %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Servidor de música</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Vincular</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>Unidades USB</translation>
     </message>
@@ -625,6 +621,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>O sistema decide se o Audio pode reproduzir o que há em uma unidade.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Entrar</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Sair da conta</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Vincular servidor de música</translation>
     </message>
 </context>
 <context>

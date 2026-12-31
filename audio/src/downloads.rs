@@ -1,18 +1,19 @@
-//! The songs copied from the server, to listen to them without it.
+//! The songs copied from the servers, to listen to them without those.
 
 mod place;
 
-use std::collections::HashSet;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-#[cfg(target_os = "android")]
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fs, io};
 
 use bathynomos_kit::copying::{self, Halt, Part};
 pub use bathynomos_kit::downloads::Progress;
 use bathynomos_kit::downloads::{self, Content, Going, State, Underway};
 use bathynomos_kit::network::MobileData;
+use bathynomos_kit::servers::{Account as _, Servers};
 use bathynomos_kit::{files, http};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
@@ -22,9 +23,8 @@ use crate::library::Song;
 use crate::linking::Trouble;
 use crate::lyrics::Lyrics;
 use crate::records::Listing;
-use crate::server::account::Account;
-#[cfg(target_os = "android")]
-use crate::server::account::KEPT;
+use crate::server::account::{Account, KEPT};
+use crate::server::scoped::scope_of;
 use crate::server::{Error, Server};
 use place::{Place, safe};
 
@@ -184,18 +184,36 @@ pub struct Download {
     pub size: Option<u64>,
 }
 
+type OfServer = downloads::Copies<Songs>;
+
 /// What is here, for all those who play it or show it.
 #[derive(Clone, Default)]
 pub struct Copies {
     /// Has a directory for each listener.
     directory: PathBuf,
-    songs: downloads::Copies<Songs>,
+    /// Those of each server, by the owner of its account.
+    each: Arc<Mutex<Vec<(String, OfServer)>>>,
 }
 
 impl Copies {
+    fn each(&self) -> Vec<(String, OfServer)> {
+        lock(&self.each).clone()
+    }
+
+    fn of_owner(&self, owner: &str) -> Option<OfServer> {
+        let each = lock(&self.each);
+        let copies = each.iter().find(|(it, _)| it == owner);
+        copies.map(|(_, copies)| copies.clone())
+    }
+
+    /// Those of the server that gives something this name.
+    fn of_server(&self, name: &str) -> Option<OfServer> {
+        self.of_owner(scope_of(name)?)
+    }
+
     /// `None` until the song is whole.
     pub fn of(&self, song: &str) -> Option<Copy> {
-        let directory = self.songs.read(|state| {
+        let directory = self.of_server(song)?.read(|state| {
             let listener = state.owner()?;
             state.is_whole(song).then(|| listener.place.song(song))
         })?;
@@ -207,27 +225,39 @@ impl Copies {
 
     /// The file of the [cover](Song::cover) with this name.
     pub fn cover(&self, name: &str) -> Option<PathBuf> {
-        self.songs
+        self.of_server(name)?
             .read(|state| Some(state.owner()?.place.cover(&cover_in(state, name)?)))
     }
 
     /// How far these songs are, together; `None` unless all were asked for.
     pub fn progress<'a>(&self, songs: impl IntoIterator<Item = &'a str>) -> Option<Progress> {
-        self.songs.read(|state| state.progress_together(songs))
+        let mut parts = Vec::new();
+        for (owner, songs) in by_server(songs, |song| song) {
+            let count = songs.len();
+            let part = self.of_owner(&owner)?;
+            parts.push((part.read(|state| state.progress_together(songs))?, count));
+        }
+        together(&parts)
     }
 
     /// All those that were asked for, in their order.
     pub fn all(&self) -> Vec<Download> {
-        self.songs.read(|state| {
-            let all = state.all().filter_map(|it| {
-                Some(Download {
-                    song: it.song.clone(),
-                    progress: state.progress(&it.song.id)?,
-                    size: state.size(&it.song.id),
-                })
+        let mut all = Vec::new();
+        for (_, copies) in self.each() {
+            copies.read(|state| {
+                all.extend(state.all().filter_map(|it| {
+                    let id = &it.song.id;
+                    let download = Download {
+                        song: it.song.clone(),
+                        progress: state.progress(id)?,
+                        size: state.size(id),
+                    };
+                    Some((state.turn(id), download))
+                }));
             });
-            all.collect()
-        })
+        }
+        all.sort_by_key(|(turn, _)| *turn);
+        all.into_iter().map(|(_, download)| download).collect()
     }
 
     /// What the disk has left, in bytes.
@@ -238,40 +268,47 @@ impl Copies {
         free.unwrap_or_default()
     }
 
-    /// Those of this listener that are whole, the last asked for first.
-    pub fn songs(&self, account: &Account) -> Vec<Song> {
-        self.whole(account, Clone::clone)
-    }
-
-    /// The identifiers of [`Self::songs`].
-    pub fn ids(&self, account: &Account) -> Vec<String> {
-        self.whole(account, |song| song.id.clone())
-    }
-
-    fn whole<T>(&self, account: &Account, read: impl Fn(&Song) -> T) -> Vec<T> {
-        let place = self.place_of(account);
-        self.songs.read(|state| {
-            if state.owner().is_none_or(|it| it.place != place) {
-                return Vec::new();
-            }
-            state.last_whole().map(|it| read(&it.song)).collect()
+    /// Those of this listener that are whole.
+    pub fn songs(&self, owner: &str) -> Vec<Song> {
+        let copies = self.of_owner(owner);
+        copies.map_or_else(Vec::new, |copies| {
+            copies.read(|state| state.whole().map(|it| it.song.clone()).collect())
         })
     }
 
-    /// Changes each time that [`Self::songs`] does.
+    /// The identifiers of all those that are whole, the last asked for first, and in
+    /// their order when they were asked for together.
+    pub fn ids(&self) -> Vec<String> {
+        let mut ids = Vec::new();
+        for (_, copies) in self.each() {
+            copies.read(|state| {
+                ids.extend(state.whole().filter_map(|it| {
+                    let (asked, rank) = state.turn(&it.song.id)?;
+                    Some((Reverse(asked), rank, it.song.id.clone()))
+                }));
+            });
+        }
+        ids.sort();
+        ids.into_iter().map(|(.., id)| id).collect()
+    }
+
+    /// Changes each time that [`Self::ids`] does.
     pub fn edition(&self) -> u64 {
-        self.songs.read(State::edition)
+        let each = self.each().into_iter();
+        each.map(|(_, copies)| copies.read(State::edition)).sum()
     }
 
     /// Those that the server gave, to have them without it.
-    pub fn keep_playlists(&self, account: &Account, playlists: Vec<Listing>) {
-        let kept_in = self.place_of(account).playlists();
-        self.songs.write(move || files::keep(&kept_in, &playlists));
+    pub fn keep_playlists(&self, owner: &str, playlists: Vec<Listing>) {
+        let kept_in = self.place_of(owner).playlists();
+        if let Some(copies) = self.of_owner(owner) {
+            copies.write(move || files::keep(&kept_in, &playlists));
+        }
     }
 
     /// The last that the server gave to this listener.
-    pub fn playlists(&self, account: &Account) -> Vec<Listing> {
-        let kept = files::read(&self.place_of(account).playlists());
+    pub fn playlists(&self, owner: &str) -> Vec<Listing> {
+        let kept = files::read(&self.place_of(owner).playlists());
         let kept = kept.unwrap_or_else(|error| {
             warn!(%error, "the playlists that were kept are not read");
             None
@@ -279,103 +316,228 @@ impl Copies {
         kept.unwrap_or_default()
     }
 
-    fn place_of(&self, account: &Account) -> Place {
-        Place::new(&self.directory, &account.listener())
+    /// Removes those of the listeners who have left. None of these is to be copied yet.
+    fn remove_others<'a>(&self, accounts: impl Iterator<Item = &'a Account>) -> io::Result<()> {
+        let kept: Vec<_> = accounts
+            .map(|it| self.place_of(&it.owner()).home())
+            .collect();
+        let entries = match fs::read_dir(&self.directory) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            entries => entries?,
+        };
+        for entry in entries {
+            let path = entry?.path();
+            if place::is_of_listener(&path) && !kept.contains(&path) {
+                fs::remove_dir_all(path)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn place_of(&self, owner: &str) -> Place {
+        Place::new(&self.directory, owner)
     }
 }
 
-pub struct Downloads {
-    copies: Copies,
-    songs: Arc<downloads::Downloads<Songs>>,
+/// How far a whole is, from how far its parts are and how many songs each has.
+fn together(parts: &[(Progress, usize)]) -> Option<Progress> {
+    let part_of = |progress| match progress {
+        Progress::Done => 1.0,
+        Progress::Copying(part) => part,
+        _ => 0.0,
+    };
+    let mut unfinished = parts.iter().map(|(it, _)| *it);
+    let unfinished = unfinished.find(|it| *it != Progress::Done);
+    let is_copying = |(it, _): &(Progress, usize)| matches!(it, Progress::Copying(_));
+    if !parts.iter().any(is_copying) {
+        return unfinished.or(parts.first().map(|_| Progress::Done));
+    }
+    let count: usize = parts.iter().map(|(_, count)| count).sum();
+    let here = parts.iter().map(|&(it, count)| part_of(it) * count as f64);
+    Some(Progress::Copying(here.sum::<f64>() / count as f64))
 }
 
-/// Those of the application, which may use mobile data as its owner chose, and
-/// follow what the system says of the network. What it keeps is in `state`.
-pub fn open(state: &Path, directory: PathBuf) -> io::Result<Arc<Downloads>> {
-    let downloads = Downloads::new(directory, || {})?;
-    downloads.allow_metered(MobileData::new(state).is_allowed());
-    downloads.songs.follow_network();
-    Ok(Arc::new(downloads))
+/// These, with those of one server together.
+fn by_server<T>(
+    all: impl IntoIterator<Item = T>,
+    name: impl Fn(&T) -> &str,
+) -> BTreeMap<String, Vec<T>> {
+    let mut each = BTreeMap::<String, Vec<T>>::new();
+    for one in all {
+        let owner = scope_of(name(&one)).unwrap_or_default().to_owned();
+        each.entry(owner).or_default().push(one);
+    }
+    each
+}
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Those of one server do not wait for another one. They stay as long as the
+/// application runs, with nothing once the listener has left it.
+pub struct Downloads {
+    copies: Copies,
+    each: Mutex<Vec<(String, Arc<downloads::Downloads<Songs>>)>>,
+    report: Mutex<Arc<dyn Fn() + Send + Sync>>,
+    allows_metered: AtomicBool,
+}
+
+/// Those of the application, which may use mobile data as its owner chose. What it
+/// keeps is in `state`, the servers too.
+pub fn open(state: &Path, directory: PathBuf) -> Arc<Downloads> {
+    let downloads = Downloads {
+        copies: Copies {
+            directory,
+            each: Arc::default(),
+        },
+        each: Mutex::default(),
+        report: Mutex::new(Arc::new(|| {})),
+        allows_metered: AtomicBool::new(MobileData::new(state).is_allowed()),
+    };
+    let servers = Servers::<Account>::open(state.join(KEPT));
+    let accounts = || servers.all().iter().map(|it| &it.account);
+    if servers.are_all()
+        && let Err(error) = downloads.copies.remove_others(accounts())
+    {
+        warn!(%error, "copies that nobody hears are left on this device");
+    }
+    downloads.be(accounts());
+    Arc::new(downloads)
 }
 
 /// The same for the whole process, which on Android also copies without a window.
 #[cfg(target_os = "android")]
-pub fn of_process(state: &Path, directory: PathBuf) -> io::Result<Arc<Downloads>> {
+pub fn of_process(state: &Path, directory: PathBuf) -> Arc<Downloads> {
     static OPENED: Mutex<Option<Arc<Downloads>>> = Mutex::new(None);
-    let mut opened = OPENED.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(downloads) = &*opened {
-        return Ok(Arc::clone(downloads));
-    }
-    let downloads = open(state, directory)?;
-    let account: Option<Account> = files::read(&state.join(KEPT)).unwrap_or_else(|error| {
-        warn!(%error, "the account is lost");
-        None
-    });
-    downloads.be(account.as_ref());
-    *opened = Some(Arc::clone(&downloads));
-    Ok(downloads)
+    let mut opened = lock(&OPENED);
+    Arc::clone(opened.get_or_insert_with(|| open(state, directory)))
 }
 
 impl Downloads {
-    /// Calls `report`, from another thread, when what is told here has changed.
-    pub fn new(directory: PathBuf, report: impl Fn() + Send + Sync + 'static) -> io::Result<Self> {
-        let songs = Arc::new(downloads::Downloads::new(report)?);
-        let copies = Copies {
-            directory,
-            songs: songs.copies().clone(),
-        };
-        Ok(Self { copies, songs })
-    }
-
     pub fn copies(&self) -> &Copies {
         &self.copies
     }
 
-    /// Tells of the downloads of this listener, once they are read, and goes on with
-    /// those that are not whole.
-    pub fn be(&self, account: Option<&Account>) {
-        self.songs.be(account.map(|account| Listener {
-            account: account.clone(),
-            place: self.copies.place_of(account),
-            server: account.open(),
-        }));
+    fn each(&self) -> Vec<Arc<downloads::Downloads<Songs>>> {
+        let each = lock(&self.each);
+        each.iter().map(|(_, songs)| Arc::clone(songs)).collect()
     }
 
-    /// Calls `report` instead from now on.
+    fn of_owner(&self, owner: &str) -> Option<Arc<downloads::Downloads<Songs>>> {
+        let each = lock(&self.each);
+        let songs = each.iter().find(|(it, _)| it == owner);
+        songs.map(|(_, songs)| Arc::clone(songs))
+    }
+
+    /// Tells of the downloads of these listeners, once they are read, and goes on with
+    /// those that are not whole.
+    pub fn be<'a>(&self, accounts: impl IntoIterator<Item = &'a Account>) {
+        let accounts: Vec<_> = accounts.into_iter().map(|it| (it.owner(), it)).collect();
+        for (owner, songs) in &*lock(&self.each) {
+            if accounts.iter().all(|(it, _)| it != owner) {
+                songs.be(None);
+            }
+        }
+        for (owner, account) in accounts {
+            match self.of_owner(&owner).map_or_else(|| self.start(&owner), Ok) {
+                Ok(songs) => songs.be(Some(Listener {
+                    account: account.clone(),
+                    place: self.copies.place_of(&owner),
+                    server: account.open(),
+                })),
+                Err(error) => warn!(%error, "nothing is copied from a server"),
+            }
+        }
+    }
+
+    /// Removes those of a listener who leaves.
+    pub fn forget(&self, owner: &str) {
+        if let Some(songs) = self.of_owner(owner) {
+            songs.be(None);
+            let home = self.copies.place_of(owner).home();
+            songs
+                .copies()
+                .write(move || match fs::remove_dir_all(home) {
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                    removed => removed,
+                });
+        }
+    }
+
+    fn start(&self, owner: &str) -> io::Result<Arc<downloads::Downloads<Songs>>> {
+        let report = Arc::clone(&lock(&self.report));
+        let songs = Arc::new(downloads::Downloads::new(move || report())?);
+        songs.allow_metered(self.allows_metered.load(Ordering::Relaxed));
+        songs.follow_network();
+        lock(&self.each).push((owner.to_owned(), Arc::clone(&songs)));
+        lock(&self.copies.each).push((owner.to_owned(), songs.copies().clone()));
+        Ok(songs)
+    }
+
+    /// Calls `report`, from another thread, when what is told here has changed.
     pub fn watch(&self, report: impl Fn() + Send + Sync + 'static) {
-        self.songs.watch(report);
+        let report: Arc<dyn Fn() + Send + Sync> = Arc::new(report);
+        *lock(&self.report) = Arc::clone(&report);
+        for songs in self.each() {
+            let report = Arc::clone(&report);
+            songs.watch(move || report());
+        }
     }
 
     pub fn allow_metered(&self, is_allowed: bool) {
-        self.songs.allow_metered(is_allowed);
+        self.allows_metered.store(is_allowed, Ordering::Relaxed);
+        for songs in self.each() {
+            songs.allow_metered(is_allowed);
+        }
     }
 
-    /// The name of the album that is copied, or of the song without one, until all
+    /// The name of an album that is copied, or of the song without one, until all
     /// are whole.
     pub fn underway(&self) -> Option<Underway> {
-        self.copies
-            .songs
-            .read(|state| state.underway(|it| it.song.album.as_deref().unwrap_or(&it.song.title)))
+        let each = self.each().into_iter();
+        let each = each.filter_map(|songs| {
+            songs.copies().read(|state| {
+                state.underway(|it| it.song.album.as_deref().unwrap_or(&it.song.title))
+            })
+        });
+        let mut each: Vec<_> = each.collect();
+        let left = each.iter().map(|it| it.left).sum();
+        // Another server may keep its own waiting.
+        each.sort_by_key(|it| !matches!(it.progress, Progress::Copying(_)));
+        let first = each.into_iter().next()?;
+        Some(Underway { left, ..first })
     }
 
     /// Gives up all those that wait to be whole.
     pub fn cancel(&self) {
-        self.songs.cancel();
+        for songs in self.each() {
+            songs.cancel();
+        }
     }
 
     /// Copies these songs, in this order.
     pub fn add(&self, songs: Vec<Song>) {
-        let songs = songs.into_iter();
-        self.songs
-            .add(songs.map(|song| Copied { song, cover: None }));
+        for (owner, songs) in by_server(songs, |song| &song.id) {
+            if let Some(of_server) = self.of_owner(&owner) {
+                let songs = songs.into_iter();
+                of_server.add(songs.map(|song| Copied { song, cover: None }));
+            }
+        }
     }
 
     pub fn remove(&self, songs: HashSet<String>) {
-        self.songs.remove(songs);
+        for (owner, songs) in by_server(songs, |song| song) {
+            if let Some(of_server) = self.of_owner(&owner) {
+                of_server.remove(songs.into_iter().collect());
+            }
+        }
     }
 
-    /// The server is back.
-    pub fn resume(&self) {
-        self.songs.resume();
+    /// The server of this listener is back.
+    pub fn resume(&self, owner: &str) {
+        if let Some(songs) = self.of_owner(owner) {
+            songs.resume();
+        }
     }
 }
