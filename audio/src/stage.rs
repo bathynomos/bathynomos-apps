@@ -15,7 +15,7 @@ use bathynomos_controller::buttons::Button;
 use bathynomos_controller::{Hand, Heard};
 use bathynomos_design::navigation::Direction;
 use bathynomos_design::text_entry::{Arrangement, Input};
-use bathynomos_kit::activity::{self, Item, Journal};
+use bathynomos_kit::activity::{self, Item, ItemDetails, Journal, SessionDetails, Spent};
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::network::MobileData;
@@ -932,6 +932,20 @@ impl Stage {
     }
 
     fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
+        let mut books = self.browsing.records().books().iter();
+        let book = books.find(|album| album.id == id);
+        if let (Some(book), Some(threads)) = (book, &self.threads)
+            && bookmark.place.is_finished
+            && !self.browsing.books().is_finished(book)
+        {
+            let details = SessionDetails {
+                finished: 1,
+                ..SessionDetails::default()
+            };
+            let (item, zone) = (item_of_book("", book), TimeZone::system());
+            let spent = Spent::default();
+            threads.journal.record(item, spent, &zone, details);
+        }
         self.browsing.keep_book(id, bookmark);
         self.edition += 1;
         self.write_bookmarks();
@@ -958,15 +972,13 @@ impl Stage {
             let account = server.and(self.account.as_ref());
             let listener = account.map(Account::listener).unwrap_or_default();
             let song = listened.track.song();
-            let (item, is_whole) = match self.book_of(song) {
-                Some(book) => (
-                    item_of_book(&listener, book),
-                    self.browsing.books().is_finished(book),
-                ),
-                None => (item(&listener, song), listened.is_counted),
+            let (item, details) = match self.book_of(song) {
+                // Its files are not songs: none is skipped, and it is finished once.
+                Some(book) => (item_of_book(&listener, book), SessionDetails::default()),
+                None => (item(&listener, song), listened.details),
             };
-            let (zone, spent) = (TimeZone::system(), listened.spent);
-            threads.journal.record(item, spent, &zone, is_whole);
+            let zone = TimeZone::system();
+            threads.journal.record(item, listened.spent, &zone, details);
         }
         if let (Some((track, heard)), Some(threads)) = (heard, &self.threads) {
             threads.teller.tell(&track, heard);
@@ -1143,7 +1155,14 @@ fn item(listener: &str, song: &Song) -> Item {
         kind: activity::Kind::Song,
         key: Item::key(&[listener, &song.id]),
         title: song.title.clone(),
-        series: song.album.clone(),
+        details: ItemDetails {
+            series: song.album.clone(),
+            makers: song.artist.clone().into_iter().collect(),
+            genres: song.genre.clone().into_iter().collect(),
+            year: song.year.and_then(|year| year.try_into().ok()),
+            length: Some(song.length.as_secs()).filter(|seconds| *seconds > 0),
+            ..ItemDetails::default()
+        },
     }
 }
 
@@ -1152,7 +1171,12 @@ fn item_of_book(listener: &str, book: &Album) -> Item {
         kind: activity::Kind::Audiobook,
         key: Item::key(&[listener, &book.id]),
         title: book.title.clone().unwrap_or_default(),
-        series: None,
+        details: ItemDetails {
+            makers: book.artist.clone().into_iter().collect(),
+            year: book.year.and_then(|year| year.try_into().ok()),
+            length: Some(book.length.as_secs()).filter(|seconds| *seconds > 0),
+            ..ItemDetails::default()
+        },
     }
 }
 

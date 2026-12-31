@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use bathynomos_kit::activity::Spent;
+use bathynomos_kit::activity::{SessionDetails, Spent};
 use jiff::Timestamp;
 
 use crate::track::Track;
@@ -31,6 +31,8 @@ struct Current {
     place: f64,
     heard: f64,
     is_counted: bool,
+    /// What happened to it and is not written down yet.
+    details: SessionDetails,
     /// What of it is not written down yet.
     spent: Spent,
 }
@@ -40,8 +42,8 @@ struct Current {
 pub struct Listened {
     pub track: Track,
     pub spent: Spent,
-    /// Enough of it for it to count.
-    pub is_counted: bool,
+    /// What happened meanwhile.
+    pub details: SessionDetails,
 }
 
 #[derive(Default)]
@@ -59,13 +61,21 @@ impl Hearing {
         if current.is_some_and(|it| it.track == *track && it.heard == 0.0) {
             return None;
         }
+        let is_skipped = current.is_some_and(|it| it.track != *track && !it.is_counted);
         let left = self.stop();
+        if is_skipped && let Some(listened) = &mut self.listened {
+            listened.details.skipped += 1;
+        }
         self.current = Some(Current {
             track: track.clone(),
             since,
             place: 0.0,
             heard: 0.0,
             is_counted: false,
+            details: SessionDetails {
+                plays: 1,
+                ..SessionDetails::default()
+            },
             spent: Spent::default(),
         });
         match track.server() {
@@ -98,6 +108,7 @@ impl Hearing {
             return None;
         }
         current.is_counted = true;
+        current.details.finished += 1;
         Some((current.track.clone(), Heard::Enough(current.since)))
     }
 
@@ -106,6 +117,7 @@ impl Hearing {
         self.listened = None;
         if let Some(current) = &mut self.current {
             current.spent = Spent::default();
+            current.details = SessionDetails::default();
         }
     }
 
@@ -117,7 +129,7 @@ impl Hearing {
             self.listened = Some(Listened {
                 track: current.track.clone(),
                 spent: std::mem::take(&mut current.spent),
-                is_counted: current.is_counted,
+                details: std::mem::take(&mut current.details),
             });
         }
     }
@@ -134,7 +146,7 @@ impl Hearing {
         self.listened = Some(Listened {
             track: current.track.clone(),
             spent: current.spent,
-            is_counted: current.is_counted,
+            details: current.details,
         });
         Some((current.track, Heard::Stopped(place)))
     }
@@ -203,6 +215,17 @@ mod tests {
     }
 
     #[test]
+    fn a_song_that_is_left_for_another_before_it_counts_is_skipped() {
+        let mut hearing = Hearing::default();
+        hearing.start(&song(100), SINCE);
+        hear(&mut hearing, 0, 10);
+        hearing.start(&song(200), SINCE);
+        let left = hearing.take_listened();
+        let left = left.map(|it| (it.details.plays, it.details.finished, it.details.skipped));
+        assert_eq!(left, Some((1, 0, 1)));
+    }
+
+    #[test]
     fn what_was_heard_of_a_song_is_told_once_it_is_left() {
         let mut hearing = Hearing::default();
         let song = song(100);
@@ -211,8 +234,8 @@ mod tests {
         assert_eq!(hearing.take_listened(), None);
         hearing.stop();
         let listened = hearing.take_listened();
-        let listened = listened.map(|it| (it.track, it.spent.seconds(), it.is_counted));
-        assert_eq!(listened, Some((song, 60, true)));
+        let listened = listened.map(|it| (it.track, it.spent.seconds(), it.details.finished));
+        assert_eq!(listened, Some((song, 60, 1)));
         assert_eq!(hearing.take_listened(), None);
     }
 
