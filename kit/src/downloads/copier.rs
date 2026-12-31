@@ -318,7 +318,13 @@ fn read<C: Content>(owner: &C::Owner) -> Vec<Download<C::What>> {
             Ok(Some(download)) => downloads.push(download),
             // It was being removed.
             Ok(None) => remove(&directory),
-            Err(error) => warn!(%error, "a download is not read"),
+            Err(error) => {
+                warn!(%error, "a download is not read");
+                // Nobody could see it any more.
+                if files::is_damage(&error) {
+                    remove(&directory);
+                }
+            }
         }
     }
     let begun: HashSet<_> = downloads

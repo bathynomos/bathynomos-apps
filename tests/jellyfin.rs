@@ -34,7 +34,7 @@ use server::{Answer, Request, give, serve};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn session() -> serde_json::Result<Session> {
-    serde_json::from_value(json!({ "viewer": "sam", "token": "secret" }))
+    serde_json::from_value(json!({ "viewer": "sam", "name": "sam", "token": "secret" }))
 }
 
 fn account(address: &str) -> serde_json::Result<Account> {
@@ -722,7 +722,8 @@ fn a_place_told_just_before_the_end_of_the_application_is_not_that_of_someone_el
 fn a_server_that_was_away_is_told_later_where_the_viewer_stopped() -> TestResult {
     let directory = tempfile::tempdir()?;
     let file = directory.path().join("owed.json");
-    let someone_else = serde_json::from_value(json!({ "viewer": "lea", "token": "" }))?;
+    let someone_else =
+        serde_json::from_value(json!({ "viewer": "lea", "name": "lea", "token": "" }))?;
     let before = owed(&file)?;
     note(&before, 300.0, 100.0)?;
     let turn = before.turn();

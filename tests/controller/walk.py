@@ -59,7 +59,7 @@ def cinema(directory, state):
     server = subprocess.Popen([sys.executable, str(HERE / "server.py"), str(video), str(poster)],
                               stdout=subprocess.PIPE, text=True)
     account = {"address": f"http://127.0.0.1:{server.stdout.readline().strip()}", "device": "walk",
-               "session": {"viewer": "alice", "token": "walk"}, "companion": None}
+               "session": {"viewer": "alice", "name": "alice", "token": "walk"}, "companion": None}
     (state / "bathynomos-cinema" / "account.json").write_text(json.dumps(account))
     return [], server
 

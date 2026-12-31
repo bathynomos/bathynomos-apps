@@ -21,7 +21,7 @@ const APPLICATION: Application = Application {
 };
 
 fn session() -> serde_json::Result<Session> {
-    serde_json::from_value(json!({ "viewer": "sam", "token": "secret" }))
+    serde_json::from_value(json!({ "viewer": "sam", "name": "sam", "token": "secret" }))
 }
 
 fn sign_in(request: &Request) -> Answer {

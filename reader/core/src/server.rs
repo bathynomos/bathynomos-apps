@@ -235,7 +235,6 @@ pub struct Account {
     /// The one where the reader first signed in, whatever other it has since.
     pub address: String,
     /// Where the reader is when the server is at this address.
-    #[serde(default)]
     pub side: Side,
     /// Where the same server is on the other side.
     #[serde(skip_serializing_if = "Option::is_none")]

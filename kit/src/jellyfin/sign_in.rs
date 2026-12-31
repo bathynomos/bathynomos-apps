@@ -18,7 +18,6 @@ pub struct ListedAccount {
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
     pub viewer: String,
-    #[serde(default)]
     pub name: String,
     pub(super) token: String,
 }
