@@ -498,14 +498,6 @@
         <translation>Paroles</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>Reculer de 15 secondes</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>Avancer de 30 secondes</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>Choisir</translation>
     </message>

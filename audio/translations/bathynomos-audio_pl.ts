@@ -500,14 +500,6 @@
         <translation>Tekst</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>15 sekund wstecz</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>30 sekund do przodu</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>Wybierz</translation>
     </message>

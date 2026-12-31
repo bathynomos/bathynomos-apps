@@ -496,14 +496,6 @@
         <translation>歌詞</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>倒退 15 秒</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>快轉 30 秒</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>選擇</translation>
     </message>

@@ -93,8 +93,6 @@ pub mod ffi {
         ToWords,
         ToQueue,
         /// Those of a book.
-        Backward,
-        Forward,
         ToChapters,
         ToSpeed,
         ToTimer,
@@ -680,8 +678,6 @@ impl Audio {
             Focus::Control(Control::Play) => ffi::Focus::Play,
             Focus::Control(Control::Next) => ffi::Focus::ToNext,
             Focus::Control(Control::Repeat) => ffi::Focus::Repeat,
-            Focus::Control(Control::Back) => ffi::Focus::Backward,
-            Focus::Control(Control::Forward) => ffi::Focus::Forward,
             Focus::Way(Way::To(Face::Words)) => ffi::Focus::ToWords,
             Focus::Way(Way::To(Face::Queue | Face::Cover)) => ffi::Focus::ToQueue,
             Focus::Way(Way::To(Face::Chapters)) => ffi::Focus::ToChapters,

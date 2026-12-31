@@ -496,14 +496,6 @@
         <translation>歌词</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>后退15秒</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>前进30秒</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>选择</translation>
     </message>

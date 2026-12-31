@@ -68,7 +68,6 @@ The same action or state has the same words in every application, and those of B
 |---|---|---|
 | Resume Chapter 9, Listen | Reprendre Chapitre 9, Écouter | The main button, with the chapter where the listener is |
 | Mark listened, Listened | Marquer écouté, Écouté | A book that was heard elsewhere |
-| Back 15 seconds, Forward 30 seconds | Reculer de 15 secondes, Avancer de 30 secondes | |
 | Chapters, Speed, Timer | Chapitres, Vitesse, Minuterie | What is chosen while a book is read |
 | End of the chapter, Off | Fin du chapitre, Désactivée | When the timer stops the book |
 

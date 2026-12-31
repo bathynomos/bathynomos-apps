@@ -25,7 +25,7 @@ const STEP: f64 = 5.0;
 const LONG_STEP: f64 = 15.0;
 /// The listener who looks for a place never ends the song, in seconds.
 const END: f64 = 1.0;
-/// How far back and forward the buttons go in a book, in seconds.
+/// How far back and forward the buttons of a headset go in a book, in seconds.
 const BACK: f64 = 15.0;
 const FORWARD: f64 = 30.0;
 /// An application that ends all at once forgets no more of a book than this.
@@ -48,9 +48,7 @@ pub enum Control {
     Shuffle,
     /// The song before, or the chapter.
     Previous,
-    Back,
     Play,
-    Forward,
     Next,
     Repeat,
 }
@@ -63,13 +61,7 @@ const CONTROLS: [Control; 5] = [
     Control::Repeat,
 ];
 
-const BOOK_CONTROLS: [Control; 5] = [
-    Control::Previous,
-    Control::Back,
-    Control::Play,
-    Control::Forward,
-    Control::Next,
-];
+const BOOK_CONTROLS: [Control; 3] = [Control::Previous, Control::Play, Control::Next];
 
 /// Where a button beside the cover leads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -703,8 +695,6 @@ impl Playing {
                     self.nudge(None);
                 }
             }
-            Control::Back => self.step(-BACK),
-            Control::Forward => self.step(FORWARD),
             Control::Previous => self.change(Playback::go_back),
             Control::Play => self.toggle(),
             Control::Next if self.can_skip() => self.change(Playback::skip),
@@ -1324,6 +1314,20 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_goes_through_the_chapter_by_small_steps_and_faster_when_held() {
+        let mut playing = reading();
+        press(&mut playing, &[Button::Up, Button::Left]);
+        assert_eq!(heard(&playing), Some((0, 15)));
+        playing.press(Button::Right);
+        playing.repeat(Held {
+            button: Button::Right,
+            long: true,
+        });
+        playing.release(Button::Right);
+        assert_eq!(heard(&playing), Some((0, 35)));
+    }
+
+    #[test]
     fn a_finger_on_the_bar_stays_in_the_chapter() {
         let mut playing = reading();
         playing.act(Control::Next);
@@ -1372,7 +1376,7 @@ mod tests {
         playing.take(Report::Reached(1, 30.0), after(0));
         playing.toggle();
         for minutes in [1, 60, 120] {
-            playing.act(Control::Back);
+            playing.obey(Command::Previous);
             playing.take(Report::Reached(1, 15.0), after(minutes));
             assert!(!playing.is_playing());
         }
@@ -1389,7 +1393,7 @@ mod tests {
         playing.choose(Choice::Timer, timer::CHOICES.len() - 1);
         playing.take(Report::Reached(1, 49.0), Instant::now());
         playing.toggle();
-        playing.act(Control::Forward);
+        playing.obey(Command::Next);
         playing.take(Report::Reached(1, 79.0), Instant::now());
         assert!(!playing.is_playing());
         playing.toggle();

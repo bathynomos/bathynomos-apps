@@ -26,10 +26,6 @@ Item {
         case Playing.Shuffle:
             //: Plays the songs in the order of the album again.
             return root.audio.shuffled ? qsTr("Play in order") : qsTr("Shuffle");
-        case Playing.Backward:
-            return qsTr("Back 15 seconds");
-        case Playing.Forward:
-            return qsTr("Forward 30 seconds");
         case Playing.ToPrevious:
             //: The song before.
             return qsTr("Previous");

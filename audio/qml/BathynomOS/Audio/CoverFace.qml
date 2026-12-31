@@ -181,30 +181,13 @@ Item {
             height: root.metrics.space5
         }
 
-        Loader {
-            anchors.horizontalCenter: parent.horizontalCenter
-            sourceComponent: root.isBook ? bookControls : songControls
-        }
-
-        Item {
-            width: parent.width
-            height: root.metrics.space6
-        }
-
-        Loader {
-            anchors.horizontalCenter: parent.horizontalCenter
-            sourceComponent: root.isBook ? bookWays : songWays
-        }
-    }
-
-    Component {
-        id: songControls
-
         Row {
+            anchors.horizontalCenter: parent.horizontalCenter
             // From one side to the other in an upright window.
             spacing: root.upright ? Math.min((column.width - 480 * root.metrics.unit) / 4, root.metrics.space7) : root.metrics.space4
 
             Button {
+                visible: !root.isBook
                 icon: KitIcons.path("shuffle")
                 focused: root.audio.focus === Playing.Shuffle
                 onChosen: root.audio.touch(Touching.Control, Playing.Shuffle, 0)
@@ -228,57 +211,26 @@ Item {
                 icon: KitIcons.path("skip-forward")
                 focused: root.audio.focus === Playing.ToNext
                 onChosen: root.audio.touch(Touching.Control, Playing.ToNext, 0)
-                held: !root.audio.canSkip
+                held: root.isBook ? root.audio.reading.chapter >= root.audio.reading.chapters : !root.audio.canSkip
             }
 
             Button {
+                visible: !root.isBook
                 icon: KitIcons.path(root.audio.repeating === Playing.RepeatOne ? "repeat-once" : "repeat")
                 focused: root.audio.focus === Playing.Repeat
                 onChosen: root.audio.touch(Touching.Control, Playing.Repeat, 0)
                 on: root.audio.repeating !== Playing.RepeatOff
             }
         }
-    }
 
-    Component {
-        id: bookControls
+        Item {
+            width: parent.width
+            height: root.metrics.space6
+        }
 
-        Row {
-            spacing: root.upright ? Math.min((column.width - 480 * root.metrics.unit) / 4, root.metrics.space7) : root.metrics.space4
-
-            Button {
-                icon: KitIcons.path("skip-back-fill")
-                focused: root.audio.focus === Playing.ToPrevious
-                onChosen: root.audio.touch(Touching.Control, Playing.ToPrevious, 0)
-            }
-
-            Button {
-                icon: KitIcons.path("arrow-counter-clockwise")
-                caption: "15"
-                focused: root.audio.focus === Playing.Backward
-                onChosen: root.audio.touch(Touching.Control, Playing.Backward, 0)
-            }
-
-            Button {
-                icon: root.audio.playing ? KitIcons.path("pause") : Icons.path("play")
-                focused: root.audio.focus === Playing.Play
-                onChosen: root.audio.touch(Touching.Control, Playing.Play, 0)
-                main: true
-            }
-
-            Button {
-                icon: KitIcons.path("arrow-clockwise")
-                caption: "30"
-                focused: root.audio.focus === Playing.Forward
-                onChosen: root.audio.touch(Touching.Control, Playing.Forward, 0)
-            }
-
-            Button {
-                icon: KitIcons.path("skip-forward")
-                focused: root.audio.focus === Playing.ToNext
-                onChosen: root.audio.touch(Touching.Control, Playing.ToNext, 0)
-                held: root.audio.reading.chapter >= root.audio.reading.chapters
-            }
+        Loader {
+            anchors.horizontalCenter: parent.horizontalCenter
+            sourceComponent: root.isBook ? bookWays : songWays
         }
     }
 

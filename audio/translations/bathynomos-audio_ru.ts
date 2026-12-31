@@ -500,14 +500,6 @@
         <translation>Текст песни</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>Назад на 15 секунд</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>Вперед на 30 секунд</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>Выбрать</translation>
     </message>

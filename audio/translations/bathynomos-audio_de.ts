@@ -498,14 +498,6 @@
         <translation>Songtext</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>15 Sekunden zurück</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>30 Sekunden vor</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>Auswählen</translation>
     </message>

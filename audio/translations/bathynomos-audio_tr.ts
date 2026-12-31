@@ -496,14 +496,6 @@
         <translation>Sözler</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>15 saniye geri</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>30 saniye ileri</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>Seç</translation>
     </message>

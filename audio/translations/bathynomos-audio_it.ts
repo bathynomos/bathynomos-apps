@@ -498,14 +498,6 @@
         <translation>Testo</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>Indietro di 15 secondi</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>Avanti di 30 secondi</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>Scegli</translation>
     </message>

@@ -56,8 +56,6 @@ fn control(focus: i32) -> Option<playing::Target> {
         ffi::Focus::Play => playing::Target::Control(Control::Play),
         ffi::Focus::ToNext => playing::Target::Control(Control::Next),
         ffi::Focus::Repeat => playing::Target::Control(Control::Repeat),
-        ffi::Focus::Backward => playing::Target::Control(Control::Back),
-        ffi::Focus::Forward => playing::Target::Control(Control::Forward),
         ffi::Focus::ToWords => playing::Target::Way(Way::To(Face::Words)),
         ffi::Focus::ToQueue => playing::Target::Way(Way::To(Face::Queue)),
         ffi::Focus::ToChapters => playing::Target::Way(Way::To(Face::Chapters)),

@@ -496,14 +496,6 @@
         <translation>가사</translation>
     </message>
     <message>
-        <source>Back 15 seconds</source>
-        <translation>15초 뒤로</translation>
-    </message>
-    <message>
-        <source>Forward 30 seconds</source>
-        <translation>30초 앞으로</translation>
-    </message>
-    <message>
         <source>Choose</source>
         <translation>선택</translation>
     </message>
