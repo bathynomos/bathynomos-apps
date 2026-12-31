@@ -31,6 +31,7 @@ ItemPage {
             icon: KitIcons.path("arrow-counter-clockwise"),
             label: qsTr("Restart")
         },
+        download.button,
         {
             spot: Browse.Mark,
             touched: Touching.Mark,
@@ -38,14 +39,30 @@ ItemPage {
             //: Under a button, about an audiobook: whether all of it was heard.
             label: book.finished === true ? qsTr("Listened") : qsTr("Mark listened")
         }
-    ].filter(action => started || action.spot !== Browse.Restart)
+    ].filter(action => {
+        switch (action.spot) {
+        case Browse.Restart:
+            return started;
+        case Browse.Download:
+            return browse.downloadable === true;
+        default:
+            return true;
+        }
+    })
+
+    readonly property DownloadButton download: DownloadButton {
+        browse: root.browse
+        //: Said of an audiobook.
+        downloaded: qsTr("Downloaded")
+    }
 
     item: ({
             name: book.title ?? "",
             facts: Words.book(book),
             covers: book.cover ? [book.cover] : [],
             progress: book.heard ?? 0,
-            left: started ? Words.left(book.left) : ""
+            left: started ? Words.left(book.left) : "",
+            trouble: download.trouble
         })
     icon: "book-open-fill"
     actions: buttons

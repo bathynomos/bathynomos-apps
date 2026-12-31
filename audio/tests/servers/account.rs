@@ -41,7 +41,7 @@ fn a_server_is_found_whatever_its_kind() -> Outcome {
         Found::Subsonic(found) => {
             assert_eq!((found.address, &*found.name), (subsonic, "Navidrome"));
         }
-        Found::Jellyfin(_) => panic!("it is another server"),
+        found => panic!("it is {}", found.name()),
     }
     let found = find(&serve(jellyfin)?)?;
     assert!(matches!(&found, Found::Jellyfin(_)));

@@ -2,7 +2,7 @@
 
 use bathynomos_kit::copying::Part;
 
-use super::{Moment, Playlist, Result, Row, Server};
+use super::{Moment, Playlist, Result, Row, Server, Stop};
 use crate::library::{Clue, Song};
 use crate::lyrics::Lyrics;
 
@@ -97,7 +97,22 @@ impl<S: Server> Server for Scoped<S> {
         self.server.tell_of(self.inside(song), moment)
     }
 
-    fn address_of(&self, song: &str) -> String {
+    fn stops(&self) -> Result<Vec<Stop>> {
+        let stops = self.server.stops()?.into_iter().map(|stop| Stop {
+            shelf: self.outside(&stop.shelf),
+            ..stop
+        });
+        Ok(stops.collect())
+    }
+
+    fn stop_at(&self, stop: &Stop) -> Result<()> {
+        self.server.stop_at(&Stop {
+            shelf: self.inside(&stop.shelf).to_owned(),
+            ..stop.clone()
+        })
+    }
+
+    fn address_of(&self, song: &str) -> Option<String> {
         self.server.address_of(self.inside(song))
     }
 

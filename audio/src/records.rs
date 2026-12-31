@@ -158,8 +158,8 @@ pub struct Records {
     books: Library,
     artists: Vec<Artist>,
     names: Names,
-    /// The place of the album of each song, by the identifier of the song.
-    places: HashMap<String, usize>,
+    /// The album of each song and the book of each file, by their identifiers.
+    places: HashMap<String, Card>,
     /// All the songs, sorted by title.
     songs: Vec<String>,
     /// By the identifiers of their songs.
@@ -250,14 +250,14 @@ impl Records {
             Library::new(songs.filter(|song| song.kind == kind).cloned())
         };
         let (library, books) = (of(Kind::Music), of(Kind::Book));
-        let places = library
-            .albums
-            .iter()
-            .enumerate()
-            .flat_map(|(place, album)| {
-                let songs = album.songs.iter();
-                songs.map(move |song| (song.id.clone(), place))
-            });
+        let albums = library.albums.iter().enumerate();
+        let albums = albums.map(|(place, album)| (Card::Album(place), album));
+        let read = books.albums.iter().enumerate();
+        let read = read.map(|(place, book)| (Card::Book(place), book));
+        let places = albums.chain(read).flat_map(|(card, album)| {
+            let songs = album.songs.iter();
+            songs.map(move |song| (song.id.clone(), card))
+        });
         let artists = library.artists();
         let mut songs: Vec<_> = library.songs().collect();
         songs.sort_by_cached_key(|song| {
@@ -301,8 +301,10 @@ impl Records {
 
     /// The place of the book of a file.
     pub fn book_of(&self, file: &str) -> Option<usize> {
-        let mut books = self.books().iter();
-        books.position(|book| book.songs.iter().any(|it| it.id == file))
+        match self.places.get(file)? {
+            Card::Album(_) => None,
+            Card::Book(place) => Some(*place),
+        }
     }
 
     pub fn albums(&self) -> &[Album] {
@@ -333,14 +335,21 @@ impl Records {
         each_once(here.chain(self.played.iter().copied()))
     }
 
-    /// The places of the albums of these songs, each once.
-    pub fn albums_of(&self, songs: &[String]) -> Vec<usize> {
-        each_once(songs.iter().filter_map(|song| self.album_of(song)))
+    /// The albums and the books of these songs, each once.
+    pub fn cards_with(&self, songs: &[String]) -> Vec<Card> {
+        each_once(
+            songs
+                .iter()
+                .filter_map(|song| self.places.get(song).copied()),
+        )
     }
 
     /// The place of the album of a song.
     pub fn album_of(&self, song: &str) -> Option<usize> {
-        self.places.get(song).copied()
+        match self.places.get(song)? {
+            Card::Album(place) => Some(*place),
+            Card::Book(_) => None,
+        }
     }
 
     pub fn names(&self) -> &Names {
@@ -506,20 +515,28 @@ impl Twins {
                 copied.entry(played.clone()).or_insert(track);
             }
         }
+        let copies = tracks.iter().map(|played| {
+            let is_wanting = played.server().is_some() && !played.is_copied();
+            let copy = copied.get(&played.song().id);
+            copy.filter(|_| is_wanting).copied()
+        });
+        let copies: Vec<_> = copies.collect();
         let album = |song: &Song| (song.shelf.clone(), song.album.clone());
-        let left = tracks.iter().map(Track::song);
-        let left = left.filter(|song| !copied.contains_key(&song.id));
-        let left: HashSet<_> = left.map(album).collect();
-        // An album without the name of its artist would be split in two.
+        let mut shelves = HashMap::<_, HashSet<_>>::new();
+        for (played, copy) in tracks.iter().zip(&copies) {
+            let shelf = copy.unwrap_or(played).song().shelf.clone();
+            let ends = shelves.entry(album(played.song())).or_default();
+            ends.insert(shelf);
+        }
+        // An album without the name of its artist would be split over the shelves.
         let stays_whole = |song: &Song, twin: &Song| {
             let artist = |song: &Song| song.album_artist.as_ref().map(|it| it.to_lowercase());
             let is_same = song.album_artist.is_some() && artist(song) == artist(twin);
-            is_same || !left.contains(&album(song))
+            is_same || shelves[&album(song)].len() == 1
         };
         let mut moved = HashMap::new();
-        for played in tracks.iter_mut().filter(|it| it.server().is_some()) {
-            if let Some(track) = copied.remove(&played.song().id)
-                && !played.is_copied()
+        for (played, copy) in tracks.iter_mut().zip(copies) {
+            if let Some(track) = copy
                 && stays_whole(played.song(), track.song())
             {
                 let before = mem::replace(played, track.clone());

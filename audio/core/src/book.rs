@@ -46,7 +46,7 @@ pub struct Chapter {
 }
 
 /// Where a chapter starts, as a file marks it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mark {
     pub title: Option<String>,
     pub start: Duration,

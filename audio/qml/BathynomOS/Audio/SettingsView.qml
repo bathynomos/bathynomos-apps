@@ -40,8 +40,8 @@ SettingsPage {
         });
         lines.push({
             about: Browse.AnotherServer,
-            label: qsTr("Link a music server"),
-            details: qsTr("Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.")
+            label: qsTr("Link a server"),
+            details: qsTr("Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.")
         });
         if (audio.browse.offersDrives)
             lines.push({

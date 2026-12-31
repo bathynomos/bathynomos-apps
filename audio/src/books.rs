@@ -13,12 +13,17 @@ use jiff::Timestamp;
 use crate::library::Album;
 use crate::marks;
 use crate::records::Records;
+use crate::server::Stop;
 
 /// By the identifiers of the books in the records.
 #[derive(Default)]
 pub struct Books {
     books: HashMap<String, Known>,
     bookmarks: BTreeMap<String, Bookmark>,
+    /// Those of the servers whose books are not there yet, by their shelves.
+    stops: HashMap<String, Stop>,
+    /// The books whose place came from a server, until they are told.
+    moved: Vec<String>,
 }
 
 struct Known {
@@ -38,8 +43,8 @@ impl Books {
     /// The bookmarks are kept in `file`.
     pub fn open(file: &Path) -> io::Result<Self> {
         Ok(Self {
-            books: HashMap::new(),
             bookmarks: files::read_undamaged(file)?.unwrap_or_default(),
+            ..Self::default()
         })
     }
 
@@ -52,13 +57,77 @@ impl Books {
                 let known = known.book.files().iter().map(|file| &file.id);
                 known.eq(files)
             });
-            let known = known.unwrap_or_else(|| Known {
+            let is_told = album.songs.iter().all(|song| song.marks.is_some());
+            let known = known.filter(|_| !is_told).unwrap_or_else(|| Known {
                 book: Arc::new(marks::plain_book_of(album)),
-                chapters: Chapters::NotRead,
+                chapters: if is_told {
+                    Chapters::Read
+                } else {
+                    Chapters::NotRead
+                },
             });
             (album.id.clone(), known)
         });
         self.books = books.collect();
+        self.follow_stops(records);
+    }
+
+    pub fn learn_stops(&mut self, stops: Vec<Stop>) {
+        let stops = stops.into_iter().map(|stop| (stop.shelf.clone(), stop));
+        self.stops.extend(stops);
+    }
+
+    /// Goes to where the listener stopped on another device, in the books that are there.
+    /// The last place that they were in wins.
+    pub fn follow_stops(&mut self, records: &Records) {
+        if self.stops.is_empty() {
+            return;
+        }
+        for album in records.books() {
+            let stop = album
+                .songs
+                .first()
+                .and_then(|it| self.stops.remove(&it.shelf));
+            let (Some(stop), Some(book)) = (stop, self.of(album)) else {
+                continue;
+            };
+            let before = self.bookmark(album);
+            // A server does not tell less than a millisecond.
+            let millisecond = |it: &Bookmark| it.place.heard.as_millisecond();
+            if before
+                .as_ref()
+                .is_some_and(|it| millisecond(it) >= stop.heard.as_millisecond())
+            {
+                continue;
+            }
+            let (file, at) = book.away_from(0, Duration::ZERO, stop.at.as_secs_f64());
+            let Some(place) = book.place(file, at, stop.heard) else {
+                continue;
+            };
+            let place = Place {
+                is_finished: stop.is_finished,
+                ..place
+            };
+            let speed = before.map_or(1.0, |it| it.speed);
+            self.keep(&album.id, Bookmark { place, speed });
+            self.moved.push(album.id.clone());
+        }
+    }
+
+    pub fn take_moved(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.moved)
+    }
+
+    /// Where the listener is in a book, for its server.
+    pub fn stop(&self, album: &Album) -> Option<Stop> {
+        let (book, place) = (self.of(album)?, self.bookmark(album)?.place);
+        Some(Stop {
+            shelf: album.songs.first()?.shelf.clone(),
+            at: book.heard(&place).unwrap_or_default(),
+            length: book.length(),
+            is_finished: place.is_finished,
+            heard: place.heard,
+        })
     }
 
     pub fn of(&self, album: &Album) -> Option<&Arc<Book>> {
@@ -195,5 +264,42 @@ mod tests {
         books.learn("a".into(), book, true);
         books.renew(&records(&["a", "b"]));
         assert!(!books.await_chapters(album));
+    }
+
+    #[test]
+    fn the_last_place_on_any_device_wins() {
+        let file = |id: &str| {
+            track(Song {
+                id: id.into(),
+                kind: Kind::Book,
+                album: Some("Tides".into()),
+                length: Duration::from_secs(100),
+                shelf: "tides".into(),
+                ..Song::default()
+            })
+        };
+        let records = Records::new(vec![file("a"), file("b")], &[]);
+        let stop = |at, second| Stop {
+            shelf: "tides".into(),
+            at: Duration::from_secs(at),
+            length: Duration::from_secs(200),
+            is_finished: false,
+            heard: Timestamp::constant(second, 0),
+        };
+        let mut books = Books::default();
+        // A server can tell it before its books.
+        books.learn_stops(vec![stop(150, 10)]);
+        books.renew(&records);
+        let album = &records.books()[0];
+        let place = books.bookmark(album).map(|it| (it.place.file, it.place.at));
+        assert_eq!(place, Some(("b".into(), Duration::from_secs(50))));
+        assert_eq!(books.take_moved(), ["a"]);
+        assert_eq!(books.stop(album), Some(stop(150, 10)));
+        for before in [stop(20, 9), stop(150, 10)] {
+            books.learn_stops(vec![before]);
+            books.follow_stops(&records);
+            assert!(books.take_moved().is_empty());
+        }
+        assert_eq!(books.stop(album), Some(stop(150, 10)));
     }
 }

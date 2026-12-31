@@ -141,6 +141,7 @@ impl From<Song> for library::Song {
             cover: text(song.cover_art),
             kind: library::Kind::Music,
             shelf: song.album_id.unwrap_or_default(),
+            marks: None,
         }
     }
 }

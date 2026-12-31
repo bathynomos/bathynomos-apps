@@ -2,6 +2,7 @@
 //! without a gap.
 
 mod events;
+mod stream;
 
 use std::collections::HashMap;
 use std::io;
@@ -12,7 +13,9 @@ use libmpv2::{Mpv, mpv_error};
 use tracing::{error, warn};
 
 use crate::playback::{Order, Ticket};
+use crate::track::Location;
 use events::{Entry, Event};
+use stream::Files;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -45,6 +48,7 @@ type Tickets = Arc<Mutex<HashMap<Entry, Ticket>>>;
 pub struct Player {
     mpv: Arc<Mpv>,
     tickets: Tickets,
+    files: &'static Files,
     follower: Option<JoinHandle<()>>,
 }
 
@@ -84,6 +88,7 @@ impl Player {
         })?;
         mpv.disable_deprecated_events()?;
         events::observe(&mpv)?;
+        let files = Files::of(&mpv)?;
         let mpv = Arc::new(mpv);
         let tickets = Tickets::default();
         let follower = {
@@ -95,16 +100,19 @@ impl Player {
         Ok(Self {
             mpv,
             tickets,
+            files,
             follower: Some(follower),
         })
     }
 
-    /// Does what the playback asks, with the paths or the addresses of the songs.
-    pub fn obey(&self, order: Order<&str>) -> Result<(), Error> {
+    /// Does what the playback asks.
+    pub fn obey(&self, order: Order<Location>) -> Result<(), Error> {
         match order {
             Order::Open(location, ticket, start) => {
                 let mut tickets = lock(&self.tickets);
-                events::open(&self.mpv, location, start)?;
+                self.files.clear();
+                let start = format!("start={start}");
+                self.load(location, "replace", &start)?;
                 tickets.clear();
                 tickets.insert(self.last_entry()?, ticket);
             }
@@ -113,7 +121,7 @@ impl Player {
                 self.mpv.command("playlist-clear", &[])?;
                 if let Some((location, ticket)) = next {
                     let mut tickets = lock(&self.tickets);
-                    self.mpv.command("loadfile", &[location, "append"])?;
+                    self.load(location, "append", "")?;
                     tickets.insert(self.last_entry()?, ticket);
                 }
             }
@@ -123,6 +131,19 @@ impl Player {
             Order::Speed(speed) => self.mpv.set_property("speed", speed)?,
             Order::Loudness(part) => self.mpv.set_property("volume", 100.0 * part)?,
             Order::Stop => self.mpv.command("stop", &[])?,
+        }
+        Ok(())
+    }
+
+    fn load(&self, location: Location, how: &str, options: &str) -> Result<(), Error> {
+        match location {
+            Location::Address(address) => events::load(&self.mpv, &address, how, options)?,
+            Location::Server(server, song) => {
+                let address = self.files.put(server, song);
+                // libmpv does not know that it comes from afar.
+                let options = format!("cache=yes,{options}");
+                events::load(&self.mpv, &address, how, &options)?;
+            }
         }
         Ok(())
     }

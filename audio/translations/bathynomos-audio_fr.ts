@@ -23,20 +23,20 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin ou un autre serveur de musique, par exemple 192.168.1.5 ou music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>Il n’y a pas de serveur de musique à cette adresse.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Retour</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf ou un autre serveur, par exemple 192.168.1.5 ou music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Il n’y a pas de serveur de musique ou de livres audio à cette adresse.</translation>
     </message>
 </context>
 <context>
@@ -62,6 +62,11 @@
     <message>
         <source>Mark listened</source>
         <translation>Marquer écouté</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>Téléchargé</translation>
     </message>
 </context>
 <context>
@@ -190,6 +195,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Télécharger</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -259,10 +276,6 @@
         <translation>Quitter</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>Votre musique reste sur le serveur. Les téléchargements sont supprimés.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Se déconnecter</translation>
     </message>
@@ -312,13 +325,17 @@
         <translation>Écouter ce qu’il y a sur cette clé USB&#xa0;?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>La lecture s’arrête. Votre musique reste sur le serveur. Les téléchargements sont supprimés.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>Se déconnecter de %1&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>La lecture s’arrête. Votre musique et vos livres audio restent sur le serveur. Les téléchargements sont supprimés.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Votre musique et vos livres audio restent sur le serveur. Les téléchargements sont supprimés.</translation>
     </message>
 </context>
 <context>
@@ -343,10 +360,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>Relier un serveur de musique</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>Se connecter</translation>
     </message>
@@ -359,20 +372,24 @@
         <translation>Vous pouvez aussi brancher une clé USB avec votre musique ou vos livres audio.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>Branchez une clé USB avec votre musique ou vos livres audio, ou associez votre serveur Navidrome ou Jellyfin.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>Il n’y a encore rien à écouter ici.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Votre serveur n’a pas de musique. Vous pouvez aussi brancher une clé USB avec votre musique ou vos livres audio.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Vos serveurs n’ont ni musique ni livres audio. Vous pouvez aussi brancher une clé USB avec les vôtres.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Vos serveurs n’ont pas de musique. Vous pouvez aussi brancher une clé USB avec votre musique ou vos livres audio.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Votre serveur n’a ni musique ni livres audio. Vous pouvez aussi brancher une clé USB avec les vôtres.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>Branchez une clé USB avec votre musique ou vos livres audio, ou reliez votre serveur Navidrome, Jellyfin ou Audiobookshelf.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Relier un serveur</translation>
     </message>
 </context>
 <context>
@@ -566,10 +583,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Navidrome, Jellyfin ou un autre serveur de musique, sur un ordinateur chez vous ou ailleurs.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Connecté en tant que %1, à %2.</translation>
@@ -631,8 +644,12 @@
         <translation>Se déconnecter</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>Relier un serveur de musique</translation>
+        <source>Link a server</source>
+        <translation>Relier un serveur</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf ou un autre serveur, sur un ordinateur chez vous ou ailleurs.</translation>
     </message>
 </context>
 <context>
@@ -649,15 +666,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Plus</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>Télécharger</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
     </message>
 </context>
 <context>
@@ -697,24 +705,12 @@
         <translation>Le serveur démarre encore. Réessayez dans un instant.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>Il n’y a pas de serveur de musique à cette adresse.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>Le serveur de musique vous demande de vous reconnecter.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>Le serveur ne laisse pas les applications se connecter avec ce compte.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>Le serveur a rencontré un problème. Réessayez.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>Le serveur de musique ne répond pas.</translation>
     </message>
     <message>
         <source>My list</source>
@@ -749,6 +745,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1&#xa0;h</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Il n’y a pas de serveur de musique ou de livres audio à cette adresse.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>Le serveur vous demande de vous reconnecter.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>Le serveur ne répond pas.</translation>
     </message>
 </context>
 <context>

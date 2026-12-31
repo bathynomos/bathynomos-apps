@@ -46,9 +46,9 @@ use crate::player::{Player, Report};
 use crate::playing::{self, Errand, Playing, Sign, direction_of};
 use crate::queue::Queue;
 use crate::records;
-use crate::server;
 use crate::server::account::{self, Account, Found};
 use crate::server::scoped::scope_of;
+use crate::server::{self, Stop};
 use crate::session::{Command, Session};
 use crate::sources::{Kept, Place, Sources, ToRead, Told};
 use crate::teller::Teller;
@@ -77,6 +77,8 @@ pub enum News {
     /// The chapters of the book that this identifies were read in its files, or in some of
     /// them.
     Book(String, Book, bool),
+    /// Where the listener stopped in the books of a server.
+    Stops(Vec<Stop>),
     Sources(Told),
     /// Some went on, or ended.
     Downloads,
@@ -256,6 +258,7 @@ impl Stage {
                 self.list.clone(),
                 Kept {
                     copies: downloads.copies().clone(),
+                    keys: downloads.keys().clone(),
                     covers: self.kept_covers.clone(),
                 },
                 RETRY_AFTER,
@@ -416,6 +419,10 @@ impl Stage {
                 self.browsing.learn_book(id, book, is_whole);
                 self.edition += 1;
             }
+            News::Stops(stops) => {
+                self.browsing.learn_stops(stops);
+                self.follow_stops();
+            }
             News::Sources(Told::Records {
                 records,
                 awaits_server,
@@ -432,6 +439,7 @@ impl Stage {
                     self.play(Queue::new(records.all(), 0));
                 }
                 self.browsing.renew(*records);
+                self.follow_stops();
                 self.hand_list();
                 self.edition += 1;
             }
@@ -468,10 +476,8 @@ impl Stage {
             }
             // They gave up before the server let them in.
             (_, Ok(account)) => {
-                if let Some(threads) = &mut self.threads
-                    && let Some(teller) = threads.teller(&account.owner())
-                {
-                    teller.leave(account);
+                if let Some(threads) = &mut self.threads {
+                    threads.leave(account);
                 }
             }
             (_, Err(_)) => {}
@@ -493,16 +499,18 @@ impl Stage {
             threads.downloads.resume(owner);
         }
         self.settle();
+        self.find_stops(owner);
     }
 
     /// Tells the servers what they could not be told before.
     fn settle(&mut self) {
         for linked in self.servers.iter().flat_map(Servers::all) {
             let account = linked.account.clone();
-            if let Some(threads) = &mut self.threads
-                && let Some(teller) = threads.teller(&account.owner())
-            {
-                teller.settle(move || account.open());
+            if let Some(threads) = &mut self.threads {
+                let keys = threads.downloads.keys().clone();
+                if let Some(teller) = threads.teller(&account.owner()) {
+                    teller.settle(move || account.open(&keys));
+                }
             }
         }
     }
@@ -687,10 +695,11 @@ impl Stage {
             let Some(threads) = self.threads.as_mut().filter(|_| !theirs.is_empty()) else {
                 continue;
             };
+            let keys = threads.downloads.keys().clone();
             if let Some(teller) = threads.teller(&owner) {
                 for song in &theirs {
-                    let account = linked.account.clone();
-                    teller.put_in_list(move || account.open(), song, is_in);
+                    let (account, keys) = (linked.account.clone(), keys.clone());
+                    teller.put_in_list(move || account.open(&keys), song, is_in);
                 }
             }
             threads.sources.put_in_list(owner, theirs, is_in);
@@ -800,10 +809,17 @@ impl Stage {
                     }
                     browsing::Sign::Fill => self.fill(),
                     browsing::Sign::Chapters(book) => self.read_chapters(book),
+                    browsing::Sign::Opened(book) => {
+                        let book = self.browsing.records().books().get(book);
+                        let owner = book.and_then(|book| scope_of(&book.id)).map(str::to_owned);
+                        self.find_stops(owner.as_deref().unwrap_or_default());
+                    }
                     browsing::Sign::Marked(book) => {
                         // Its place in the player would undo that.
-                        if let Some(album) = self.browsing.records().books().get(book) {
-                            self.playing.give_up(&album.id);
+                        let book = self.browsing.records().books().get(book);
+                        if let Some(id) = book.map(|book| book.id.clone()) {
+                            self.playing.give_up(&id);
+                            self.tell_stop(&id);
                         }
                         self.edition += 1;
                         self.write_bookmarks();
@@ -865,6 +881,7 @@ impl Stage {
         // The page tells it.
         let is_seen = match self.browsing.leaf() {
             Some(Leaf::Songs { focus, .. }) => focus.held().is_none(),
+            Some(Leaf::Book { focus, .. }) => focus.held().is_none(),
             Some(Leaf::Kept) => true,
             _ => self.browsing.section() == Section::Downloads,
         };
@@ -1021,6 +1038,43 @@ impl Stage {
             threads.journal.record(item, spent, &zone, details);
         }
         self.browsing.keep_book(id, bookmark);
+        self.edition += 1;
+        self.write_bookmarks();
+        self.tell_stop(id);
+    }
+
+    /// Tells the server of this book where the listener is in it now.
+    fn tell_stop(&mut self, id: &str) {
+        let account = scope_of(id).and_then(|owner| self.account(owner)).cloned();
+        let books = self.browsing.records().books();
+        let stop = books.iter().find(|book| book.id == id);
+        let stop = stop.and_then(|book| self.browsing.books().stop(book));
+        if let (Some(account), Some(stop), Some(threads)) = (account, stop, &mut self.threads) {
+            let keys = threads.downloads.keys().clone();
+            if let Some(teller) = threads.teller(&account.owner()) {
+                teller.stop_at(move || account.open(&keys), stop);
+            }
+        }
+    }
+
+    fn find_stops(&self, owner: &str) {
+        if let (Some(account), Some(threads)) = (self.account(owner), &self.threads) {
+            threads.find_stops(account.clone());
+        }
+    }
+
+    /// The listener went on in some books, on another device.
+    fn follow_stops(&mut self) {
+        let moved = self.browsing.take_moved();
+        if moved.is_empty() {
+            return;
+        }
+        if !self.playing.is_playing() {
+            // The player would go on from the place before.
+            for book in &moved {
+                self.playing.give_up(book);
+            }
+        }
         self.edition += 1;
         self.write_bookmarks();
     }
@@ -1191,10 +1245,8 @@ impl Stage {
             error!(%error, "the server has to be linked again");
         }
         self.troubles.remove(&owner);
-        if let (Some(before), Some(threads)) = (before, &mut self.threads)
-            && let Some(teller) = threads.teller(&owner)
-        {
-            teller.leave(before);
+        if let (Some(before), Some(threads)) = (before, &mut self.threads) {
+            threads.leave(before);
         }
         self.awaits_server = true;
         self.read(account);
@@ -1231,9 +1283,11 @@ impl Stage {
         if let Some(threads) = &mut self.threads {
             threads.sources.leave(owner.to_owned());
             threads.downloads.forget(owner);
-            if let (Some(account), Some(teller)) = (account, threads.teller(owner)) {
+            if let Some(teller) = threads.teller(owner) {
                 teller.forget();
-                teller.leave(account);
+            }
+            if let Some(account) = account {
+                threads.leave(account);
             }
         }
         if let Some(kept) = &self.kept_covers
@@ -1335,25 +1389,11 @@ impl Drop for Stage {
 
 impl Threads {
     fn play(&self, order: Order<Track>) {
-        let done = match order {
-            Order::Open(track, ticket, start) => {
-                let address = track.address();
-                self.player.obey(Order::Open(&address, ticket, start))
-            }
-            Order::FollowWith(next) => {
-                let track = next.as_ref().map(|(track, _)| track.clone());
-                self.covers.prepare(track);
-                let next = next.map(|(track, ticket)| (track.address(), ticket));
-                let next = next.as_ref().map(|(address, ticket)| (&**address, *ticket));
-                self.player.obey(Order::FollowWith(next))
-            }
-            Order::Play => self.player.obey(Order::Play),
-            Order::Pause => self.player.obey(Order::Pause),
-            Order::Seek(position) => self.player.obey(Order::Seek(position)),
-            Order::Speed(speed) => self.player.obey(Order::Speed(speed)),
-            Order::Loudness(part) => self.player.obey(Order::Loudness(part)),
-            Order::Stop => self.player.obey(Order::Stop),
-        };
+        if let Order::FollowWith(next) = &order {
+            let track = next.as_ref().map(|(track, _)| track.clone());
+            self.covers.prepare(track);
+        }
+        let done = self.player.obey(order.map(|track| track.location()));
         if let Err(error) = done {
             error!(%error, "the player does not obey");
         }
@@ -1367,6 +1407,24 @@ impl Threads {
             self.tellers.insert(owner.to_owned(), teller.ok()?);
         }
         self.tellers.get(owner)
+    }
+
+    /// Tells the server that this account is of no use any more.
+    fn leave(&mut self, account: Account) {
+        let keys = self.downloads.keys().clone();
+        if let Some(teller) = self.teller(&account.owner()) {
+            teller.leave(account, keys);
+        }
+    }
+
+    /// Looks for where the listener stopped in the books of a server.
+    fn find_stops(&self, account: Account) {
+        let tell = Arc::clone(&self.tell);
+        let keys = self.downloads.keys().clone();
+        self.books.run(move || match account.open(&keys).stops() {
+            Ok(stops) => tell(News::Stops(stops)),
+            Err(error) => warn!(%error, "a server does not tell where the listener stopped"),
+        });
     }
 
     /// Has the server answer, and tells what it says. What was asked before may
@@ -1446,6 +1504,7 @@ mod tests {
     use crate::downloads::Copies;
     use crate::library::{Clue, Song};
     use crate::records::{Records, Shelf};
+    use crate::server::keys::Keyring;
     use crate::server::subsonic;
     use crate::track::Source;
     use crate::track::test::track;
@@ -1638,7 +1697,7 @@ mod tests {
         };
         Track::new(
             song,
-            Source::Server(account.open(), Copies::default(), None),
+            Source::Server(account.open(&Keyring::default()), Copies::default(), None),
         )
     }
 
@@ -1823,7 +1882,7 @@ mod tests {
                 id: format!("{}/{title}", account.owner()),
                 ..song(title)
             };
-            let source = Source::Server(account.open(), Copies::default(), None);
+            let source = Source::Server(account.open(&Keyring::default()), Copies::default(), None);
             Track::new(song, source)
         };
         let drive = Shelf {

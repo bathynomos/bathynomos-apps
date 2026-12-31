@@ -9,7 +9,7 @@ use libmpv2::events::Event;
 use tracing::warn;
 
 use crate::library::{Album, Song};
-use crate::track::Track;
+use crate::track::{Location, Track};
 
 /// A server that is slow to answer has given up by then, in seconds.
 const PATIENCE: f64 = 30.0;
@@ -37,7 +37,10 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
     let mut is_whole = true;
     let files = files.iter().map(|track| {
         let song = track.song();
-        let told = read(&track.address()).unwrap_or_else(|error| {
+        let Location::Address(address) = track.location() else {
+            return file_of(song);
+        };
+        let told = read(&address).unwrap_or_else(|error| {
             warn!(%error, "the chapters of a file are not read");
             is_whole = false;
             Told::default()
@@ -45,7 +48,8 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
         File {
             // The tags of some files tell another one.
             length: told.length.unwrap_or(song.length),
-            ..file_of(song, told.marks)
+            marks: told.marks,
+            ..file_of(song)
         }
     });
     let book = Book::new(files.collect());
@@ -54,16 +58,16 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
 
 /// The same before anything is read in them.
 pub fn plain_book_of(album: &Album) -> Book {
-    let files = album.songs.iter().map(|song| file_of(song, Vec::new()));
+    let files = album.songs.iter().map(file_of);
     Book::new(files.collect())
 }
 
-fn file_of(song: &Song, marks: Vec<Mark>) -> File {
+fn file_of(song: &Song) -> File {
     File {
         id: song.id.clone(),
         title: song.title.clone(),
         length: song.length,
-        marks,
+        marks: song.marks.clone().unwrap_or_default(),
     }
 }
 

@@ -35,6 +35,10 @@ impl Server {
         Self { server, session }
     }
 
+    fn file_of(&self, song: &str) -> String {
+        self.server.url(&format!("Audio/{song}/stream?static=true"))
+    }
+
     fn items(&self, query: &[(&str, &str)]) -> Result<Items> {
         let mut all = vec![("userId", &*self.session.viewer), ("recursive", "true")];
         all.extend(query);
@@ -218,12 +222,12 @@ impl super::Server for Server {
     }
 
     /// The server gives it to anyone who knows its name.
-    fn address_of(&self, song: &str) -> String {
-        self.server.url(&format!("Audio/{song}/stream?static=true"))
+    fn address_of(&self, song: &str) -> Option<String> {
+        Some(self.file_of(song))
     }
 
     fn part(&self, song: &str, start: u64, length: u64, version: Option<&str>) -> Result<Part> {
-        let request = self.server.agent().get(self.address_of(song));
+        let request = self.server.agent().get(self.file_of(song));
         let answer = Part::request(request, start, length, version).call();
         let answer = self.checked(answer.map_err(http::Error::from))?;
         if is_said(&answer) {

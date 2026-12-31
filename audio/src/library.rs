@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
+use bathynomos_audio_core::book::Mark;
 use serde::{Deserialize, Serialize};
 
 /// The most that a row shows.
@@ -37,6 +38,8 @@ pub struct Song {
     /// Where the song is kept, without the directory of its disc: songs of one
     /// album stay together there, even when nothing tells who made it.
     pub shelf: String,
+    /// The chapters that a file of a book has; `None` when they are to be read in it.
+    pub marks: Option<Vec<Mark>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

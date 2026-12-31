@@ -15,7 +15,8 @@ use tracing::warn;
 
 use crate::hearing::Heard;
 use crate::server::account::Account;
-use crate::server::{Error, Moment, Server};
+use crate::server::keys::Keyring;
+use crate::server::{Error, Moment, Server, Stop};
 use crate::track::Track;
 
 /// More than anyone hears while their server is away.
@@ -34,10 +35,12 @@ struct Debt {
     start_is_known: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum What {
     PlayedSince(Timestamp),
     IsInList(bool),
+    /// In the book that is named in place of a song.
+    StoppedAt(Stop),
 }
 
 /// All that the server is still to be told.
@@ -128,13 +131,22 @@ impl Teller {
         self.settle(open);
     }
 
+    /// Tells a server where the listener stopped in one of its books.
+    pub fn stop_at(&self, open: impl FnOnce() -> Arc<dyn Server> + Send + 'static, stop: Stop) {
+        let is_same =
+            |debt: &Debt| matches!(&debt.what, What::StoppedAt(it) if it.shelf == stop.shelf);
+        lock(&self.owed.debts).retain(|debt| !is_same(debt));
+        self.owe(&stop.shelf.clone(), What::StoppedAt(stop));
+        self.settle(open);
+    }
+
     /// The songs that the server is still to put in the list of the listener, or to
     /// take out, the last one last.
     pub fn listed(&self) -> Vec<(String, bool)> {
         let debts = lock(&self.owed.debts);
         let listed = debts.iter().filter_map(|debt| match debt.what {
             What::IsInList(is_in) => Some((debt.song.clone(), is_in)),
-            What::PlayedSince(_) => None,
+            What::PlayedSince(_) | What::StoppedAt(_) => None,
         });
         listed.collect()
     }
@@ -170,9 +182,9 @@ impl Teller {
     }
 
     /// Tells the server that this account is of no use any more, after all the rest.
-    pub fn leave(&self, account: Account) {
+    pub fn leave(&self, account: Account, keys: Keyring) {
         self.worker.run(move || {
-            if let Err(error) = account.sign_out() {
+            if let Err(error) = account.sign_out(&keys) {
                 warn!(%error, "the server does not know that the listener left");
             }
         });
@@ -196,8 +208,9 @@ impl Owed {
             let Some(debt) = self.find(number) else {
                 continue;
             };
-            let told = match debt.what {
+            let told = match &debt.what {
                 What::PlayedSince(since) => {
+                    let since = *since;
                     let start_is_known = debt.start_is_known;
                     let played = Moment::Played {
                         since,
@@ -205,7 +218,8 @@ impl Owed {
                     };
                     server.tell_of(&debt.song, played)
                 }
-                What::IsInList(is_in) => server.put_in_list(&debt.song, is_in),
+                What::IsInList(is_in) => server.put_in_list(&debt.song, *is_in),
+                What::StoppedAt(stop) => server.stop_at(stop),
             };
             match told {
                 Ok(()) => self.settled(number),

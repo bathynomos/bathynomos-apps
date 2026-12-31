@@ -22,20 +22,20 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin veya başka bir müzik sunucusu; örneğin 192.168.1.5 ya da music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>Bu adreste müzik sunucusu yok.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Geri</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf veya başka bir sunucu; örneğin 192.168.1.5 ya da music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Bu adreste müzik veya sesli kitap sunucusu yok.</translation>
     </message>
 </context>
 <context>
@@ -61,6 +61,11 @@
     <message>
         <source>Mark listened</source>
         <translation>Dinlendi işaretle</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>İndirildi</translation>
     </message>
 </context>
 <context>
@@ -189,6 +194,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>İndir</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -271,10 +288,6 @@
         <translation>İzin ver</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>Müziğiniz sunucuda kalır. İndirmeler kaldırılır.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Oturumu kapat</translation>
     </message>
@@ -310,13 +323,17 @@
         <translation>Bu USB sürücüdekiler oynatılsın mı?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>Oynatma duracak. Müziğiniz sunucuda kalır. İndirmeler kaldırılır.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>%1 oturumu kapatılsın mı?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Oynatma duracak. Müziğiniz ve sesli kitaplarınız sunucuda kalır. İndirmeler kaldırılır.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Müziğiniz ve sesli kitaplarınız sunucuda kalır. İndirmeler kaldırılır.</translation>
     </message>
 </context>
 <context>
@@ -341,10 +358,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>Müzik sunucusu bağla</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>Oturum aç</translation>
     </message>
@@ -357,20 +370,24 @@
         <translation>Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü takın veya Navidrome ya da Jellyfin sunucunuzu bağlayın.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>Burada henüz dinlenecek bir şey yok.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Sunucunuzda müzik yok. Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Sunucularınızda müzik veya sesli kitap yok. Kendinizinkilerin olduğu bir USB sürücü de takabilirsiniz.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Sunucularınızda müzik yok. Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Sunucunuzda müzik veya sesli kitap yok. Kendinizinkilerin olduğu bir USB sürücü de takabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü takın veya Navidrome, Jellyfin ya da Audiobookshelf sunucunuzu bağlayın.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Sunucu bağla</translation>
     </message>
 </context>
 <context>
@@ -564,10 +581,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Evinizdeki veya başka yerdeki bir bilgisayarda Navidrome, Jellyfin ya da başka bir müzik sunucusu.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Oturum açan: %1, sunucu: %2.</translation>
@@ -629,8 +642,12 @@
         <translation>Oturumu kapat</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>Müzik sunucusu bağla</translation>
+        <source>Link a server</source>
+        <translation>Sunucu bağla</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Evinizdeki veya başka yerdeki bir bilgisayarda Navidrome, Jellyfin, Audiobookshelf ya da başka bir sunucu.</translation>
     </message>
 </context>
 <context>
@@ -647,15 +664,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Diğer</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>İndir</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>İptal</translation>
     </message>
 </context>
 <context>
@@ -699,24 +707,12 @@
         <translation>Sunucu başlatılıyor. Birazdan yeniden deneyin.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>Bu adreste müzik sunucusu yok.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>Müzik sunucusu yeniden oturum açmanızı istiyor.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>Sunucu bu hesapla uygulamaların girişine izin vermiyor.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>Sunucuda bir sorun oluştu. Yeniden deneyin.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>Müzik sunucusu yanıt vermiyor.</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -746,6 +742,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1 sa</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Bu adreste müzik veya sesli kitap sunucusu yok.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>Sunucu yeniden oturum açmanızı istiyor.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>Sunucu yanıt vermiyor.</translation>
     </message>
 </context>
 <context>

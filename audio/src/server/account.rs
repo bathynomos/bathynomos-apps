@@ -10,10 +10,12 @@ use bathynomos_kit::http;
 use bathynomos_kit::jellyfin as kit;
 use bathynomos_kit::servers;
 use serde::{Deserialize, Serialize};
+use tracing::warn;
 use uuid::Uuid;
 
+use super::keys::Keyring;
 use super::scoped::Scoped;
-use super::{Result, Server, jellyfin, subsonic};
+use super::{Result, Server, audiobookshelf, jellyfin, subsonic};
 
 /// Never shown, not even in a journal.
 #[derive(Clone, PartialEq, Eq)]
@@ -30,6 +32,7 @@ impl fmt::Debug for Password {
 pub enum Found {
     Jellyfin(kit::Server),
     Subsonic(subsonic::Found),
+    Audiobookshelf(audiobookshelf::Found),
 }
 
 impl Found {
@@ -38,6 +41,7 @@ impl Found {
         match self {
             Self::Jellyfin(_) => "Jellyfin",
             Self::Subsonic(found) => &found.name,
+            Self::Audiobookshelf(_) => audiobookshelf::NAME,
         }
     }
 }
@@ -46,16 +50,17 @@ impl Found {
 pub fn find(typed: &str) -> http::Result<Found> {
     let device = Uuid::new_v4().to_string();
     // Each takes its time when nothing answers.
-    let (jellyfin, subsonic) = thread::scope(|scope| {
-        let jellyfin = scope.spawn(|| kit::Server::at(jellyfin::APPLICATION, typed, &device));
-        let subsonic = subsonic::at(typed);
-        let jellyfin = jellyfin.join();
-        (
-            jellyfin.unwrap_or_else(|panic| resume_unwind(panic)),
-            subsonic,
-        )
+    let found = thread::scope(|scope| {
+        let each = [
+            scope.spawn(|| {
+                let found = kit::Server::at(jellyfin::APPLICATION, typed, &device);
+                found.map(Found::Jellyfin)
+            }),
+            scope.spawn(|| subsonic::at(typed).map(Found::Subsonic)),
+            scope.spawn(|| audiobookshelf::at(typed).map(Found::Audiobookshelf)),
+        ];
+        each.map(|it| it.join().unwrap_or_else(|panic| resume_unwind(panic)))
     });
-    let found = [jellyfin.map(Found::Jellyfin), subsonic.map(Found::Subsonic)];
     first(found.into_iter())
 }
 
@@ -75,6 +80,7 @@ pub struct Account {
 enum Access {
     Jellyfin(kit::Account),
     Subsonic(subsonic::Account),
+    Audiobookshelf(audiobookshelf::Account),
 }
 
 impl fmt::Debug for Account {
@@ -88,8 +94,9 @@ impl fmt::Debug for Account {
 pub const KEPT: &str = "servers.json";
 
 impl Account {
-    /// What it names is in the scope of the [owner](servers::Account::owner).
-    pub fn open(&self) -> Arc<dyn Server> {
+    /// What it names is in the scope of the [owner](servers::Account::owner). `keys` has
+    /// the keys that change.
+    pub fn open(&self, keys: &Keyring) -> Arc<dyn Server> {
         let scope = servers::Account::owner(self);
         match self.access.clone() {
             Access::Jellyfin(account) => {
@@ -100,14 +107,30 @@ impl Account {
             Access::Subsonic(account) => {
                 Arc::new(Scoped::new(subsonic::Server::new(account), scope))
             }
+            Access::Audiobookshelf(account) => {
+                let key = keys.key(&scope, &account.grant);
+                let server = audiobookshelf::Server::new(account.address, key);
+                Arc::new(Scoped::new(server, scope))
+            }
         }
     }
 
     /// Tells the server that this account is of no use any more.
-    pub fn sign_out(&self) -> Result<()> {
-        if let Access::Jellyfin(account) = &self.access {
-            let server = account.server(jellyfin::APPLICATION);
-            server.sign_out(&account.session)?;
+    pub fn sign_out(&self, keys: &Keyring) -> Result<()> {
+        match &self.access {
+            Access::Jellyfin(account) => {
+                let server = account.server(jellyfin::APPLICATION);
+                server.sign_out(&account.session)?;
+            }
+            Access::Subsonic(_) => {}
+            Access::Audiobookshelf(account) => {
+                let owner = servers::Account::owner(self);
+                let key = keys.key(&owner, &account.grant);
+                if let Err(error) = keys.remove(&owner, &account.grant) {
+                    warn!(%error, "the key of a server is left on this device");
+                }
+                audiobookshelf::Server::new(account.address.clone(), key).sign_out()?;
+            }
         }
         Ok(())
     }
@@ -118,6 +141,7 @@ impl servers::Account for Account {
         let listener = match &self.access {
             // It does not change with the address of the server.
             Access::Jellyfin(account) => account.session.viewer.clone(),
+            Access::Audiobookshelf(account) => account.listener.clone(),
             // No server tells two listeners apart by their capitals.
             Access::Subsonic(account) => {
                 format!("{}/{}", account.address, account.name.to_lowercase())
@@ -150,6 +174,10 @@ pub fn sign_in(found: &Found, name: &str, password: &Password) -> Result<Account
             let account = subsonic::Account::new(&found.address, name, &password.0);
             subsonic::Server::new(account.clone()).greet()?;
             (&*found.address, Access::Subsonic(account))
+        }
+        Found::Audiobookshelf(found) => {
+            let account = audiobookshelf::sign_in(found, name, &password.0)?;
+            (&*found.address, Access::Audiobookshelf(account))
         }
     };
     Ok(Account {

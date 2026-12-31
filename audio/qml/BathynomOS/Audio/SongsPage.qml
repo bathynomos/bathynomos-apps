@@ -30,13 +30,7 @@ ItemPage {
                 icon: KitIcons.path("shuffle"),
                 label: qsTr("Shuffle")
             },
-            {
-                spot: Browse.Download,
-                touched: Touching.Download,
-                icon: Icons.path(downloadIcon()),
-                label: downloadLabel(),
-                progress: DownloadWords.going(browse.state) ? browse.progress ?? 0 : undefined
-            },
+            download.button,
             {
                 spot: Browse.More,
                 touched: Touching.More,
@@ -48,30 +42,9 @@ ItemPage {
         return all.filter(action => action.spot !== Browse.Download || browse.downloadable === true);
     }
 
-    // The name under it tells the state, rather than what it does.
-    function downloadIcon(): string {
-        switch (browse.state) {
-        case undefined:
-            return "download-simple";
-        case "done":
-            return "check";
-        default:
-            return "x";
-        }
-    }
-
-    function downloadLabel(): string {
-        if (browse.state === undefined)
-            //: Copies songs from the server, to listen to them without it.
-            return qsTr("Download");
-        if (browse.state === "done")
-            return downloaded;
-        return DownloadWords.going(browse.state) ? DownloadWords.progress(browse) : qsTr("Cancel");
-    }
-
-    // What is in the way of a download.
-    function trouble(): string {
-        return DownloadWords.stuck(browse.state) ? DownloadWords.progress(browse) : "";
+    readonly property DownloadButton download: DownloadButton {
+        browse: root.browse
+        downloaded: root.downloaded
     }
 
     icon: "music-notes-fill"

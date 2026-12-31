@@ -2,6 +2,13 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.9
+
+### Audio
+
+- Audio plays the audiobooks of your Audiobookshelf server, with their chapters. You go on where you stopped on any device, and what you hear without a connection is told to the server later.
+- A book of a server can be downloaded from its page, to listen to it anywhere. Those that are downloaded are on Home too.
+
 ## 0.4.8
 
 ### Audio

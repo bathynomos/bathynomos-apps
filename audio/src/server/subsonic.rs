@@ -115,6 +115,10 @@ impl Server {
         Ok(answer.map_err(without_address)?)
     }
 
+    fn file_of(&self, song: &str) -> String {
+        self.address_for("stream", &[("id", song), ("format", "raw")])
+    }
+
     fn address_for(&self, method: &str, query: &[(&str, &str)]) -> String {
         let Account {
             address,
@@ -248,12 +252,12 @@ impl super::Server for Server {
         }
     }
 
-    fn address_of(&self, song: &str) -> String {
-        self.address_for("stream", &[("id", song), ("format", "raw")])
+    fn address_of(&self, song: &str) -> Option<String> {
+        Some(self.file_of(song))
     }
 
     fn part(&self, song: &str, start: u64, length: u64, version: Option<&str>) -> Result<Part> {
-        let request = self.agent.get(self.address_of(song));
+        let request = self.agent.get(self.file_of(song));
         let answer = Part::request(request, start, length, version).call();
         let answer = answer.map_err(|error| unless_missing(without_address(error)))?;
         if is_said(&answer) {
