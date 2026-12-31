@@ -9,13 +9,40 @@ use std::time::SystemTime;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::library::Song;
+use crate::library::{Kind, Song};
 use crate::lyrics::Lyrics;
 use crate::tags::{self, Tags};
 
-const MUSIC: [&str; 14] = [
-    "aac", "aif", "aiff", "ape", "flac", "m4a", "mp3", "mpc", "oga", "ogg", "opus", "spx", "wav",
-    "wv",
+const SOUNDS: [&str; 15] = [
+    "aac", "aif", "aiff", "ape", "flac", "m4a", "m4b", "mp3", "mpc", "oga", "ogg", "opus", "spx",
+    "wav", "wv",
+];
+/// That of a book in one file.
+const BOOK: &str = "m4b";
+/// What the genre of a book is called, or the directory that holds books, in the
+/// languages of the application.
+const BOOKS: [&str; 21] = [
+    "audiobook",
+    "audiobooks",
+    "audio book",
+    "audio books",
+    "livre audio",
+    "livres audio",
+    "hörbuch",
+    "hörbücher",
+    "audiolibro",
+    "audiolibros",
+    "audiolibri",
+    "audiolivro",
+    "audiolivros",
+    "luisterboek",
+    "luisterboeken",
+    "ljudbok",
+    "ljudböcker",
+    "аудиокнига",
+    "аудиокниги",
+    "オーディオブック",
+    "有声书",
 ];
 /// The pictures of an album beside its songs, the best first.
 const COVERS: [&str; 4] = ["cover", "folder", "front", "album"];
@@ -81,7 +108,7 @@ fn look_in(root: &Path, directory: &Path, depth: usize, found: &mut Vec<Found>) 
             Ok(about) if about.is_dir() && depth < DEEPEST => {
                 look_in(root, &path, depth + 1, found);
             }
-            Ok(about) if about.is_file() && has_extension(&path, &MUSIC) => {
+            Ok(about) if about.is_file() && has_extension(&path, &SOUNDS) => {
                 let place = path.strip_prefix(root).unwrap_or(&path).to_owned();
                 let mut name = place.as_os_str().as_encoded_bytes().to_vec();
                 name.extend(about.len().to_be_bytes());
@@ -156,6 +183,7 @@ impl Found {
         };
         Song {
             id: self.id.clone(),
+            kind: self.kind(tags.genre.as_deref(), &directories),
             album: or_from_name(tags.album, album),
             artist: or_from_name(tags.artist, artist),
             album_artist: tags.album_artist,
@@ -167,6 +195,17 @@ impl Found {
             title: tags.title.unwrap_or_else(|| name.to_owned()),
             cover: None,
             shelf: shelf.join("/"),
+        }
+    }
+
+    /// A file does not always tell that it is of a book: its name or the directory that
+    /// the listener put it in can.
+    fn kind(&self, genre: Option<&str>, directories: &[String]) -> Kind {
+        let names = directories.iter().map(String::as_str).chain(genre);
+        if has_extension(&self.place, &[BOOK]) || names.into_iter().any(is_of_books) {
+            Kind::Book
+        } else {
+            Kind::Music
         }
     }
 
@@ -206,6 +245,11 @@ fn cover_in(directory: &Path) -> Option<PathBuf> {
 fn has_extension(path: &Path, extensions: &[&str]) -> bool {
     let extension = path.extension().and_then(|it| it.to_str());
     extension.is_some_and(|it| extensions.iter().any(|one| one.eq_ignore_ascii_case(it)))
+}
+
+fn is_of_books(name: &str) -> bool {
+    let name = name.trim().to_lowercase();
+    BOOKS.contains(&&*name)
 }
 
 /// Reads a text in UTF-8, or else in Latin-1, where each byte is a character.
@@ -277,6 +321,23 @@ mod tests {
             ..Tags::default()
         };
         assert_eq!(song_at("7 Rings.mp3", tags).track, None);
+    }
+
+    #[test]
+    fn a_book_is_told_by_its_genre_its_directory_or_its_format() {
+        let of_genre = |genre: &str| Tags {
+            genre: Some(genre.into()),
+            ..Tags::default()
+        };
+        let kind = |place, tags| song_at(place, tags).kind;
+        assert_eq!(kind("Verne/Reef.m4b", Tags::default()), Kind::Book);
+        assert_eq!(
+            kind("Livres audio/Verne/01.mp3", Tags::default()),
+            Kind::Book
+        );
+        assert_eq!(kind("Verne/01.mp3", of_genre("Audiobook")), Kind::Book);
+        assert_eq!(kind("Verne/01.mp3", of_genre("Folk")), Kind::Music);
+        assert_eq!(kind("My audiobooks song.mp3", Tags::default()), Kind::Music);
     }
 
     #[test]

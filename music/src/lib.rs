@@ -13,6 +13,7 @@ pub mod kept;
 pub mod library;
 pub mod linking;
 pub mod lyrics;
+pub mod marks;
 pub mod names;
 pub mod options;
 pub mod playback;

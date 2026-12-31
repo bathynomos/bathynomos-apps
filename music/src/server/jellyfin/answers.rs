@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use super::super::{lenient, whole};
-use crate::library::Song;
+use crate::library::{Kind, Song};
 use crate::lyrics::Lyrics;
 
 const TICKS_PER_MILLISECOND: u64 = 10_000;
@@ -86,6 +86,7 @@ impl From<Item> for Song {
             track: number(song.index_number),
             year: number(song.production_year),
             length: Duration::from_millis(song.run_time_ticks / TICKS_PER_MILLISECOND),
+            kind: Kind::Music,
             shelf: song.album_id.unwrap_or_default(),
             id: song.id,
         }

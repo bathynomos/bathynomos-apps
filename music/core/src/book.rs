@@ -1,0 +1,258 @@
+//! A book that one listens to: its chapters, whatever files they are in, and where the
+//! listener is.
+
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+
+/// How far before the place where one stopped the book goes on, to find its thread
+/// again.
+const RECALL: Duration = Duration::from_secs(5);
+/// A place this near the end of a book is its end: its last words are credits.
+const CREDITS: Duration = Duration::from_secs(30);
+
+/// Where the listener is in a book.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
+    /// The identifier of the file.
+    pub file: String,
+    /// In the file.
+    pub at: Duration,
+    pub is_finished: bool,
+    pub heard: Timestamp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chapter {
+    /// `None` when nothing names it: it is then told by its number.
+    pub title: Option<String>,
+    /// The place of its file among those of the book.
+    pub file: usize,
+    /// In its file.
+    pub start: Duration,
+    pub length: Duration,
+}
+
+/// Where a chapter starts, as a file marks it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mark {
+    pub title: Option<String>,
+    pub start: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct File {
+    pub id: String,
+    pub title: String,
+    pub length: Duration,
+    /// In order.
+    pub marks: Vec<Mark>,
+}
+
+impl File {
+    /// Its chapters, when it is in this place among the files of its book. It is one by
+    /// itself unless it marks several.
+    fn chapters(&self, file: usize) -> Vec<Chapter> {
+        if self.marks.len() < 2 {
+            return vec![Chapter {
+                title: Some(self.title.clone()),
+                file,
+                start: Duration::ZERO,
+                length: self.length,
+            }];
+        }
+        let nexts = self.marks.iter().skip(1).map(|mark| mark.start);
+        // What comes before the first mark is heard with it.
+        let starts = std::iter::once(Duration::ZERO).chain(nexts.clone());
+        let ends = nexts.chain([self.length]);
+        self.marks
+            .iter()
+            .zip(starts.zip(ends))
+            .map(|(mark, (start, end))| Chapter {
+                title: mark.title.clone(),
+                file,
+                start,
+                length: end.saturating_sub(start),
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Book {
+    files: Vec<File>,
+    chapters: Vec<Chapter>,
+}
+
+impl Book {
+    /// `files` are in the order of the book.
+    pub fn new(files: Vec<File>) -> Self {
+        let chapters = files.iter().enumerate();
+        let chapters = chapters.flat_map(|(place, file)| file.chapters(place));
+        Self {
+            chapters: chapters.collect(),
+            files,
+        }
+    }
+
+    pub fn chapters(&self) -> &[Chapter] {
+        &self.chapters
+    }
+
+    pub fn length(&self) -> Duration {
+        self.files.iter().map(|file| file.length).sum()
+    }
+
+    /// The place of the chapter that is heard there, among those of the book.
+    pub fn chapter_at(&self, file: usize, at: Duration) -> Option<usize> {
+        self.chapters
+            .iter()
+            .rposition(|it| it.file == file && it.start <= at)
+    }
+
+    /// How much of the book comes before this place. `None` when its file is gone.
+    pub fn heard(&self, place: &Place) -> Option<Duration> {
+        if place.is_finished {
+            return Some(self.length());
+        }
+        let file = self.file(place)?;
+        let before: Duration = self.files[..file].iter().map(|it| it.length).sum();
+        Some(before + place.at.min(self.files[file].length))
+    }
+
+    /// The file to go on with, and where in it. The start of the book when it is
+    /// finished, or when the file is gone.
+    pub fn resume(&self, place: &Place) -> (usize, Duration) {
+        self.file(place)
+            .filter(|_| !place.is_finished)
+            .map_or((0, Duration::ZERO), |file| {
+                (file, place.at.saturating_sub(RECALL))
+            })
+    }
+
+    /// What is kept of a listener who is there.
+    pub fn place(&self, file: usize, at: Duration, heard: Timestamp) -> Option<Place> {
+        let is_last = file + 1 == self.files.len();
+        let it = self.files.get(file)?;
+        Some(Place {
+            file: it.id.clone(),
+            at,
+            is_finished: is_last && at + CREDITS >= it.length,
+            heard,
+        })
+    }
+
+    fn file(&self, place: &Place) -> Option<usize> {
+        self.files.iter().position(|file| file.id == place.file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn minutes(count: u64) -> Duration {
+        Duration::from_secs(count * 60)
+    }
+
+    fn file(id: &str, length: Duration, marks: Vec<Mark>) -> File {
+        File {
+            id: id.into(),
+            title: id.to_uppercase(),
+            length,
+            marks,
+        }
+    }
+
+    fn mark(title: &str, start: Duration) -> Mark {
+        Mark {
+            title: Some(title.into()),
+            start,
+        }
+    }
+
+    /// A file with three chapters, then one without marks.
+    fn book() -> Book {
+        let marks = vec![
+            mark("Reef", Duration::from_secs(2)),
+            mark("Storm", minutes(10)),
+            mark("Calm", minutes(25)),
+        ];
+        Book::new(vec![
+            file("a", minutes(40), marks),
+            file("b", minutes(20), vec![]),
+        ])
+    }
+
+    fn place(file: &str, at: Duration) -> Place {
+        Place {
+            file: file.into(),
+            at,
+            is_finished: false,
+            heard: Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    #[test]
+    fn the_chapters_follow_each_other_from_file_to_file() {
+        let book = book();
+        let told: Vec<_> = book
+            .chapters()
+            .iter()
+            .map(|it| (it.title.as_deref(), it.file, it.start, it.length))
+            .collect();
+        let expected = [
+            (Some("Reef"), 0, Duration::ZERO, minutes(10)),
+            (Some("Storm"), 0, minutes(10), minutes(15)),
+            (Some("Calm"), 0, minutes(25), minutes(15)),
+            (Some("B"), 1, Duration::ZERO, minutes(20)),
+        ];
+        assert_eq!(told, expected);
+        assert_eq!(book.length(), minutes(60));
+    }
+
+    #[test]
+    fn a_place_tells_its_chapter() {
+        let book = book();
+        assert_eq!(book.chapter_at(0, Duration::ZERO), Some(0));
+        assert_eq!(book.chapter_at(0, minutes(10)), Some(1));
+        assert_eq!(book.chapter_at(1, minutes(3)), Some(3));
+        assert_eq!(book.chapter_at(2, Duration::ZERO), None);
+    }
+
+    #[test]
+    fn a_book_goes_on_a_little_before_where_it_stopped() {
+        let book = book();
+        let at = minutes(12);
+        assert_eq!(book.resume(&place("b", at)), (1, at - RECALL));
+        let start = place("b", Duration::from_secs(1));
+        assert_eq!(book.resume(&start), (1, Duration::ZERO));
+        assert_eq!(book.heard(&place("b", at)), Some(minutes(52)));
+    }
+
+    #[test]
+    fn a_book_whose_file_is_gone_starts_over() {
+        let gone = place("gone", minutes(12));
+        assert_eq!(book().resume(&gone), (0, Duration::ZERO));
+        assert_eq!(book().heard(&gone), None);
+    }
+
+    #[test]
+    fn the_last_words_finish_the_book_and_it_starts_over() {
+        let book = book();
+        let now = Timestamp::UNIX_EPOCH;
+        let end = Duration::from_secs(10);
+        let is_finished = |file, at| {
+            book.place(file, at, now)
+                .is_some_and(|place| place.is_finished)
+        };
+        assert!(!is_finished(0, minutes(40) - end));
+        assert!(!is_finished(1, minutes(12)));
+        assert!(is_finished(1, minutes(20) - end));
+        let over = book.place(1, minutes(20) - end, now);
+        let over = over.as_ref();
+        assert_eq!(over.map(|it| book.resume(it)), Some((0, Duration::ZERO)));
+        assert_eq!(over.and_then(|it| book.heard(it)), Some(minutes(60)));
+    }
+}

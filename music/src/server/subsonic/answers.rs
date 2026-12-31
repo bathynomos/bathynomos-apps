@@ -139,6 +139,7 @@ impl From<Song> for library::Song {
             year: number(song.year),
             length: Duration::from_secs(song.duration),
             cover: text(song.cover_art),
+            kind: library::Kind::Music,
             shelf: song.album_id.unwrap_or_default(),
         }
     }

@@ -8,10 +8,20 @@ use serde::{Deserialize, Serialize};
 /// The most that a row shows.
 pub const ALBUMS_PER_ROW: usize = 20;
 
+/// What a sound is listened to as.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Kind {
+    #[default]
+    Music,
+    /// A part of a book, or all of it.
+    Book,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Song {
     pub id: String,
+    pub kind: Kind,
     pub title: String,
     pub artist: Option<String>,
     pub album: Option<String>,
