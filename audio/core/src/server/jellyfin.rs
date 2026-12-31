@@ -89,7 +89,7 @@ impl super::Server for Server {
         all_pages(|start| {
             let songs = self.items(&[
                 ("includeItemTypes", "Audio"),
-                ("fields", "Genres"),
+                ("fields", "Genres,DateCreated"),
                 ("sortBy", "SortName"),
                 ("startIndex", &start.to_string()),
                 ("limit", &SONGS_PER_REQUEST.to_string()),

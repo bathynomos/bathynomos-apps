@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::book::Mark;
@@ -32,6 +33,8 @@ pub struct Song {
     pub track: Option<u32>,
     pub year: Option<u32>,
     pub length: Duration,
+    /// When its server first had it, where it tells.
+    pub added: Option<Timestamp>,
     /// What the server calls its cover. That of a song of a drive is looked for
     /// beside it.
     pub cover: Option<String>,
