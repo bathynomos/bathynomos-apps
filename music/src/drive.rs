@@ -164,7 +164,11 @@ impl Found {
     }
 
     fn song(&self, tags: Tags) -> Song {
-        let directories = self.directories();
+        let mut directories = self.directories();
+        let kind = self.kind(tags.genre.as_deref(), &directories);
+        if let Some(books) = directories.iter().rposition(|it| is_of_books(it)) {
+            directories.drain(..=books);
+        }
         let (disc, shelf) = match directories.split_last() {
             Some((last, before)) if disc_of(last).is_some() => (disc_of(last), before),
             _ => (None, &*directories),
@@ -177,22 +181,28 @@ impl Found {
             [album] => (Some(album), None),
             [] => (None, None),
         };
-        let is_tagged = tags.title.is_some();
+        let is_whole = kind == Kind::Book && has_extension(&self.place, &[BOOK]);
+        // The directory that a whole book is in is that of its author.
+        let artist = if is_whole { album } else { artist };
+        // The title of a chapter says nothing of its book.
+        let is_told = tags.title.is_some() && kind == Kind::Music;
         let or_from_name = |tag: Option<String>, name: Option<&String>| {
-            tag.or_else(|| name.filter(|_| !is_tagged).cloned())
+            tag.or_else(|| name.filter(|_| !is_told).cloned())
         };
+        let title = tags.title.unwrap_or_else(|| name.to_owned());
+        let album = or_from_name(tags.album, album.filter(|_| !is_whole));
         Song {
             id: self.id.clone(),
-            kind: self.kind(tags.genre.as_deref(), &directories),
-            album: or_from_name(tags.album, album),
+            kind,
+            album: album.or_else(|| (kind == Kind::Book).then(|| title.clone())),
             artist: or_from_name(tags.artist, artist),
             album_artist: tags.album_artist,
             genre: tags.genre,
             disc: tags.disc.or(disc),
-            track: tags.track.or(track.filter(|_| !is_tagged)),
+            track: tags.track.or(track.filter(|_| !is_told)),
             year: tags.year,
             length: tags.length,
-            title: tags.title.unwrap_or_else(|| name.to_owned()),
+            title,
             cover: None,
             shelf: shelf.join("/"),
         }
@@ -338,6 +348,28 @@ mod tests {
         assert_eq!(kind("Verne/01.mp3", of_genre("Audiobook")), Kind::Book);
         assert_eq!(kind("Verne/01.mp3", of_genre("Folk")), Kind::Music);
         assert_eq!(kind("My audiobooks song.mp3", Tags::default()), Kind::Music);
+    }
+
+    #[test]
+    fn a_book_is_named_by_its_tags_or_else_by_its_place() {
+        let titled = |title: &str| Tags {
+            title: Some(title.into()),
+            ..Tags::default()
+        };
+        let song = song_at("Audiobooks/Verne/Reef/02 x.mp3", titled("Storm"));
+        assert_eq!(song.title, "Storm");
+        assert_eq!(song.album.as_deref(), Some("Reef"));
+        assert_eq!(song.artist.as_deref(), Some("Verne"));
+        assert_eq!(song.track, Some(2));
+        let song = song_at("Audiobooks/Reef/01.mp3", Tags::default());
+        assert_eq!((song.album.as_deref(), song.artist), (Some("Reef"), None));
+        for (place, title) in [("Verne/Reef.m4b", "Reef"), ("Audiobooks/x.m4b", "x")] {
+            let song = song_at(place, Tags::default());
+            assert_eq!(song.album.as_deref(), Some(title));
+        }
+        let song = song_at("Audiobooks/Verne/x.m4b", titled("Reef"));
+        assert_eq!(song.album.as_deref(), Some("Reef"));
+        assert_eq!(song.artist.as_deref(), Some("Verne"));
     }
 
     #[test]

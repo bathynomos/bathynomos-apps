@@ -20,14 +20,18 @@ pub type Ticket = u64;
 /// What the player has to do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Order<T> {
-    /// Leaves what plays for this song.
-    Open(T, Ticket),
+    /// Leaves what plays for this song, from this place in it, in seconds.
+    Open(T, Ticket, f64),
     /// Goes on with this song when the current one ends, or with nothing.
     FollowWith(Option<(T, Ticket)>),
     Play,
     Pause,
     /// Goes to this place in the song, in seconds.
     Seek(f64),
+    /// How fast it is, one being as it was recorded. The voices keep their pitch.
+    Speed(f64),
+    /// From zero to one, whatever the volume of the system.
+    Loudness(f64),
     Stop,
 }
 
@@ -103,15 +107,18 @@ impl<T: Clone> Playback<T> {
         self.start()
     }
 
+    /// Plays these in place of the others, once, from this place in the first one, in
+    /// seconds.
+    pub fn play_from(&mut self, queue: Queue<T>, position: f64) -> Vec<Order<T>> {
+        self.queue = queue;
+        self.start_from(position)
+    }
+
     pub fn toggle(&mut self) -> Vec<Order<T>> {
         if self.has_ended {
             let position = self.position;
-            let orders = self.start();
-            if position > 0.0 && !self.has_ended {
-                self.position = position;
-                self.awaited = Some(position);
-                self.resumed = Some(position);
-            }
+            let orders = self.start_from(position);
+            self.resumed = Some(position).filter(|&it| it > 0.0 && !self.has_ended);
             return orders;
         }
         self.is_paused = !self.is_paused;
@@ -269,16 +276,20 @@ impl<T: Clone> Playback<T> {
 
     /// Plays the current song, as the listener asked.
     fn start(&mut self) -> Vec<Order<T>> {
+        self.start_from(0.0)
+    }
+
+    fn start_from(&mut self, position: f64) -> Vec<Order<T>> {
         self.failures = 0;
         self.lost = None;
         self.is_paused = false;
-        self.open()
+        self.open(position)
     }
 
     /// Opens what plays after the current song.
     fn go_on(&mut self) -> Vec<Order<T>> {
         if self.queue.finish() {
-            self.open()
+            self.open(0.0)
         } else {
             self.end();
             vec![Order::Stop]
@@ -286,20 +297,25 @@ impl<T: Clone> Playback<T> {
     }
 
     /// Opens the current song, and leaves the music paused if it is.
-    fn open(&mut self) -> Vec<Order<T>> {
+    fn open(&mut self, position: f64) -> Vec<Order<T>> {
         let Some(song) = self.queue.current().cloned() else {
             self.end();
             return vec![Order::Stop];
         };
         self.current = self.next_ticket();
         self.arrive();
+        self.position = position;
         self.has_ended = false;
         let heard = if self.is_paused {
             Order::Pause
         } else {
             Order::Play
         };
-        vec![Order::Open(song, self.current), heard, self.follow()]
+        vec![
+            Order::Open(song, self.current, position),
+            heard,
+            self.follow(),
+        ]
     }
 
     /// Forgets the place in the song before.
@@ -347,7 +363,7 @@ mod tests {
     fn playing(songs: &[u32]) -> Playback<u32> {
         let mut playback = Playback::default();
         let orders = playback.play(Queue::new(songs.to_vec(), 0));
-        assert!(matches!(orders[0], Order::Open(_, 1)));
+        assert!(matches!(orders[0], Order::Open(_, 1, _)));
         playback.take(Report::Started(1));
         playback
     }
@@ -361,7 +377,7 @@ mod tests {
         let mut playback = Playback::default();
         let orders = playback.play(Queue::new(vec![10, 20], 0));
         let follow = Order::FollowWith(Some((20, 2)));
-        assert_eq!(orders, [Order::Open(10, 1), Order::Play, follow]);
+        assert_eq!(orders, [Order::Open(10, 1, 0.0), Order::Play, follow]);
         assert_eq!(playback.take(Report::Started(1)), []);
         playback.take(Report::Reached(1, 9.0));
         let orders = playback.take(Report::Started(2));
@@ -370,7 +386,7 @@ mod tests {
         playback.take(Report::Ended(2));
         assert!(!playback.is_playing());
         let orders = playback.toggle();
-        assert_eq!(orders[0], Order::Open(20, 3));
+        assert_eq!(orders[0], Order::Open(20, 3, 0.0));
     }
 
     #[test]
@@ -380,7 +396,7 @@ mod tests {
         assert_eq!(orders, [Order::FollowWith(Some((15, 3)))]);
         // The player had already gone on.
         let orders = playback.take(Report::Started(2));
-        assert_eq!(orders[0], Order::Open(15, 4));
+        assert_eq!(orders[0], Order::Open(15, 4, 0.0));
         assert_eq!(current(&playback), Some(15));
     }
 
@@ -390,7 +406,7 @@ mod tests {
             let mut playback = playing(&[10]);
             playback.take(Report::Ended(1));
             let orders = add(&mut playback, vec![20, 30]);
-            assert_eq!(orders[0], Order::Open(20, 2));
+            assert_eq!(orders[0], Order::Open(20, 2, 0.0));
             assert_eq!(playback.queue().songs(), [20, 30]);
             add(&mut playback, vec![40]);
             assert_eq!(playback.queue().len(), 3);
@@ -403,7 +419,11 @@ mod tests {
         playback.toggle();
         playback.extend(vec![20]);
         let orders = playback.take(Report::Ended(1));
-        let expected = [Order::Open(20, 3), Order::Pause, Order::FollowWith(None)];
+        let expected = [
+            Order::Open(20, 3, 0.0),
+            Order::Pause,
+            Order::FollowWith(None),
+        ];
         assert_eq!(orders, expected);
     }
 
@@ -432,7 +452,7 @@ mod tests {
         playback.take(Report::Reached(2, 30.0));
         assert_eq!(playback.go_back(), [Order::Seek(0.0)]);
         playback.take(Report::Reached(2, 1.0));
-        assert!(matches!(playback.go_back()[0], Order::Open(10, _)));
+        assert!(matches!(playback.go_back()[0], Order::Open(10, _, _)));
         assert_eq!(playback.go_back(), []);
         assert_eq!(current(&playback), Some(10));
     }
@@ -485,10 +505,7 @@ mod tests {
         assert_eq!((current(&playback), playback.position()), (Some(10), 80.0));
         assert!(!playback.is_playing());
         let orders = playback.toggle();
-        assert!(matches!(orders[0], Order::Open(10, _)));
-        let ticket = playback.current;
-        let orders = playback.take(Report::Reached(ticket, 0.0));
-        assert_eq!(orders, [Order::Seek(80.0)]);
+        assert_eq!(orders[0], Order::Open(10, playback.current, 80.0));
     }
 
     #[test]
@@ -522,12 +539,9 @@ mod tests {
         playback.take(Report::Failed(ticket));
         playback.take(Report::Ended(ticket));
         assert_eq!(playback.position(), 59.0);
-        playback.toggle();
+        let orders = playback.toggle();
         let ticket = playback.current;
-        assert_eq!(
-            playback.take(Report::Reached(ticket, 0.0)),
-            [Order::Seek(59.0)]
-        );
+        assert_eq!(orders[0], Order::Open(10, ticket, 59.0));
         playback.take(Report::Reached(ticket, 59.6));
         playback.take(Report::Failed(ticket));
         playback.take(Report::Ended(ticket));

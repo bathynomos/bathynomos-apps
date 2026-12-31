@@ -13,7 +13,7 @@ use tracing::warn;
 
 use crate::downloads::Copies;
 use crate::drive::{self, Found};
-use crate::library::{ALBUMS_PER_ROW, Album, Artist, Clue, Library, Song};
+use crate::library::{ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song};
 use crate::names::Names;
 use crate::server::{self, Row, Server};
 use crate::track::{Source, Track};
@@ -158,6 +158,7 @@ pub struct Playlist {
 #[derive(Default)]
 pub struct Records {
     library: Library,
+    books: Library,
     artists: Vec<Artist>,
     names: Names,
     /// The place of the album of each song, by the identifier of the song.
@@ -234,7 +235,11 @@ impl Records {
         // Two drives can hold the same songs.
         let mut known = HashSet::new();
         tracks.retain(|track| known.insert(track.song().id.clone()));
-        let library = Library::new(tracks.iter().map(|track| track.song().clone()));
+        let of = |kind| {
+            let songs = tracks.iter().map(Track::song);
+            Library::new(songs.filter(|song| song.kind == kind).cloned())
+        };
+        let (library, books) = (of(Kind::Music), of(Kind::Book));
         let places = library
             .albums
             .iter()
@@ -257,7 +262,19 @@ impl Records {
                 .map(|track| (track.song().id.clone(), track))
                 .collect(),
             library,
+            books,
         }
+    }
+
+    /// What is read to the listener, each as an album of its files.
+    pub fn books(&self) -> &[Album] {
+        &self.books.albums
+    }
+
+    /// The place of the book of a file.
+    pub fn book_of(&self, file: &str) -> Option<usize> {
+        let mut books = self.books().iter();
+        books.position(|book| book.songs.iter().any(|it| it.id == file))
     }
 
     pub fn albums(&self) -> &[Album] {
@@ -320,6 +337,11 @@ impl Records {
         songs.find_map(|song| self.album_of(self.song_as_in(before, &song.id)?))
     }
 
+    pub fn book_as_in(&self, before: &Self, place: usize) -> Option<usize> {
+        let mut files = before.books().get(place)?.songs.iter();
+        files.find_map(|file| self.book_of(self.song_as_in(before, &file.id)?))
+    }
+
     pub fn artist_as_in(&self, before: &Self, place: usize) -> Option<usize> {
         let name = &before.artists.get(place)?.name;
         self.artists.iter().position(|it| it.name == *name)
@@ -330,7 +352,7 @@ impl Records {
         self.playlists.iter().position(|it| it.id == *id)
     }
 
-    /// All the songs, album after album.
+    /// All the music, album after album.
     pub fn all(&self) -> Vec<Track> {
         let songs = self.library.songs();
         songs.filter_map(|song| self.track(song)).cloned().collect()
@@ -539,6 +561,31 @@ mod tests {
     use super::*;
     use crate::server::test::{Noting, song};
     use crate::track::test::track;
+
+    #[test]
+    fn books_are_apart_from_the_music() {
+        let of_album = |id: &str, kind| {
+            track(Song {
+                id: id.into(),
+                kind,
+                album: Some("Reef".into()),
+                ..Song::default()
+            })
+        };
+        let tracks = vec![
+            of_album("song", Kind::Music),
+            of_album("one", Kind::Book),
+            of_album("two", Kind::Book),
+        ];
+        let records = Records::new(tracks, &[Clue::Song("one".into())]);
+        assert_eq!((records.albums().len(), records.all().len()), (1, 1));
+        assert!(records.added().is_empty());
+        assert_eq!(records.books().len(), 1);
+        assert_eq!(records.book_of("two"), Some(0));
+        assert_eq!(records.book_of("song"), None);
+        let after = Records::new(vec![of_album("two", Kind::Book)], &[]);
+        assert_eq!(after.book_as_in(&records, 0), Some(0));
+    }
 
     #[test]
     fn what_was_written_last_comes_first() -> io::Result<()> {

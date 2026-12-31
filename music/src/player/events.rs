@@ -25,6 +25,9 @@ pub enum Event {
     Other,
 }
 
+/// The interface of libmpv 0.38, where `loadfile` takes a place in the playlist before
+/// the options of the file.
+const WITH_INDEX: std::ffi::c_ulong = 2 << 16 | 3;
 const POSITION: u64 = 1;
 const LENGTH: u64 = 2;
 
@@ -42,6 +45,19 @@ pub fn observe(mpv: &Mpv) -> Result<(), libmpv2::Error> {
     }
     mpv.observe_property("duration", Format::Double, LENGTH)?;
     mpv.observe_property("time-pos", Format::Double, POSITION)
+}
+
+/// Leaves what plays for this file, from this place in it, in seconds.
+pub fn open(mpv: &Mpv, location: &str, start: f64) -> Result<(), libmpv2::Error> {
+    let start = format!("start={start}");
+    // SAFETY: it only gives a number.
+    let version = unsafe { sys::mpv_client_api_version() };
+    let mut command = vec![location, "replace"];
+    if version >= WITH_INDEX {
+        command.push("-1");
+    }
+    command.push(&start);
+    mpv.command("loadfile", &command)
 }
 
 /// Waits for the next event. Only one thread may call it.

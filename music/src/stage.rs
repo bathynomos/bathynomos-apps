@@ -1007,7 +1007,10 @@ impl Drop for Stage {
 impl Threads {
     fn play(&self, order: Order<Track>) {
         let done = match order {
-            Order::Open(track, ticket) => self.player.obey(Order::Open(&track.address(), ticket)),
+            Order::Open(track, ticket, start) => {
+                let address = track.address();
+                self.player.obey(Order::Open(&address, ticket, start))
+            }
             Order::FollowWith(next) => {
                 let track = next.as_ref().map(|(track, _)| track.clone());
                 self.covers.prepare(track);
@@ -1018,6 +1021,8 @@ impl Threads {
             Order::Play => self.player.obey(Order::Play),
             Order::Pause => self.player.obey(Order::Pause),
             Order::Seek(position) => self.player.obey(Order::Seek(position)),
+            Order::Speed(speed) => self.player.obey(Order::Speed(speed)),
+            Order::Loudness(part) => self.player.obey(Order::Loudness(part)),
             Order::Stop => self.player.obey(Order::Stop),
         };
         if let Err(error) = done {

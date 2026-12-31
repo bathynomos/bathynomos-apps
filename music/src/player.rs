@@ -102,9 +102,9 @@ impl Player {
     /// Does what the playback asks, with the paths or the addresses of the songs.
     pub fn obey(&self, order: Order<&str>) -> Result<(), Error> {
         match order {
-            Order::Open(location, ticket) => {
+            Order::Open(location, ticket, start) => {
                 let mut tickets = lock(&self.tickets);
-                self.mpv.command("loadfile", &[location, "replace"])?;
+                events::open(&self.mpv, location, start)?;
                 tickets.clear();
                 tickets.insert(self.last_entry()?, ticket);
             }
@@ -120,6 +120,8 @@ impl Player {
             Order::Play => self.mpv.set_property("pause", false)?,
             Order::Pause => self.mpv.set_property("pause", true)?,
             Order::Seek(position) => self.seek(position)?,
+            Order::Speed(speed) => self.mpv.set_property("speed", speed)?,
+            Order::Loudness(part) => self.mpv.set_property("volume", 100.0 * part)?,
             Order::Stop => self.mpv.command("stop", &[])?,
         }
         Ok(())

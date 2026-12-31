@@ -27,6 +27,7 @@ fn player(output: &Path) -> Result<(Player, Receiver<Report>), Box<dyn Error>> {
         ("ao", "pcm"),
         ("ao-pcm-file", &*output),
         ("ao-pcm-waveheader", "no"),
+        ("audio-format", "s16"),
     ];
     let player = Player::new(&options, move |it| {
         // The test may have ended.
@@ -72,7 +73,7 @@ fn nothing_is_heard_between_two_songs() -> Outcome {
     let (player, reports) = player(&heard)?;
     let [first, second] = halves.each_ref().map(|it| it.to_string_lossy());
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&first, 1))?;
+    player.obey(Order::Open(&first, 1, 0.0))?;
     player.obey(Order::FollowWith(Some((&second, 2))))?;
     player.obey(Order::Play)?;
     let expected = [Report::Started(1), Report::Started(2), Report::Ended(2)];
@@ -90,7 +91,7 @@ fn a_song_that_does_not_play_is_told() -> Outcome {
     let (_, [song, _]) = one_take(directory.path())?;
     let (player, reports) = player(&directory.path().join("heard"))?;
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1))?;
+    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
     player.obey(Order::FollowWith(Some(("/nowhere.flac", 2))))?;
     player.obey(Order::Play)?;
     let expected = [
@@ -113,7 +114,7 @@ fn a_song_that_is_cut_before_its_end_is_told() -> Outcome {
     fs::write(&song, &file[..file.len() / 2])?;
     let (player, reports) = player(&directory.path().join("heard"))?;
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1))?;
+    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
     player.obey(Order::FollowWith(Some((&next.to_string_lossy(), 2))))?;
     player.obey(Order::Play)?;
     let expected = [
@@ -133,7 +134,7 @@ fn what_follows_can_change_while_a_song_plays() -> Outcome {
     let [first, second] = halves.each_ref().map(|it| it.to_string_lossy());
     let (player, reports) = player(&directory.path().join("heard"))?;
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&first, 1))?;
+    player.obey(Order::Open(&first, 1, 0.0))?;
     player.obey(Order::FollowWith(Some((&second, 2))))?;
     player.obey(Order::FollowWith(Some((&first, 3))))?;
     player.obey(Order::Play)?;
@@ -196,7 +197,7 @@ fn a_song_can_start_again_while_it_opens() -> Outcome {
     let directory = tempfile::tempdir()?;
     let (_, [song, _]) = one_take(directory.path())?;
     let (player, reports) = player(&directory.path().join("heard"))?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1))?;
+    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
     player.obey(Order::Seek(0.0))?;
     assert_eq!(until_the_end(&reports)?.last(), Some(&Report::Ended(1)));
     Ok(())
@@ -207,7 +208,7 @@ fn the_end_is_told_however_fast_a_song_fails() -> Outcome {
     let directory = tempfile::tempdir()?;
     let (player, reports) = player(&directory.path().join("heard"))?;
     for ticket in 0..2000 {
-        player.obey(Order::Open("/nowhere.flac", ticket))?;
+        player.obey(Order::Open("/nowhere.flac", ticket, 0.0))?;
         assert_eq!(
             until_the_end(&reports)?.last(),
             Some(&Report::Ended(ticket))
@@ -248,5 +249,49 @@ fn a_song_goes_to_a_place_chosen_as_it_opens() -> Outcome {
     assert!(whole.ends_with(&heard), "another part of the song is heard");
     // The place can fall between two samples, of four bytes.
     assert!(heard.len().abs_diff(whole.len() / 4) <= 4);
+    Ok(())
+}
+
+#[test]
+fn a_song_starts_from_a_place_and_the_next_one_from_its_beginning() -> Outcome {
+    let directory = tempfile::tempdir()?;
+    let (whole, halves) = one_take(directory.path())?;
+    let heard = directory.path().join("heard");
+    let (player, reports) = player(&heard)?;
+    let [first, second] = halves.each_ref().map(|it| it.to_string_lossy());
+    player.obey(Order::Pause)?;
+    player.obey(Order::Open(&first, 1, 0.5))?;
+    player.obey(Order::FollowWith(Some((&second, 2))))?;
+    player.obey(Order::Play)?;
+    until_the_end(&reports)?;
+    drop(player);
+    let left = 2 * whole.len() / 4 * 3 / 2;
+    let heard = fs::read(heard)?;
+    assert!(
+        heard.len().abs_diff(left) < whole.len() / 100,
+        "{}",
+        heard.len()
+    );
+    assert!(whole.ends_with(&heard));
+    Ok(())
+}
+
+#[test]
+fn a_faster_song_is_shorter() -> Outcome {
+    let directory = tempfile::tempdir()?;
+    let (whole, [first, _]) = one_take(directory.path())?;
+    let song = first.with_file_name("whole.wav");
+    let heard = directory.path().join("heard");
+    let (player, reports) = player(&heard)?;
+    player.obey(Order::Speed(2.0))?;
+    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
+    until_the_end(&reports)?;
+    drop(player);
+    let heard = fs::read(heard)?;
+    assert!(
+        heard.len().abs_diff(whole.len() / 2) < whole.len() / 10,
+        "{}",
+        heard.len()
+    );
     Ok(())
 }
