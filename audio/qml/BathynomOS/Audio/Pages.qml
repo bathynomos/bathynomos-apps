@@ -82,7 +82,7 @@ Navigation {
     Part {
         tab: Browse.Albums
         content: AlbumsPage {
-            anchors.topMargin: tabs.end
+            barEnd: tabs.end
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -93,7 +93,7 @@ Navigation {
     Part {
         tab: Browse.Artists
         content: ArtistsPage {
-            anchors.topMargin: tabs.end
+            barEnd: tabs.end
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -104,7 +104,7 @@ Navigation {
     Part {
         tab: Browse.Songs
         content: AllSongsPage {
-            anchors.topMargin: tabs.end
+            barEnd: tabs.end
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -115,7 +115,7 @@ Navigation {
     Part {
         tab: Browse.Playlists
         content: PlaylistsPage {
-            anchors.topMargin: tabs.end
+            barEnd: tabs.end
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio

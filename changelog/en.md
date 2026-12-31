@@ -8,6 +8,7 @@ What a player notices in each version, the newest first.
 
 - Audio plays the music of several servers together, which its settings list. When one is off or refuses you, the others still play.
 - Your server has to be linked again, and your music downloaded again.
+- On a phone, the covers no longer go over the tabs of Music when you scroll.
 
 ## 0.4.6
 
