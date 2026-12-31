@@ -40,6 +40,8 @@ Navigation {
             return "album";
         case Browse.Kept:
             return "kept";
+        case Browse.Book:
+            return "book";
         default:
             return "playlist";
         }
@@ -50,7 +52,8 @@ Navigation {
             artist: artist,
             album: album,
             playlist: playlist,
-            kept: kept
+            kept: kept,
+            book: book
         })
     onBackChosen: music.goBack()
 
@@ -60,6 +63,17 @@ Navigation {
         page: Browse.Home
         content: HomePage {
             overHeight: root.footOver(menu.footHeight)
+            music: root.music
+            metrics: root.metrics
+        }
+    }
+
+    Section {
+        id: books
+
+        page: Browse.Books
+        content: BooksPage {
+            footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
@@ -154,7 +168,7 @@ Navigation {
         metrics: root.metrics
         music: root.music
         upright: root.metrics.upright
-        scrolled: [home, albums, artists, playlists].reduce((down, section) => Math.max(down, section.scrolled), 0)
+        scrolled: [home, books, albums, artists, playlists].reduce((down, section) => Math.max(down, section.scrolled), 0)
     }
 
     component Section: MenuPage {
@@ -182,6 +196,16 @@ Navigation {
         id: album
 
         AlbumPage {
+            footHeight: root.footOver(0)
+            music: root.music
+            metrics: root.metrics
+        }
+    }
+
+    Component {
+        id: book
+
+        BookPage {
             footHeight: root.footOver(0)
             music: root.music
             metrics: root.metrics

@@ -22,6 +22,9 @@ Rectangle {
 
     readonly property bool lit: focused && !Touch.used
 
+    // What is written under it.
+    property alias caption: caption.text
+
     signal chosen
 
     implicitWidth: (main ? 128 : 88) * metrics.unit
@@ -68,6 +71,17 @@ Rectangle {
         height: width
         radius: width / 2
         color: Tokens.accent
+    }
+
+    UiText {
+        id: caption
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.bottom
+        anchors.topMargin: -root.metrics.space2
+        metrics: root.metrics
+        textStyle: UiText.Caption
+        color: Tokens.textSecondary
     }
 
     FocusRing {

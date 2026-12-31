@@ -10,6 +10,7 @@ use bathynomos_kit_ui::described::{Describe, Described, number};
 use bathynomos_kit_ui::downloads::put_progress;
 use cxx_qt::CxxQtType;
 
+use super::listening;
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};
 use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot};
@@ -130,11 +131,7 @@ impl Music {
         let current = place
             .filter(|place| !place.is_finished)
             .and_then(|place| book.chapter_of(&place));
-        Described::default()
-            .text_if("title", chapter.title.as_deref())
-            .number("number", index + 1)
-            .with("length", &chapter.length.as_secs_f64())
-            .with("current", &(current == Some(index)))
+        listening::described(chapter, index).with("current", &(current == Some(index)))
     }
 
     /// The page of the menu (`section`) and how many there are beside the search

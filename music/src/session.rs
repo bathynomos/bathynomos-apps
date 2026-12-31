@@ -72,7 +72,7 @@ impl Session {
         let status = playing.song().map(|track| Status {
             track: track.clone(),
             is_playing: playing.is_playing(),
-            can_skip: playing.can_skip(),
+            can_skip: playing.listening().is_some() || playing.can_skip(),
             position: playing.reached(),
         });
         let is_known = match (&self.told, &status) {

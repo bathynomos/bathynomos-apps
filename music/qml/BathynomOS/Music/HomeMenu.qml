@@ -24,6 +24,12 @@ Menu {
             shown: true
         },
         {
+            place: Browse.Books,
+            icon: "book-open",
+            name: qsTr("Audiobooks"),
+            shown: browse.books > 0
+        },
+        {
             place: Browse.Albums,
             icon: "disc",
             name: qsTr("Albums"),

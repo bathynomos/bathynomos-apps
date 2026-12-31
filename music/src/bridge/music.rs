@@ -20,6 +20,7 @@ use crate::covers::Covers;
 use crate::downloads::Downloads;
 use crate::held::Act;
 use crate::linking::Linking;
+use crate::listening::Listening;
 use crate::lyrics::Lyrics;
 use crate::player::Report;
 use crate::playing::{Choice, Control, Face, Focus, Way};
@@ -282,6 +283,12 @@ pub mod ffi {
         /// queue (`place`, from 1, and `count`), and its `cover`, an address
         /// without the width. Empty without any.
         #[qproperty(QMap_QString_QVariant, song, READ = song, NOTIFY = changed)]
+        /// The book that the songs are, if they are one, and what is chosen for it: see
+        /// `src/bridge/listening.rs`.
+        #[qproperty(QMap_QString_QVariant, reading, READ = reading, NOTIFY = changed)]
+        #[qproperty(QMap_QString_QVariant, choice, READ = choice, NOTIFY = changed)]
+        /// The chapter that has the focus among them.
+        #[qproperty(i32, chapter_focus, cxx_name = "chapterFocus", READ = chapter_focus, NOTIFY = changed)]
         #[qproperty(bool, playing, READ = playing, NOTIFY = changed)]
         #[qproperty(bool, shuffled, READ = shuffled, NOTIFY = changed)]
         #[qproperty(Repeating, repeating, READ = repeating, NOTIFY = changed)]
@@ -351,6 +358,10 @@ pub mod ffi {
         fn face(self: &Music) -> Face;
         fn focus(self: &Music) -> Focus;
         fn song(self: &Music) -> QMap_QString_QVariant;
+        fn reading(self: &Music) -> QMap_QString_QVariant;
+        fn choice(self: &Music) -> QMap_QString_QVariant;
+        #[cxx_name = "chapterFocus"]
+        fn chapter_focus(self: &Music) -> i32;
         fn playing(self: &Music) -> bool;
         fn shuffled(self: &Music) -> bool;
         fn repeating(self: &Music) -> Repeating;
@@ -391,6 +402,16 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "upcomingAt"]
         fn upcoming_at(self: &Music, index: i32) -> QMap_QString_QVariant;
+
+        #[qinvokable]
+        #[cxx_name = "speedAt"]
+        fn speed_at(self: &Music, index: i32) -> f64;
+        #[qinvokable]
+        #[cxx_name = "timerAt"]
+        fn timer_at(self: &Music, index: i32) -> i32;
+        #[qinvokable]
+        #[cxx_name = "chapterAt"]
+        fn chapter_at(self: &Music, index: i32) -> QMap_QString_QVariant;
 
         /// What was downloaded: see `src/bridge/browse.rs`.
         #[qinvokable]
@@ -659,7 +680,12 @@ impl Music {
         let playing = &self.stage.playing;
         if let Some(track) = playing.song() {
             let song = track.song();
-            described.put_text("title", &song.title);
+            // The bar at the bottom has the book, and not its file.
+            let book = song
+                .album
+                .as_ref()
+                .filter(|_| playing.listening().is_some());
+            described.put_text("title", book.unwrap_or(&song.title));
             described.put_text_if("artist", song.artist.as_deref());
             described.put_text_if("album", song.album.as_deref());
             let queue = playing.queue();
@@ -821,12 +847,26 @@ impl Music {
 
     fn learn(mut self: Pin<&mut Self>, news: News) {
         let only_moves = matches!(news, News::Player(Report::Reached(..)));
+        let before = self.beat();
         self.as_mut().rust_mut().stage.learn(news);
-        if only_moves {
+        if only_moves && self.beat() == before {
             self.show_place();
         } else {
             self.show();
         }
+    }
+
+    /// What changes along a book beside the place in it: its chapter, the minutes that are
+    /// left before the timer ends, and whether it still plays.
+    fn beat(&self) -> (Option<usize>, Option<u64>, bool) {
+        let playing = &self.stage.playing;
+        let listening = playing.listening();
+        let left = listening.and_then(|it| it.timer()?.left());
+        (
+            listening.map(Listening::chapter),
+            left.map(|left| left.as_secs().div_ceil(60)),
+            playing.is_playing(),
+        )
     }
 
     pub fn press(self: Pin<&mut Self>, button: ffi::Button) {

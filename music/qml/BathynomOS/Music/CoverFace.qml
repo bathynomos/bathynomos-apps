@@ -11,6 +11,7 @@ Item {
     required property WindowMetrics metrics
 
     readonly property bool upright: metrics.upright
+    readonly property bool isBook: music.reading.chapter !== undefined
     // Of an upright window: under the way back, and what the cover can take there.
     readonly property real above: 146 * metrics.unit
     readonly property real room: height - above - column.height - (Touch.used ? 2 : 3) * metrics.space6
@@ -33,7 +34,7 @@ Item {
         anchors.left: cover.left
         anchors.top: cover.bottom
         anchors.topMargin: root.metrics.space6
-        visible: !root.upright && root.music.next !== ""
+        visible: !root.upright && !root.isBook && root.music.next !== ""
         metrics: root.metrics
         textStyle: UiText.Label
         color: Tokens.textTertiary
@@ -67,6 +68,10 @@ Item {
             textStyle: UiText.Label
             color: Tokens.textSecondary
             text: {
+                const reading = root.music.reading;
+                if (root.isBook)
+                    //: %1 is "Chapter 9 of 47", and %2 is "8 h 12 left".
+                    return qsTr("%1 · %2").arg(qsTr("Chapter %1 of %2").arg(reading.chapter).arg(reading.chapters)).arg(Words.left(reading.left));
                 const song = root.music.song;
                 //: Where a song is among those that play.
                 const place = qsTr("%1 of %2").arg(song.place).arg(song.count);
@@ -173,10 +178,28 @@ Item {
             height: root.metrics.space5
         }
 
-        Row {
+        Loader {
             anchors.horizontalCenter: parent.horizontalCenter
+            sourceComponent: root.isBook ? bookControls : songControls
+        }
+
+        Item {
+            width: parent.width
+            height: root.metrics.space6
+        }
+
+        Loader {
+            anchors.horizontalCenter: parent.horizontalCenter
+            sourceComponent: root.isBook ? bookWays : songWays
+        }
+    }
+
+    Component {
+        id: songControls
+
+        Row {
             // From one side to the other in an upright window.
-            spacing: root.upright ? Math.min((parent.width - 480 * root.metrics.unit) / 4, root.metrics.space7) : root.metrics.space4
+            spacing: root.upright ? Math.min((column.width - 480 * root.metrics.unit) / 4, root.metrics.space7) : root.metrics.space4
 
             Button {
                 icon: KitIcons.path("shuffle")
@@ -212,14 +235,54 @@ Item {
                 on: root.music.repeating !== Playing.RepeatOff
             }
         }
+    }
 
-        Item {
-            width: parent.width
-            height: root.metrics.space6
-        }
+    Component {
+        id: bookControls
 
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: root.upright ? Math.min((column.width - 480 * root.metrics.unit) / 4, root.metrics.space7) : root.metrics.space4
+
+            Button {
+                icon: KitIcons.path("skip-back-fill")
+                focused: root.music.focus === Playing.ToPrevious
+                onChosen: root.music.touch(Touching.Control, Playing.ToPrevious, 0)
+            }
+
+            Button {
+                icon: KitIcons.path("arrow-counter-clockwise")
+                caption: "15"
+                focused: root.music.focus === Playing.Backward
+                onChosen: root.music.touch(Touching.Control, Playing.Backward, 0)
+            }
+
+            Button {
+                icon: root.music.playing ? KitIcons.path("pause") : Icons.path("play")
+                focused: root.music.focus === Playing.Play
+                onChosen: root.music.touch(Touching.Control, Playing.Play, 0)
+                main: true
+            }
+
+            Button {
+                icon: KitIcons.path("arrow-clockwise")
+                caption: "30"
+                focused: root.music.focus === Playing.Forward
+                onChosen: root.music.touch(Touching.Control, Playing.Forward, 0)
+            }
+
+            Button {
+                icon: KitIcons.path("skip-forward")
+                focused: root.music.focus === Playing.ToNext
+                onChosen: root.music.touch(Touching.Control, Playing.ToNext, 0)
+                held: root.music.reading.chapter >= root.music.reading.chapters
+            }
+        }
+    }
+
+    Component {
+        id: songWays
+
+        Row {
             spacing: root.metrics.space4
 
             WayPill {
@@ -237,6 +300,47 @@ Item {
                 focused: root.music.focus === Playing.ToQueue
                 onChosen: root.music.touch(Touching.Control, Playing.ToQueue, 0)
                 text: qsTr("Queue")
+            }
+        }
+    }
+
+    Component {
+        id: bookWays
+
+        Row {
+            spacing: root.metrics.space4
+
+            WayPill {
+                metrics: root.metrics
+                icon: KitIcons.path("list-bullets")
+                focused: root.music.focus === Playing.ToChapters
+                onChosen: root.music.touch(Touching.Control, Playing.ToChapters, 0)
+                text: qsTr("Chapters")
+            }
+
+            WayPill {
+                metrics: root.metrics
+                icon: KitIcons.path("gauge")
+                focused: root.music.focus === Playing.ToSpeed
+                onChosen: root.music.touch(Touching.Control, Playing.ToSpeed, 0)
+                text: Words.speed(root.music.reading.speed ?? 1)
+            }
+
+            WayPill {
+                readonly property var reading: root.music.reading
+
+                metrics: root.metrics
+                icon: KitIcons.path("moon")
+                focused: root.music.focus === Playing.ToTimer
+                onChosen: root.music.touch(Touching.Control, Playing.ToTimer, 0)
+                text: {
+                    if (reading.timer === undefined)
+                        //: What stops a book after a while, for the listener who falls asleep.
+                        return qsTr("Timer");
+                    if (reading.timer === 0)
+                        return qsTr("End of the chapter");
+                    return Words.wait(reading.wait ?? 0);
+                }
             }
         }
     }

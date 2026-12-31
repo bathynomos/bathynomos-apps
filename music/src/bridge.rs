@@ -4,6 +4,7 @@
 
 mod browse;
 mod linking;
+mod listening;
 pub mod music;
 mod options;
 mod search;

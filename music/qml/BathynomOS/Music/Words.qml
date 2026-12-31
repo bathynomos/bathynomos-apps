@@ -48,6 +48,55 @@ QtObject {
         return [artist(album), album.year, ...counts].filter(Boolean).join("\u00a0· ");
     }
 
+    // What there is to say of an album or of a book.
+    function facts(work: var): string {
+        return work.book ? place(work) : about(work);
+    }
+
+    // Who wrote a book, and how long it is.
+    function book(book: var): string {
+        return [book.artist, length(book.length ?? 0).replace(/ /g, "\u00a0")].filter(Boolean).join("\u00a0· ");
+    }
+
+    // Who wrote it, and where the listener is in it.
+    function place(work: var): string {
+        if (work.left === undefined)
+            return book(work);
+        return [work.artist, chapter(work.chapter), left(work.left)].filter(Boolean).join(" · ");
+    }
+
+    function chapter(number: int): string {
+        //: A chapter of a book, by its number.
+        return qsTr("Chapter %1").arg(number);
+    }
+
+    function left(seconds: real): string {
+        //: What is left to listen to: %1 is "8 h 12" or "12 min".
+        return qsTr("%1 left").arg(length(seconds));
+    }
+
+    // What is left before a timer ends.
+    function wait(seconds: real): string {
+        return qsTr("%1 min").arg(Math.max(1, Math.ceil(seconds / 60)));
+    }
+
+    function speed(speed: real): string {
+        //: How fast a book is read: "1.5×".
+        return qsTr("%1×").arg(speed.toLocaleString(Qt.locale(), "f", speed % 1 === 0 ? 0 : speed * 2 % 1 === 0 ? 1 : 2));
+    }
+
+    // When a book stops by itself: after some minutes, at the end of the chapter for zero,
+    // and never for -1.
+    function timer(minutes: int): string {
+        if (minutes < 0)
+            //: The timer that stops a book is not set.
+            return qsTr("Off");
+        if (minutes === 0)
+            return qsTr("End of the chapter");
+        //: How long a timer is, in hours.
+        return minutes % 60 === 0 ? qsTr("%1 h").arg(minutes / 60) : qsTr("%1 min").arg(minutes);
+    }
+
     // Why the server that is linked does not give its music.
     function trouble(trouble: string): string {
         switch (trouble) {

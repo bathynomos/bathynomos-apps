@@ -22,7 +22,7 @@ HintBar {
 
     anchors.right: parent.right
     anchors.rightMargin: metrics.marginX
-    visible: !Touch.used && music.question === Playing.Nothing && music.options.choices === undefined && !Updates.open
+    visible: !Touch.used && music.question === Playing.Nothing && music.options.choices === undefined && music.choice.count === undefined && !Updates.open
     buttonLabels: music.buttonLabels
     confirmsRight: music.confirmsRight
 }

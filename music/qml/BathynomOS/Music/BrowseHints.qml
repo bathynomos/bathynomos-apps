@@ -25,6 +25,16 @@ Hints {
             if (music.foundAt(music.search.row).about === Found.Songs)
                 return qsTr("Listen");
         }
+        if (music.browse.leaf === Browse.Book) {
+            switch (music.browse.spot) {
+            case Browse.Restart:
+                return qsTr("Restart");
+            case Browse.Mark:
+                return qsTr("Choose");
+            default:
+                return qsTr("Listen");
+            }
+        }
         if (music.browse.leaf !== Browse.Album && music.browse.leaf !== Browse.Playlist)
             return qsTr("Open");
         switch (music.browse.spot) {

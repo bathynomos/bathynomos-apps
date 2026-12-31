@@ -26,6 +26,10 @@ Item {
         case Playing.Shuffle:
             //: Plays the songs in the order of the album again.
             return root.music.shuffled ? qsTr("Play in order") : qsTr("Shuffle");
+        case Playing.Backward:
+            return qsTr("Back 15 seconds");
+        case Playing.Forward:
+            return qsTr("Forward 30 seconds");
         case Playing.ToPrevious:
             //: The song before.
             return qsTr("Previous");
@@ -39,7 +43,11 @@ Item {
             return root.music.repeating === Playing.RepeatAll ? qsTr("Repeat one") : qsTr("Stop repeating");
         case Playing.ToWords:
         case Playing.ToQueue:
+        case Playing.ToChapters:
             return qsTr("Open");
+        case Playing.ToSpeed:
+        case Playing.ToTimer:
+            return qsTr("Choose");
         default:
             return hints.toggle;
         }
@@ -75,6 +83,14 @@ Item {
         }
 
         Face {
+            about: Playing.Chapters
+            content: ChaptersFace {
+                music: root.music
+                metrics: root.faceMetrics
+            }
+        }
+
+        Face {
             about: Playing.Queue
             content: QueueFace {
                 music: root.music
@@ -102,6 +118,8 @@ Item {
                 return [hint(HintBar.Action, qsTr("Cover")), back,
                     //: Goes on from the line of the song that is chosen.
                     hint(HintBar.Accept, root.music.onLine ? qsTr("Listen from here") : toggle)];
+            case Playing.Chapters:
+                return [back, hint(HintBar.Accept, qsTr("Listen"))];
             case Playing.Queue:
                 if (root.music.upcoming === 0)
                     return [back];

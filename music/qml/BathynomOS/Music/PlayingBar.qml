@@ -54,7 +54,11 @@ Rectangle {
         metrics: root.metrics
         textStyle: UiText.Label
         elide: Text.ElideRight
-        text: root.music.song.title ?? ""
+        text: {
+            const title = root.music.song.title ?? "";
+            const chapter = root.music.reading.chapter;
+            return chapter === undefined ? title : `${title} · ${Words.chapter(chapter)}`;
+        }
     }
 
     ToggleButton {

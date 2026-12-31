@@ -5,7 +5,7 @@ import BathynomOS.Design
 import BathynomOS.Kit
 import BathynomOS.Music
 
-// The albums to listen to again, and those that are new.
+// What to go on listening to, and what is new.
 RowsPage {
     id: root
 
@@ -16,7 +16,8 @@ RowsPage {
     function heading(about: int): string {
         switch (about) {
         case Browse.Played:
-            return qsTr("Recently played");
+            //: The row of what is under way.
+            return qsTr("Continue listening");
         case Browse.Downloaded:
             //: Albums that were copied from the server.
             return qsTr("Downloaded");
@@ -38,7 +39,7 @@ RowsPage {
     }
     item: ({
             name: Words.title(browse.featured),
-            facts: Words.about(browse.featured)
+            facts: Words.facts(browse.featured)
         })
     itemKey: `${item.name} ${item.facts}`
     // There, no more is said than under each card.
@@ -59,6 +60,8 @@ RowsPage {
         title: Words.title(album)
         subtitle: root.metrics.upright ? Words.artist(album) : ""
         downloaded: album.downloaded === true
+        heard: album.heard
+        icon: album.book ? "book-open" : "music-notes"
         focused: ListView.view?.lit === true && index === ListView.view.place
         onChosen: root.music.touch(Touching.Card, line, index)
         onHeld: root.music.hold(Touching.Card, line, index)
