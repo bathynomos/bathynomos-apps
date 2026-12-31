@@ -95,17 +95,19 @@ public final class AudioService extends Service {
         final String album;
         final long length;
         final long position;
+        final float speed;
         final boolean isPlaying;
         final boolean canSkip;
 
         Song(long number, String title, String artist, String album, long length, long position,
-                boolean isPlaying, boolean canSkip) {
+                float speed, boolean isPlaying, boolean canSkip) {
             this.number = number;
             this.title = title;
             this.artist = artist;
             this.album = album;
             this.length = length;
             this.position = position;
+            this.speed = speed;
             this.isPlaying = isPlaying;
             this.canSkip = canSkip;
         }
@@ -114,9 +116,9 @@ public final class AudioService extends Service {
     // For `audio/cpp/session_android.cpp`, from any thread. The times are in seconds.
 
     static void show(Context context, long number, String title, String artist, String album,
-            double length, double position, boolean isPlaying, boolean canSkip) {
+            double length, double position, double speed, boolean isPlaying, boolean canSkip) {
         final Song told = new Song(number, title, artist, album, (long) (length * 1000), (long) (position * 1000),
-                isPlaying, canSkip);
+                (float) speed, isPlaying, canSkip);
         MAIN.post(() -> {
             if (song == null || song.number != told.number) {
                 cover = null;
@@ -298,7 +300,7 @@ public final class AudioService extends Service {
                         | PlaybackState.ACTION_STOP | PlaybackState.ACTION_SEEK_TO
                         | PlaybackState.ACTION_SKIP_TO_PREVIOUS | skipping)
                 .setState(song.isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        song.position, song.isPlaying ? 1 : 0)
+                        song.position, song.isPlaying ? song.speed : 0)
                 .build());
         session.setActive(true);
     }

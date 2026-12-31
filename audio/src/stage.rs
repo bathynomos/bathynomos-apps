@@ -72,8 +72,9 @@ const RETRY_AFTER: Duration = Duration::from_secs(30);
 pub enum News {
     Player(Report),
     Words(Track, Option<Lyrics>),
-    /// The chapters of the book that this identifies were read in its files.
-    Book(String, Book),
+    /// The chapters of the book that this identifies were read in its files, or in some of
+    /// them.
+    Book(String, Book, bool),
     Sources(Told),
     /// Some went on, or ended.
     Downloads,
@@ -121,6 +122,8 @@ struct Threads {
     sources: Sources,
     downloads: Arc<Downloads>,
     reader: Worker,
+    /// Reads the chapters: a long book does not hold back the words of a song.
+    books: Worker,
     /// Writes the files that are kept.
     keeper: Worker,
     teller: Teller,
@@ -243,6 +246,7 @@ impl Stage {
             )?,
             downloads,
             reader: Worker::new("songs")?,
+            books: Worker::new("books")?,
             keeper: Worker::new("files")?,
             teller,
             journal,
@@ -388,10 +392,10 @@ impl Stage {
                 self.tell(heard);
             }
             News::Words(track, words) => self.playing.learn(&track, words),
-            News::Book(id, book) => {
+            News::Book(id, book, is_whole) => {
                 let book = Arc::new(book);
                 self.playing.learn_book(&id, Arc::clone(&book));
-                self.browsing.learn_book(id, book);
+                self.browsing.learn_book(id, book, is_whole);
                 self.edition += 1;
             }
             News::Sources(Told::Records {
@@ -721,7 +725,11 @@ impl Stage {
                     }
                     browsing::Sign::Fill => self.fill(),
                     browsing::Sign::Chapters(book) => self.read_chapters(book),
-                    browsing::Sign::Books => {
+                    browsing::Sign::Marked(book) => {
+                        // Its place in the player would undo that.
+                        if let Some(album) = self.browsing.records().books().get(book) {
+                            self.playing.give_up(&album.id);
+                        }
                         self.edition += 1;
                         self.write_bookmarks();
                     }
@@ -892,7 +900,8 @@ impl Stage {
             .playing
             .listening()
             .is_some_and(|it| it.id() == album.id);
-        if is_open && start == Start::Resume && !self.playing.has_ended() {
+        let is_open = is_open && !self.playing.has_ended();
+        if is_open && start == Start::Resume {
             if !self.playing.is_playing() {
                 self.playing.toggle();
             }
@@ -907,14 +916,17 @@ impl Stage {
                 chapter.map(|chapter| (chapter.file, chapter.start))
             }
         };
-        let speed = bookmark.map_or(1.0, |it| it.speed);
         let from = from.unwrap_or_default();
+        if is_open {
+            // The timer goes on.
+            self.playing.read_from(from.0, from.1);
+            return;
+        }
+        let speed = bookmark.map_or(1.0, |it| it.speed);
         let listening = Listening::new(album.id.clone(), Arc::clone(book), speed, from);
         let files = records.tracks_of(album);
-        if books.is_to_read(album) {
-            self.read_chapters(place);
-        }
         self.playing.listen(listening, files);
+        self.browsing.look_for_chapters(place);
     }
 
     fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
@@ -1214,8 +1226,10 @@ impl Threads {
 
     fn read_book(&self, id: String, files: Vec<Track>) {
         let tell = Arc::clone(&self.tell);
-        self.reader
-            .run(move || tell(News::Book(id, marks::book_of(&files))));
+        self.books.run(move || {
+            let (book, is_whole) = marks::book_of(&files);
+            tell(News::Book(id, book, is_whole));
+        });
     }
 
     fn find_words(&self, track: Track) {
@@ -1290,6 +1304,64 @@ mod tests {
         press(&mut stage, Button::Confirm);
         stage.learn(News::Player(Report::Started(1)));
         stage
+    }
+
+    /// Reads a book of one file, half of which was heard, from its page.
+    fn reading() -> Stage {
+        let book = track(Song {
+            id: "a".to_owned(),
+            title: "a".to_owned(),
+            kind: Kind::Book,
+            album: Some("Tides".to_owned()),
+            length: Duration::from_secs(1000),
+            ..Song::default()
+        });
+        let mut stage = Stage::default();
+        stage.learn(records(Records::new(vec![book], &[])));
+        stage.listen(0, Start::Beginning);
+        stage.learn(News::Player(Report::Started(1)));
+        stage.learn(News::Player(Report::Reached(1, 500.0)));
+        stage
+    }
+
+    fn heard(stage: &Stage) -> Option<Duration> {
+        let album = stage.browsing.records().books().first()?;
+        stage.browsing.books().heard(album)
+    }
+
+    #[test]
+    fn a_book_that_is_marked_as_heard_leaves_the_player() {
+        let mut stage = reading();
+        press(&mut stage, Button::Back);
+        press(&mut stage, Button::Confirm);
+        assert!(stage.browsing.leaf().is_some());
+        // To the last action of the page.
+        for _ in 0..3 {
+            press(&mut stage, Button::Right);
+        }
+        press(&mut stage, Button::Confirm);
+        assert!(stage.playing.listening().is_none());
+        let album = stage.browsing.records().books().first().cloned();
+        assert!(album.is_some_and(|it| stage.browsing.books().is_finished(&it)));
+    }
+
+    #[test]
+    fn the_timer_goes_on_when_the_book_is_read_from_elsewhere() {
+        let mut stage = reading();
+        // The first value of the timer.
+        for button in [Button::Down, Button::Right, Button::Right, Button::Confirm] {
+            press(&mut stage, button);
+        }
+        for _ in 0..5 {
+            press(&mut stage, Button::Up);
+        }
+        press(&mut stage, Button::Confirm);
+        assert_eq!(heard(&stage), Some(Duration::from_secs(500)));
+        stage.listen(0, Start::Beginning);
+        stage.learn(News::Player(Report::Reached(1, 0.0)));
+        assert_eq!(heard(&stage), None);
+        let timer = stage.playing.listening().map(|it| it.timer().is_some());
+        assert_eq!(timer, Some(true));
     }
 
     #[test]

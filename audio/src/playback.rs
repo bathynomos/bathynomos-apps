@@ -46,6 +46,8 @@ pub struct Playback<T> {
     is_paused: bool,
     /// The last song has ended.
     has_ended: bool,
+    /// It was heard to its end.
+    is_whole: bool,
     /// In seconds.
     position: f64,
     /// The player has told where the song is: before, it cannot go anywhere else
@@ -70,6 +72,7 @@ impl<T> Default for Playback<T> {
             following: None,
             is_paused: false,
             has_ended: true,
+            is_whole: false,
             position: 0.0,
             is_open: false,
             awaited: None,
@@ -92,6 +95,11 @@ impl<T: Clone> Playback<T> {
     /// Whether there is nothing left to play.
     pub fn has_ended(&self) -> bool {
         self.has_ended
+    }
+
+    /// Whether the last song was heard to its end, and did not fail.
+    pub fn is_over(&self) -> bool {
+        self.has_ended && self.is_whole
     }
 
     /// In seconds.
@@ -354,6 +362,7 @@ impl<T: Clone> Playback<T> {
     fn end(&mut self) {
         self.has_ended = true;
         self.following = None;
+        self.is_whole = self.is_open && self.lost.is_none();
         self.arrive();
         if let Some((place, position)) = self.lost.take() {
             self.queue.come_back(place);

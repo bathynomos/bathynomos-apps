@@ -24,14 +24,14 @@ QJniObject javaString(rust::Str string)
 } // namespace
 
 void showSong(std::uint64_t number, rust::Str title, rust::Str artist, rust::Str album, double length, double position,
-              bool isPlaying, bool canSkip)
+              double speed, bool isPlaying, bool canSkip)
 {
     QJniObject::callStaticMethod<void>(
         SERVICE, "show",
-        "(Landroid/content/Context;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZ)V",
+        "(Landroid/content/Context;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDZZ)V",
         QNativeInterface::QAndroidApplication::context().object(), static_cast<jlong>(number),
-        text(javaString(title)), text(javaString(artist)), text(javaString(album)), length, position, isPlaying,
-        canSkip);
+        text(javaString(title)), text(javaString(artist)), text(javaString(album)), length, position, speed,
+        isPlaying, canSkip);
 }
 
 void showCover(std::uint64_t number, rust::Slice<const std::uint8_t> file)

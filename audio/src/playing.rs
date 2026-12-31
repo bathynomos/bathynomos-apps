@@ -373,9 +373,30 @@ impl Playing {
         }
     }
 
+    /// Goes on with the book from there.
+    pub fn read_from(&mut self, file: usize, at: Duration) {
+        self.go_to(file, at);
+        if !self.is_playing() {
+            self.toggle();
+        }
+        self.show_cover();
+    }
+
+    /// Stops this book if it is the one that is read, and forgets where it was.
+    pub fn give_up(&mut self, id: &str) {
+        if self.listening.as_ref().is_some_and(|it| it.id() == id) {
+            self.leave_book();
+            self.change(|playback| playback.play(Queue::default()));
+        }
+    }
+
     /// What plays from now on is not a book any more.
     fn close_book(&mut self) {
         self.keep_place();
+        self.leave_book();
+    }
+
+    fn leave_book(&mut self) {
         if self.listening.take().is_some() {
             self.choice = None;
             self.show_cover();
@@ -490,7 +511,12 @@ impl Playing {
 
     /// Looks for this place in the file, in seconds.
     fn seek_to(&mut self, position: f64) {
-        let length = self.song().map(|track| track.song().length);
+        let file = self.queue().place();
+        let file = |it: &Listening| it.book().files().get(file).map(|file| file.length);
+        let length = match &self.listening {
+            Some(listening) => file(listening),
+            None => self.song().map(|track| track.song().length),
+        };
         let last = (length.unwrap_or_default().as_secs_f64() - END).max(0.0);
         if !self.playback.has_ended() && last > 0.0 {
             self.sought = Some(position.clamp(0.0, last));
@@ -527,7 +553,12 @@ impl Playing {
         let Some(listening) = &mut self.listening else {
             return;
         };
-        let step = listening.reach(file, at, now);
+        listening.reach(file, at);
+        // A seek is told even while the book stands still.
+        if !self.playback.is_playing() {
+            return;
+        }
+        let step = listening.time(now);
         if self.kept_at.is_none_or(|kept| now >= kept + KEPT_EVERY) {
             self.kept_at = Some(now);
             self.keep_place();
@@ -694,13 +725,21 @@ impl Playing {
     }
 
     pub fn toggle(&mut self) {
-        // A book that was heard to its end starts over.
-        let is_over = self.has_ended() && self.playback.position() == 0.0;
-        if self.listening.is_some() && is_over {
-            self.go_to(0, Duration::ZERO);
-        } else {
-            self.change(Playback::toggle);
+        let ended = self.listening.as_ref().filter(|_| self.has_ended());
+        if let Some(listening) = ended {
+            // A book that was heard to its end starts over. One that failed goes on from
+            // the last place that was heard.
+            let (file, at) = if self.playback.is_over() {
+                (0, Duration::ZERO)
+            } else {
+                listening.heard()
+            };
+            self.go_to(file, at);
+            if self.is_playing() {
+                return;
+            }
         }
+        self.change(Playback::toggle);
     }
 
     fn go_back_in_book(&mut self) {
@@ -744,11 +783,6 @@ impl Playing {
                 self.be_as_loud(1.0);
             }
         }
-    }
-
-    /// A finger beside the values closes them.
-    pub fn close_choice(&mut self) {
-        self.choice = None;
     }
 
     fn press_in_chapters(&mut self, button: Button) {
@@ -915,6 +949,9 @@ impl Playing {
             && let Some(listening) = &mut self.listening
         {
             listening.rest();
+            if self.playback.is_over() {
+                listening.finish();
+            }
             self.keep_place();
         }
         if song == before {
@@ -1322,6 +1359,84 @@ mod tests {
         assert!(!at(15, 45.0));
         assert_eq!(heard(&playing), Some((0, 35)));
         assert_eq!(playing.chosen(Choice::Timer), Some(timer::CHOICES.len()));
+    }
+
+    #[test]
+    fn a_seek_in_a_pause_neither_counts_for_the_timer_nor_starts_the_book() {
+        let mut playing = reading();
+        playing.choose(Choice::Timer, 0);
+        let start = Instant::now();
+        let after = |minutes: u64| start + Duration::from_secs(60 * minutes);
+        playing.take(Report::Reached(1, 30.0), after(0));
+        playing.toggle();
+        for minutes in [1, 60, 120] {
+            playing.act(Control::Back);
+            playing.take(Report::Reached(1, 15.0), after(minutes));
+            assert!(!playing.is_playing());
+        }
+        playing.toggle();
+        playing.take(Report::Reached(1, 16.0), after(180));
+        assert!(playing.is_playing());
+        let wait = playing.listening().and_then(Listening::wait);
+        assert_eq!(wait, Some(Duration::from_secs(15 * 60)));
+    }
+
+    #[test]
+    fn a_step_out_of_a_chapter_is_not_its_end() {
+        let mut playing = reading();
+        playing.choose(Choice::Timer, timer::CHOICES.len() - 1);
+        playing.take(Report::Reached(1, 49.0), Instant::now());
+        playing.toggle();
+        playing.act(Control::Forward);
+        playing.take(Report::Reached(1, 79.0), Instant::now());
+        assert!(!playing.is_playing());
+        playing.toggle();
+        playing.take(Report::Reached(1, 79.5), Instant::now());
+        assert!(playing.is_playing());
+        hear(&mut playing, 2, 0.0);
+        assert!(!playing.is_playing());
+    }
+
+    #[test]
+    fn a_book_that_fails_goes_on_from_the_last_place_that_was_heard() {
+        let mut playing = reading();
+        playing.take(Report::Reached(1, 99.0), Instant::now());
+        // The second file cannot be read.
+        playing.take(Report::Started(2), Instant::now());
+        playing.take(Report::Failed(2), Instant::now());
+        playing.take(Report::Ended(2), Instant::now());
+        assert!(!playing.is_playing());
+        assert_eq!(heard(&playing), Some((0, 99)));
+        playing.toggle();
+        assert_eq!(
+            (heard(&playing), playing.is_playing()),
+            (Some((0, 99)), true)
+        );
+        // Then the drive is taken away, twice.
+        for _ in 0..2 {
+            let ticket = (1..20).find(|&it| playing.is_at(it)).unwrap_or_default();
+            hear(&mut playing, ticket, 60.0);
+            playing.take(Report::Failed(ticket), Instant::now());
+            playing.take(Report::Started(ticket + 1), Instant::now());
+            playing.take(Report::Failed(ticket + 1), Instant::now());
+            playing.take(Report::Ended(ticket + 1), Instant::now());
+            assert!(!playing.is_playing());
+            playing.toggle();
+            assert_eq!(heard(&playing), Some((0, 60)));
+        }
+    }
+
+    #[test]
+    fn a_book_that_is_given_up_is_not_remembered() {
+        let mut playing = reading();
+        playing.take_errands();
+        playing.give_up("other");
+        assert!(playing.is_playing());
+        playing.give_up("a");
+        assert!(playing.song().is_none() && playing.bookmark().is_none());
+        let errands = playing.take_errands();
+        assert!(!errands.iter().any(|it| matches!(it, Errand::Keep(..))));
+        assert!(errands.contains(&Errand::Play(Order::Stop)));
     }
 
     #[test]

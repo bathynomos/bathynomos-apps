@@ -23,8 +23,15 @@ pub struct Books {
 
 struct Known {
     book: Arc<Book>,
-    /// Its chapters were looked for in its files.
-    is_read: bool,
+    chapters: Chapters,
+}
+
+/// Whether they were looked for in the files.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Chapters {
+    NotRead,
+    Awaited,
+    Read,
 }
 
 impl Books {
@@ -47,7 +54,7 @@ impl Books {
             });
             let known = known.unwrap_or_else(|| Known {
                 book: Arc::new(marks::plain_book_of(album)),
-                is_read: false,
+                chapters: Chapters::NotRead,
             });
             (album.id.clone(), known)
         });
@@ -58,15 +65,26 @@ impl Books {
         self.books.get(&album.id).map(|known| &known.book)
     }
 
-    /// Whether its chapters are still to be looked for in its files.
-    pub fn is_to_read(&self, album: &Album) -> bool {
-        self.books.get(&album.id).is_some_and(|it| !it.is_read)
+    /// Whether its chapters are still to be looked for in its files. They are awaited from
+    /// then on.
+    pub fn await_chapters(&mut self, album: &Album) -> bool {
+        let known = self.books.get_mut(&album.id);
+        let known = known.filter(|it| it.chapters == Chapters::NotRead);
+        known.is_some_and(|known| {
+            known.chapters = Chapters::Awaited;
+            true
+        })
     }
 
-    /// The chapters of a book were read in its files.
-    pub fn learn(&mut self, id: String, book: Arc<Book>) {
-        let is_read = true;
-        self.books.insert(id, Known { book, is_read });
+    /// The chapters of a book were read in its files, or in some of them: the others are
+    /// looked for again the next time.
+    pub fn learn(&mut self, id: String, book: Arc<Book>, is_whole: bool) {
+        let chapters = if is_whole {
+            Chapters::Read
+        } else {
+            Chapters::NotRead
+        };
+        self.books.insert(id, Known { book, chapters });
     }
 
     pub fn bookmark(&self, album: &Album) -> Option<Bookmark> {
@@ -169,9 +187,13 @@ mod tests {
         let before = records(&["a"]);
         books.renew(&before);
         let album = &before.books()[0];
-        assert!(books.is_to_read(album));
-        books.learn("a".into(), Arc::new(marks::plain_book_of(album)));
+        let book = Arc::new(marks::plain_book_of(album));
+        assert!(books.await_chapters(album));
+        assert!(!books.await_chapters(album));
+        books.learn("a".into(), Arc::clone(&book), false);
+        assert!(books.await_chapters(album));
+        books.learn("a".into(), book, true);
         books.renew(&records(&["a", "b"]));
-        assert!(!books.is_to_read(album));
+        assert!(!books.await_chapters(album));
     }
 }

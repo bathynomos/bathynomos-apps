@@ -45,9 +45,7 @@ impl Audio {
             .with("speed", &listening.speed());
         if let Some(timer) = listening.timer() {
             told.put("timer", &(minutes(timer.until()) as f64));
-            if let Some(left) = timer.left() {
-                told.put("wait", &left.as_secs_f64());
-            }
+            told.put("wait", &listening.wait().unwrap_or_default().as_secs_f64());
         }
         told
     }

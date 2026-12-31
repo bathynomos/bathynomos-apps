@@ -97,8 +97,8 @@ pub enum Sign {
     Fill,
     /// The chapters of this book are to be read in its files.
     Chapters(usize),
-    /// What is remembered of the books changed.
-    Books,
+    /// The listener marked the book at this place, as heard or not.
+    Marked(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -356,8 +356,8 @@ impl Browsing {
     }
 
     /// The chapters of a book were read in its files.
-    pub fn learn_book(&mut self, id: String, book: Arc<Book>) {
-        self.books.learn(id, book);
+    pub fn learn_book(&mut self, id: String, book: Arc<Book>, is_whole: bool) {
+        self.books.learn(id, book, is_whole);
         if let Some(Leaf::Book { book, mut focus }) = self.leaf() {
             focus.keep_within(&self.book_layout(book));
             self.turn(Leaf::Book { book, focus });
@@ -1385,7 +1385,7 @@ impl Browsing {
                     if let Some(album) = self.records.books().get(book) {
                         let is_finished = self.books.is_finished(album);
                         self.books.mark(album, !is_finished);
-                        self.signs.push(Sign::Books);
+                        self.signs.push(Sign::Marked(book));
                         self.arrange();
                         let actions = self.book_actions(book);
                         if !actions.contains(&focus.action()) {
@@ -1410,8 +1410,13 @@ impl Browsing {
     fn open_book(&mut self, book: usize) {
         let focus = Focus::new(BookAction::Listen);
         self.leaves.push(Leaf::Book { book, focus });
+        self.look_for_chapters(book);
+    }
+
+    /// Those of the book at this place, unless they were looked for.
+    pub fn look_for_chapters(&mut self, book: usize) {
         let album = self.records.books().get(book);
-        if album.is_some_and(|album| self.books.is_to_read(album)) {
+        if album.is_some_and(|album| self.books.await_chapters(album)) {
             self.signs.push(Sign::Chapters(book));
         }
     }

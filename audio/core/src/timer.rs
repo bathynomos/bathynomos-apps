@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 /// The sound fades for this long before it stops, so that silence wakes nobody.
 pub const FADE: Duration = Duration::from_secs(10);
-/// A chapter that was this near its end has ended when another one is heard.
+/// A chapter that was this near its end has ended when the next one is heard. One leaves
+/// it from further.
 const NEAR: Duration = Duration::from_secs(3);
 
 /// What the listener chooses.
@@ -28,6 +29,8 @@ pub const CHOICES: [Until; 5] = [
 /// Where the listener is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Heard {
+    /// The place of the file among those of the book.
+    pub file: usize,
     pub chapter: usize,
     /// Before the end of the chapter, at the speed that it is heard.
     pub left: Duration,
@@ -64,11 +67,11 @@ impl Timer {
         self.until
     }
 
-    /// Before the sound stops. `None` for a chapter before any of it is heard.
+    /// Before the sound stops. `None` at the end of a chapter: only the book knows it.
     pub fn left(&self) -> Option<Duration> {
         match self.until {
             Until::After(wait) => Some(wait.saturating_sub(self.spent)),
-            Until::Chapter => self.heard.map(|heard| heard.left),
+            Until::Chapter => None,
         }
     }
 
@@ -86,7 +89,10 @@ impl Timer {
             }
             Until::Chapter => {
                 let has_ended = before.is_some_and(|before| {
-                    before.left < NEAR && heard.chapter == before.chapter + 1
+                    // The end of a file is that of a chapter, however long it was told
+                    // to be.
+                    let is_near = before.left < NEAR && heard.chapter == before.chapter + 1;
+                    is_near || heard.file > before.file
                 });
                 if has_ended {
                     Step::Stops
@@ -95,6 +101,11 @@ impl Timer {
                 }
             }
         }
+    }
+
+    /// The listener goes elsewhere by themselves: no chapter ends there.
+    pub fn go_elsewhere(&mut self) {
+        self.heard = None;
     }
 
     /// The sound stands still.
@@ -113,6 +124,7 @@ mod tests {
 
     fn heard(chapter: usize, left: u64) -> Heard {
         Heard {
+            file: 0,
             chapter,
             left: seconds(left),
         }
@@ -144,11 +156,23 @@ mod tests {
     fn a_chapter_ends_by_itself_and_not_when_the_listener_leaves_it() {
         let mut timer = Timer::new(Until::Chapter);
         let now = Instant::now();
-        assert_eq!(timer.left(), None);
         timer.hear(heard(0, 300), now);
         assert_eq!(timer.hear(heard(1, 400), now), Step::GoesOn(1.0));
         assert_eq!(timer.hear(heard(1, 1), now), Step::GoesOn(1.0));
-        assert_eq!(timer.left(), Some(seconds(1)));
-        assert_eq!(timer.hear(heard(2, 400), now), Step::Stops);
+        timer.go_elsewhere();
+        assert_eq!(timer.hear(heard(2, 1), now), Step::GoesOn(1.0));
+        assert_eq!(timer.hear(heard(3, 400), now), Step::Stops);
+    }
+
+    #[test]
+    fn a_chapter_ends_with_its_file_even_before_the_length_that_was_told() {
+        let mut timer = Timer::new(Until::Chapter);
+        let now = Instant::now();
+        timer.hear(heard(0, 60), now);
+        let next = Heard {
+            file: 1,
+            ..heard(1, 400)
+        };
+        assert_eq!(timer.hear(next, now), Step::Stops);
     }
 }

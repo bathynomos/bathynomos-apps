@@ -27,6 +27,7 @@ mod ffi {
             album: &str,
             length: f64,
             position: f64,
+            speed: f64,
             is_playing: bool,
             can_skip: bool,
         );
@@ -80,6 +81,7 @@ pub fn open(mut audio: Pin<&mut Audio>, covers: Arc<Covers>) {
                 song.album.as_deref().unwrap_or_default(),
                 song.length.as_secs_f64(),
                 status.position,
+                status.speed,
                 status.is_playing,
                 status.can_skip,
             );

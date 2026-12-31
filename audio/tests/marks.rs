@@ -38,7 +38,9 @@ fn every_format_tells_its_chapters() -> Result<(), Box<dyn Error>> {
     for format in ["m4b", "mp3", "mka", "opus"] {
         let book = directory.path().join(format!("book.{format}"));
         make(sound, &more, &book)?;
-        let marks = marks::read(&book.to_string_lossy())?;
+        let marks::Told { marks, length } = marks::read(&book.to_string_lossy())?;
+        let gap = length.map(|it| it.abs_diff(Duration::from_secs(3)));
+        assert!(gap.is_some_and(|gap| gap < ENCODER), "{format}: {gap:?}");
         let titles: Vec<_> = marks.iter().map(|it| it.title.as_deref()).collect();
         assert_eq!(titles, [Some("Le récif"), Some("La tempête")], "{format}");
         for (mark, expected) in marks.iter().zip([0, 1]) {
@@ -54,7 +56,7 @@ fn a_file_without_chapters_has_no_marks_and_one_that_is_gone_fails() -> Result<(
     let directory = tempfile::tempdir()?;
     let song = directory.path().join("song.flac");
     make("-f lavfi -i sine=d=1", &[], &song)?;
-    assert_eq!(marks::read(&song.to_string_lossy())?, []);
+    assert_eq!(marks::read(&song.to_string_lossy())?.marks, []);
     let gone = directory.path().join("gone.flac");
     assert!(marks::read(&gone.to_string_lossy()).is_err());
     Ok(())

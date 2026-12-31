@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use crate::listening::Listening;
 use crate::playing::Playing;
 use crate::track::Track;
 
@@ -28,20 +29,23 @@ pub struct Status {
     pub can_skip: bool,
     /// In seconds.
     pub position: f64,
+    /// How fast it is, one being as it was recorded.
+    pub speed: f64,
 }
 
 impl Status {
     /// Whether the system believes the same as `now`, this long after it was told.
     fn leads_to(&self, now: &Self, since: Duration) -> bool {
         let since = if self.is_playing {
-            since
+            since.as_secs_f64() * self.speed
         } else {
-            Duration::ZERO
+            0.0
         };
-        let drift = self.position + since.as_secs_f64() - now.position;
+        let drift = self.position + since - now.position;
         self.track == now.track
             && self.is_playing == now.is_playing
             && self.can_skip == now.can_skip
+            && self.speed == now.speed
             && drift.abs() <= DRIFT.as_secs_f64()
     }
 }
@@ -74,6 +78,7 @@ impl Session {
             is_playing: playing.is_playing(),
             can_skip: playing.listening().is_some() || playing.can_skip(),
             position: playing.reached(),
+            speed: playing.listening().map_or(1.0, Listening::speed),
         });
         let is_known = match (&self.told, &status) {
             (Some((told, at)), Some(status)) => told.leads_to(status, now.duration_since(*at)),
@@ -88,7 +93,9 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc;
+    use std::sync::{Arc, mpsc};
+
+    use bathynomos_audio_core::book::{Book, File};
 
     use super::*;
     use crate::library::Song;
@@ -145,6 +152,25 @@ mod tests {
 
     fn told(title: &str, is_playing: bool, position: f64) -> Vec<Told> {
         vec![Some((title.to_owned(), is_playing, position))]
+    }
+
+    #[test]
+    fn the_system_counts_the_time_of_a_book_at_its_speed() {
+        let file = File {
+            id: "a".into(),
+            title: "a".into(),
+            length: Duration::from_secs(100),
+            marks: Vec::new(),
+        };
+        let book = Arc::new(Book::new(vec![file]));
+        let listening = Listening::new("a".into(), book, 2.0, (0, Duration::ZERO));
+        let mut it = Followed::new();
+        let files = songs().songs().iter().take(1).cloned().collect();
+        it.playing.listen(listening, files);
+        it.playing.take(Report::Started(1), Instant::now());
+        assert_eq!(it.after(0), told("a", true, 0.0));
+        it.playing.take(Report::Reached(1, 40.0), Instant::now());
+        assert_eq!(it.after(20), []);
     }
 
     #[test]

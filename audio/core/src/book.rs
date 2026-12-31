@@ -171,10 +171,12 @@ impl Book {
     pub fn place(&self, file: usize, at: Duration, heard: Timestamp) -> Option<Place> {
         let is_last = file + 1 == self.files.len();
         let it = self.files.get(file)?;
+        // A file whose length is not known, or that goes on past it, tells no end.
+        let is_near_end = !it.length.is_zero() && it.length.abs_diff(at) <= CREDITS;
         Some(Place {
             file: it.id.clone(),
             at,
-            is_finished: is_last && at + CREDITS >= it.length,
+            is_finished: is_last && is_near_end,
             heard,
         })
     }
@@ -298,6 +300,10 @@ mod tests {
         assert!(!is_finished(0, minutes(40) - end));
         assert!(!is_finished(1, minutes(12)));
         assert!(is_finished(1, minutes(20) - end));
+        assert!(!is_finished(1, minutes(25)));
+        let unknown = Book::new(vec![file("a", Duration::ZERO, vec![])]);
+        let place = unknown.place(0, end, now);
+        assert!(place.is_some_and(|place| !place.is_finished));
         let over = book.place(1, minutes(20) - end, now);
         let over = over.as_ref();
         assert_eq!(over.map(|it| book.resume(it)), Some((0, Duration::ZERO)));
