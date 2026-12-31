@@ -506,10 +506,21 @@ impl Twins {
                 copied.entry(played.clone()).or_insert(track);
             }
         }
+        let album = |song: &Song| (song.shelf.clone(), song.album.clone());
+        let left = tracks.iter().map(Track::song);
+        let left = left.filter(|song| !copied.contains_key(&song.id));
+        let left: HashSet<_> = left.map(album).collect();
+        // An album without the name of its artist would be split in two.
+        let stays_whole = |song: &Song, twin: &Song| {
+            let artist = |song: &Song| song.album_artist.as_ref().map(|it| it.to_lowercase());
+            let is_same = song.album_artist.is_some() && artist(song) == artist(twin);
+            is_same || !left.contains(&album(song))
+        };
         let mut moved = HashMap::new();
         for played in tracks.iter_mut().filter(|it| it.server().is_some()) {
             if let Some(track) = copied.remove(&played.song().id)
                 && !played.is_copied()
+                && stays_whole(played.song(), track.song())
             {
                 let before = mem::replace(played, track.clone());
                 let (before, id) = (before.song(), &track.song().id);

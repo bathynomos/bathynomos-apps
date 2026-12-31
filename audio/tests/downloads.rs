@@ -42,6 +42,8 @@ struct Shelf {
     is_slow: bool,
     /// Another page answers in its place.
     is_hidden: bool,
+    /// It does not name the artist of the album.
+    has_no_album_artist: bool,
     /// It lets nobody in.
     is_closed: bool,
     /// It tells this size for the song `one`, whatever it has.
@@ -131,10 +133,11 @@ fn reply(mut stream: TcpStream, shelf: &SharedShelf) -> std::io::Result<()> {
             give(&mut stream, "application/json", &words)
         }
         "/rest/search3" => {
+            let artist = (!lock(shelf).has_no_album_artist).then_some("Ada");
             let songs = [("one", 1), ("two", 2)].map(|(id, track)| {
                 json!({
-                    "id": id, "title": id, "track": track,
-                    "album": "Tides", "albumId": "tides", "displayAlbumArtist": "Ada"
+                    "id": id, "title": id, "track": track, "artist": "Ada",
+                    "album": "Tides", "albumId": "tides", "displayAlbumArtist": artist
                 })
             });
             let is_first = query.contains("songOffset=0");
@@ -953,6 +956,18 @@ fn a_server_that_refuses_the_listener_is_left_without_the_others() -> TestResult
     Ok(())
 }
 
+/// The songs of each album.
+fn songs(stage: &Stage) -> Vec<Vec<String>> {
+    let albums = stage.browsing.records().albums().iter();
+    let songs = albums.map(|it| it.songs.iter().map(|song| song.id.clone()).collect());
+    songs.collect()
+}
+
+/// To link them in another order.
+fn unlink(directory: &Path) -> std::io::Result<()> {
+    fs::remove_file(directory.join("kept").join(KEPT))
+}
+
 #[test]
 fn what_two_servers_have_is_played_from_the_one_that_it_was_copied_from() -> TestResult {
     let directory = tempfile::tempdir()?;
@@ -970,18 +985,12 @@ fn what_two_servers_have_is_played_from_the_one_that_it_was_copied_from() -> Tes
         stage.browsing.is_downloaded(&one)
     })?;
     drop(stage);
-    // To have them in the other order.
-    fs::remove_file(directory.path().join("kept").join(KEPT))?;
+    unlink(directory.path())?;
 
     let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
     until(&mut stage, &news, |stage| {
         stage.browsing.records().find(&one).is_some()
     })?;
-    let songs = |stage: &Stage| {
-        let albums = stage.browsing.records().albums().iter();
-        let songs = albums.map(|it| it.songs.iter().map(|song| song.id.clone()).collect());
-        songs.collect::<Vec<Vec<_>>>()
-    };
     let two = named(&ada, "two");
     assert_eq!(songs(&stage), [[one.clone(), two.clone()]]);
     let copies = directory.path().join("downloads");
@@ -997,5 +1006,35 @@ fn what_two_servers_have_is_played_from_the_one_that_it_was_copied_from() -> Tes
     })?;
     assert_eq!(songs(&stage), [[named(&ada, "one"), two]]);
     wait(|| listeners() == 0);
+    Ok(())
+}
+
+#[test]
+fn an_album_without_an_artist_changes_servers_as_a_whole() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let shelves = [shelf(sound(3)), shelf(sound(7))];
+    for shelf in &shelves {
+        lock(shelf).has_no_album_artist = true;
+    }
+    let ada = account(&serve(&shelves[0])?)?;
+    let bo = account_of("Bo", &serve(&shelves[1])?)?;
+    let of = |account| ["one", "two"].map(|song| named(account, song));
+    let of_bo = open(&directory.path().join("downloads"), &bo);
+    of_bo.add(vec![song("one")]);
+    wait(|| is_done(&of_bo, "one"));
+    let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
+    until(&mut stage, &news, |stage| {
+        stage.browsing.is_downloaded(&named(&bo, "one"))
+    })?;
+    while let Ok(news) = news.recv_timeout(Duration::from_millis(200)) {
+        stage.learn(news);
+    }
+    assert_eq!(songs(&stage), [of(&ada)]);
+    drop(stage);
+
+    of_bo.add(vec![song("two")]);
+    wait(|| is_done(&of_bo, "two"));
+    let (mut stage, news) = start(directory.path(), &[])?;
+    until(&mut stage, &news, |stage| songs(stage) == [of(&bo)])?;
     Ok(())
 }
