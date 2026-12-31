@@ -123,6 +123,7 @@ pub mod ffi {
         SigningOut,
         RemovingDownloads,
         OpeningDrives,
+        ErasingHistory,
     }
 
     /// What they have just done.
@@ -190,6 +191,8 @@ pub mod ffi {
         Server,
         Drives,
         MobileData,
+        History,
+        EraseHistory,
         Updates,
     }
 
@@ -728,6 +731,7 @@ impl Music {
             Some((Question::SignOut, _)) => ffi::Question::SigningOut,
             Some((Question::Removal, _)) => ffi::Question::RemovingDownloads,
             Some((Question::Drives, _)) => ffi::Question::OpeningDrives,
+            Some((Question::EraseHistory, _)) => ffi::Question::ErasingHistory,
         }
     }
 

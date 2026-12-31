@@ -64,6 +64,15 @@ see What is the address of your server?
 down
 b
 see Servers
+down 12
+a
+see Erase history?
+b
+gone Erase history?
+a
+see Erase history?
+b
+gone Erase history?
 b
 b
 see On the USB drive

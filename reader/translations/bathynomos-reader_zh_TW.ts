@@ -257,6 +257,14 @@
         <source>Try again in a moment.</source>
         <translation>請稍後再試。</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>要清除歷史記錄嗎？</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>清除</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -568,6 +576,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>更新</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>保留我的歷史記錄</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>清除歷史記錄</translation>
     </message>
 </context>
 <context>

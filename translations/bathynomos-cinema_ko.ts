@@ -289,6 +289,21 @@
     </message>
 </context>
 <context>
+    <name>EraseDialog</name>
+    <message>
+        <source>Erase history?</source>
+        <translation>기록을 지울까요?</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>지우기</translation>
+    </message>
+</context>
+<context>
     <name>GuideLine</name>
     <message>
         <source>No information</source>
@@ -919,6 +934,14 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>None</source>
         <extracomment>The viewer likes to have no subtitles.</extracomment>
         <translation>없음</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>내 기록 저장</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>기록 지우기</translation>
     </message>
 </context>
 <context>

@@ -1,7 +1,8 @@
 //! What the user watched, read or heard, day by day, in the format of BathynomOS's
 //! ADR 0108. It stays on the device.
 
-use std::io;
+use std::fs;
+use std::io::{self, ErrorKind};
 use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -13,8 +14,12 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 use uuid::Uuid;
 
+use crate::bathynomos;
 use crate::files;
 use crate::worker::Worker;
+
+/// The file that tells that nothing is to be kept.
+const OFF: &str = "off";
 
 const DAY: i64 = 24 * 60 * 60;
 
@@ -139,9 +144,44 @@ impl Journal {
         })
     }
 
+    /// Whether the user has it kept, which they do until they say otherwise.
+    pub fn is_kept(&self) -> bool {
+        !self.directory.join(OFF).exists()
+    }
+
+    pub fn set_kept(&self, is_kept: bool) {
+        let directory = self.directory.clone();
+        self.worker.run(move || {
+            let off = directory.join(OFF);
+            let done = if is_kept {
+                fs::remove_file(off)
+            } else {
+                fs::create_dir_all(&directory).and_then(|()| fs::write(off, []))
+            };
+            if let Err(error) = done
+                && error.kind() != ErrorKind::NotFound
+            {
+                warn!(%error, "the choice about the history is not kept");
+            }
+        });
+    }
+
+    /// Removes all that was kept.
+    pub fn erase(&self) {
+        let directory = self.directory.clone();
+        self.worker.run(move || {
+            if let Err(error) = erase(&directory) {
+                warn!(%error, "the history is not erased");
+            }
+        });
+    }
+
     /// Writes down what was `spent` on `item`, by the clock of `zone`, and whether
     /// the user finished it at the end of that.
     pub fn record(&self, item: Item, spent: Spent, zone: &TimeZone, finished: bool) {
+        if !bathynomos::allows_history() {
+            return;
+        }
         let count = spent.0.len();
         for (index, stretch) in spent.0.into_iter().enumerate() {
             let seconds = stretch.lasted.as_secs();
@@ -152,6 +192,9 @@ impl Journal {
             let finished = finished && index + 1 == count;
             let (directory, item) = (self.directory.clone(), item.clone());
             self.worker.run(move || {
+                if directory.join(OFF).exists() {
+                    return;
+                }
                 if let Err(error) = add(&directory, &item, ended, seconds, finished) {
                     warn!(%error, "the activity is not kept");
                 }
@@ -163,6 +206,21 @@ impl Journal {
     pub fn take(&self, item: Item, spent: &mut Spent, zone: &TimeZone, finished: bool) {
         self.record(item, mem::take(spent), zone, finished);
     }
+}
+
+/// The months, and those that were set aside as damaged.
+fn erase(directory: &Path) -> io::Result<()> {
+    let entries = match fs::read_dir(directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        entries => entries?,
+    };
+    for entry in entries {
+        let file = entry?.path();
+        if file.file_name() != Some(OFF.as_ref()) {
+            fs::remove_file(file)?;
+        }
+    }
+    Ok(())
 }
 
 fn add(
@@ -279,6 +337,30 @@ mod tests {
         drop(journal);
         let month = kept(directory.path(), "2026-12.json")?;
         assert_eq!(seen(&month), [(1, 600, false), (3, 60, true)]);
+        Ok(())
+    }
+
+    #[test]
+    fn nothing_is_kept_once_the_user_says_so_and_all_can_be_erased() -> TestResult {
+        let directory = tempfile::tempdir()?;
+        let journal = Journal::open(directory.path().join("activity"))?;
+        let at = |hour| date(2026, 12, 31).at(hour, 0, 0, 0);
+        let watch = |hour| -> TestResult {
+            let spent = spent(&[(at(hour), 60)])?;
+            journal.record(film("Title"), spent, &TimeZone::UTC, false);
+            Ok(())
+        };
+        watch(8)?;
+        journal.set_kept(false);
+        watch(14)?;
+        journal.erase();
+        journal.set_kept(true);
+        watch(20)?;
+        journal.set_kept(false);
+        drop(journal);
+        let kept_in = directory.path().join("activity");
+        assert_eq!(seen(&kept(&kept_in, "2026-12.json")?), [(3, 60, false)]);
+        assert!(!Journal::open(kept_in)?.is_kept());
         Ok(())
     }
 

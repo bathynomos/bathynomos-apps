@@ -247,6 +247,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>Supprimer</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Effacer l&apos;historique ?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Effacer</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -518,6 +526,14 @@
         <comment>downloads</comment>
         <extracomment>Whether the downloads may use mobile data.</extracomment>
         <translation>Non</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Garder mon historique</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Effacer l&apos;historique</translation>
     </message>
 </context>
 <context>

@@ -25,7 +25,7 @@ use std::{fs, io, mem, thread};
 
 use bathynomos_controller::Change;
 use bathynomos_controller::buttons::{Button, Device};
-use bathynomos_kit::activity::{Item, Kind as ActivityKind};
+use bathynomos_kit::activity::{Item, Journal, Kind as ActivityKind};
 use bathynomos_kit::files;
 use bathynomos_kit::jellyfin::Account;
 use bathynomos_kit::notes::Notes;
@@ -83,6 +83,8 @@ pub struct Remembered {
     pub preferences: Option<Notes<Kept>>,
     /// Who watches with them.
     pub companions: Option<Arc<Companions>>,
+    /// Where what they watch is written down.
+    pub journal: Option<Arc<Journal>>,
 }
 
 pub struct BrowserRust {
@@ -96,6 +98,7 @@ pub struct BrowserRust {
     places: Option<Arc<Places>>,
     /// What the server was not told of where the viewer is.
     owed: Option<Arc<Owed>>,
+    journal: Option<Arc<Journal>>,
     /// What the server gave, with what the viewer did since.
     on_server: Library,
     people: PeopleRead,
@@ -180,6 +183,7 @@ impl BrowserRust {
             owed,
             preferences,
             companions,
+            journal,
         }: Remembered,
         player: CxxQtThread<Player>,
         linker: CxxQtThread<Linker>,
@@ -191,6 +195,7 @@ impl BrowserRust {
             choices,
             places,
             owed,
+            journal,
             on_server: Library::default(),
             people: PeopleRead::default(),
             downloads: None,
@@ -806,6 +811,16 @@ impl Browser {
             Some(Wish::AskForDrives) => self.ask_for_drives(),
             Some(Wish::ShowUpdates) => updates::show(),
             Some(Wish::AllowMobileData(is_allowed)) => self.allow_mobile_data(is_allowed),
+            Some(Wish::KeepHistory(is_kept)) => {
+                if let Some(journal) = &self.rust().journal {
+                    journal.set_kept(is_kept);
+                }
+            }
+            Some(Wish::EraseHistory) => {
+                if let Some(journal) = &self.rust().journal {
+                    journal.erase();
+                }
+            }
             Some(Wish::Relink) => {
                 let known = self.rust().known.clone();
                 self.link_with(move |linker, browser| linker.change(browser, known.as_ref()));
@@ -1018,6 +1033,15 @@ impl Browser {
 
     pub fn is_quitting(&self) -> bool {
         self.rust().browse.quitting().is_some()
+    }
+
+    pub fn is_erasing(&self) -> bool {
+        self.rust().browse.erasing().is_some()
+    }
+
+    pub fn erase_agreed(&self) -> bool {
+        let question = self.rust().browse.erasing();
+        question.is_some_and(|question| question.is_agreed)
     }
 
     pub fn quit_agreed(&self) -> bool {

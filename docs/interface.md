@@ -36,6 +36,8 @@ The same action or state has the same words in every application, and those of B
 | My list, Add to my list, Remove from “…” | Ma liste, Ajouter à ma liste, Retirer de « … » | What only leaves a list is « retiré »; what leaves the disk is « supprimé » |
 | Search | Rechercher | |
 | Settings | Paramètres | Those of the application, never « Réglages » |
+| Keep my history | Garder mon historique | The history of what is watched, read and heard, on by default |
+| Erase history | Effacer l’historique | Asks first, with Erase |
 | Link a … server | Relier un serveur de … | The first time |
 | Sign in, Sign out | Se connecter, Se déconnecter | An account |
 | Change account | Changer de compte | |

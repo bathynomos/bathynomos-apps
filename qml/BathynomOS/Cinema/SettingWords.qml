@@ -26,6 +26,10 @@ QtObject {
         case Browse.MobileData:
             //: Whether the downloads may use it.
             return qsTr("Downloads on mobile data");
+        case Browse.History:
+            return qsTr("Keep my history");
+        case Browse.EraseHistory:
+            return qsTr("Erase history");
         case Browse.Updates:
             //: The newer versions of the application.
             return qsTr("Updates");
@@ -36,6 +40,9 @@ QtObject {
 
     // As Browser.settingAt() and Browser.valueAt() describe it.
     function value(described: var): string {
+        // A switch or a button, which have no words for a value.
+        if (described.setting === Browse.History || described.setting === Browse.EraseHistory)
+            return "";
         if (described.language)
             return described.language.charAt(0).toLocaleUpperCase() + described.language.slice(1);
         if (described.original)

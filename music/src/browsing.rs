@@ -55,6 +55,10 @@ pub enum Setting {
     MobileData,
     /// The newer versions of the application.
     Updates,
+    /// Whether what is heard is written down, day by day.
+    History,
+    /// What was written down is removed.
+    EraseHistory,
 }
 
 /// What browsing asks for.
@@ -72,6 +76,10 @@ pub enum Sign {
     MobileData,
     /// They chose the updates there.
     Updates,
+    /// They chose there whether their history is kept.
+    History,
+    /// They want to erase it.
+    EraseHistory,
     /// They want some music, as there is none.
     Fill,
 }
@@ -221,6 +229,8 @@ pub struct Browsing {
     /// The settings have the drives too.
     offers_drives: bool,
     offers_mobile_data: bool,
+    /// The listener has a say in whether their history is kept.
+    offers_history: bool,
     offers_updates: bool,
     /// What the listener chose to play.
     chosen: Option<Queue<Track>>,
@@ -261,6 +271,7 @@ impl Browsing {
             offers_drives: false,
             offers_mobile_data: false,
             offers_updates: false,
+            offers_history: false,
             chosen: None,
             added: None,
             listed: None,
@@ -769,13 +780,21 @@ impl Browsing {
         self.offers_updates = offers_updates;
     }
 
+    /// Whether the settings tell whether their history is kept.
+    pub fn offer_history(&mut self, offers_history: bool) {
+        self.offers_history = offers_history;
+    }
+
     /// What the settings have here, from the top to the bottom.
     fn settings(&self) -> impl Iterator<Item = Setting> {
         let drives = self.offers_drives.then_some(Setting::Drives);
         let mobile_data = self.offers_mobile_data.then_some(Setting::MobileData);
         let updates = self.offers_updates.then_some(Setting::Updates);
+        let history = [Setting::History, Setting::EraseHistory]
+            .map(|setting| self.offers_history.then_some(setting));
         [Some(Setting::Server), drives, mobile_data, updates]
             .into_iter()
+            .chain(history)
             .flatten()
     }
 
@@ -917,6 +936,8 @@ impl Browsing {
                 Setting::Drives => Sign::Drives,
                 Setting::MobileData => Sign::MobileData,
                 Setting::Updates => Sign::Updates,
+                Setting::History => Sign::History,
+                Setting::EraseHistory => Sign::EraseHistory,
             }),
             Button::Up | Button::Down => {
                 let settings: Vec<_> = self.settings().collect();

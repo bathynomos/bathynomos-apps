@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use bathynomos_design::text_entry::Input;
 use bathynomos_kit::activity::{Item, Journal, Kind};
+use bathynomos_kit::bathynomos;
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::servers::{Account as _, Servers};
 use jiff::tz::TimeZone;
@@ -20,7 +21,7 @@ use crate::novel::Novels;
 use crate::reading::Habit;
 use crate::server::Account;
 use crate::shelf::{self, Book};
-use crate::state::{DRIVES, News, Page, Preferences, State};
+use crate::state::{DRIVES, HistoryWish, News, Page, Preferences, State};
 use crate::worker::{Kept, Tell, Workers};
 
 /// How many spreads next to the one that is seen, the way the reader goes, are read
@@ -64,9 +65,14 @@ impl Session {
             Some((shelf, it.clone()))
         });
         let linked = linked.collect();
+        let journal = Journal::open(kept.activity())?;
+        let mut state = State::new(linked, preferences);
+        if bathynomos::allows_history() {
+            state.offer_history(journal.is_kept());
+        }
         Ok(Self {
-            state: State::new(linked, preferences),
-            journal: Journal::open(kept.activity())?,
+            state,
+            journal,
             attention: Attention::default(),
             zone: TimeZone::system(),
             started: Instant::now(),
@@ -129,6 +135,11 @@ impl Session {
 
     /// Gives the threads what the state asks for, once they are there.
     fn obey(&mut self) {
+        match self.state.take_history_wish() {
+            Some(HistoryWish::Keep(is_kept)) => self.journal.set_kept(is_kept),
+            Some(HistoryWish::Erase) => self.journal.erase(),
+            None => {}
+        }
         if let Some(workers) = &self.workers {
             for order in self.state.take_orders() {
                 workers.send(order);

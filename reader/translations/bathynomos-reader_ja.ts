@@ -257,6 +257,14 @@
         <source>Try again in a moment.</source>
         <translation>しばらくしてからやり直してください。</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>履歴を消去しますか？</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>消去</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -568,6 +576,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>更新</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>履歴を残す</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>履歴を消去</translation>
     </message>
 </context>
 <context>

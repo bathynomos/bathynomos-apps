@@ -247,6 +247,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>Ta bort</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Rensa historiken?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Rensa</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -518,6 +526,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Uppdateringar</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Spara min historik</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Rensa historiken</translation>
     </message>
 </context>
 <context>
