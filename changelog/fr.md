@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.8
+
+### Audio
+
+- Sur un téléphone, le bouton « Écouter » d’un livre répond au doigt.
+
 ## 0.4.7
 
 ### Audio

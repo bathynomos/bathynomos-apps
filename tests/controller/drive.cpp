@@ -1,10 +1,11 @@
 // Preloaded in an application of Qt Quick: presses the keys that stand for the
-// buttons of a controller, and reads what is written on the screen, as the walk
+// buttons of a controller, touches the screen, and reads what is written on the screen, as the walk
 // that DRIVE names says.
 #include <QtCore/QtCore>
 #include <QtGui/QtGui>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtTest/qtesttouch.h>
 
 #include <chrono>
 #include <cstdio>
@@ -106,6 +107,22 @@ void press(int key)
     nap(500);
 }
 
+// A finger taps this text. Tells whether it is on the screen.
+bool tap(const QString &text)
+{
+    static QPointingDevice *const screen = QTest::createTouchDevice();
+    QRectF at;
+    there([&] { at = place(window()->contentItem(), 1, text); });
+    if (at.isEmpty())
+        return false;
+    const QPoint point = at.center().toPoint();
+    there([&] { QTest::touchEvent(window(), screen).press(0, point); });
+    nap(40);
+    there([&] { QTest::touchEvent(window(), screen).release(0, point); });
+    nap(500);
+    return true;
+}
+
 void walk()
 {
     while (!QCoreApplication::instance())
@@ -142,6 +159,8 @@ void walk()
             nap(500);
             continue;
         }
+        if (verb == "tap" && tap(rest))
+            continue;
         const bool isKnown = verb == "see" || verb == "gone" || verb == "clear";
         bool found = false;
         for (int tries = 0; isKnown && tries < 100 && !found; ++tries, nap(100))

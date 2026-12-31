@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Goes through the screens of the applications with the buttons of a controller
-alone, each as its `.walk` file says. Linux only; it needs the applications built, Qt
+"""Goes through the screens of the applications with the buttons of a controller,
+each as its `.walk` file says. Linux only; it needs the applications built, Qt
 (`QMAKE`), a C++ compiler, ffmpeg and Xvfb, which stands for the screen: films
 are drawn with OpenGL.
 
@@ -9,7 +9,7 @@ Usage: walk.py [cinema|reader|audio]...
 A line of a walk presses a button (up, down, left, right, a, b, y, menu), as many
 times as it says, or waits for a text to be on the screen (see), to have left it
 (gone), or to have nothing that scrolls go over it (clear). `size` changes the size of
-the window, such as 412x500. The last line leaves the application."""
+the window, such as 412x500, and `tap` puts a finger on a text. The last line leaves the application."""
 
 import json
 import os
@@ -40,7 +40,7 @@ def build_driver(directory):
     headers, libraries, version = (run(qmake, "-query", name) for name in
                                    ("QT_INSTALL_HEADERS", "QT_INSTALL_LIBS", "QT_VERSION"))
     driver = directory / "drive.so"
-    modules = ("QtCore", "QtGui", "QtQml", "QtQmlModels", "QtNetwork", "QtQuick")
+    modules = ("QtCore", "QtGui", "QtQml", "QtQmlModels", "QtNetwork", "QtQuick", "QtTest")
     run(os.environ.get("CXX", "c++"), "-std=c++17", "-shared", "-fPIC", str(HERE / "drive.cpp"),
         "-o", str(driver), f"-I{headers}", *(f"-I{headers}/{module}" for module in modules),
         f"-L{libraries}", "-lQt6Quick", "-lQt6Gui", "-lQt6Core", f"-Wl,-rpath,{libraries}")
