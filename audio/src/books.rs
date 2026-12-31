@@ -12,7 +12,6 @@ use bathynomos_audio_core::server::Stop;
 use bathynomos_kit::files;
 use jiff::Timestamp;
 
-use crate::marks;
 use crate::records::Records;
 
 /// By the identifiers of the books in the records.
@@ -59,7 +58,7 @@ impl Books {
             });
             let is_told = album.songs.iter().all(|song| song.in_book.is_some());
             let known = known.filter(|_| !is_told).unwrap_or_else(|| Known {
-                book: Arc::new(marks::plain_book_of(album)),
+                book: Arc::new(Book::from(album)),
                 chapters: if is_told {
                     Chapters::Read
                 } else {
@@ -266,7 +265,7 @@ mod tests {
         let before = records(&["a"]);
         books.renew(&before);
         let album = &before.books()[0];
-        let book = Arc::new(marks::plain_book_of(album));
+        let book = Arc::new(Book::from(album));
         assert!(books.await_chapters(album));
         assert!(!books.await_chapters(album));
         books.learn("a".into(), Arc::clone(&book), false);

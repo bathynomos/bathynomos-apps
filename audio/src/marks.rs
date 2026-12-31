@@ -4,7 +4,6 @@
 use std::time::Duration;
 
 use bathynomos_audio_core::book::{Book, File, Mark};
-use bathynomos_audio_core::library::{Album, Song};
 use libmpv2::Mpv;
 use libmpv2::events::Event;
 use tracing::warn;
@@ -38,7 +37,7 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
     let files = files.iter().map(|track| {
         let song = track.song();
         let Location::Address(address) = track.location() else {
-            return file_of(song);
+            return song.into();
         };
         let told = read(&address).unwrap_or_else(|error| {
             warn!(%error, "the chapters of a file are not read");
@@ -49,39 +48,11 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
             // The tags of some files tell another one.
             length: told.length.unwrap_or(song.length),
             marks: told.marks,
-            ..file_of(song)
+            ..song.into()
         }
     });
     let book = Book::new(files.collect());
     (book, is_whole)
-}
-
-/// The same before anything is read in them.
-pub fn plain_book_of(album: &Album) -> Book {
-    let songs = &album.songs;
-    let told = songs
-        .iter()
-        .map(|song| Some((song.in_book.as_ref()?, song)));
-    let Some(told) = told.collect::<Option<Vec<_>>>() else {
-        return Book::new(songs.iter().map(file_of).collect());
-    };
-    let length = told.iter().map(|(in_book, _)| in_book.length).max();
-    let files = told
-        .into_iter()
-        .map(|(in_book, song)| (in_book.start, file_of(song)));
-    Book::within(files.collect(), length.unwrap_or_default())
-}
-
-fn file_of(song: &Song) -> File {
-    File {
-        id: song.id.clone(),
-        title: song.title.clone(),
-        length: song.length,
-        marks: song
-            .in_book
-            .as_ref()
-            .map_or_else(Vec::new, |it| it.marks.clone()),
-    }
 }
 
 /// Reads the file at this path or this address.

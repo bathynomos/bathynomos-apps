@@ -6,7 +6,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::book::Mark;
+use crate::book::{Book, File, Mark};
 
 /// The most that a row shows.
 pub const ALBUMS_PER_ROW: usize = 20;
@@ -54,6 +54,37 @@ pub struct InBook {
     pub start: Duration,
     /// That of the whole book.
     pub length: Duration,
+}
+
+/// A file with the chapters that are known without reading it.
+impl From<&Song> for File {
+    fn from(song: &Song) -> Self {
+        let marks = song.in_book.as_ref().map(|it| it.marks.clone());
+        Self {
+            id: song.id.clone(),
+            title: song.title.clone(),
+            length: song.length,
+            marks: marks.unwrap_or_default(),
+        }
+    }
+}
+
+/// The book that its files make, before anything is read in them.
+impl From<&Album> for Book {
+    fn from(album: &Album) -> Self {
+        let songs = &album.songs;
+        let told = songs
+            .iter()
+            .map(|song| Some((song.in_book.as_ref()?, song)));
+        let Some(told) = told.collect::<Option<Vec<_>>>() else {
+            return Self::new(songs.iter().map(File::from).collect());
+        };
+        let length = told.iter().map(|(in_book, _)| in_book.length).max();
+        let files = told
+            .into_iter()
+            .map(|(in_book, song)| (in_book.start, song.into()));
+        Self::within(files.collect(), length.unwrap_or_default())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
