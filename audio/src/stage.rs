@@ -670,12 +670,14 @@ impl Stage {
         let list = self.list.clone();
         let mut told = Vec::new();
         for track in tracks {
-            let mut songs = self.browsing.records().on_servers(track);
-            if is_in {
-                songs = self.first_to_list(songs).into_iter().collect();
-            }
-            let is_kept_here = is_in && songs.is_empty();
-            records::put_in(&mut self.list, &track.song().id, is_kept_here);
+            let id = &track.song().id;
+            let songs = self.browsing.records().on_servers(track);
+            self.list.retain(|it| it == id || !songs.contains(it));
+            let songs = match is_in {
+                true => self.first_to_list(&songs).into_iter().collect(),
+                false => songs,
+            };
+            records::put_in(&mut self.list, id, is_in && songs.is_empty());
             told.extend(songs);
         }
         for linked in self.servers.iter().flat_map(Servers::all) {
@@ -693,31 +695,39 @@ impl Stage {
             }
             threads.sources.put_in_list(owner, theirs, is_in);
         }
-        if self.list != list
-            && let Some(threads) = &self.threads
-        {
+        if self.list != list {
+            self.keep_list();
+        }
+    }
+
+    fn keep_list(&self) {
+        if let Some(threads) = &self.threads {
             threads.keep(LIST, Some(self.list.clone()));
             threads.sources.show_list(self.list.clone());
         }
     }
 
     /// The one of the first server that takes it, among what the servers call a song.
-    fn first_to_list(&self, songs: Vec<String>) -> Option<String> {
-        let place = |song: &String| {
-            let owner = scope_of(song)?;
-            let mut servers = self.servers().iter();
-            servers.position(|it| it.account.owner() == owner)
-        };
-        let songs = songs.into_iter().map(|song| (place(&song), song));
-        let takes = |place: Option<usize>| place.is_some_and(|it| !self.is_refused(it));
-        let songs = songs.filter(|(place, _)| takes(*place));
-        songs.min().map(|(_, song)| song)
+    fn first_to_list(&self, songs: &[String]) -> Option<String> {
+        let owners = self.servers().iter().map(|it| it.account.owner());
+        let mut owners = owners.filter(|owner| {
+            let trouble = self.trouble(owner);
+            !trouble.is_some_and(Trouble::is_of_account)
+        });
+        owners.find_map(|owner| {
+            let mut songs = songs.iter();
+            songs.find(|song| scope_of(song) == Some(&*owner)).cloned()
+        })
     }
 
     /// Gives the servers the songs of the list that they turn out to have.
     fn hand_list(&mut self) {
         let records = self.browsing.records();
-        let songs = self.list.iter().rev().filter_map(|song| records.find(song));
+        let songs = self
+            .list
+            .iter()
+            .rev()
+            .filter_map(|song| records.find_twin(song));
         let theirs = songs.filter(|track| !records.on_servers(track).is_empty());
         let theirs: Vec<_> = theirs.cloned().collect();
         if !theirs.is_empty() {
@@ -1220,6 +1230,7 @@ impl Stage {
         let account = self.account(owner).cloned();
         if let Some(threads) = &mut self.threads {
             threads.sources.leave(owner.to_owned());
+            threads.downloads.forget(owner);
             if let (Some(account), Some(teller)) = (account, threads.teller(owner)) {
                 teller.forget();
                 teller.leave(account);
@@ -1229,6 +1240,11 @@ impl Stage {
             && let Err(error) = kept.remove(owner)
         {
             warn!(%error, "covers that nobody sees are left on this device");
+        }
+        let count = self.list.len();
+        self.list.retain(|song| scope_of(song) != Some(owner));
+        if self.list.len() != count {
+            self.keep_list();
         }
     }
 

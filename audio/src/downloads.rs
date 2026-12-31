@@ -431,20 +431,12 @@ impl Downloads {
     }
 
     /// Tells of the downloads of these listeners, once they are read, and goes on with
-    /// those that are not whole. Those of the others are removed.
+    /// those that are not whole.
     pub fn be<'a>(&self, accounts: impl IntoIterator<Item = &'a Account>) {
         let accounts: Vec<_> = accounts.into_iter().map(|it| (it.owner(), it)).collect();
         for (owner, songs) in &*lock(&self.each) {
-            let has_left = accounts.iter().all(|(it, _)| it != owner);
-            if has_left && songs.copies().read(|state| state.owner().is_some()) {
+            if accounts.iter().all(|(it, _)| it != owner) {
                 songs.be(None);
-                let home = self.copies.place_of(owner).home();
-                songs
-                    .copies()
-                    .write(move || match fs::remove_dir_all(home) {
-                        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-                        removed => removed,
-                    });
             }
         }
         for (owner, account) in accounts {
@@ -456,6 +448,20 @@ impl Downloads {
                 })),
                 Err(error) => warn!(%error, "nothing is copied from a server"),
             }
+        }
+    }
+
+    /// Removes those of a listener who leaves.
+    pub fn forget(&self, owner: &str) {
+        if let Some(songs) = self.of_owner(owner) {
+            songs.be(None);
+            let home = self.copies.place_of(owner).home();
+            songs
+                .copies()
+                .write(move || match fs::remove_dir_all(home) {
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                    removed => removed,
+                });
         }
     }
 

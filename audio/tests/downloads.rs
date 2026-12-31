@@ -542,10 +542,6 @@ fn each_listener_has_their_own_downloads() -> TestResult {
     };
     let copies = of_ada.downloads.copies();
     copies.keep_playlists(&ada.owner(), vec![night.clone()]);
-    // Signed in again, with another token.
-    of_ada.downloads.be([&account_of("ada", &address)?, &bo]);
-    wait(|| is_done(&of_ada, "one"));
-    wait(|| copies.playlists(&ada.owner()) == [night.clone()]);
     of_ada.downloads.be([&bo]);
     assert!(of_ada.of("one").is_none() && of_ada.songs().is_empty());
     of_bo.add(vec![song("other")]);
@@ -555,15 +551,17 @@ fn each_listener_has_their_own_downloads() -> TestResult {
     assert!(of_bo.songs().is_empty() && of_bo.cover("cover-other").is_none());
     of_bo.add(vec![song("third")]);
     assert_eq!(progress(&of_bo, "third"), None);
-    // Nothing is left of those who have left.
-    let downloads = directory.path();
-    let left = || fs::read_dir(downloads).map_or(0, Iterator::count);
-    wait(|| left() == 0);
-    of_ada.downloads.be([&ada]);
-    of_ada.add(vec![song("other")]);
-    wait(|| is_done(&of_ada, "other"));
-    assert_eq!(of_ada.songs(), ["other"]);
-    assert_eq!(copies.playlists(&ada.owner()), []);
+    // Signed in again, with another token.
+    of_ada.downloads.be([&account_of("ada", &address)?]);
+    wait(|| is_done(&of_ada, "one"));
+    assert_eq!(of_ada.songs(), ["one"]);
+    assert_eq!(copies.playlists(&ada.owner()), [night]);
+    assert_eq!(copies.playlists(&bo.owner()), []);
+    let listeners = || fs::read_dir(directory.path()).map_or(0, Iterator::count);
+    assert_eq!(listeners(), 2);
+    of_ada.downloads.forget(&ada.owner());
+    assert!(of_ada.songs().is_empty());
+    wait(|| listeners() == 1);
     Ok(())
 }
 
@@ -956,23 +954,36 @@ fn a_server_that_refuses_the_listener_is_left_without_the_others() -> TestResult
 }
 
 #[test]
-fn an_album_that_two_servers_have_is_the_one_that_was_copied() -> TestResult {
+fn what_two_servers_have_is_played_from_the_one_that_it_was_copied_from() -> TestResult {
     let directory = tempfile::tempdir()?;
     let shelves = [shelf(sound(3)), shelf(sound(7))];
     let ada = account(&serve(&shelves[0])?)?;
     let bo = account_of("Bo", &serve(&shelves[1])?)?;
     let (mut stage, news) = at_the_album(directory.path(), &bo)?;
-    touch(&mut stage, BUTTON);
-    until(&mut stage, &news, is_all_done)?;
+    let one = named(&bo, "one");
+    stage.touch(
+        stage::Target::Browsing(Target::Spot(Spot::Song(0))),
+        Button::Menu,
+    );
+    choose(&mut stage, Deed::Start)?;
+    until(&mut stage, &news, |stage| {
+        stage.browsing.is_downloaded(&one)
+    })?;
     drop(stage);
     // To have them in the other order.
     fs::remove_file(directory.path().join("kept").join(KEPT))?;
 
     let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
-    until(&mut stage, &news, is_all_done)?;
-    assert_eq!(stage.browsing.records().albums().len(), 1);
-    let song = named(&bo, "one");
-    assert!(stage.browsing.records().find(&song).is_some());
+    until(&mut stage, &news, |stage| {
+        stage.browsing.records().find(&one).is_some()
+    })?;
+    let songs = |stage: &Stage| {
+        let albums = stage.browsing.records().albums().iter();
+        let songs = albums.map(|it| it.songs.iter().map(|song| song.id.clone()).collect());
+        songs.collect::<Vec<Vec<_>>>()
+    };
+    let two = named(&ada, "two");
+    assert_eq!(songs(&stage), [[one.clone(), two.clone()]]);
     let copies = directory.path().join("downloads");
     let listeners = || fs::read_dir(&copies).map_or(0, Iterator::count);
     assert_eq!(listeners(), 1);
@@ -982,9 +993,9 @@ fn an_album_that_two_servers_have_is_the_one_that_was_copied() -> TestResult {
     stage.press(Button::Right);
     stage.press(Button::Confirm);
     until(&mut stage, &news, |stage| {
-        stage.browsing.records().find(&song).is_none()
+        stage.browsing.records().find(&one).is_none()
     })?;
-    assert_eq!(stage.browsing.records().albums().len(), 1);
+    assert_eq!(songs(&stage), [[named(&ada, "one"), two]]);
     wait(|| listeners() == 0);
     Ok(())
 }

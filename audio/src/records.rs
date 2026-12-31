@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
 use std::io;
 use std::iter;
+use std::mem;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -182,23 +183,15 @@ impl Records {
     pub fn join(drives: &Shelf, servers: &[&Shelf], list: &[String]) -> Self {
         let mut tracks = drives.tracks.clone();
         let mut twins = Twins::default();
-        let all_of = |server: &Shelf, are_copied: bool| {
-            let all = server.tracks.iter().chain(&server.kept);
-            let theirs = all.filter(|track| track.is_copied() == are_copied);
-            theirs.cloned().collect::<Vec<_>>()
-        };
-        let turns = [true, false].into_iter();
-        let turns = turns.flat_map(|are_copied| servers.iter().map(move |it| (it, are_copied)));
-        for (server, are_copied) in turns {
-            let theirs = all_of(server, are_copied);
-            let found = twins_in(&tracks, theirs.iter());
-            let alone = theirs
-                .iter()
-                .filter(|track| !found.songs.contains_key(&track.song().id));
+        for server in servers {
+            let theirs = || server.tracks.iter().chain(&server.kept);
+            let found = twins_in(&tracks, theirs());
+            let alone = theirs().filter(|track| !found.songs.contains_key(&track.song().id));
             tracks.extend(alone.cloned());
             twins.songs.extend(found.songs);
             twins.shelves.extend(found.shelves);
         }
+        twins.prefer_copied(&mut tracks, servers);
         let mut records = Self::new(tracks, &[]);
         let shelves = || iter::once(drives).chain(servers.iter().copied());
         let clues = |clues: &[Clue]| clues.iter().map(|clue| twins.of(clue)).collect::<Vec<_>>();
@@ -404,6 +397,11 @@ impl Records {
         self.tracks.get(song)
     }
 
+    /// The same, also by what a server calls a song that is played from elsewhere.
+    pub fn find_twin(&self, song: &str) -> Option<&Track> {
+        self.find(self.twins.get(song).map_or(song, String::as_str))
+    }
+
     /// Those of an album, in its order.
     pub fn tracks_of(&self, album: &Album) -> Vec<Track> {
         let tracks = album.songs.iter().filter_map(|song| self.track(song));
@@ -495,6 +493,41 @@ struct Twins {
 }
 
 impl Twins {
+    /// Has a song that no drive has played from the server that it was copied from.
+    fn prefer_copied(&mut self, tracks: &mut [Track], servers: &[&Shelf]) {
+        let mut copied = HashMap::new();
+        for track in servers
+            .iter()
+            .flat_map(|it| it.tracks.iter().chain(&it.kept))
+        {
+            if let Some(played) = self.songs.get(&track.song().id)
+                && track.is_copied()
+            {
+                copied.entry(played.clone()).or_insert(track);
+            }
+        }
+        let mut moved = HashMap::new();
+        for played in tracks.iter_mut().filter(|it| it.server().is_some()) {
+            if let Some(track) = copied.remove(&played.song().id)
+                && !played.is_copied()
+            {
+                let before = mem::replace(played, track.clone());
+                let (before, id) = (before.song(), &track.song().id);
+                self.songs.remove(id);
+                self.songs.insert(before.id.clone(), id.clone());
+                if !before.shelf.is_empty() {
+                    self.shelves.insert(before.shelf.clone(), id.clone());
+                }
+                moved.insert(before.id.clone(), id.clone());
+            }
+        }
+        for played in self.songs.values_mut().chain(self.shelves.values_mut()) {
+            if let Some(id) = moved.get(played) {
+                played.clone_from(id);
+            }
+        }
+    }
+
     fn of(&self, clue: &Clue) -> Clue {
         let twin = match clue {
             Clue::Song(song) => self.songs.get(song),
