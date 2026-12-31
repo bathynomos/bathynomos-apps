@@ -18,11 +18,13 @@ use crate::linking::Trouble;
 use crate::records::{Listing, Records, Shelf};
 use crate::server::Server;
 use crate::server::account::Account;
+use crate::server::keys::Keyring;
 use crate::track::{Source, Track};
 
 /// What the device keeps of the servers.
 pub struct Kept {
     pub copies: Copies,
+    pub keys: Keyring,
     /// `None` where no cover can be kept.
     pub covers: Option<Arc<Covers>>,
 }
@@ -129,6 +131,7 @@ impl Sources {
             })),
             turns: Arc::default(),
             copies: kept.copies,
+            keys: kept.keys,
             covers: kept.covers,
             retry_after,
             tell,
@@ -194,6 +197,7 @@ struct Shared {
     /// Counts those that were given.
     turns: Arc<AtomicU64>,
     copies: Copies,
+    keys: Keyring,
     covers: Option<Arc<Covers>>,
     retry_after: Duration,
     tell: Tell,
@@ -388,7 +392,7 @@ fn look_in(place: Place, shared: Shared) -> io::Result<()> {
 /// Reads the server, until it gives its music or the listener leaves it.
 fn follow_server(shared: &Shared, turn: u64, account: &Account) {
     let owner = account.owner();
-    let server = account.open();
+    let server = account.open(&shared.keys);
     let covers = shared.covers.as_ref().map(|covers| covers.of(&owner));
     let source = Source::Server(Arc::clone(&server), shared.copies.clone(), covers);
     shared.put_source(turn, source.clone(), shared.copies.playlists(&owner));

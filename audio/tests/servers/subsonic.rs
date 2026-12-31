@@ -261,7 +261,8 @@ fn an_address_that_leads_nowhere_does_not_tell_the_token() {
 #[test]
 fn the_token_is_that_of_the_protocol() {
     // The password never leaves, and two accounts do not share their salt.
-    let [one, other] = [(); 2].map(|()| at("http://home/").address_of("a song"));
+    let [one, other] =
+        [(); 2].map(|()| at("http://home/").address_of("a song").unwrap_or_default());
     assert!(
         one.starts_with("http://home/rest/stream?u=Ada+%26+Bo&t="),
         "{one}"

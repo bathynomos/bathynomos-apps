@@ -12,14 +12,6 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin чи інший музичний сервер, наприклад 192.168.1.5 або music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>За цією адресою немає музичного сервера.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
@@ -27,14 +19,17 @@
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf чи інший сервер, наприклад 192.168.1.5 або music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>За цією адресою немає сервера музики чи аудіокниг.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>Продовжити %1</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>Слухати</translation>
@@ -51,6 +46,11 @@
     <message>
         <source>Mark listened</source>
         <translation>Позначити</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>Завантажено</translation>
     </message>
 </context>
 <context>
@@ -177,6 +177,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Завантажити</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -267,10 +279,6 @@
         <translation>Дозволити</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>Ваша музика залишиться на сервері. Завантаження буде видалено.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Вийти</translation>
     </message>
@@ -308,13 +316,17 @@
         <translation>Відтворити вміст цього USB-диска?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>Відтворення зупиниться. Ваша музика залишиться на сервері. Завантаження буде видалено.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>Вийти з облікового запису на %1?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Відтворення зупиниться. Ваша музика й аудіокниги залишаться на сервері. Завантаження буде видалено.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Ваша музика й аудіокниги залишаться на сервері. Завантаження буде видалено.</translation>
     </message>
 </context>
 <context>
@@ -339,10 +351,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>Додати музичний сервер</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>Увійти</translation>
     </message>
@@ -355,20 +363,24 @@
         <translation>Можна також підключити USB-диск із музикою чи аудіокнигами.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>Підключіть USB-диск із музикою чи аудіокнигами або додайте свій сервер Navidrome чи Jellyfin.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>Тут ще немає чого слухати.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>На вашому сервері немає музики. Можна підключити USB-диск із музикою чи аудіокнигами.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>На ваших серверах немає ні музики, ні аудіокниг. Можна підключити USB-диск зі своїми.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>На ваших серверах немає музики. Можна підключити USB-диск із музикою чи аудіокнигами.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>На вашому сервері немає ні музики, ні аудіокниг. Можна підключити USB-диск зі своїми.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>Підключіть USB-диск із музикою чи аудіокнигами або додайте свій сервер Navidrome, Jellyfin чи Audiobookshelf.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Додати сервер</translation>
     </message>
 </context>
 <context>
@@ -570,10 +582,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Navidrome, Jellyfin чи інший музичний сервер на комп’ютері вдома або деінде.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Ви ввійшли як %1 на %2.</translation>
@@ -635,8 +643,12 @@
         <translation>Вийти</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>Додати музичний сервер</translation>
+        <source>Link a server</source>
+        <translation>Додати сервер</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf чи інший сервер на комп’ютері вдома або деінде.</translation>
     </message>
 </context>
 <context>
@@ -653,15 +665,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Ще</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>Завантажити</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Скасувати</translation>
     </message>
 </context>
 <context>
@@ -707,24 +710,12 @@
         <translation>Сервер запускається. Спробуйте за мить.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>За цією адресою немає музичного сервера.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>Музичний сервер просить увійти знову.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>Сервер не пускає програми з цим обліковим записом.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>Помилка на сервері. Спробуйте ще раз.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>Музичний сервер не відповідає.</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -754,6 +745,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1 год</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>За цією адресою немає сервера музики чи аудіокниг.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>Сервер просить увійти знову.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>Сервер не відповідає.</translation>
     </message>
     <message numerus="yes">
         <source>%n album(s)</source>

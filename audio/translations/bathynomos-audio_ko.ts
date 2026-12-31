@@ -12,14 +12,6 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin 또는 다른 음악 서버(예: 192.168.1.5, music.example.org)</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>이 주소에 음악 서버가 없어요.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>뒤로</translation>
     </message>
@@ -27,14 +19,17 @@
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf 또는 다른 서버(예: 192.168.1.5, music.example.org)</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>이 주소에 음악이나 오디오북 서버가 없어요.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>%1 이어 듣기</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>듣기</translation>
@@ -51,6 +46,11 @@
     <message>
         <source>Mark listened</source>
         <translation>들음 표시</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>다운로드됨</translation>
     </message>
 </context>
 <context>
@@ -177,6 +177,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>다운로드</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>취소</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -267,10 +279,6 @@
         <translation>허용</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>음악은 서버에 남아요. 다운로드는 삭제돼요.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>로그아웃</translation>
     </message>
@@ -306,13 +314,17 @@
         <translation>이 USB 드라이브에 있는 것을 재생할까요?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>재생이 멈춰요. 음악은 서버에 남아요. 다운로드는 삭제돼요.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>%1에서 로그아웃할까요?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>재생이 멈춰요. 음악과 오디오북은 서버에 남아요. 다운로드는 삭제돼요.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>음악과 오디오북은 서버에 남아요. 다운로드는 삭제돼요.</translation>
     </message>
 </context>
 <context>
@@ -337,10 +349,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>음악 서버 연결</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>로그인</translation>
     </message>
@@ -353,20 +361,24 @@
         <translation>음악이나 오디오북이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>음악이나 오디오북이 담긴 USB 드라이브를 꽂거나 Navidrome 또는 Jellyfin 서버를 연결하세요.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>아직 들을 것이 없어요.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>서버에 음악이 없어요. 음악이나 오디오북이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>어느 서버에도 음악이나 오디오북이 없어요. 가지고 있는 것이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>어느 서버에도 음악이 없어요. 음악이나 오디오북이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>서버에 음악도 오디오북도 없어요. 가지고 있는 것이 담긴 USB 드라이브를 꽂아도 돼요.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>음악이나 오디오북이 담긴 USB 드라이브를 꽂거나 Navidrome, Jellyfin 또는 Audiobookshelf 서버를 연결하세요.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>서버 연결</translation>
     </message>
 </context>
 <context>
@@ -568,10 +580,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>집이나 다른 곳의 컴퓨터에 있는 Navidrome, Jellyfin 또는 다른 음악 서버예요.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>%1 계정으로 로그인됨(%2)</translation>
@@ -633,8 +641,12 @@
         <translation>로그아웃</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>음악 서버 연결</translation>
+        <source>Link a server</source>
+        <translation>서버 연결</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>집이나 다른 곳의 컴퓨터에 있는 Navidrome, Jellyfin, Audiobookshelf 또는 다른 서버예요.</translation>
     </message>
 </context>
 <context>
@@ -651,15 +663,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>더보기</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>다운로드</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>취소</translation>
     </message>
 </context>
 <context>
@@ -703,24 +706,12 @@
         <translation>서버가 시작 중이에요. 잠시 후 다시 시도하세요.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>이 주소에 음악 서버가 없어요.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>음악 서버에 다시 로그인해야 해요.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>서버에서 이 계정의 앱 접속을 허용하지 않아요.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>서버에 문제가 생겼어요. 다시 시도하세요.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>음악 서버가 응답하지 않아요.</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -750,6 +741,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1시간</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>이 주소에 음악이나 오디오북 서버가 없어요.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>서버에 다시 로그인해야 해요.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>서버가 응답하지 않아요.</translation>
     </message>
     <message numerus="yes">
         <source>%n album(s)</source>

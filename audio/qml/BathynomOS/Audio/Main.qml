@@ -311,7 +311,7 @@ Item {
 
             //: %1 is a server.
             title: qsTr("Sign out of %1?").arg(server?.name ?? "")
-            details: server?.plays ? qsTr("Playback stops. Your music stays on the server. The downloads are removed.") : qsTr("Your music stays on the server. The downloads are removed.")
+            details: server?.plays ? qsTr("Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.") : qsTr("Your music and your audiobooks stay on the server. The downloads are removed.")
             answers: [qsTr("Cancel"), qsTr("Sign out")]
         }
 

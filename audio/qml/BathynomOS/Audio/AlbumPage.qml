@@ -16,7 +16,7 @@ SongsPage {
             name: Words.title(album),
             facts: Words.about(album),
             covers: album.cover ? [album.cover] : [],
-            trouble: trouble()
+            trouble: download.trouble
         })
     //: Said of an album.
     downloaded: qsTr("Downloaded")

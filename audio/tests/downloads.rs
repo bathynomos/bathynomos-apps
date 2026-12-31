@@ -18,9 +18,11 @@ use bathynomos_audio::linking::Trouble;
 use bathynomos_audio::options::{Choice, Deed};
 use bathynomos_audio::records::{Listing, Records};
 use bathynomos_audio::server::account::{Account, KEPT};
+use bathynomos_audio::server::keys::Keyring;
 use bathynomos_audio::server::subsonic;
 use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
 use bathynomos_audio::stage::{self, News, Notice, Question, Stage};
+use bathynomos_audio::track::{Location, Track};
 use bathynomos_controller::buttons::Button;
 use bathynomos_kit::servers::{Account as _, Servers};
 use serde_json::{Value, json};
@@ -697,6 +699,7 @@ fn follow(account: &Account, copies: &Copies) -> std::io::Result<(Sources, Recei
         Vec::new(),
         Kept {
             copies: copies.clone(),
+            keys: Keyring::default(),
             covers: None,
         },
         PATIENCE,
@@ -750,7 +753,7 @@ fn without_the_server_there_is_what_was_copied() -> TestResult {
         .find(&named(&account, "one"))
         .ok_or("the song is not here")?;
     assert!(track.server().is_some());
-    assert_eq!(fs::read(track.address())?, sound(7));
+    assert_eq!(fs::read(address_of(track))?, sound(7));
     assert_eq!(track.cover(300)?.as_deref(), Some(&b"a cover"[..]));
     assert!(track.lyrics()?.is_some());
 
@@ -759,7 +762,7 @@ fn without_the_server_there_is_what_was_copied() -> TestResult {
     let after = records_of(&news, 1)?;
     assert_eq!(after.find(&named(&account, "one")), Some(track));
     downloads.remove(&["one"]);
-    assert!(track.address().starts_with("http"));
+    assert!(address_of(track).starts_with("http"));
     Ok(())
 }
 
@@ -956,6 +959,13 @@ fn a_server_that_refuses_the_listener_is_left_without_the_others() -> TestResult
     Ok(())
 }
 
+fn address_of(track: &Track) -> String {
+    match track.location() {
+        Location::Address(address) => address,
+        Location::Server(..) => String::new(),
+    }
+}
+
 /// The songs of each album.
 fn songs(stage: &Stage) -> Vec<Vec<String>> {
     let albums = stage.browsing.records().albums().iter();
@@ -1036,5 +1046,31 @@ fn an_album_without_an_artist_changes_servers_as_a_whole() -> TestResult {
     wait(|| is_done(&of_bo, "two"));
     let (mut stage, news) = start(directory.path(), &[])?;
     until(&mut stage, &news, |stage| songs(stage) == [of(&bo)])?;
+    Ok(())
+}
+
+#[test]
+fn an_album_without_an_artist_that_two_servers_were_copied_from_stays_whole() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let shelves = [shelf(sound(3)), shelf(sound(7))];
+    for shelf in &shelves {
+        lock(shelf).has_no_album_artist = true;
+    }
+    let ada = account(&serve(&shelves[0])?)?;
+    let bo = account_of("Bo", &serve(&shelves[1])?)?;
+    for (account, copied) in [(&ada, vec!["one"]), (&bo, vec!["one", "two"])] {
+        let downloads = open(&directory.path().join("downloads"), account);
+        downloads.add(copied.iter().map(|it| song(it)).collect());
+        wait(|| copied.iter().all(|it| is_done(&downloads, it)));
+    }
+    let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
+    until(&mut stage, &news, |stage| {
+        stage.browsing.is_downloaded(&named(&ada, "one"))
+    })?;
+    while let Ok(news) = news.recv_timeout(Duration::from_millis(200)) {
+        stage.learn(news);
+    }
+    let of_ada = ["one", "two"].map(|song| named(&ada, song));
+    assert_eq!(songs(&stage), [of_ada]);
     Ok(())
 }

@@ -6,6 +6,8 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ### Audio
 
+- Audio lit les livres audio de votre serveur Audiobookshelf, avec leurs chapitres. Vous reprenez là où vous vous étiez arrêté sur n’importe quel appareil, et ce que vous écoutez sans connexion est dit au serveur plus tard.
+- Un livre d’un serveur se télécharge depuis sa page, pour l’écouter partout. Ceux qui sont téléchargés sont aussi à l’accueil.
 - Sur un téléphone, l’accueil s’ouvre sur ce que vous écoutiez, avec un bouton pour reprendre, puis les artistes de vos derniers albums.
 - La barre de lecture prend les couleurs de la pochette. Elle a le titre et l’artiste sur deux lignes, et un bouton pour le titre ou le chapitre suivant.
 - Le lecteur est plus clair : un bouton principal plus grand, ce qui reste d’un livre entre les temps, et un bouton qui ajoute le titre à votre liste.

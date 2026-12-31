@@ -12,14 +12,6 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome、Jellyfin或其他音乐服务器，例如192.168.1.5或music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>此地址没有音乐服务器。</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>返回</translation>
     </message>
@@ -27,14 +19,17 @@
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome、Jellyfin、Audiobookshelf或其他服务器，例如192.168.1.5或music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>此地址没有音乐或有声书服务器。</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>继续%1</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>收听</translation>
@@ -51,6 +46,11 @@
     <message>
         <source>Mark listened</source>
         <translation>标为已听</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>已下载</translation>
     </message>
 </context>
 <context>
@@ -177,6 +177,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>下载</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -267,10 +279,6 @@
         <translation>允许</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>音乐仍保留在服务器上。下载内容将被移除。</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>退出登录</translation>
     </message>
@@ -306,13 +314,17 @@
         <translation>要播放此U盘中的内容吗？</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>播放将停止，音乐仍保留在服务器上。下载内容将被移除。</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>要退出 %1 的登录吗？</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>播放将停止。音乐和有声书仍保留在服务器上。下载内容将被移除。</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>音乐和有声书仍保留在服务器上。下载内容将被移除。</translation>
     </message>
 </context>
 <context>
@@ -337,10 +349,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>关联音乐服务器</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>登录</translation>
     </message>
@@ -353,20 +361,24 @@
         <translation>也可以插入存有音乐或有声书的U盘。</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>插入存有音乐或有声书的U盘，或关联Navidrome或Jellyfin服务器。</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>这里还没有可收听的内容。</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>服务器上没有音乐。也可以插入存有音乐或有声书的U盘。</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>各服务器上都没有音乐或有声书。也可以插入存有它们的U盘。</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>各服务器上都没有音乐。也可以插入存有音乐或有声书的U盘。</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>服务器上没有音乐或有声书。也可以插入存有它们的U盘。</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>插入存有音乐或有声书的U盘，或关联Navidrome、Jellyfin或Audiobookshelf服务器。</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>关联服务器</translation>
     </message>
 </context>
 <context>
@@ -568,10 +580,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Navidrome、Jellyfin或其他音乐服务器，位于家中或其他地方的电脑上。</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>已在%2上以%1身份登录。</translation>
@@ -633,8 +641,12 @@
         <translation>退出登录</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>关联音乐服务器</translation>
+        <source>Link a server</source>
+        <translation>关联服务器</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome、Jellyfin、Audiobookshelf或其他服务器，位于家中或其他地方的电脑上。</translation>
     </message>
 </context>
 <context>
@@ -651,15 +663,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>更多</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>下载</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
     </message>
 </context>
 <context>
@@ -703,24 +706,12 @@
         <translation>服务器正在启动。请稍后重试。</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>此地址没有音乐服务器。</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>音乐服务器要求重新登录。</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>服务器不允许此账户通过应用访问。</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>服务器出现问题。请重试。</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>音乐服务器没有响应。</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -750,6 +741,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1小时</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>此地址没有音乐或有声书服务器。</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>服务器要求重新登录。</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>服务器没有响应。</translation>
     </message>
     <message numerus="yes">
         <source>%n album(s)</source>

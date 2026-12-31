@@ -35,6 +35,24 @@ pub enum Order<T> {
     Stop,
 }
 
+impl<T> Order<T> {
+    /// The same with what this makes of its song.
+    pub fn map<U>(self, make: impl FnOnce(T) -> U) -> Order<U> {
+        match self {
+            Self::Open(song, ticket, start) => Order::Open(make(song), ticket, start),
+            Self::FollowWith(next) => {
+                Order::FollowWith(next.map(|(song, ticket)| (make(song), ticket)))
+            }
+            Self::Play => Order::Play,
+            Self::Pause => Order::Pause,
+            Self::Seek(position) => Order::Seek(position),
+            Self::Speed(speed) => Order::Speed(speed),
+            Self::Loudness(part) => Order::Loudness(part),
+            Self::Stop => Order::Stop,
+        }
+    }
+}
+
 pub struct Playback<T> {
     queue: Queue<T>,
     /// The last one given.

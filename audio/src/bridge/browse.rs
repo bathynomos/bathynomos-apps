@@ -15,7 +15,7 @@ use super::audio::ffi::{self, Audio};
 use super::audio::{cover_of, index_or_none};
 use super::listening;
 use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot, Tab};
-use crate::library::Album;
+use crate::library::{Album, Kind};
 use crate::records::Card;
 use crate::track::Track;
 
@@ -213,14 +213,21 @@ impl Audio {
                     (Some(_), _) => ffi::Spot::Song,
                     (None, BookAction::Listen) => ffi::Spot::Listen,
                     (None, BookAction::Restart) => ffi::Spot::Restart,
+                    (None, BookAction::Download) => ffi::Spot::Download,
                     (None, BookAction::Mark) => ffi::Spot::Mark,
                 };
-                told.with("leaf", &ffi::Leaf::Book.repr)
+                let mut told = told
+                    .with("leaf", &ffi::Leaf::Book.repr)
                     .number("book", book)
                     .with("spot", &spot.repr)
                     .with("song", &index_or_none(focus.held()))
                     .number("place", focus.place())
                     .number("chapters", known.map_or(0, |book| book.chapters().len()))
+                    .with("downloadable", &browsing.has_book_download(book));
+                if let Some(progress) = browsing.progress_of_book(book) {
+                    put_progress(&mut told, progress);
+                }
+                told
             }
             Some(Leaf::Kept) => told
                 .with("leaf", &ffi::Leaf::Kept.repr)
@@ -431,7 +438,7 @@ impl Audio {
     }
 
     /// A line of those: its `name`, its `artist` and its `picture`; and for an album how
-    /// many songs it has (`count`) and their `size`, or for a song its `number` in the
+    /// many songs it has (`count`) and their `size`, for a book its `size`, or for a song its `number` in the
     /// album that is open, and what `DownloadWords` tells.
     pub fn kept_at(&self, is_open: bool, place: i32) -> Described {
         let browsing = self.browsing();
@@ -449,14 +456,18 @@ impl Audio {
         if let Line::Set(_) = line {
             let artist = first.song.album_artist.as_ref();
             let size: u64 = songs.iter().filter_map(|it| it.size).sum();
-            return told
+            let told = told
                 .text("name", first.song.album.as_deref().unwrap_or_default())
                 .text_if(
                     "artist",
                     artist.or(first.song.artist.as_ref()).map(|it| &**it),
                 )
-                .number("count", songs.len())
                 .with("size", &(size as f64));
+            return if first.song.kind == Kind::Book {
+                told
+            } else {
+                told.number("count", songs.len())
+            };
         }
         let track = first.song.track.filter(|_| is_open);
         let mut told = told

@@ -10,15 +10,15 @@
 
 </div>
 
-Audio plays the audiobooks and the songs on a USB drive, and the music of your [Navidrome](https://www.navidrome.org) and [Jellyfin](https://jellyfin.org) servers. It runs on Android and Linux.
+Audio plays the audiobooks and the songs on a USB drive, the music of your [Navidrome](https://www.navidrome.org) and [Jellyfin](https://jellyfin.org) servers, and the audiobooks of [Audiobookshelf](https://www.audiobookshelf.org). It runs on Android and Linux.
 
 - **Plug in a drive and listen.** Albums are put together from what is written in the files, or from their names. FLAC, MP3, M4A, Ogg, Opus and WAV files play, among others.
-- **Books that wait for you.** Each audiobook starts again where you stopped, at the speed you chose for it, with its chapters.
+- **Books that wait for you.** Each audiobook starts again where you stopped, at the speed you chose for it, with its chapters. With Audiobookshelf, that is where you stopped on any device.
 - **To fall asleep.** A timer lowers the sound and stops, after some minutes or at the end of the chapter.
 - **Your servers too,** as many as you have, with their playlists, and one search for everything.
 - **No gap between the songs** of an album.
 - **The words of a song,** line after line, when it comes with them.
-- **Away from home.** Download an album, and listen without a connection.
+- **Away from home.** Download an album or a book, and listen without a connection.
 - **On a phone,** it goes on while the screen is off, and stops for a call.
 - **A controller or a finger.** Either is enough for everything.
 
@@ -41,4 +41,4 @@ Audiobooks/Author/Title.m4b
 Audiobooks/Author/Title/01 Chapter.mp3
 ```
 
-The cover shown is [credited here](docs/images/README.md). Audio comes without books or songs, and is not affiliated with Navidrome or Jellyfin.
+The cover shown is [credited here](docs/images/README.md). Audio comes without books or songs, and is not affiliated with Navidrome, Jellyfin or Audiobookshelf.

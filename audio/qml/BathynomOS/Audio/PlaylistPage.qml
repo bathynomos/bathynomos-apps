@@ -16,7 +16,7 @@ SongsPage {
             name: Words.playlist(playlist),
             facts: Words.about(playlist),
             covers: playlist.covers ?? [],
-            trouble: trouble()
+            trouble: download.trouble
         })
     //: Said of a playlist.
     downloaded: qsTr("Downloaded")

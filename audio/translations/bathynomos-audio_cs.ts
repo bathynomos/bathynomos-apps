@@ -12,14 +12,6 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin nebo jiný hudební server, například 192.168.1.5 nebo music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>Na této adrese není žádný hudební server.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Zpět</translation>
     </message>
@@ -27,14 +19,17 @@
         <source>Cancel</source>
         <translation>Zrušit</translation>
     </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf nebo jiný server, například 192.168.1.5 nebo music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Na této adrese není žádný server s hudbou ani audioknihami.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>Pokračovat: %1</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>Poslouchat</translation>
@@ -51,6 +46,11 @@
     <message>
         <source>Mark listened</source>
         <translation>Jako poslechnuté</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>Staženo</translation>
     </message>
 </context>
 <context>
@@ -177,6 +177,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Stáhnout</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušit</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -267,10 +279,6 @@
         <translation>Povolit</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>Vaše hudba zůstane na serveru. Stažené soubory se odeberou.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Odhlásit se</translation>
     </message>
@@ -308,13 +316,17 @@
         <translation>Přehrát obsah tohoto USB disku?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>Přehrávání se zastaví. Vaše hudba zůstane na serveru. Stažené soubory se odeberou.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>Odhlásit se ze serveru %1?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Přehrávání se zastaví. Vaše hudba a audioknihy zůstanou na serveru. Stažené soubory se odeberou.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Vaše hudba a audioknihy zůstanou na serveru. Stažené soubory se odeberou.</translation>
     </message>
 </context>
 <context>
@@ -339,10 +351,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>Propojit hudební server</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>Přihlásit se</translation>
     </message>
@@ -355,20 +363,24 @@
         <translation>Můžete také připojit USB disk se svou hudbou nebo audioknihami.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>Připojte USB disk se svou hudbou nebo audioknihami, nebo propojte server Navidrome či Jellyfin.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>Zatím tu není nic k poslechu.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Na vašem serveru žádná hudba není. Můžete také připojit USB disk se svou hudbou nebo audioknihami.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Na vašich serverech není žádná hudba ani audioknihy. Můžete také připojit USB disk se svými.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Na vašich serverech žádná hudba není. Můžete také připojit USB disk se svou hudbou nebo audioknihami.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Na vašem serveru není žádná hudba ani audioknihy. Můžete také připojit USB disk se svými.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>Připojte USB disk se svou hudbou nebo audioknihami, nebo propojte server Navidrome, Jellyfin či Audiobookshelf.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Propojit server</translation>
     </message>
 </context>
 <context>
@@ -570,10 +582,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Navidrome, Jellyfin nebo jiný hudební server na počítači u vás doma či jinde.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Přihlášený účet: %1 na %2.</translation>
@@ -635,8 +643,12 @@
         <translation>Odhlásit se</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>Propojit hudební server</translation>
+        <source>Link a server</source>
+        <translation>Propojit server</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf nebo jiný server na počítači u vás doma či jinde.</translation>
     </message>
 </context>
 <context>
@@ -653,15 +665,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Více</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>Stáhnout</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Zrušit</translation>
     </message>
 </context>
 <context>
@@ -707,24 +710,12 @@
         <translation>Server se spouští. Zkuste to za chvíli.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>Na této adrese není žádný hudební server.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>Hudební server žádá o nové přihlášení.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>Server s tímto účtem nepouští aplikace.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>Na serveru se něco pokazilo. Zkuste to znovu.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>Hudební server neodpovídá.</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -754,6 +745,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1&#xa0;h</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Na této adrese není žádný server s hudbou ani audioknihami.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>Server žádá o nové přihlášení.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>Server neodpovídá.</translation>
     </message>
     <message numerus="yes">
         <source>%n album(s)</source>

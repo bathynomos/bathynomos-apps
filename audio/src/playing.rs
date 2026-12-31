@@ -357,6 +357,20 @@ impl Playing {
         self.change(|playback| playback.play_from(Queue::new(files, file), at.as_secs_f64()));
     }
 
+    /// The book that is read goes on from where the listener was then.
+    pub fn resume_book(&mut self, since: Option<Timestamp>) {
+        if let Some(listening) = &mut self.listening {
+            listening.resume(since);
+        }
+    }
+
+    /// The listener is known to have been in the book that is read then.
+    pub fn follow_book(&mut self, since: Option<Timestamp>) {
+        if let Some(listening) = &mut self.listening {
+            listening.follow(since);
+        }
+    }
+
     /// The chapters of this book were read in its files.
     pub fn learn_book(&mut self, id: &str, book: Arc<Book>) {
         let listening = self.listening.as_mut();
@@ -407,7 +421,7 @@ impl Playing {
     /// What is to be remembered of the book that is read, after its identifier.
     pub fn bookmark(&self) -> Option<(String, Bookmark)> {
         let listening = self.listening.as_ref()?;
-        let bookmark = listening.bookmark(Timestamp::now())?;
+        let bookmark = listening.bookmark()?;
         Some((listening.id().to_owned(), bookmark))
     }
 
@@ -739,7 +753,7 @@ impl Playing {
         if let Some(listening) = ended {
             // A book that was heard to its end starts over. One that failed goes on from
             // the last place that was heard.
-            let (file, at) = if self.playback.is_over() {
+            let (file, at) = if self.playback.is_over() && listening.book().ends_here() {
                 (0, Duration::ZERO)
             } else {
                 listening.heard()
@@ -1319,6 +1333,26 @@ mod tests {
             (Face::Cover, Some((1, 0)))
         );
         assert_eq!(playing.length(), 100.0);
+    }
+
+    #[test]
+    fn a_book_whose_end_is_not_there_does_not_start_over() {
+        let file = File {
+            id: "a".to_owned(),
+            title: "a".to_owned(),
+            length: Duration::from_secs(100),
+            marks: Vec::new(),
+        };
+        let length = Duration::from_secs(300);
+        let book = Arc::new(Book::within(vec![(Duration::ZERO, file)], length));
+        let mut playing = Playing::default();
+        let listening = Listening::new("a".into(), book, 1.0, (0, Duration::ZERO));
+        playing.listen(listening, vec![track("a")]);
+        hear(&mut playing, 1, 99.0);
+        playing.take(Report::Ended(1), Instant::now());
+        assert!(playing.has_ended());
+        playing.toggle();
+        assert!(heard(&playing) >= Some((0, 99)));
     }
 
     #[test]

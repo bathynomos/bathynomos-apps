@@ -24,8 +24,8 @@ Item {
         question: root.view.question ?? ""
         server: root.view.server ?? ""
         wrong: root.view.trouble ?? ""
-        examples: qsTr("Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org")
-        noServer: qsTr("There is no music server at this address.")
+        examples: qsTr("Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org")
+        noServer: qsTr("There is no server of music or audiobooks at this address.")
         waiting: root.view.waiting === true
         onRetyped: text => root.audio.retype(text)
         onAccepted: root.audio.acceptTyping()

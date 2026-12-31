@@ -12,14 +12,6 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin eller en annan musikserver, till exempel 192.168.1.5 eller music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>Det finns ingen musikserver på den adressen.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Tillbaka</translation>
     </message>
@@ -27,14 +19,17 @@
         <source>Cancel</source>
         <translation>Avbryt</translation>
     </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf eller en annan server, till exempel 192.168.1.5 eller music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Det finns ingen server för musik eller ljudböcker på den adressen.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>Fortsätt %1</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>Lyssna</translation>
@@ -51,6 +46,11 @@
     <message>
         <source>Mark listened</source>
         <translation>Markera lyssnad</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>Nedladdad</translation>
     </message>
 </context>
 <context>
@@ -177,6 +177,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Ladda ned</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -267,10 +279,6 @@
         <translation>Tillåt</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>Din musik finns kvar på servern. Nedladdningarna tas bort.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Logga ut</translation>
     </message>
@@ -307,13 +315,17 @@
         <translation>Spela upp det som finns på USB-enheten?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>Uppspelningen stoppas. Din musik finns kvar på servern. Nedladdningarna tas bort.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>Logga ut från %1?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Uppspelningen stoppas. Din musik och dina ljudböcker finns kvar på servern. Nedladdningarna tas bort.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Din musik och dina ljudböcker finns kvar på servern. Nedladdningarna tas bort.</translation>
     </message>
 </context>
 <context>
@@ -338,10 +350,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>Länka en musikserver</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>Logga in</translation>
     </message>
@@ -354,20 +362,24 @@
         <translation>Du kan också ansluta en USB-enhet med din musik eller dina ljudböcker.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>Anslut en USB-enhet med din musik eller dina ljudböcker, eller länka din Navidrome- eller Jellyfin-server.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>Här finns inget att lyssna på än.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Servern har ingen musik. Du kan också ansluta en USB-enhet med din musik eller dina ljudböcker.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Servrarna har varken musik eller ljudböcker. Du kan också ansluta en USB-enhet med dina egna.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Servrarna har ingen musik. Du kan också ansluta en USB-enhet med din musik eller dina ljudböcker.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Servern har varken musik eller ljudböcker. Du kan också ansluta en USB-enhet med dina egna.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>Anslut en USB-enhet med din musik eller dina ljudböcker, eller länka din Navidrome-, Jellyfin- eller Audiobookshelf-server.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Länka en server</translation>
     </message>
 </context>
 <context>
@@ -569,10 +581,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Navidrome, Jellyfin eller en annan musikserver, på en dator hemma eller någon annanstans.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Inloggad som %1 på %2.</translation>
@@ -634,8 +642,12 @@
         <translation>Logga ut</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>Länka en musikserver</translation>
+        <source>Link a server</source>
+        <translation>Länka en server</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf eller en annan server, på en dator hemma eller någon annanstans.</translation>
     </message>
 </context>
 <context>
@@ -652,15 +664,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Mer</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>Ladda ned</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Avbryt</translation>
     </message>
 </context>
 <context>
@@ -705,24 +708,12 @@
         <translation>Servern startar. Försök igen om en stund.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>Det finns ingen musikserver på den adressen.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>Musikservern ber dig logga in igen.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>Servern släpper inte in appar med det här kontot.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>Något gick fel på servern. Försök igen.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>Musikservern svarar inte.</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -752,6 +743,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1&#xa0;h</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Det finns ingen server för musik eller ljudböcker på den adressen.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>Servern ber dig logga in igen.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>Servern svarar inte.</translation>
     </message>
     <message numerus="yes">
         <source>%n album(s)</source>

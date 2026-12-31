@@ -2,6 +2,7 @@
 //! are read.
 
 mod account;
+mod audiobookshelf;
 mod jellyfin;
 #[path = "../../../kit/tests/server/mod.rs"]
 mod server;

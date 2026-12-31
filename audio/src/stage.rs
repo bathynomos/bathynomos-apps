@@ -37,7 +37,7 @@ use crate::hearing::{self, Hearing};
 use crate::held::{Act, Held};
 use crate::library::{Album, Kind, Song};
 use crate::linking::{Linking, Number, Trouble, Wish};
-use crate::listening::Listening;
+use crate::listening::{HASTE, Listening};
 use crate::lyrics::Lyrics;
 use crate::marks;
 use crate::options::Deed;
@@ -46,9 +46,9 @@ use crate::player::{Player, Report};
 use crate::playing::{self, Errand, Playing, Sign, direction_of};
 use crate::queue::Queue;
 use crate::records::{self, Card};
-use crate::server;
 use crate::server::account::{self, Account, Found};
 use crate::server::scoped::scope_of;
+use crate::server::{self, Error, Stop};
 use crate::session::{Command, Session};
 use crate::sources::{Kept, Place, Sources, ToRead, Told};
 use crate::teller::Teller;
@@ -69,6 +69,8 @@ const OWED: &str = "owed";
 
 /// How long a server that does not answer is left alone.
 const RETRY_AFTER: Duration = Duration::from_secs(30);
+/// How often it is asked again for what is waited for.
+const ASKED_EVERY: Duration = Duration::from_secs(2);
 
 /// What the threads tell.
 pub enum News {
@@ -77,6 +79,8 @@ pub enum News {
     /// The chapters of the book that this identifies were read in its files, or in some of
     /// them.
     Book(String, Book, bool),
+    /// Where the listener stopped in the books of a server.
+    Stops(Vec<Stop>),
     Sources(Told),
     /// Some went on, or ended.
     Downloads,
@@ -159,6 +163,10 @@ pub struct Stage {
     threads: Option<Threads>,
     /// What there is on the drives is read.
     is_ready: bool,
+    /// The book that is read now.
+    read: Option<String>,
+    /// The listener chose where to read, rather than to go on.
+    is_elsewhere: bool,
     /// A server is still to give its music.
     awaits_server: bool,
     /// `None` before it starts.
@@ -256,6 +264,7 @@ impl Stage {
                 self.list.clone(),
                 Kept {
                     copies: downloads.copies().clone(),
+                    keys: downloads.keys().clone(),
                     covers: self.kept_covers.clone(),
                 },
                 RETRY_AFTER,
@@ -416,6 +425,10 @@ impl Stage {
                 self.browsing.learn_book(id, book, is_whole);
                 self.edition += 1;
             }
+            News::Stops(stops) => {
+                self.browsing.learn_stops(stops);
+                self.follow_stops();
+            }
             News::Sources(Told::Records {
                 records,
                 awaits_server,
@@ -432,6 +445,7 @@ impl Stage {
                     self.play(Queue::new(records.all(), 0));
                 }
                 self.browsing.renew(*records);
+                self.follow_stops();
                 self.hand_list();
                 self.edition += 1;
             }
@@ -468,10 +482,8 @@ impl Stage {
             }
             // They gave up before the server let them in.
             (_, Ok(account)) => {
-                if let Some(threads) = &mut self.threads
-                    && let Some(teller) = threads.teller(&account.owner())
-                {
-                    teller.leave(account);
+                if let Some(threads) = &mut self.threads {
+                    threads.leave(account);
                 }
             }
             (_, Err(_)) => {}
@@ -493,16 +505,18 @@ impl Stage {
             threads.downloads.resume(owner);
         }
         self.settle();
+        self.find_stops(owner);
     }
 
     /// Tells the servers what they could not be told before.
     fn settle(&mut self) {
         for linked in self.servers.iter().flat_map(Servers::all) {
             let account = linked.account.clone();
-            if let Some(threads) = &mut self.threads
-                && let Some(teller) = threads.teller(&account.owner())
-            {
-                teller.settle(move || account.open());
+            if let Some(threads) = &mut self.threads {
+                let keys = threads.downloads.keys().clone();
+                if let Some(teller) = threads.teller(&account.owner()) {
+                    teller.settle(move || account.open(&keys));
+                }
             }
         }
     }
@@ -733,10 +747,11 @@ impl Stage {
             let Some(threads) = self.threads.as_mut().filter(|_| !theirs.is_empty()) else {
                 continue;
             };
+            let keys = threads.downloads.keys().clone();
             if let Some(teller) = threads.teller(&owner) {
                 for song in &theirs {
-                    let account = linked.account.clone();
-                    teller.put_in_list(move || account.open(), song, is_in);
+                    let (account, keys) = (linked.account.clone(), keys.clone());
+                    teller.put_in_list(move || account.open(&keys), song, is_in);
                 }
             }
             threads.sources.put_in_list(owner, theirs, is_in);
@@ -851,10 +866,17 @@ impl Stage {
                     }
                     browsing::Sign::Fill => self.fill(),
                     browsing::Sign::Chapters(book) => self.read_chapters(book),
+                    browsing::Sign::Opened(book) => {
+                        let book = self.browsing.records().books().get(book);
+                        let owner = book.and_then(|book| scope_of(&book.id)).map(str::to_owned);
+                        self.find_stops(owner.as_deref().unwrap_or_default());
+                    }
                     browsing::Sign::Marked(book) => {
                         // Its place in the player would undo that.
-                        if let Some(album) = self.browsing.records().books().get(book) {
-                            self.playing.give_up(&album.id);
+                        let book = self.browsing.records().books().get(book);
+                        if let Some(id) = book.map(|book| book.id.clone()) {
+                            self.playing.give_up(&id);
+                            self.tell_stop(&id);
                         }
                         self.edition += 1;
                         self.write_bookmarks();
@@ -916,6 +938,7 @@ impl Stage {
         // The page tells it.
         let is_seen = match self.browsing.leaf() {
             Some(Leaf::Songs { focus, .. }) => focus.held().is_none(),
+            Some(Leaf::Book { focus, .. }) => focus.held().is_none(),
             Some(Leaf::Kept) => true,
             _ => self.browsing.section() == Section::Downloads,
         };
@@ -1042,12 +1065,26 @@ impl Stage {
             }
         };
         let from = from.unwrap_or_default();
+        self.is_elsewhere = start != Start::Resume;
         if is_open {
             // The timer goes on.
             self.playing.read_from(from.0, from.1);
             return;
         }
-        let speed = bookmark.map_or(1.0, |it| it.speed);
+        self.read_book(place, from);
+    }
+
+    /// Reads this book from a place in one of its files.
+    fn read_book(&mut self, place: usize, from: (usize, Duration)) {
+        let books = self.browsing.books();
+        let records = self.browsing.records();
+        let Some(album) = records.books().get(place) else {
+            return;
+        };
+        let Some(book) = books.of(album) else {
+            return;
+        };
+        let speed = books.bookmark(album).map_or(1.0, |it| it.speed);
         let listening = Listening::new(album.id.clone(), Arc::clone(book), speed, from);
         let files = records.tracks_of(album);
         self.playing.listen(listening, files);
@@ -1056,9 +1093,16 @@ impl Stage {
         }
     }
 
-    fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
+    fn keep_book(&mut self, id: &str, mut bookmark: Bookmark) {
         let mut books = self.browsing.records().books().iter();
         let book = books.find(|album| album.id == id);
+        let known = book.and_then(|book| self.browsing.books().bookmark(book));
+        let known = known.map(|it| it.place);
+        // The listener went on elsewhere since: only the speed is new.
+        if let Some(known) = known.clone().filter(|it| it.heard > bookmark.place.heard) {
+            bookmark.place = known;
+        }
+        let is_new = known.as_ref() != Some(&bookmark.place);
         if let (Some(book), Some(threads)) = (book, &self.threads)
             && bookmark.place.is_finished
             && !self.browsing.books().is_finished(book)
@@ -1072,6 +1116,101 @@ impl Stage {
             threads.journal.record(item, spent, &zone, details);
         }
         self.browsing.keep_book(id, bookmark);
+        self.edition += 1;
+        self.write_bookmarks();
+        if is_new {
+            self.tell_stop(id);
+        }
+    }
+
+    /// Looks for where the listener stopped in the book that goes on, which another device
+    /// may have read since.
+    fn follow_book(&mut self) {
+        let is_elsewhere = std::mem::take(&mut self.is_elsewhere);
+        let listening = self.playing.listening();
+        let read = listening.filter(|_| self.playing.is_playing());
+        let read = read.map(|it| it.id().to_owned());
+        if read == self.read {
+            return;
+        }
+        if let Some(id) = &read {
+            let books = self.browsing.records().books();
+            let book = books.iter().find(|book| book.id == *id);
+            let place = book.and_then(|book| self.browsing.books().bookmark(book));
+            let since = place.map(|it| it.place.heard);
+            let account = scope_of(id).and_then(|owner| self.account(owner)).cloned();
+            if account.is_some() && !is_elsewhere {
+                self.playing.resume_book(since);
+            } else {
+                self.playing.follow_book(since);
+            }
+            if let (Some(account), Some(threads)) = (account, &self.threads) {
+                threads.find_stops(&account, HASTE);
+            }
+        }
+        self.read = read;
+    }
+
+    /// Tells the server of this book where the listener is in it now.
+    fn tell_stop(&mut self, id: &str) {
+        let account = scope_of(id).and_then(|owner| self.account(owner)).cloned();
+        let books = self.browsing.records().books();
+        let stop = books.iter().find(|book| book.id == id);
+        let stop = stop.and_then(|book| self.browsing.books().stop(book));
+        if let (Some(account), Some(stop), Some(threads)) = (account, stop, &mut self.threads) {
+            let keys = threads.downloads.keys().clone();
+            if let Some(teller) = threads.teller(&account.owner()) {
+                teller.stop_at(move || account.open(&keys), stop);
+            }
+        }
+    }
+
+    fn find_stops(&self, owner: &str) {
+        if let (Some(account), Some(threads)) = (self.account(owner), &self.threads) {
+            threads.find_stops(account, Duration::ZERO);
+        }
+    }
+
+    /// The listener went on in some books, on another device.
+    fn follow_stops(&mut self) {
+        let moved = self.browsing.take_moved();
+        if moved.is_empty() {
+            return;
+        }
+        for id in &moved {
+            let read = self.playing.listening().filter(|it| it.id() == id);
+            let Some(read) = read else {
+                continue;
+            };
+            if !self.playing.is_playing() {
+                // The player would go on from the place before.
+                self.playing.give_up(id);
+                continue;
+            }
+            if !read.is_resuming() {
+                continue;
+            }
+            let records = self.browsing.records();
+            let Some(place) = records.books().iter().position(|book| book.id == *id) else {
+                continue;
+            };
+            let album = &records.books()[place];
+            let books = self.browsing.books();
+            let (Some(book), Some(bookmark)) = (books.of(album), books.bookmark(album)) else {
+                continue;
+            };
+            // They go on with a book that was finished elsewhere.
+            if bookmark.place.is_finished {
+                continue;
+            }
+            let (file, at) = book.resume(&bookmark.place);
+            if read.book().is_same(book) {
+                self.playing.read_from(file, at);
+            } else {
+                self.read_book(place, (file, at));
+            }
+            self.playing.follow_book(Some(bookmark.place.heard));
+        }
         self.edition += 1;
         self.write_bookmarks();
     }
@@ -1242,10 +1381,11 @@ impl Stage {
             error!(%error, "the server has to be linked again");
         }
         self.troubles.remove(&owner);
-        if let (Some(before), Some(threads)) = (before, &mut self.threads)
-            && let Some(teller) = threads.teller(&owner)
-        {
-            teller.leave(before);
+        if let Some(threads) = &mut self.threads {
+            account.adopt(threads.downloads.keys());
+            if let Some(before) = before {
+                threads.leave(before);
+            }
         }
         self.awaits_server = true;
         self.read(account);
@@ -1282,9 +1422,11 @@ impl Stage {
         if let Some(threads) = &mut self.threads {
             threads.sources.leave(owner.to_owned());
             threads.downloads.forget(owner);
-            if let (Some(account), Some(teller)) = (account, threads.teller(owner)) {
+            if let Some(teller) = threads.teller(owner) {
                 teller.forget();
-                teller.leave(account);
+            }
+            if let Some(account) = account {
+                threads.leave(account);
             }
         }
         if let Some(kept) = &self.kept_covers
@@ -1335,6 +1477,7 @@ impl Stage {
                 Errand::Keep(..) => {}
             }
         }
+        self.follow_book();
     }
 }
 
@@ -1386,25 +1529,11 @@ impl Drop for Stage {
 
 impl Threads {
     fn play(&self, order: Order<Track>) {
-        let done = match order {
-            Order::Open(track, ticket, start) => {
-                let address = track.address();
-                self.player.obey(Order::Open(&address, ticket, start))
-            }
-            Order::FollowWith(next) => {
-                let track = next.as_ref().map(|(track, _)| track.clone());
-                self.covers.prepare(track);
-                let next = next.map(|(track, ticket)| (track.address(), ticket));
-                let next = next.as_ref().map(|(address, ticket)| (&**address, *ticket));
-                self.player.obey(Order::FollowWith(next))
-            }
-            Order::Play => self.player.obey(Order::Play),
-            Order::Pause => self.player.obey(Order::Pause),
-            Order::Seek(position) => self.player.obey(Order::Seek(position)),
-            Order::Speed(speed) => self.player.obey(Order::Speed(speed)),
-            Order::Loudness(part) => self.player.obey(Order::Loudness(part)),
-            Order::Stop => self.player.obey(Order::Stop),
-        };
+        if let Order::FollowWith(next) = &order {
+            let track = next.as_ref().map(|(track, _)| track.clone());
+            self.covers.prepare(track);
+        }
+        let done = self.player.obey(order.map(|track| track.location()));
         if let Err(error) = done {
             error!(%error, "the player does not obey");
         }
@@ -1418,6 +1547,43 @@ impl Threads {
             self.tellers.insert(owner.to_owned(), teller.ok()?);
         }
         self.tellers.get(owner)
+    }
+
+    /// Tells the server that this account is of no use any more.
+    fn leave(&mut self, account: Account) {
+        let keys = self.downloads.keys().clone();
+        let owner = account.owner();
+        let sign_out = account.sign_out(&keys);
+        if let Some(teller) = self.teller(&owner) {
+            teller.leave(sign_out);
+        }
+    }
+
+    /// Looks for where the listener stopped in the books of a server, which may only come
+    /// back meanwhile. What was asked before may still wait for another server.
+    fn find_stops(&self, account: &Account, patience: Duration) {
+        let tell = Arc::clone(&self.tell);
+        // Its key keeps no file once the listener has left.
+        let server = account.open(self.downloads.keys());
+        let asking = thread::Builder::new().name("stops".to_owned());
+        let asking = asking.spawn(move || {
+            let since = Instant::now();
+            loop {
+                match server.stops() {
+                    Ok(stops) => return tell(News::Stops(stops)),
+                    Err(Error::Http(error)) if error.is_absence() && since.elapsed() < patience => {
+                        thread::sleep(ASKED_EVERY);
+                    }
+                    Err(error) => {
+                        warn!(%error, "a server does not tell where the listener stopped");
+                        return;
+                    }
+                }
+            }
+        });
+        if let Err(error) = asking {
+            error!(%error, "a server is not asked where the listener stopped");
+        }
     }
 
     /// Has the server answer, and tells what it says. What was asked before may
@@ -1495,8 +1661,9 @@ mod tests {
     use super::*;
     use crate::browsing::Setting;
     use crate::downloads::Copies;
-    use crate::library::{Clue, Song};
+    use crate::library::{Clue, InBook, Song};
     use crate::records::{Records, Shelf};
+    use crate::server::keys::Keyring;
     use crate::server::subsonic;
     use crate::track::Source;
     use crate::track::test::track;
@@ -1555,6 +1722,42 @@ mod tests {
     fn heard(stage: &Stage) -> Option<Duration> {
         let album = stage.browsing.records().books().first()?;
         stage.browsing.books().heard(album)
+    }
+
+    /// They stopped there in the book on another device.
+    fn stopped(at: u64, heard: Timestamp) -> News {
+        News::Stops(vec![Stop {
+            shelf: String::new(),
+            at: Duration::from_secs(at),
+            length: Duration::from_secs(1000),
+            is_finished: false,
+            heard,
+        }])
+    }
+
+    #[test]
+    fn a_book_that_stands_still_does_not_undo_what_was_heard_elsewhere() {
+        let mut stage = reading();
+        stage.playing.toggle();
+        stage.obey();
+        assert!(!stage.playing.is_playing());
+        let known = stage.playing.bookmark();
+        stage.learn(stopped(700, Timestamp::now() + Duration::from_secs(1)));
+        assert_eq!(heard(&stage), Some(Duration::from_secs(700)));
+        assert!(stage.playing.listening().is_none());
+        // What the player still remembered would come too late.
+        let faster = known.map(|(id, bookmark)| {
+            let speed = 1.5;
+            (id, Bookmark { speed, ..bookmark })
+        });
+        assert!(faster.is_some());
+        if let Some((id, faster)) = faster {
+            stage.keep_book(&id, faster);
+        }
+        assert_eq!(heard(&stage), Some(Duration::from_secs(700)));
+        let album = &stage.browsing.records().books()[0];
+        let speed = stage.browsing.books().bookmark(album).map(|it| it.speed);
+        assert_eq!(speed, Some(1.5));
     }
 
     #[test]
@@ -1687,10 +1890,112 @@ mod tests {
             id: format!("{}/a", account.owner()),
             ..Song::default()
         };
-        Track::new(
-            song,
-            Source::Server(account.open(), Copies::default(), None),
-        )
+        Track::new(song, source_of(account))
+    }
+
+    fn source_of(account: &Account) -> Source {
+        Source::Server(account.open(&Keyring::default()), Copies::default(), None)
+    }
+
+    /// The first files of a book of two files on a server.
+    fn files_of(account: &Account, count: usize) -> News {
+        let length = Duration::from_secs(1000);
+        let files = ["a", "b"].into_iter().zip(0..).take(count);
+        let files = files.map(|(id, place)| {
+            let song = Song {
+                id: format!("{}/{id}", account.owner()),
+                title: id.to_owned(),
+                kind: Kind::Book,
+                album: Some("Tides".to_owned()),
+                length,
+                in_book: Some(InBook {
+                    marks: Vec::new(),
+                    start: length * place,
+                    length: length * 2,
+                }),
+                ..Song::default()
+            };
+            Track::new(song, source_of(account))
+        });
+        records(Records::new(files.collect(), &[]))
+    }
+
+    const AGO: Duration = Duration::from_secs(60);
+
+    /// Goes on with the first file of a book, where the listener was at 500 s two minutes
+    /// ago.
+    fn going_on(start: Start) -> anyhow::Result<(Stage, Account)> {
+        let account = account()?;
+        let mut stage = linked([account.clone()])?;
+        stage.learn(files_of(&account, 1));
+        stage.learn(stopped(500, Timestamp::now() - 2 * AGO));
+        stage.listen(0, start);
+        stage.obey();
+        stage.learn(News::Player(Report::Started(1)));
+        Ok((stage, account))
+    }
+
+    fn read_at(stage: &Stage) -> Option<(usize, u64)> {
+        let (file, at) = stage.playing.listening()?.heard();
+        Some((file, at.as_secs()))
+    }
+
+    #[test]
+    fn a_book_that_has_just_gone_on_follows_a_server_that_answers_late() -> anyhow::Result<()> {
+        let later = || stopped(700, Timestamp::now() - AGO);
+        let (mut stage, _) = going_on(Start::Resume)?;
+        stage.learn(News::Player(Report::Reached(1, 510.0)));
+        assert_eq!(heard(&stage), Some(Duration::from_secs(510)));
+        stage.learn(later());
+        assert_eq!(read_at(&stage), Some((0, 695)));
+        // From then on, it is the last place.
+        assert_eq!(heard(&stage), Some(Duration::from_secs(695)));
+        stage.learn(later());
+        assert_eq!(read_at(&stage), Some((0, 695)));
+        assert_eq!(heard(&stage), Some(Duration::from_secs(695)));
+
+        let (mut stage, _) = going_on(Start::Resume)?;
+        stage.learn(News::Player(Report::Reached(1, 510.0)));
+        stage.toggle();
+        stage.learn(later());
+        assert!(stage.playing.listening().is_none());
+        assert_eq!(heard(&stage), Some(Duration::from_secs(700)));
+
+        let (mut stage, _) = going_on(Start::Beginning)?;
+        stage.learn(News::Player(Report::Reached(1, 10.0)));
+        stage.learn(later());
+        assert_eq!(read_at(&stage), Some((0, 10)));
+        assert_eq!(heard(&stage), Some(Duration::from_secs(10)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_book_follows_the_listener_to_a_file_that_was_not_there() -> anyhow::Result<()> {
+        let (mut stage, account) = going_on(Start::Resume)?;
+        stage.learn(files_of(&account, 2));
+        stage.learn(stopped(1200, Timestamp::now() - AGO));
+        assert_eq!(read_at(&stage), Some((1, 195)));
+        assert!(stage.playing.is_playing());
+        assert_eq!(heard(&stage), Some(Duration::from_secs(1200)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_book_that_was_finished_elsewhere_goes_on() -> anyhow::Result<()> {
+        let (mut stage, _) = going_on(Start::Resume)?;
+        let finished = Stop {
+            shelf: String::new(),
+            at: Duration::ZERO,
+            length: Duration::from_secs(2000),
+            is_finished: true,
+            heard: Timestamp::now() - AGO,
+        };
+        stage.learn(News::Stops(vec![finished]));
+        assert_eq!(read_at(&stage), Some((0, 495)));
+        stage.learn(News::Player(Report::Reached(1, 510.0)));
+        let album = stage.browsing.records().books()[0].clone();
+        assert!(stage.browsing.books().is_finished(&album));
+        Ok(())
     }
 
     #[test]
@@ -1934,7 +2239,7 @@ mod tests {
                 id: format!("{}/{title}", account.owner()),
                 ..song(title)
             };
-            let source = Source::Server(account.open(), Copies::default(), None);
+            let source = Source::Server(account.open(&Keyring::default()), Copies::default(), None);
             Track::new(song, source)
         };
         let drive = Shelf {

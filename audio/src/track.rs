@@ -4,6 +4,7 @@ use bathynomos_kit::covers::AccountCovers;
 use std::fmt::{self, Debug, Formatter};
 use std::fs;
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -37,6 +38,15 @@ struct Inner {
     song: Song,
     source: Source,
     number: u64,
+}
+
+/// Where a song is to be read.
+pub enum Location {
+    /// Its path, or its address. That of a server can let anyone in: it must not be
+    /// written down.
+    Address(String),
+    /// With its server, which gives it in parts to who has its key.
+    Server(Arc<dyn Server>, String),
 }
 
 impl Track {
@@ -74,16 +84,19 @@ impl Track {
         }
     }
 
-    /// What the player opens. That of a server can let anyone in: it must not be
-    /// written down.
-    pub fn address(&self) -> String {
+    /// What the player opens.
+    pub fn location(&self) -> Location {
+        let of_file = |path: &Path| Location::Address(path.to_string_lossy().into_owned());
         match &self.0.source {
-            Source::Drive(found) => found.path.to_string_lossy().into_owned(),
+            Source::Drive(found) => of_file(&found.path),
             Source::Server(server, copies, _) => {
                 let id = &self.song().id;
-                copies.of(id).map_or_else(
-                    || server.address_of(id),
-                    |copy| copy.file.to_string_lossy().into_owned(),
+                if let Some(copy) = copies.of(id) {
+                    return of_file(&copy.file);
+                }
+                server.address_of(id).map_or_else(
+                    || Location::Server(Arc::clone(server), id.clone()),
+                    Location::Address,
                 )
             }
         }

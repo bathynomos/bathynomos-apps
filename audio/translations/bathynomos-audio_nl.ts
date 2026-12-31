@@ -12,14 +12,6 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome, Jellyfin of een andere muziekserver, zoals 192.168.1.5 of music.example.org</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>Op dit adres staat geen muziekserver.</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Terug</translation>
     </message>
@@ -27,14 +19,17 @@
         <source>Cancel</source>
         <translation>Annuleren</translation>
     </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf of een andere server, zoals 192.168.1.5 of music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Op dit adres staat geen server voor muziek of luisterboeken.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>%1 hervatten</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>Luisteren</translation>
@@ -51,6 +46,11 @@
     <message>
         <source>Mark listened</source>
         <translation>Als beluisterd</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>Gedownload</translation>
     </message>
 </context>
 <context>
@@ -177,6 +177,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>Downloaden</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -267,10 +279,6 @@
         <translation>Toestaan</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>Je muziek blijft op de server. De downloads worden verwijderd.</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Uitloggen</translation>
     </message>
@@ -307,13 +315,17 @@
         <translation>Afspelen wat er op deze USB-stick staat?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>Het afspelen stopt. Je muziek blijft op de server. De downloads worden verwijderd.</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>Uitloggen bij %1?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Het afspelen stopt. Je muziek en luisterboeken blijven op de server. De downloads worden verwijderd.</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>Je muziek en luisterboeken blijven op de server. De downloads worden verwijderd.</translation>
     </message>
 </context>
 <context>
@@ -338,10 +350,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>Muziekserver koppelen</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>Inloggen</translation>
     </message>
@@ -354,20 +362,24 @@
         <translation>Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>Sluit een USB-stick met je muziek of luisterboeken aan, of koppel je Navidrome- of Jellyfin-server.</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>Hier is nog niets te beluisteren.</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Je server heeft geen muziek. Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Je servers hebben geen muziek of luisterboeken. Je kunt ook een USB-stick met die van jou aansluiten.</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>Je servers hebben geen muziek. Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>Je server heeft geen muziek of luisterboeken. Je kunt ook een USB-stick met die van jou aansluiten.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>Sluit een USB-stick met je muziek of luisterboeken aan, of koppel je Navidrome-, Jellyfin- of Audiobookshelf-server.</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Server koppelen</translation>
     </message>
 </context>
 <context>
@@ -569,10 +581,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>Navidrome, Jellyfin of een andere muziekserver, op een computer thuis of elders.</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>Ingelogd als %1, op %2.</translation>
@@ -634,8 +642,12 @@
         <translation>Uitloggen</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>Muziekserver koppelen</translation>
+        <source>Link a server</source>
+        <translation>Server koppelen</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>Navidrome, Jellyfin, Audiobookshelf of een andere server, op een computer thuis of elders.</translation>
     </message>
 </context>
 <context>
@@ -652,15 +664,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Meer</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>Downloaden</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuleren</translation>
     </message>
 </context>
 <context>
@@ -705,24 +708,12 @@
         <translation>De server start nog. Probeer het zo weer.</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>Op dit adres staat geen muziekserver.</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>De muziekserver vraagt je opnieuw in te loggen.</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>De server laat geen apps toe met dit account.</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>Er ging iets mis op de server. Probeer het opnieuw.</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>De muziekserver reageert niet.</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -752,6 +743,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1 u</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>Op dit adres staat geen server voor muziek of luisterboeken.</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>De server vraagt je opnieuw in te loggen.</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>De server reageert niet.</translation>
     </message>
     <message numerus="yes">
         <source>%n album(s)</source>

@@ -46,7 +46,7 @@ pub struct Part {
     pub size: u64,
     /// As in [`Original`].
     pub version: Option<String>,
-    pub content: Box<dyn Read>,
+    pub content: Box<dyn Read + Send>,
 }
 
 impl Part {

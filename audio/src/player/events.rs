@@ -47,16 +47,15 @@ pub fn observe(mpv: &Mpv) -> Result<(), libmpv2::Error> {
     mpv.observe_property("time-pos", Format::Double, POSITION)
 }
 
-/// Leaves what plays for this file, from this place in it, in seconds.
-pub fn open(mpv: &Mpv, location: &str, start: f64) -> Result<(), libmpv2::Error> {
-    let start = format!("start={start}");
+/// Gives a file to libmpv, which plays it as `how` tells, with options of its own.
+pub fn load(mpv: &Mpv, address: &str, how: &str, options: &str) -> Result<(), libmpv2::Error> {
     // SAFETY: it only gives a number.
     let version = unsafe { sys::mpv_client_api_version() };
-    let mut command = vec![location, "replace"];
+    let mut command = vec![address, how];
     if version >= WITH_INDEX {
         command.push("-1");
     }
-    command.push(&start);
+    command.push(options);
     mpv.command("loadfile", &command)
 }
 

@@ -128,12 +128,12 @@ see Audiobooks
 # Settings and the keyboard that links a server.
 left 2
 a
-see Link a music server
+see Link a server
 a
 see What is the address of your server?
 down
 b
-see Link a music server
+see Link a server
 down 12
 a
 see Erase history?
@@ -144,7 +144,7 @@ see Erase history?
 b
 gone Erase history?
 b 2
-gone Link a music server
+gone Link a server
 
 # Leaving.
 b
