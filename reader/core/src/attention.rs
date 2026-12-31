@@ -11,6 +11,9 @@ use crate::shelf::{Book, Key, Progress};
 /// Beyond that, pages were jumped over and not turned.
 const TURN: usize = 2;
 
+/// After this long on the same page, what comes is another session.
+const AWAY: Duration = Duration::from_secs(15 * 60);
+
 /// Longer without turning a page, and the reader is elsewhere.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
@@ -47,6 +50,8 @@ struct Open {
     told: Progress,
     /// What happened since.
     details: SessionDetails,
+    /// Its end was reached, which turning back and forth does not do again.
+    has_finished: bool,
     /// Since when the page is over the eyes of the reader; `None` while the
     /// application is not shown.
     since: Option<Instant>,
@@ -66,7 +71,8 @@ impl Open {
     }
 
     fn turn_to(&mut self, place: Progress) {
-        if place.finished && !self.place.finished {
+        if place.finished && !self.place.finished && !self.has_finished {
+            self.has_finished = true;
             self.details.finished += 1;
         }
         let turned = place.page.saturating_sub(self.place.page);
@@ -121,11 +127,17 @@ impl Attention {
     ) -> Option<Read> {
         match (&mut self.open, book) {
             (Some(open), Some(book)) if open.key == book.key => {
-                if has_moved(&open.place, &book.progress) {
-                    open.count(now);
-                    open.turn_to(book.progress);
+                if !has_moved(&open.place, &book.progress) {
+                    return None;
                 }
-                None
+                let is_back = open
+                    .since
+                    .is_some_and(|since| now.instant.saturating_duration_since(since) > AWAY);
+                // What was read before is told apart from what comes.
+                let before = is_back.then(|| open.take());
+                open.count(now);
+                open.turn_to(book.progress);
+                before
             }
             _ => {
                 let left = self.open.take().map(|mut open| {
@@ -139,6 +151,7 @@ impl Attention {
                     is_novel: book.is_novel,
                     told: book.progress,
                     details: SessionDetails::default(),
+                    has_finished: false,
                     since: Some(now.instant),
                     spent: Spent::default(),
                 });
@@ -221,8 +234,12 @@ mod tests {
         assert_eq!(follow(Some(book("one", 0, false)), 0), None);
         assert_eq!(follow(Some(book("one", 1, false)), 60), None);
         // Away for an hour with the book open.
-        assert_eq!(follow(Some(book("one", 9, true)), 3660), None);
-        let left = Some(("one".to_owned(), 60 + 300 + 20, 1));
+        let before = Some(("one".to_owned(), 60, 0));
+        assert_eq!(follow(Some(book("one", 9, true)), 3660), before);
+        // Turning back to look again, and forth, finishes it once.
+        assert_eq!(follow(Some(book("one", 8, false)), 3665), None);
+        assert_eq!(follow(Some(book("one", 9, true)), 3670), None);
+        let left = Some(("one".to_owned(), 300 + 20, 1));
         assert_eq!(follow(Some(book("other", 0, false)), 3680), left);
         assert_eq!(follow(None, 3710), Some(("other".to_owned(), 30, 0)));
         assert_eq!(follow(None, 3720), None);

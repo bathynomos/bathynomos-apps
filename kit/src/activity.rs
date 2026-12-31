@@ -124,6 +124,10 @@ fn is_none_of(count: &u32) -> bool {
 }
 
 impl SessionDetails {
+    fn counts_something(&self) -> bool {
+        self.finished + self.pages + self.plays + self.skipped > 0
+    }
+
     /// Adds what happened next.
     pub fn follow(&mut self, next: Self) {
         self.finished += next.finished;
@@ -220,7 +224,8 @@ impl Month {
     fn gone_on_by(&mut self, next: &Session) -> Option<&mut Session> {
         let same = |it: &&mut Session| (it.kind, &it.key) == (next.kind, &next.key);
         let last = self.sessions.iter_mut().rev().find(same);
-        last.filter(|last| next.started - last.ended <= SAME_SESSION)
+        // Far before it too, the clock was set back.
+        last.filter(|last| next.started.abs_diff(last.ended) <= SAME_SESSION.unsigned_abs())
     }
 }
 
@@ -276,8 +281,18 @@ impl Journal {
         if !bathynomos::allows_history() {
             return;
         }
-        let count = spent.0.len();
-        for (index, stretch) in spent.0.into_iter().enumerate() {
+        let mut stretches = spent.0;
+        // A song can be left before any of its time is told.
+        if stretches.is_empty() && details.counts_something() {
+            let now = Timestamp::now();
+            stretches.push(Stretch {
+                started: now,
+                ended: now,
+                lasted: Duration::ZERO,
+            });
+        }
+        let count = stretches.len();
+        for (index, stretch) in stretches.into_iter().enumerate() {
             // What happened is told with the last of the time.
             let details = if index + 1 == count {
                 details
@@ -285,7 +300,7 @@ impl Journal {
                 SessionDetails::default()
             };
             let seconds = stretch.lasted.as_secs();
-            if seconds == 0 && details == SessionDetails::default() {
+            if seconds == 0 && !details.counts_something() {
                 continue;
             }
             let session = Session {
@@ -334,7 +349,8 @@ fn erase(directory: &Path) -> io::Result<()> {
 /// stays there when it goes on into the next one.
 fn add(directory: &Path, item: &Item, session: Session) -> io::Result<()> {
     let start = session.started + i64::from(session.ahead);
-    for at in [start - SAME_SESSION, start] {
+    // What goes on since the month before is still in its file.
+    for at in [start, last_of_month_before(start)?] {
         let file = directory.join(month(at)?);
         let Some(mut kept) = files::read_undamaged::<Month>(&file)? else {
             continue;
@@ -352,6 +368,13 @@ fn add(directory: &Path, item: &Item, session: Session) -> io::Result<()> {
     kept.describe(item);
     kept.sessions.push(session);
     files::keep(&file, &kept)
+}
+
+fn last_of_month_before(second: i64) -> io::Result<i64> {
+    let moment = Timestamp::from_second(second).map_err(io::Error::other)?;
+    let first = moment.to_zoned(TimeZone::UTC).date().first_of_month();
+    let midnight = first.to_zoned(TimeZone::UTC).map_err(io::Error::other)?;
+    Ok(midnight.timestamp().as_second() - 1)
 }
 
 /// The name of the file that holds what starts at `second` of the user's clock.
@@ -420,7 +443,6 @@ mod tests {
         };
         watch(described, &[(at(8, 10), 600)], SessionDetails::default())?;
         watch(film("Title"), &[(at(8, 20), 60)], finished())?;
-        watch(film("Title"), &[], finished())?;
         watch(film("Title"), &[(at(20, 0), 30)], finished())?;
         drop(journal);
         let month = kept(directory.path(), "2026-12.json")?;
@@ -437,14 +459,45 @@ mod tests {
         let journal = Journal::open(directory.path().to_owned())?;
         let before = date(2026, 12, 31).at(23, 59, 0, 0);
         let after = date(2027, 1, 1).at(0, 5, 0, 0);
-        for ended in [before, after] {
+        let later = date(2027, 1, 1).at(0, 20, 0, 0);
+        for ended in [before, after, later] {
             let spent = spent(&[(ended, 60)])?;
             journal.record(film("Title"), spent, &TimeZone::UTC, finished());
         }
         drop(journal);
         let month = kept(directory.path(), "2026-12.json")?;
-        assert_eq!(seen(&month), [(120, 420, 2)]);
+        assert_eq!(seen(&month), [(180, 1320, 3)]);
         assert!(!directory.path().join("2027-01.json").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_skip_is_kept_even_without_any_time() -> TestResult {
+        let directory = tempfile::tempdir()?;
+        let journal = Journal::open(directory.path().to_owned())?;
+        let skipped = SessionDetails {
+            plays: 1,
+            skipped: 1,
+            ..SessionDetails::default()
+        };
+        journal.record(film("Title"), Spent::default(), &TimeZone::UTC, skipped);
+        drop(journal);
+        let kept: Vec<_> = fs::read_dir(directory.path())?.collect();
+        assert_eq!(kept.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn a_clock_that_was_set_back_starts_another_session() -> TestResult {
+        let directory = tempfile::tempdir()?;
+        let journal = Journal::open(directory.path().to_owned())?;
+        for day in [20, 10] {
+            let spent = spent(&[(date(2026, 12, day).at(20, 0, 0, 0), 60)])?;
+            journal.record(film("Title"), spent, &TimeZone::UTC, finished());
+        }
+        drop(journal);
+        let month = kept(directory.path(), "2026-12.json")?;
+        assert_eq!(seen(&month), [(60, 60, 1), (60, 60, 1)]);
         Ok(())
     }
 
