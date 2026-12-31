@@ -14,7 +14,7 @@ use ureq::middleware::MiddlewareNext;
 use ureq::{Agent, Body, Proxy, RequestExt, SendBody};
 
 use super::router::{is_behind, routers};
-use super::{Error, Found, Kind, Site, config, is_page, leads_elsewhere};
+use super::{Error, Found, Guest, Kind, Site, config, is_page, leads_elsewhere};
 
 /// A server of the same network, which is awake, answers well before.
 const HOME_WITHIN: Duration = Duration::from_secs(2);
@@ -89,6 +89,7 @@ pub struct Route {
     /// That of home, where the system tells it: a recent Android does not.
     router: Option<String>,
     tunnel: Option<Arc<dyn Tunnel>>,
+    guest: Option<Arc<dyn Guest>>,
     /// Held while a way is looked for.
     taken: Mutex<Option<Taken>>,
     side: Mutex<Option<Side>>,
@@ -196,7 +197,11 @@ pub(crate) fn agent_of(path: impl Fn() -> Path + Send + Sync + 'static) -> Agent
 
 impl Route {
     /// The way to this server, unless it is only at home.
-    pub fn to(server: &Found, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
+    pub fn to(
+        server: &Found,
+        tunnel: Option<Arc<dyn Tunnel>>,
+        guest: Option<Arc<dyn Guest>>,
+    ) -> Option<Arc<Self>> {
         let at = |side| server.at(side).map(str::to_owned);
         let (home, away) = (at(Side::Home), at(Side::Away));
         away.is_some().then(|| {
@@ -207,6 +212,7 @@ impl Route {
                 away,
                 router: server.router.clone(),
                 tunnel,
+                guest,
                 taken: Mutex::default(),
                 side: Mutex::default(),
             })
@@ -223,6 +229,7 @@ impl Route {
             away: at(Side::Away).map(str::to_owned),
             router: None,
             tunnel: None,
+            guest: None,
             taken: Mutex::new(Some(Taken::now(0, Some(Way { side, passage }), here()))),
             side: Mutex::default(),
         })
@@ -365,7 +372,8 @@ impl Route {
     fn answers(&self, address: &str, within: Duration, passage: Option<&dyn Passage>) -> bool {
         let _hold = passage.map(Passage::hold);
         looker(0, Some(within), passage).is_ok_and(|agent| {
-            let answer = self.kind.answers(&Site::asked_by(agent, address));
+            let site = Site::asked_by(agent, address);
+            let answer = self.kind.answers(&site, self.guest.as_deref());
             matches!(answer, Ok(Some(_)))
         })
     }
@@ -466,7 +474,9 @@ mod tests {
             is_open: false,
         };
         let tunnel = Arc::clone(&doors) as Arc<dyn Tunnel>;
-        let agent = Route::to(&server, Some(tunnel)).ok_or("no way")?.agent();
+        let agent = Route::to(&server, Some(tunnel), None)
+            .ok_or("no way")?
+            .agent();
         let holders = || Arc::strong_count(&lock(&doors.last).held) - 1;
 
         let answer = agent.get(format!("{AWAY}/file")).call()?;
@@ -511,7 +521,7 @@ mod tests {
             router: None,
             is_open: false,
         };
-        let route = Route::to(&server, None).ok_or("no way")?;
+        let route = Route::to(&server, None, None).ok_or("no way")?;
         let way = Way {
             side: Side::Home,
             passage: None,

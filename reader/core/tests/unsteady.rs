@@ -25,7 +25,9 @@ use bathynomos_reader_core::marks::{Choice, Marks, Owed};
 use bathynomos_reader_core::naming::Name;
 use bathynomos_reader_core::novel::Novels;
 use bathynomos_reader_core::novel::text::Text;
-use bathynomos_reader_core::server::{self, Account, Found, Hold, Passage, Places, Side, Tunnel};
+use bathynomos_reader_core::server::{
+    self, Account, Found, Guest, Hold, Passage, Places, Side, Tunnel,
+};
 use bathynomos_reader_core::session::Session;
 use bathynomos_reader_core::shelf::{
     self, Book, Category, CategoryKind, Cover, Key, Kind, Progress, Shelf, ShelfId, Size,
@@ -34,7 +36,8 @@ use bathynomos_reader_core::shelves::Shelves;
 use bathynomos_reader_core::state::{DRIVES, News, Preferences, State};
 use bathynomos_reader_core::worker::Kept;
 
-use serde_json::json;
+use serde_json::{Value, json};
+use ureq::Agent;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -161,9 +164,10 @@ fn redirect(to: SocketAddr) -> impl Fn(&str) -> Answer {
 
 fn sign_in(address: SocketAddr) -> server::Result<Account> {
     server::sign_in(
-        &server::find(&address.to_string(), None)?,
+        &server::find(&address.to_string(), None, None)?,
         "reader",
         "password",
+        None,
         None,
     )
 }
@@ -202,6 +206,7 @@ fn a_server_that_leads_elsewhere_does_not_give_the_key_away() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open("read.json".into())?,
+        None,
         None,
     )?;
     shelf.mark("book", PLACE)?;
@@ -585,9 +590,10 @@ fn a_place_waits_for_the_server_to_hear_it() -> TestResult {
 
     // It is not told as the place of someone else.
     let someone = server::sign_in(
-        &server::find(&server.to_string(), None)?,
+        &server::find(&server.to_string(), None, None)?,
         "someone",
         "password",
+        None,
         None,
     )?;
     is_down.store(false, Ordering::Relaxed);
@@ -853,7 +859,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
 
     let state = tempfile::tempdir()?;
     let places = || Places::open(state.path().join("read.json"));
-    let shelf = server::open(&account, 1, &places()?, None)?;
+    let shelf = server::open(&account, 1, &places()?, None, None)?;
     let libraries = shelf.libraries()?;
     assert_eq!(libraries[0].name, "All");
     let series = shelf.latest(Some(&libraries[0]))?.series;
@@ -871,7 +877,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
     // Where the reader is stays here, for when the application starts again.
     let place = Progress { page: 1, ..PLACE };
     shelf.mark(book, place)?;
-    let shelf = server::open(&account, 1, &places()?, None)?;
+    let shelf = server::open(&account, 1, &places()?, None, None)?;
     let started = shelf.started()?;
     assert_eq!((&started[0].key.id, started[0].progress), (book, place));
     assert_eq!(started[0].pages, 2);
@@ -1230,6 +1236,7 @@ fn a_file_is_read_whatever_the_server_says_of_its_version() -> TestResult {
             1,
             &Places::open(state.path().join("read.json"))?,
             None,
+            None,
         )?;
         let library = shelf.libraries()?.remove(0);
         let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
@@ -1260,6 +1267,7 @@ fn what_answers_in_place_of_a_file_is_not_kept() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open(state.path().join("read.json"))?,
+        None,
         None,
     )?;
     let library = shelf.libraries()?.remove(0);
@@ -1302,6 +1310,7 @@ fn a_file_is_only_fetched_where_it_is_read() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open(state.path().join("read.json"))?,
+        None,
         None,
     )?;
     let library = shelf.libraries()?.remove(0);
@@ -1371,6 +1380,7 @@ fn a_pdf_is_read_from_a_drive_and_from_a_server() -> TestResult {
         &sign_in(server)?,
         1,
         &Places::open(state.path().join("read.json"))?,
+        None,
         None,
     )?;
     let library = shelf.libraries()?.remove(0);
@@ -1548,7 +1558,7 @@ fn the_folders_of_a_jellyfin_are_series() -> TestResult {
     assert_eq!(account.kind, server::Kind::Jellyfin);
     // As it is kept from one run to the next.
     let account = serde_json::from_str(&serde_json::to_string(&account)?)?;
-    let shelf = server::open(&account, 1, &Places::open("read.json".into())?, None)?;
+    let shelf = server::open(&account, 1, &Places::open("read.json".into())?, None, None)?;
     let libraries = shelf.libraries()?;
     assert_eq!(libraries.len(), 1);
 
@@ -1665,7 +1675,7 @@ fn session_in(state: &Path) -> Result<Session, Box<dyn std::error::Error>> {
         text: Text::default(),
     };
     let store = Store::new(state.join("books"));
-    let library = Library::open(&kept, store, None, None, drives)?;
+    let library = Library::open(&kept, store, None, None, None, drives)?;
     Ok(Session::open(kept, library, preferences)?)
 }
 
@@ -1765,7 +1775,7 @@ fn the_copies_leave_a_billed_network_alone() -> TestResult {
     let open = || -> Result<Arc<Library>, Box<dyn std::error::Error>> {
         let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
         let store = Store::new(state.path().join("books"));
-        Ok(Library::open(&kept, store, None, None, drives)?)
+        Ok(Library::open(&kept, store, None, None, None, drives)?)
     };
     let library = open()?;
     library.meet_network(true);
@@ -1874,5 +1884,58 @@ fn libraries_named_after_a_kind_go_first_in_the_order_of_the_kinds() -> TestResu
     let libraries = shelves.of(server)?.libraries()?;
     let names: Vec<&str> = libraries.iter().map(|it| &*it.name).collect();
     assert_eq!(names, ["Novels", "Comics", "Mangas", "Albums", "Zines"]);
+    Ok(())
+}
+
+/// Speaks to a server that has something else than books.
+struct Listener;
+
+impl Guest for Listener {
+    fn answers(&self, address: &str, agent: &Agent) -> server::Result<Option<String>> {
+        let answer = agent.get(format!("{address}/status")).call()?;
+        let is_it = answer.headers().contains_key("x-sounds");
+        Ok(is_it.then(|| address.to_owned()))
+    }
+
+    fn sign_in(&self, address: &str, name: &str, _: &str, _: &Agent) -> server::Result<Value> {
+        Ok(json!({ "door": format!("{address}/{name}") }))
+    }
+
+    fn greet(&self, key: &Value, agent: &Agent) -> server::Result<()> {
+        agent.get(key["door"].as_str().unwrap_or_default()).call()?;
+        Ok(())
+    }
+}
+
+#[test]
+fn a_server_without_books_is_linked_by_who_speaks_to_it() -> TestResult {
+    let (server, asked) = serve(|first| match first.split(' ').nth(1) {
+        Some("/status") => (200, "X-Sounds: yes".to_owned(), Vec::new()),
+        Some("/reader") => plain(200, "{}"),
+        _ => plain(404, ""),
+    })?;
+    let address = format!("http://{server}");
+    let state = tempfile::tempdir()?;
+    let unknown = shelves(state.path(), None)?.find(&address);
+    assert!(
+        matches!(unknown, Err(server::Error::Unknown)),
+        "{unknown:?}"
+    );
+
+    let shelves = shelves(state.path(), None)?.with(Some(Arc::new(Listener)));
+    let found = shelves.find(&address)?;
+    assert_eq!(found.kind, server::Kind::Audiobookshelf);
+    let account = shelves.sign_in(&found, "reader", "password")?;
+    // As it is kept from one run to the next.
+    let account: Account = serde_json::from_value(serde_json::to_value(account)?)?;
+    assert_eq!(
+        account.key_of_guest(),
+        Some(&json!({ "door": format!("{address}/reader") }))
+    );
+    let shelf = shelves.of(shelves.link(&account)?)?;
+    asked.try_iter().for_each(drop);
+    assert_eq!(shelf.libraries()?, []);
+    let asked = asked.try_iter().flatten().next();
+    assert!(asked.is_some_and(|it| it.starts_with("get /reader")));
     Ok(())
 }

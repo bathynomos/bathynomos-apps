@@ -314,19 +314,20 @@ fn first_series(shelf: &dyn Shelf) -> Result<Details, Box<dyn std::error::Error>
 #[ignore = "needs servers"]
 fn a_reader_reads_from_each_catalogue() -> TestResult {
     for address in env::var("BATHYNOMOS_READER_CATALOGUES")?.split_whitespace() {
-        let found = server::find(address, None)?;
+        let found = server::find(address, None, None)?;
         assert_eq!(found.kind, server::Kind::Opds);
         let name = if found.is_open {
             ""
         } else {
             "reader@example.org"
         };
-        let account = server::sign_in(&found, name, PASSWORD, None)?;
+        let account = server::sign_in(&found, name, PASSWORD, None, None)?;
         let state = tempfile::tempdir()?;
         let shelf = server::open(
             &account,
             0,
             &Places::open(state.path().join("read.json"))?,
+            None,
             None,
         )?;
         let details = first_series(&*shelf)?;
@@ -384,26 +385,27 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
 #[ignore = "needs servers"]
 fn a_reader_reads_from_each_server() -> TestResult {
     for address in env::var("BATHYNOMOS_READER_SERVERS")?.split_whitespace() {
-        let found = server::find(address, None)?;
+        let found = server::find(address, None, None)?;
         println!("{found:?}");
         let reader = match found.kind {
             server::Kind::Komga => "reader@example.org",
             server::Kind::Kavita | server::Kind::Jellyfin => "reader",
-            server::Kind::Opds => continue,
+            server::Kind::Opds | server::Kind::Audiobookshelf => continue,
         };
-        let refused = server::sign_in(&found, reader, "wrong", None);
+        let refused = server::sign_in(&found, reader, "wrong", None, None);
         assert!(
             matches!(refused, Err(Error::Refused)),
             "{:?}",
             refused.err()
         );
-        let account = server::sign_in(&found, reader, PASSWORD, None)?;
+        let account = server::sign_in(&found, reader, PASSWORD, None, None)?;
         let state = tempfile::tempdir()?;
         read_away(&account, &address.replace("localhost", "127.0.0.1"))?;
         let shelf = server::open(
             &account,
             0,
             &Places::open(state.path().join("read.json"))?,
+            None,
             None,
         )?;
         read(&*shelf, found.kind)?;
@@ -416,6 +418,6 @@ fn a_reader_reads_from_each_server() -> TestResult {
 #[test]
 fn an_address_without_a_server_says_so() {
     // Nothing listens to this port.
-    let found = server::find("http://127.0.0.1:9", None);
+    let found = server::find("http://127.0.0.1:9", None, None);
     assert!(matches!(found, Err(Error::Unreachable(_))), "{found:?}");
 }

@@ -150,8 +150,8 @@ pub fn library() -> anyhow::Result<Arc<Library>> {
         .and_then(|cache| files::covers_of_drives(cache.join("covers-of-drives")));
     let drives = Arc::new(Drives::new(DRIVES, places).keeping(of_drives));
     let covers = cache.and_then(|cache| files::covers(cache.join("covers")));
-    let library =
-        Library::open(&kept, store, covers, None, drives).context("cannot read what was kept")?;
+    let library = Library::open(&kept, store, covers, None, None, drives)
+        .context("cannot read what was kept")?;
     *opened = Some(Arc::clone(&library));
     Ok(library)
 }

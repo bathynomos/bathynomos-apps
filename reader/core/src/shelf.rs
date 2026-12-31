@@ -382,7 +382,7 @@ pub enum Cover {
 }
 
 /// Some of the series of a category.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Part {
     pub series: Vec<Series>,
     /// Whether there are more, even when nothing in this part can be read here.

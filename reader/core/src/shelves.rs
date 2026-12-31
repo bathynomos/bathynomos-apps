@@ -12,7 +12,7 @@ use ureq::Agent;
 use crate::backed::Backed;
 use crate::copies::{Copies, Store};
 use crate::drive::Drives;
-use crate::server::{self, Account, Found, Kind, Places, Route, Side, Tunnel};
+use crate::server::{self, Account, Found, Guest, Kind, Places, Route, Side, Tunnel};
 use crate::shelf::{Cover, Error, Key, Result, Series, Shelf, ShelfId};
 use crate::state::DRIVES;
 
@@ -25,6 +25,8 @@ pub struct Shelves {
     covers: Option<Arc<Covers>>,
     /// What leads to some of the servers away from home, if anything does.
     tunnel: Option<Arc<dyn Tunnel>>,
+    /// What speaks to the servers that have no books, if they can be linked.
+    guest: Option<Arc<dyn Guest>>,
     linked: Mutex<Linked>,
 }
 
@@ -78,6 +80,7 @@ impl Shelves {
             places,
             covers: None,
             tunnel: None,
+            guest: None,
             linked: Mutex::new(Linked {
                 servers: Vec::new(),
                 next: DRIVES + 1,
@@ -95,6 +98,11 @@ impl Shelves {
         Self { tunnel, ..self }
     }
 
+    /// Servers without books can be linked too, which this speaks to.
+    pub fn with(self, guest: Option<Arc<dyn Guest>>) -> Self {
+        Self { guest, ..self }
+    }
+
     fn linked(&self) -> MutexGuard<'_, Linked> {
         self.linked.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -108,8 +116,15 @@ impl Shelves {
         let mut linked = self.linked();
         let id = linked.next;
         linked.next += 1;
-        let route = Route::to(&Found::from(account), self.tunnel.clone());
-        let open = || server::open(account, id, &self.places, route.as_ref());
+        let route = Route::to(
+            &Found::from(account),
+            self.tunnel.clone(),
+            self.guest.clone(),
+        );
+        let open = || {
+            let guest = self.guest.as_ref();
+            server::open(account, id, &self.places, guest, route.as_ref())
+        };
         let (mut shelf, from) = (open()?, open()?);
         let before = linked.servers.iter().position(|it| it.owner == owner);
         if let Some(before) = before {
@@ -141,17 +156,29 @@ impl Shelves {
 
     /// As [`server::find`] does.
     pub fn find(&self, typed: &str) -> server::Result<Found> {
-        server::find(typed, self.tunnel.as_deref())
+        server::find(typed, self.tunnel.as_deref(), self.guest.as_deref())
     }
 
     /// As [`server::sign_in`] does.
     pub fn sign_in(&self, found: &Found, name: &str, password: &str) -> server::Result<Account> {
-        server::sign_in(found, name, password, self.tunnel.clone())
+        server::sign_in(
+            found,
+            name,
+            password,
+            self.tunnel.clone(),
+            self.guest.clone(),
+        )
     }
 
     /// Looks for the server of this account on its other side.
     pub fn find_other(&self, account: &Account, typed: &str) -> server::Result<Account> {
-        server::find_other(account, typed, self.tunnel.clone(), &self.places)
+        server::find_other(
+            account,
+            typed,
+            self.tunnel.clone(),
+            self.guest.as_ref(),
+            &self.places,
+        )
     }
 
     /// What asks the server of this account for something else than books, wherever it is
