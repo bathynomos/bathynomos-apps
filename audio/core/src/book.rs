@@ -134,6 +134,11 @@ impl Book {
     /// The file, and the place in it, this far from another one, in seconds. It never
     /// leaves the book.
     pub fn away_from(&self, file: usize, at: Duration, distance: f64) -> (usize, Duration) {
+        if self.files.get(file).is_some_and(|it| at >= it.length) {
+            // The file is longer than it was told to be: nobody knows where it ends.
+            let to = at.as_secs_f64() + distance;
+            return (file, Duration::try_from_secs_f64(to).unwrap_or_default());
+        }
         let before: Duration = self.files.iter().take(file).map(|it| it.length).sum();
         let to = (before + at).as_secs_f64() + distance;
         let mut to = Duration::try_from_secs_f64(to).unwrap_or_default();
@@ -155,6 +160,12 @@ impl Book {
         let file = self.file(place)?;
         let before: Duration = self.files[..file].iter().map(|it| it.length).sum();
         Some(before + place.at.min(self.files[file].length))
+    }
+
+    /// Whether it has the same files, whatever is known of them.
+    pub fn is_same(&self, other: &Self) -> bool {
+        let ids = self.files.iter().map(|file| &file.id);
+        ids.eq(other.files.iter().map(|file| &file.id))
     }
 
     /// The file to go on with, and where in it. The start of the book when it is
@@ -269,6 +280,18 @@ mod tests {
         assert_eq!(book.away_from(0, second, -15.0), (0, Duration::ZERO));
         let end = (1, minutes(20));
         assert_eq!(book.away_from(1, minutes(20) - second, 30.0), end);
+    }
+
+    #[test]
+    fn a_step_past_the_length_that_was_told_stays_near() {
+        let book = book();
+        let second = Duration::from_secs(1);
+        let at = minutes(70);
+        assert_eq!(book.away_from(0, at, 30.0), (0, at + 30 * second));
+        assert_eq!(book.away_from(1, at, -15.0), (1, at - 15 * second));
+        let unknown = Book::new(vec![file("a", Duration::ZERO, vec![])]);
+        assert_eq!(unknown.away_from(0, at, 30.0), (0, at + 30 * second));
+        assert_eq!(unknown.away_from(0, second, -15.0), (0, Duration::ZERO));
     }
 
     #[test]

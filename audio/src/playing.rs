@@ -362,7 +362,9 @@ impl Playing {
 
     /// The chapters of this book were read in its files.
     pub fn learn_book(&mut self, id: &str, book: Arc<Book>) {
-        let listening = self.listening.as_mut().filter(|it| it.id() == id);
+        let listening = self.listening.as_mut();
+        // The queue still has the files that it had before.
+        let listening = listening.filter(|it| it.id() == id && it.book().is_same(&book));
         if let Some(listening) = listening {
             // The focus stays on the chapter that is heard.
             let is_on_current = self.chapter == listening.chapter();
@@ -1424,6 +1426,14 @@ mod tests {
             playing.toggle();
             assert_eq!(heard(&playing), Some((0, 60)));
         }
+    }
+
+    #[test]
+    fn a_book_whose_files_changed_is_read_as_it_was() {
+        let mut playing = reading();
+        let other = Book::new(Vec::new());
+        playing.learn_book("a", Arc::new(other));
+        assert_eq!(playing.chapters(), 3);
     }
 
     #[test]

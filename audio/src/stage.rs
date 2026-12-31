@@ -899,7 +899,7 @@ impl Stage {
         let is_open = self
             .playing
             .listening()
-            .is_some_and(|it| it.id() == album.id);
+            .is_some_and(|it| it.id() == album.id && it.book().is_same(book));
         let is_open = is_open && !self.playing.has_ended();
         if is_open && start == Start::Resume {
             if !self.playing.is_playing() {
@@ -926,7 +926,9 @@ impl Stage {
         let listening = Listening::new(album.id.clone(), Arc::clone(book), speed, from);
         let files = records.tracks_of(album);
         self.playing.listen(listening, files);
-        self.browsing.look_for_chapters(place);
+        if self.browsing.await_chapters(place) {
+            self.read_chapters(place);
+        }
     }
 
     fn keep_book(&mut self, id: &str, bookmark: Bookmark) {

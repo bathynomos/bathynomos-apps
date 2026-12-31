@@ -1410,15 +1410,16 @@ impl Browsing {
     fn open_book(&mut self, book: usize) {
         let focus = Focus::new(BookAction::Listen);
         self.leaves.push(Leaf::Book { book, focus });
-        self.look_for_chapters(book);
-    }
-
-    /// Those of the book at this place, unless they were looked for.
-    pub fn look_for_chapters(&mut self, book: usize) {
-        let album = self.records.books().get(book);
-        if album.is_some_and(|album| self.books.await_chapters(album)) {
+        if self.await_chapters(book) {
             self.signs.push(Sign::Chapters(book));
         }
+    }
+
+    /// Whether those of the book at this place are still to be looked for in its files.
+    /// They are awaited from then on.
+    pub fn await_chapters(&mut self, book: usize) -> bool {
+        let album = self.records.books().get(book);
+        album.is_some_and(|album| self.books.await_chapters(album))
     }
 
     fn play(&mut self, of: Of, queue: impl FnOnce(Vec<Track>) -> Queue<Track>) {
