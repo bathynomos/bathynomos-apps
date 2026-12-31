@@ -9,6 +9,13 @@ What a player notices in each version, the newest first.
 - The settings have “Keep my history”, on by default, and “Erase history”: what you watch, read and hear is noted on your device only.
 - By touch, the light over a button goes twice as fast once you have tapped it.
 
+### Audio
+
+- Music is now called Audio, and plays your audiobooks too. On Android it is a new application: install it, then uninstall Music.
+- M4B files, and what is in a directory named “Audiobooks”, have a page of their own, with their chapters. Each book starts again where you stopped, at the speed you chose for it.
+- To fall asleep to a book: the timer lowers the sound, then stops, after 15 minutes to an hour, or at the end of the chapter.
+- Albums, artists and playlists are now together under Music, with a page of all your songs.
+
 ### Reader
 
 - Titles that start with “L’” are in order without it, and an author that a book calls “Morel, Ada” is now Ada Morel.

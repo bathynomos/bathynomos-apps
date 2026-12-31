@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gathers the notices and the addresses of the sources of what the file of an
-# application holds from elsewhere. For Cinema and Music, it builds
+# application holds from elsewhere. For Cinema and Audio, it builds
 # what decodes the films and the songs and draws the films, with only what it uses.
 # Usage: dependencies.sh <application> <directory to install to> \
 #   <directory to work in>

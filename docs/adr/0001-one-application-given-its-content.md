@@ -1,11 +1,11 @@
-# 0001: One application, given its content by Cinema, Reader and Music
+# 0001: One application, given its content by Cinema, Reader and Audio
 
 Status: accepted (2026-12-26). Follows BathynomOS's [0042](https://github.com/bathynomos/bathynomos/blob/main/docs/adr/0042-a-shared-interface-library.md), which gives the applications a base of their own.
 
 ## Context
-Cinema, Reader and Music are used in the same way: a menu, a home with rows, grids, the page of a title, a search, settings, downloads, and then something that plays or is read. The base grew one component at a time, each once a second application needed it. What it holds today is the parts of pages, and each application still puts them together by itself:
+Cinema, Reader and Audio are used in the same way: a menu, a home with rows, grids, the page of a title, a search, settings, downloads, and then something that plays or is read. The base grew one component at a time, each once a second application needed it. What it holds today is the parts of pages, and each application still puts them together by itself:
 
-- three states say where the focus is and what each button does: `src/browse.rs` with `src/title_page.rs`, `reader/core/src/state.rs`, `music/src/browsing.rs`;
+- three states say where the focus is and what each button does: `src/browse.rs` with `src/title_page.rs`, `reader/core/src/state.rs`, `audio/src/browsing.rs`;
 - three homes, three grids, three searches, three pages of a title are drawn from them.
 
 So a page is polished in one application and not in the others. The page of a film has a picture over the whole screen; that of a comic, a small cover on black.
@@ -42,7 +42,7 @@ Each step is one or more pull requests which give a page to the base and remove 
 6. The menu and the stack of pages, once every page is in the base: the three states are then gone.
 
 ## Alternatives rejected
-- **Bring each page of Reader and Music to the level of Cinema's.** They would drift apart again at the first change, as they did.
+- **Bring each page of Reader and Audio to the level of Cinema's.** They would drift apart again at the first change, as they did.
 - **Rewrite the three at once on a new base.** Nothing could be released or compared until the end.
 - **One application with three kinds of content.** They stay separate for the player, who may want only one, and each has a player of its own to carry.
 

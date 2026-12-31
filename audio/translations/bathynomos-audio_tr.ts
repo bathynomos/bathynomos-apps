@@ -1,0 +1,757 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="tr" sourcelanguage="en">
+<context>
+    <name>AlbumPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an album.</extracomment>
+        <translation>İndirildi</translation>
+    </message>
+</context>
+<context>
+    <name>ArtistsPage</name>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>%n albüm</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>AskingView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome, Jellyfin veya başka bir müzik sunucusu; örneğin 192.168.1.5 ya da music.example.org</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>Bu adreste müzik sunucusu yok.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+</context>
+<context>
+    <name>BookPage</name>
+    <message>
+        <source>Resume %1</source>
+        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
+        <translation>Devam et: %1</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Dinle</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Baştan başlat</translation>
+    </message>
+    <message>
+        <source>Listened</source>
+        <extracomment>Under a button, about an audiobook: whether all of it was heard.</extracomment>
+        <translation>Dinlendi</translation>
+    </message>
+    <message>
+        <source>Mark listened</source>
+        <translation>Dinlendi işaretle</translation>
+    </message>
+</context>
+<context>
+    <name>BrowseHints</name>
+    <message>
+        <source>Choose</source>
+        <translation>Seç</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Dinle</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Karıştır</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>İndir</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Kaldır</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Diğer</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Çık</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Ana ekran</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <extracomment>The bar at the top of the pages.</extracomment>
+        <translation>Menü</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <extracomment>What can be done with an album or a song.</extracomment>
+        <translation>Seçenekler</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Baştan başlat</translation>
+    </message>
+</context>
+<context>
+    <name>ChaptersFace</name>
+    <message>
+        <source>Chapters</source>
+        <translation>Bölümler</translation>
+    </message>
+</context>
+<context>
+    <name>ChoiceView</name>
+    <message>
+        <source>Speed</source>
+        <translation>Hız</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Zamanlayıcı</translation>
+    </message>
+</context>
+<context>
+    <name>CoverFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>Sıradaki</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <extracomment>Where a song is among those that play.</extracomment>
+        <translation>%1/%2</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <extracomment>%1 is &quot;Chapter 9 of 47&quot;, and %2 is &quot;8 h 12 left&quot;.
+----------
+%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Sözler</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Sıra</translation>
+    </message>
+    <message>
+        <source>Chapter %1 of %2</source>
+        <translation>Bölüm %1 / %2</translation>
+    </message>
+    <message>
+        <source>Chapters</source>
+        <translation>Bölümler</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <extracomment>What stops a book after a while, for the listener who falls asleep.</extracomment>
+        <translation>Zamanlayıcı</translation>
+    </message>
+    <message>
+        <source>End of the chapter</source>
+        <translation>Bölümün sonu</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadsView</name>
+    <message>
+        <source>%1. %2</source>
+        <extracomment>The number of a song in its album, and its title.</extracomment>
+        <translation>%1. %2</translation>
+    </message>
+</context>
+<context>
+    <name>Hints</name>
+    <message>
+        <source>Pause</source>
+        <translation>Duraklat</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Dinle</translation>
+    </message>
+</context>
+<context>
+    <name>HomeMenu</name>
+    <message>
+        <source>Home</source>
+        <translation>Ana ekran</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>İndirilenler</translation>
+    </message>
+    <message>
+        <source>Audiobooks</source>
+        <translation>Sesli kitaplar</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Müzik</translation>
+    </message>
+</context>
+<context>
+    <name>HomePage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>İndirilenler</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Son eklenenler</translation>
+    </message>
+    <message>
+        <source>Continue listening</source>
+        <extracomment>The row of what is under way.</extracomment>
+        <translation>Dinlemeye devam et</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Quit Audio?</source>
+        <translation>Audio’ten çıkılsın mı?</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Çık</translation>
+    </message>
+    <message>
+        <source>Then allow Audio to access files, in the settings that open.</source>
+        <translation>Ardından açılan ayarlarda Audio’in dosyalara erişmesine izin verin.</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Şimdi değil</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <extracomment>Lets the application read the drive.</extracomment>
+        <translation>İzin ver</translation>
+    </message>
+    <message>
+        <source>Sign out of your server?</source>
+        <translation>Sunucunuzdaki oturum kapatılsın mı?</translation>
+    </message>
+    <message>
+        <source>Your music stays on the server.</source>
+        <translation>Müziğiniz sunucuda kalır.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Oturumu kapat</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove the download of %n song(s)?</source>
+        <translation>
+            <numerusform>%n şarkının indirmesi kaldırılsın mı?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>To listen away from home, download again.</source>
+        <translation>Evden uzakta dinlemek için yeniden indirmeniz gerekir.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Kaldır</translation>
+    </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Geçmiş silinsin mi?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Sil</translation>
+    </message>
+    <message>
+        <source>Playback stops.</source>
+        <translation>Oynatma duracak.</translation>
+    </message>
+    <message>
+        <source>Play what is on this USB drive?</source>
+        <translation>Bu USB sürücüdekiler oynatılsın mı?</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music stays on the server.</source>
+        <translation>Oynatma duracak. Müziğiniz sunucuda kalır.</translation>
+    </message>
+</context>
+<context>
+    <name>MusicTabs</name>
+    <message>
+        <source>Albums</source>
+        <translation>Albümler</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Sanatçılar</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Şarkılar</translation>
+    </message>
+    <message>
+        <source>Playlists</source>
+        <translation>Çalma listeleri</translation>
+    </message>
+</context>
+<context>
+    <name>NothingToPlay</name>
+    <message>
+        <source>Link a music server</source>
+        <translation>Müzik sunucusu bağla</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Oturum aç</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message>
+        <source>You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
+        <translation>Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü takın veya Navidrome ya da Jellyfin sunucunuzu bağlayın.</translation>
+    </message>
+    <message>
+        <source>There is nothing to listen to here yet.</source>
+        <translation>Burada henüz dinlenecek bir şey yok.</translation>
+    </message>
+    <message>
+        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Sunucunuzda müzik yok. Müziğinizin veya sesli kitaplarınızın olduğu bir USB sürücü de takabilirsiniz.</translation>
+    </message>
+</context>
+<context>
+    <name>Notice</name>
+    <message>
+        <source>Added to the queue</source>
+        <translation>Sıraya eklendi</translation>
+    </message>
+    <message>
+        <source>Added to my list</source>
+        <translation>Listeme eklendi</translation>
+    </message>
+    <message>
+        <source>Removed from my list</source>
+        <translation>Listemden kaldırıldı</translation>
+    </message>
+    <message>
+        <source>Download started</source>
+        <translation>İndirme başladı</translation>
+    </message>
+    <message>
+        <source>Download cancelled</source>
+        <translation>İndirme iptal edildi</translation>
+    </message>
+</context>
+<context>
+    <name>OptionsView</name>
+    <message>
+        <source>Play next</source>
+        <extracomment>Plays an album or a song after the one that plays.</extracomment>
+        <translation>Sonraki olarak çal</translation>
+    </message>
+    <message>
+        <source>Add to the queue</source>
+        <translation>Sıraya ekle</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>Listeme ekle</translation>
+    </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>Listemden kaldır</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>İndir</translation>
+    </message>
+    <message>
+        <source>Cancel the download</source>
+        <translation>İndirmeyi iptal et</translation>
+    </message>
+    <message>
+        <source>Remove the download</source>
+        <translation>İndirmeyi kaldır</translation>
+    </message>
+    <message>
+        <source>See the album</source>
+        <translation>Albüme git</translation>
+    </message>
+    <message>
+        <source>See the artist</source>
+        <translation>Sanatçıya git</translation>
+    </message>
+</context>
+<context>
+    <name>PlayerPage</name>
+    <message>
+        <source>Play in order</source>
+        <extracomment>Plays the songs in the order of the album again.</extracomment>
+        <translation>Sırayla çal</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Karıştır</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <extracomment>The song before.</extracomment>
+        <translation>Önceki</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <extracomment>The song after.</extracomment>
+        <translation>Sonraki</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Yinele</translation>
+    </message>
+    <message>
+        <source>Repeat one</source>
+        <extracomment>Repeats a single song.</extracomment>
+        <translation>Şarkıyı yinele</translation>
+    </message>
+    <message>
+        <source>Stop repeating</source>
+        <translation>Yinelemeyi kapat</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>Kapak</translation>
+    </message>
+    <message>
+        <source>Listen from here</source>
+        <extracomment>Goes on from the line of the song that is chosen.</extracomment>
+        <translation>Buradan dinle</translation>
+    </message>
+    <message>
+        <source>Remove from the queue</source>
+        <translation>Sıradan kaldır</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Dinle</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Sözler</translation>
+    </message>
+    <message>
+        <source>Back 15 seconds</source>
+        <translation>15 saniye geri</translation>
+    </message>
+    <message>
+        <source>Forward 30 seconds</source>
+        <translation>30 saniye ileri</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Seç</translation>
+    </message>
+</context>
+<context>
+    <name>PlaylistPage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a playlist.</extracomment>
+        <translation>İndirildi</translation>
+    </message>
+</context>
+<context>
+    <name>QueueFace</name>
+    <message>
+        <source>Up next</source>
+        <translation>Sıradaki</translation>
+    </message>
+    <message>
+        <source>The queue is empty.</source>
+        <translation>Sıra boş.</translation>
+    </message>
+</context>
+<context>
+    <name>SearchView</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Albums that were copied from the server.</extracomment>
+        <translation>İndirilenler</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Sanatçılar</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Albümler</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Şarkılar</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Son eklenenler</translation>
+    </message>
+    <message>
+        <source>Audiobook, artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Sesli kitap, sanatçı, albüm veya şarkı</translation>
+    </message>
+    <message>
+        <source>Continue listening</source>
+        <translation>Dinlemeye devam et</translation>
+    </message>
+    <message>
+        <source>Audiobooks</source>
+        <translation>Sesli kitaplar</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsView</name>
+    <message>
+        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
+        <translation>Evinizdeki veya başka yerdeki bir bilgisayarda Navidrome, Jellyfin ya da başka bir müzik sunucusu.</translation>
+    </message>
+    <message>
+        <source>Signed in as %1, at %2.</source>
+        <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
+        <translation>Oturum açan: %1, sunucu: %2.</translation>
+    </message>
+    <message>
+        <source>Music server</source>
+        <translation>Müzik sunucusu</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <extracomment>No server is linked yet.</extracomment>
+        <translation>Bağla</translation>
+    </message>
+    <message>
+        <source>USB drives</source>
+        <translation>USB sürücüler</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>İzinli</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <extracomment>Whether the application may read the USB drives.</extracomment>
+        <translation>İzin yok</translation>
+    </message>
+    <message>
+        <source>Downloads on mobile data</source>
+        <extracomment>Whether the downloads may use it.</extracomment>
+        <translation>Mobil veriyle indirme</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>İzinli</translation>
+    </message>
+    <message>
+        <source>Not allowed</source>
+        <comment>downloads</comment>
+        <extracomment>Whether the downloads may use mobile data.</extracomment>
+        <translation>İzin yok</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <extracomment>The newer versions of the application.</extracomment>
+        <translation>Güncellemeler</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Geçmişimi sakla</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Geçmişi sil</translation>
+    </message>
+    <message>
+        <source>The system decides whether Audio can play what is on a drive.</source>
+        <translation>Audio’nun sürücüdekileri oynatıp oynatamayacağını sistem belirler.</translation>
+    </message>
+</context>
+<context>
+    <name>SongsPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Dinle</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Karıştır</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Opens what else can be done with an album.</extracomment>
+        <translation>Diğer</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>İndir</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+</context>
+<context>
+    <name>Words</name>
+    <message>
+        <source>Other songs</source>
+        <extracomment>Songs that belong to no album.</extracomment>
+        <translation>Diğer şarkılar</translation>
+    </message>
+    <message>
+        <source>My list</source>
+        <extracomment>The songs that the listener added to their list.</extracomment>
+        <translation>Listem</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n song(s)</source>
+        <translation>
+            <numerusform>%n şarkı</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Various artists</source>
+        <translation>Çeşitli sanatçılar</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <extracomment>How long an album is, in minutes.</extracomment>
+        <translation>%1 dk</translation>
+    </message>
+    <message>
+        <source>%1 h %2</source>
+        <extracomment>How long an album is, in hours and minutes.</extracomment>
+        <translation>%1 sa %2</translation>
+    </message>
+    <message>
+        <source>The certificate of this server cannot be trusted.</source>
+        <translation>Bu sunucunun sertifikası güvenilir değil.</translation>
+    </message>
+    <message>
+        <source>The server is starting. Try again in a moment.</source>
+        <translation>Sunucu başlatılıyor. Birazdan yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>There is no music server at this address.</source>
+        <translation>Bu adreste müzik sunucusu yok.</translation>
+    </message>
+    <message>
+        <source>The music server asks you to sign in again.</source>
+        <translation>Müzik sunucusu yeniden oturum açmanızı istiyor.</translation>
+    </message>
+    <message>
+        <source>The server doesn&apos;t let applications in with this account.</source>
+        <translation>Sunucu bu hesapla uygulamaların girişine izin vermiyor.</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the server. Try again.</source>
+        <translation>Sunucuda bir sorun oluştu. Yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>The music server isn&apos;t answering.</source>
+        <translation>Müzik sunucusu yanıt vermiyor.</translation>
+    </message>
+    <message>
+        <source>Chapter %1</source>
+        <extracomment>A chapter of a book, by its number.</extracomment>
+        <translation>Bölüm %1</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <extracomment>What is left to listen to: %1 is &quot;8 h 12&quot; or &quot;12 min&quot;.</extracomment>
+        <translation>%1 kaldı</translation>
+    </message>
+    <message>
+        <source>%1×</source>
+        <extracomment>How fast a book is read: &quot;1.5×&quot;.</extracomment>
+        <translation>%1×</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <extracomment>The timer that stops a book is not set.</extracomment>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>End of the chapter</source>
+        <translation>Bölümün sonu</translation>
+    </message>
+    <message>
+        <source>%1 h</source>
+        <extracomment>How long a timer is, in hours.</extracomment>
+        <translation>%1 sa</translation>
+    </message>
+</context>
+<context>
+    <name>WordsFace</name>
+    <message>
+        <source>This song has no lyrics.</source>
+        <translation>Bu şarkının sözleri yok.</translation>
+    </message>
+</context>
+</TS>

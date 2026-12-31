@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Music
-Comment=Your music on a television, with a controller
-Comment[fr]=Votre musique sur un téléviseur, à la manette
-Exec=bathynomos-music
-Icon=bathynomos-music
-Categories=AudioVideo;Audio;Player;

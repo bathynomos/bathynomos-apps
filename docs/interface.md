@@ -62,15 +62,26 @@ The same action or state has the same words in every application, and those of B
 | Play next | Écouter ensuite | |
 | Add to the queue, Remove from the queue | Ajouter à la file d’attente, Retirer de la file d’attente | |
 
+### Actions on audiobooks
+
+| English | French | For |
+|---|---|---|
+| Resume Chapter 9, Listen | Reprendre Chapitre 9, Écouter | The main button, with the chapter where the listener is |
+| Mark listened, Listened | Marquer écouté, Écouté | A book that was heard elsewhere |
+| Back 15 seconds, Forward 30 seconds | Reculer de 15 secondes, Avancer de 30 secondes | |
+| Chapters, Speed, Timer | Chapitres, Vitesse, Minuterie | What is chosen while a book is read |
+| End of the chapter, Off | Fin du chapitre, Désactivée | When the timer stops the book |
+
 ### States and rows
 
 | English | French | For |
 |---|---|---|
 | Home | Accueil | |
 | Continue watching, reading, listening | Reprendre | The row of what is under way |
-| Recently played | Écoutés récemment | |
-| Albums, Artists, Songs | Albums, Artistes, Titres | The pages of the menu for music, and what its search finds |
-| Playlists, My list | Playlists, Ma liste | The page of the menu, and in it the songs that were added to the list |
+| Audiobooks | Livres audio | The page of the menu, and what its search finds |
+| Music | Musique | The page of the menu |
+| Albums, Artists, Songs | Albums, Artistes, Titres | What the page of the music shows, and what its search finds |
+| Playlists, My list | Playlists, Ma liste | Beside the albums, and in it the songs that were added to the list |
 | Various artists, Other songs | Artistes divers, Autres titres | An album without a single artist, and what is outside any album |
 | Now playing, Up next | En cours de lecture, À suivre | |
 | Recently added | Ajoutés récemment | In the gender of what the row holds |

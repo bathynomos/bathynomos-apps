@@ -13,7 +13,7 @@ on:
       - "**/Cargo.toml"
       - "**/build.rs"
       - Cargo.lock
-      - music/packaging/linux/**
+      - audio/packaging/linux/**
       - packaging/android/**
       - packaging/linux/**
       - packaging/sources.sh
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        application: [bathynomos-cinema, bathynomos-music, bathynomos-reader]
+        application: [bathynomos-cinema, bathynomos-audio, bathynomos-reader]
         system: [x86_64]
         include:
           - application: bathynomos-reader
@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        application: [bathynomos-cinema, bathynomos-music, bathynomos-reader]
+        application: [bathynomos-cinema, bathynomos-audio, bathynomos-reader]
     uses: ./.github/workflows/android-package.yml
     with:
       application: ${{ matrix.application }}

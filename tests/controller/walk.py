@@ -4,7 +4,7 @@ alone, each as its `.walk` file says. Linux only; it needs the applications buil
 (`QMAKE`), a C++ compiler, ffmpeg and Xvfb, which stands for the screen: films
 are drawn with OpenGL.
 
-Usage: walk.py [cinema|reader|music]...
+Usage: walk.py [cinema|reader|audio]...
 
 A line of a walk presses a button (up, down, left, right, a, b, y, menu), as many
 times as it says, or waits for a text to be on the screen (see) or to have left
@@ -77,9 +77,14 @@ def reader(directory, state):
     return [str(directory / "comics")], None
 
 
-def music(directory, state):
-    """With two albums of three songs on a drive."""
+def audio(directory, state):
+    """With two albums of three songs, and a book of three chapters, on a drive."""
     (directory / "music").mkdir()
+    marks = "".join(f"[CHAPTER]\nTIMEBASE=1/1\nSTART={at * 18000}\nEND={at * 18000 + 18000}\ntitle=Part {at + 1}\n"
+                    for at in range(3))
+    (directory / "marks").write_text(";FFMETADATA1\nalbum=Lantern\nartist=Ada Morel\n" + marks)
+    ffmpeg("-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-i", str(directory / "marks"), "-map_metadata", "1",
+           "-t", "54000", "-c:a", "aac", "-b:a", "8k", str(directory / "music" / "lantern.m4b"))
     for album in (1, 2):
         for song in (1, 2, 3):
             ffmpeg("-f", "lavfi", "-i", "sine=duration=120", "-metadata", f"title=Song {album}-{song}",
@@ -141,7 +146,7 @@ def start_screen():
 
 
 def main():
-    applications = {"cinema": cinema, "reader": reader, "music": music}
+    applications = {"cinema": cinema, "reader": reader, "audio": audio}
     with tempfile.TemporaryDirectory() as scratch:
         driver, libraries = build_driver(Path(scratch))
         screen, display = start_screen()

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Audio
+Comment=Your audiobooks and your music on a television, with a controller
+Comment[fr]=Vos livres audio et votre musique sur un téléviseur, à la manette
+Exec=bathynomos-audio
+Icon=bathynomos-audio
+Categories=AudioVideo;Audio;Player;
