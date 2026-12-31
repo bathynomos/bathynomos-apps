@@ -173,6 +173,7 @@
     </message>
     <message>
         <source>Chapter %1 of %2</source>
+        <extracomment>&quot;Chapter 9 of 47&quot;.</extracomment>
         <translation>Глава %1 из %2</translation>
     </message>
     <message>

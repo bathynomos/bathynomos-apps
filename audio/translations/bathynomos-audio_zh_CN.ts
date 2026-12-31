@@ -171,6 +171,7 @@
     </message>
     <message>
         <source>Chapter %1 of %2</source>
+        <extracomment>&quot;Chapter 9 of 47&quot;.</extracomment>
         <translation>第%1章，共%2章</translation>
     </message>
     <message>

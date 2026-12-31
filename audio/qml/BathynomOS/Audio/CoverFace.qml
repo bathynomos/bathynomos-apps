@@ -69,9 +69,12 @@ Item {
             color: Tokens.textSecondary
             text: {
                 const reading = root.audio.reading;
-                if (root.isBook)
+                if (root.isBook) {
+                    //: "Chapter 9 of 47".
+                    const chapter = qsTr("Chapter %1 of %2").arg(reading.chapter).arg(reading.chapters);
                     //: %1 is "Chapter 9 of 47", and %2 is "8 h 12 left".
-                    return qsTr("%1 · %2").arg(qsTr("Chapter %1 of %2").arg(reading.chapter).arg(reading.chapters)).arg(Words.left(reading.left));
+                    return qsTr("%1 · %2").arg(chapter).arg(Words.left(reading.left));
+                }
                 const song = root.audio.song;
                 //: Where a song is among those that play.
                 const place = qsTr("%1 of %2").arg(song.place).arg(song.count);
