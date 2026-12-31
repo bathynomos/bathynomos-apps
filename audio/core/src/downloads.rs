@@ -184,6 +184,8 @@ impl Copy {
 pub struct Download {
     pub song: Song,
     pub progress: Progress,
+    /// The listener has it wait.
+    pub is_paused: bool,
     /// In bytes, once it is known.
     pub size: Option<u64>,
 }
@@ -254,6 +256,7 @@ impl Copies {
                     let download = Download {
                         song: it.song.clone(),
                         progress: state.progress(id)?,
+                        is_paused: state.is_paused(id),
                         size: state.size(id),
                     };
                     Some((state.turn(id), download))
@@ -262,6 +265,16 @@ impl Copies {
         }
         all.sort_by_key(|(turn, _)| *turn);
         all.into_iter().map(|(_, download)| download).collect()
+    }
+
+    /// The identifiers of those that are to come, the next ones first. Each server has
+    /// an order of its own.
+    pub fn queue(&self) -> Vec<String> {
+        let mut queue = Vec::new();
+        for (_, copies) in self.each() {
+            copies.read(|state| queue.extend(state.queue().map(|it| it.song.id.clone())));
+        }
+        queue
     }
 
     /// What the disk has left, in bytes.
@@ -536,6 +549,24 @@ impl Downloads {
             if let Some(of_server) = self.of_owner(&owner) {
                 let songs = songs.into_iter();
                 of_server.add(songs.map(|song| Copied { song, cover: None }));
+            }
+        }
+    }
+
+    /// Has these songs wait until the listener says otherwise, or go on.
+    pub fn pause(&self, songs: HashSet<String>, is_paused: bool) {
+        for (owner, songs) in by_server(songs, |song| song) {
+            if let Some(of_server) = self.of_owner(&owner) {
+                of_server.pause(songs.into_iter().collect(), is_paused);
+            }
+        }
+    }
+
+    /// Copies these songs before the others of their server, in this order.
+    pub fn put_first(&self, songs: Vec<String>) {
+        for (owner, songs) in by_server(songs, |song| song) {
+            if let Some(of_server) = self.of_owner(&owner) {
+                of_server.put_first(songs);
             }
         }
     }
