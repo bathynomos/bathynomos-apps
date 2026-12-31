@@ -27,11 +27,13 @@ They are made for [BathynomOS](https://github.com/bathynomos/bathynomos), which 
 
 ## Download
 
+**[Get the latest version](https://github.com/bathynomos/bathynomos-apps/releases/latest)**, and choose the file of your application:
+
 | | Android | Windows | Linux |
 |---|---|---|---|
-| **Cinema** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-cinema-android.apk) | [Installer](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-cinema-x86_64-setup.exe) | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-cinema-x86_64.AppImage) |
-| **Reader** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-android.apk) | | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-x86_64.AppImage), [64-bit ARM](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-reader-aarch64.AppImage) |
-| **Audio** | [APK](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-audio-android.apk) | | [AppImage](https://github.com/bathynomos/bathynomos-apps/releases/latest/download/bathynomos-audio-x86_64.AppImage) |
+| **Cinema** | `.apk` | `.exe` | `.AppImage` |
+| **Reader** | `.apk` | | `.AppImage`, also for 64-bit ARM (`aarch64`) |
+| **Audio** | `.apk` | | `.AppImage` |
 
 A Kindle has a system of its own, [BathynomOS Paper](https://github.com/bathynomos/bathynomos-paper), with the books, the servers and the places of Reader.
 

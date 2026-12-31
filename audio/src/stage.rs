@@ -1094,7 +1094,7 @@ impl Stage {
                 self.playing.follow_book(since);
             }
             if let (Some(account), Some(threads)) = (account, &self.threads) {
-                threads.find_stops(account, HASTE);
+                threads.find_stops(&account, HASTE);
             }
         }
         self.read = read;
@@ -1116,7 +1116,7 @@ impl Stage {
 
     fn find_stops(&self, owner: &str) {
         if let (Some(account), Some(threads)) = (self.account(owner), &self.threads) {
-            threads.find_stops(account.clone(), Duration::ZERO);
+            threads.find_stops(account, Duration::ZERO);
         }
     }
 
@@ -1510,14 +1510,15 @@ impl Threads {
 
     /// Looks for where the listener stopped in the books of a server, which may only come
     /// back meanwhile. What was asked before may still wait for another server.
-    fn find_stops(&self, account: Account, patience: Duration) {
+    fn find_stops(&self, account: &Account, patience: Duration) {
         let tell = Arc::clone(&self.tell);
-        let keys = self.downloads.keys().clone();
+        // Its key keeps no file once the listener has left.
+        let server = account.open(self.downloads.keys());
         let asking = thread::Builder::new().name("stops".to_owned());
         let asking = asking.spawn(move || {
             let since = Instant::now();
             loop {
-                match account.open(&keys).stops() {
+                match server.stops() {
                     Ok(stops) => return tell(News::Stops(stops)),
                     Err(Error::Http(error)) if error.is_absence() && since.elapsed() < patience => {
                         thread::sleep(ASKED_EVERY);

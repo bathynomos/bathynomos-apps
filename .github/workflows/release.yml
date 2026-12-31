@@ -61,8 +61,6 @@ jobs:
             - **Windows**: version 10 or later, for BathynomOS Cinema.
             - **Android**: a phone, a tablet or a television with version 9 or later.
 
-            Each file is there twice: the names without a version are those that the applications before 0.4.8, and the links to the latest version, look for.
-
             The .sources.txt files tell where the sources of what each program holds are, and the licences are in it.
         run: |
           version=$(sed --quiet 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
@@ -74,7 +72,7 @@ jobs:
           for file in bathynomos-*; do
             application=${file#bathynomos-}
             application=bathynomos-${application%%-*}
-            cp "$file" "$application-$version-${file#"$application-"}"
+            mv "$file" "$application-$version-${file#"$application-"}"
           done
           # The applications tell it in the language of their interface.
           for language in changelog/*; do
