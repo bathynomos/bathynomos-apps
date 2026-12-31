@@ -4,14 +4,15 @@
 mod account;
 mod audiobookshelf;
 mod jellyfin;
-#[path = "../../../kit/tests/server/mod.rs"]
+#[path = "../../../../kit/tests/server/once.rs"]
+mod once;
+#[path = "../../../../kit/tests/server/mod.rs"]
 mod server;
-mod sources;
 mod subsonic;
 
 use std::io::Read;
 
-use bathynomos_audio::server::Server;
+use bathynomos_audio_core::server::Server;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -21,7 +22,7 @@ const PICTURE: &[u8] = b"\xff\xd8 a picture";
 fn part() -> std::io::Result<String> {
     let answer = "HTTP/1.1 206 \r\nContent-Type: audio/flac\r\nContent-Length: 4\r\n\
         Content-Range: bytes 3-6/9\r\nLast-Modified: Monday\r\n\r\ntide";
-    server::give(answer.into())
+    once::give(answer.into())
 }
 
 /// Reads that part.
@@ -43,5 +44,5 @@ fn picture() -> std::io::Result<String> {
     )
     .into_bytes();
     answer.extend(PICTURE);
-    server::give(answer)
+    once::give(answer)
 }

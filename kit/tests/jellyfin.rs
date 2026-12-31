@@ -1,6 +1,8 @@
 //! Signs in to a server that gives the answers of Jellyfin 12.4, cut down to
 //! the fields that are read.
 
+#[path = "server/once.rs"]
+mod once;
 mod server;
 
 use std::net::TcpListener;
@@ -8,10 +10,11 @@ use std::sync::Arc;
 use std::thread;
 
 use bathynomos_kit::jellyfin::{Application, Error, Server, Session, Trial};
+use once::give;
 use rustls::pki_types::PrivatePkcs8KeyDer;
 use rustls::{ServerConfig, ServerConnection};
 use serde_json::{Value, json};
-use server::{Answer, Request, give, serve};
+use server::{Answer, Request, serve};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

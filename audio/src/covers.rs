@@ -133,8 +133,8 @@ mod tests {
 
     use super::*;
     use crate::drive::Found;
-    use crate::library::Song;
     use crate::track::Source;
+    use bathynomos_audio_core::library::Song;
 
     struct Asked(Sender<Option<(Vec<u8>, u32)>>);
 

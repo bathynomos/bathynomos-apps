@@ -1,6 +1,7 @@
 //! How the view is told what there is to play. The places of the albums and of the
 //! artists are those of the records.
 
+use bathynomos_audio_core::library::{Album, Kind};
 use bathynomos_kit::bathynomos;
 use std::borrow::Cow;
 use std::pin::Pin;
@@ -15,7 +16,6 @@ use super::audio::ffi::{self, Audio};
 use super::audio::{cover_of, index_or_none};
 use super::listening;
 use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot, Tab};
-use crate::library::{Album, Kind};
 use crate::records::Card;
 use crate::track::Track;
 

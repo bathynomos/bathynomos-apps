@@ -4,6 +4,9 @@
 use std::sync::Arc;
 
 use bathynomos_audio_core::book::{Book, Bookmark};
+use bathynomos_audio_core::downloads::{Copies, Download, Progress};
+use bathynomos_audio_core::library::Song;
+use bathynomos_audio_core::server::Stop;
 use bathynomos_controller::buttons::Button;
 use bathynomos_design::navigation::Direction;
 use bathynomos_kit::choices;
@@ -13,15 +16,12 @@ use bathynomos_kit::menu::{self, Entry, Menu};
 use bathynomos_kit::rows::{self, Rows};
 
 use crate::books::Books;
-use crate::downloads::{Copies, Download, Progress};
 use crate::kept::{Kept, Wish};
-use crate::library::Song;
 use crate::options::{Choice, Deed, Options, Subject};
 use crate::playing::{beside, direction_of};
 use crate::queue::Queue;
 use crate::records::{Card, Records};
 use crate::search::{self, Hit, Kind, Search, Step as Found};
-use crate::server::Stop;
 use crate::track::Track;
 
 /// The most albums that are remembered as played.
@@ -1630,11 +1630,12 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::library::{Clue, Song};
-    use crate::records::{Listing, Shelf};
-    use crate::server::test::{Noting, song};
+    use crate::noting::{Noting, song};
+    use crate::records::Shelf;
     use crate::track::Source;
     use crate::track::test::track;
+    use bathynomos_audio_core::library::{Clue, Song};
+    use bathynomos_audio_core::listing::Listing;
 
     /// Three artists: Ada has two albums, and the others one. Each has two songs.
     fn records(albums: &[(&str, &str)]) -> Records {
@@ -2336,7 +2337,7 @@ mod tests {
         let file = |id: &str| {
             track(Song {
                 id: id.into(),
-                kind: crate::library::Kind::Book,
+                kind: bathynomos_audio_core::library::Kind::Book,
                 title: id.into(),
                 album: Some("Reef".into()),
                 length: Duration::from_secs(100),
@@ -2399,7 +2400,7 @@ mod tests {
     fn a_book_of_the_server_can_be_copied_and_opens_from_the_downloads() {
         let server = song(&Arc::new(Noting::default()), "a");
         let file = Song {
-            kind: crate::library::Kind::Book,
+            kind: bathynomos_audio_core::library::Kind::Book,
             album: Some("Reef".into()),
             ..server.song().clone()
         };

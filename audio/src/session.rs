@@ -95,13 +95,12 @@ impl Session {
 mod tests {
     use std::sync::{Arc, mpsc};
 
-    use bathynomos_audio_core::book::{Book, File};
-
     use super::*;
-    use crate::library::Song;
     use crate::player::Report;
     use crate::queue::Queue;
     use crate::track;
+    use bathynomos_audio_core::book::{Book, File};
+    use bathynomos_audio_core::library::Song;
 
     /// What was told: the title of the song, whether it plays, and its place.
     type Told = Option<(String, bool, f64)>;

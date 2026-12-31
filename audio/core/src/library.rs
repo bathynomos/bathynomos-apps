@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
-use bathynomos_audio_core::book::Mark;
 use serde::{Deserialize, Serialize};
+
+use crate::book::Mark;
 
 /// The most that a row shows.
 pub const ALBUMS_PER_ROW: usize = 20;
