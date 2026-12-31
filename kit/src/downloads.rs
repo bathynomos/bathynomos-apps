@@ -75,7 +75,6 @@ struct About<W> {
     what: W,
     asked: Timestamp,
     /// Among those that were asked for with it.
-    #[serde(default)]
     rank: usize,
     #[serde(flatten)]
     original: Original,

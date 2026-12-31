@@ -62,6 +62,7 @@ fn row(library: Option<Category>, series: Vec<Series>, more: bool) -> (Option<Ca
 fn account() -> std::result::Result<Account, serde_json::Error> {
     serde_json::from_value(json!({
         "kind": "komga",
+        "side": "home",
         "address": "http://example.org",
         "name": "reader",
         "key": "key",
@@ -1753,6 +1754,7 @@ fn two_servers() -> std::result::Result<State, Box<dyn std::error::Error>> {
         "name": null,
         "account": {
             "kind": "kavita",
+            "side": "home",
             "address": "http://novels.example.org",
             "name": "reader",
             "key": "key",

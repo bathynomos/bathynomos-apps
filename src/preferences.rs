@@ -49,7 +49,6 @@ pub enum Change {
 
 /// What this console keeps of the preferences of a viewer.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct Kept {
     subtitles_size: Size,
     voices: Option<Chosen<Option<Language>>>,

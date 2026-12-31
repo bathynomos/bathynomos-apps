@@ -38,7 +38,8 @@ const FAR_STEPS: usize = 20;
 pub enum Display {
     One,
     Two,
-    /// One as wide as the screen, which moves down over it.
+    /// One as wide as a screen that lies down, which moves down over it. As [`Self::One`]
+    /// on another.
     Across,
     /// One under the other, without a gap.
     Strip,
@@ -48,14 +49,9 @@ pub enum Display {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Habit {
     pub display: Option<Display>,
-    /// [`Display::Across`] on a screen that lies down, with one page as the display:
-    /// an earlier version, which does not know it, still reads the other choices.
-    #[serde(default)]
-    pub across: bool,
     /// Whether the first page of a pair is on the right.
     pub right_to_left: Option<bool>,
     /// As [`spread::paired`].
-    #[serde(default)]
     pub shifted: bool,
 }
 
@@ -349,11 +345,10 @@ impl Reading {
     }
 
     pub fn display(&self) -> Display {
-        if self.habit.across && self.lies_down() {
-            return Display::Across;
-        }
-        if let Some(display) = self.habit.display {
-            return display;
+        match self.habit.display {
+            Some(Display::Across) if !self.lies_down() => return Display::One,
+            Some(display) => return display,
+            None => {}
         }
         let is_strip =
             self.flow.or(self.pages.flow) == Some(Flow::Down) || self.is_made_of_strips();
@@ -857,13 +852,12 @@ impl Reading {
             Control::Previous => self.wishes.push(Wish::Open(Beside::Previous)),
             Control::Next => self.wishes.push(Wish::Open(Beside::Next)),
             Control::Display => {
-                let (display, across) = match self.display() {
-                    Display::One => (Display::Two, false),
-                    Display::Two if self.lies_down() => (Display::One, true),
-                    Display::Two | Display::Across => (Display::Strip, false),
-                    Display::Strip => (Display::One, false),
-                };
-                (self.habit.display, self.habit.across) = (Some(display), across);
+                self.habit.display = Some(match self.display() {
+                    Display::One => Display::Two,
+                    Display::Two if self.lies_down() => Display::Across,
+                    Display::Two | Display::Across => Display::Strip,
+                    Display::Strip => Display::One,
+                });
                 self.zoom = LEAST_ZOOM;
                 self.change_habit();
             }
@@ -1425,7 +1419,6 @@ mod tests {
             display: Some(Display::Strip),
             right_to_left: None,
             shifted: true,
-            across: false,
         };
         assert!(manga.take_wishes().contains(&Wish::Keep(kept)));
         manga.act(Control::Display);
@@ -1435,7 +1428,7 @@ mod tests {
     fn across(count: usize) -> Reading {
         let mut comic = read(count, UPRIGHT, None, Progress::default());
         comic.resize(TELEVISION, 1.0);
-        comic.habit.across = true;
+        comic.habit.display = Some(Display::Across);
         comic.arrange();
         comic
     }

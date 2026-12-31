@@ -46,7 +46,8 @@ mod tests {
         let file = directory.path().join("new/account.json");
         assert!(files::read::<Account>(&file)?.is_none());
 
-        let session: Session = serde_json::from_value(json!({ "viewer": "sam", "token": "key" }))?;
+        let session: Session =
+            serde_json::from_value(json!({ "viewer": "sam", "name": "sam", "token": "key" }))?;
         let server = Server::new(APPLICATION, "http://nas:8096/", "device");
         files::keep(&file, &Account::new(&server, session.clone()))?;
 

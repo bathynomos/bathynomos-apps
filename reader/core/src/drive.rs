@@ -84,7 +84,6 @@ pub struct Place {
     finished: bool,
     at: Option<jiff::Timestamp>,
     /// In a novel.
-    #[serde(default)]
     spot: Option<shelf::Spot>,
 }
 
@@ -1010,11 +1009,11 @@ mod tests {
         let drives = open()?;
         assert!(drives.read_inside());
         assert_eq!(titles(&drives)?, expected);
-        // An older version kept no number.
+        // What another version told is read again.
         let notes = fs::read_to_string(&kept)?;
-        let older = notes.replace("\"format\":1", "\"format\":0");
-        assert_ne!(older, notes);
-        fs::write(&kept, older)?;
+        let other = notes.replace("\"format\":1", "\"format\":0");
+        assert_ne!(other, notes);
+        fs::write(&kept, other)?;
         let drives = open()?;
         assert!(drives.read_inside() && !drives.read_inside());
         assert_eq!(titles(&drives)?, expected);

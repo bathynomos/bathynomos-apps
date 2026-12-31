@@ -259,8 +259,10 @@ struct Opened {
 }
 
 fn open(directory: &Path, account: &Account) -> Opened {
-    // Nothing else is kept.
-    let downloads = downloads::open(&directory.join("state"), directory.to_owned());
+    let state = directory.join("state");
+    let linked = Servers::open(state.join(KEPT)).link(account.clone(), None);
+    assert!(linked.is_ok(), "{linked:?}");
+    let downloads = downloads::open(&state, directory.to_owned());
     downloads.be([account]);
     Opened {
         downloads,
@@ -331,13 +333,21 @@ fn wait(is_there: impl Fn() -> bool) {
     }
 }
 
+fn paths(directory: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(directory).into_iter().flatten().flatten();
+    entries.map(|entry| entry.path()).collect()
+}
+
+/// The directories of the listeners, which are beside the state.
+fn listeners(directory: &Path) -> Vec<PathBuf> {
+    let mut all = paths(directory);
+    all.retain(|it| !it.ends_with("state"));
+    all
+}
+
 /// What is in a directory of the only listener.
 fn kept(directory: &Path, name: &str) -> Vec<PathBuf> {
-    let paths = |directory: &Path| {
-        let entries = fs::read_dir(directory).into_iter().flatten().flatten();
-        entries.map(|entry| entry.path()).collect::<Vec<_>>()
-    };
-    let listeners = paths(directory);
+    let listeners = listeners(directory);
     assert!(listeners.len() < 2);
     let listener = listeners.first().map(|it| paths(&it.join(name)));
     listener.unwrap_or_default()
@@ -562,11 +572,11 @@ fn each_listener_has_their_own_downloads() -> TestResult {
     assert_eq!(of_ada.songs(), ["one"]);
     assert_eq!(copies.playlists(&ada.owner()), [night]);
     assert_eq!(copies.playlists(&bo.owner()), []);
-    let listeners = || fs::read_dir(directory.path()).map_or(0, Iterator::count);
-    assert_eq!(listeners(), 2);
+    let count = || listeners(directory.path()).len();
+    assert_eq!(count(), 2);
     of_ada.downloads.forget(&ada.owner());
     assert!(of_ada.songs().is_empty());
-    wait(|| listeners() == 1);
+    wait(|| count() == 1);
     Ok(())
 }
 

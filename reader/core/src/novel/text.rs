@@ -55,7 +55,6 @@ pub enum Typeface {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct Text {
     /// Which of the sizes.
     size: usize,
@@ -254,14 +253,6 @@ impl Sheets {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn settings_that_were_kept_before_there_was_another_typeface_are_read() -> serde_json::Result<()>
-    {
-        let text: Text = serde_json::from_str(r#"{ "size": 5 }"#)?;
-        assert_eq!((text.size, text.typeface), (5, Typeface::Literata));
-        Ok(())
-    }
 
     #[test]
     fn two_pages_are_side_by_side_where_there_is_room() {

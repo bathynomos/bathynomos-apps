@@ -157,7 +157,6 @@ pub struct Progress {
     pub finished: bool,
     pub at: Option<Timestamp>,
     /// Of a novel, where it is exactly.
-    #[serde(default)]
     pub spot: Option<Spot>,
 }
 
@@ -373,7 +372,6 @@ pub struct Pages {
     pub version: Option<String>,
     /// Whether a page is only reached through all those before it, as in some RAR
     /// files: only the next ones are worth reading ahead.
-    #[serde(default)]
     pub in_order: bool,
 }
 

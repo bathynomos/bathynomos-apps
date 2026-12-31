@@ -141,10 +141,14 @@ mod tests {
             let titles = titles.map(|id| {
                 serde_json::json!({
                     "id": id, "kind": "Film", "name": id, "synopsis": "", "genres": [],
-                    "watched": "Never", "pictures": {},
+                    "watched": "Never", "pictures": {}, "is_listed": false,
+                    "on_drive": false, "is_downloaded": false,
                 })
             });
-            serde_json::from_value(serde_json::json!({ "titles": titles, "started": [] }))
+            Ok(Library {
+                titles: serde_json::from_value(titles.into_iter().collect())?,
+                ..Library::default()
+            })
         };
         let before = of(["copy", "one", "two"])?;
         let mut library = of(["one", "two", "film"])?;

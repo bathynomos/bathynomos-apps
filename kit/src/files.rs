@@ -52,15 +52,18 @@ pub fn read<T: DeserializeOwned>(file: &Path) -> io::Result<Option<T>> {
     }
 }
 
+/// Whether a file was read and makes no sense, rather than not read this time.
+pub fn is_damage(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
+    )
+}
+
 /// The same; a damaged file is set aside, and holds nothing.
 pub fn read_undamaged<T: DeserializeOwned>(file: &Path) -> io::Result<Option<T>> {
     match read(file) {
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
-            ) =>
-        {
+        Err(error) if is_damage(&error) => {
             let aside = aside(file);
             warn!(%error, ?aside, "what was kept cannot be read");
             fs::rename(file, aside)?;

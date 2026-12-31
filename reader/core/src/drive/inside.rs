@@ -20,7 +20,6 @@ pub(super) const FORMAT: u32 = 1;
 pub struct Inside {
     pub(super) version: String,
     /// The [`FORMAT`] of what follows; an older one kept less.
-    #[serde(default)]
     pub(super) format: u32,
     pub(super) title: String,
     pub(super) authors: Vec<String>,

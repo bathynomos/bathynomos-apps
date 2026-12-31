@@ -29,22 +29,16 @@ pub struct Library {
     pub set_aside: BTreeSet<String>,
     /// Those of each series whose page was opened, by [`Title::id`]: from the
     /// first season to the last, then the specials.
-    #[serde(default)]
     pub episodes: BTreeMap<String, Vec<EpisodeVideo>>,
     /// Those of each title, by [`Title::id`], once they are read.
-    #[serde(default)]
     pub people: BTreeMap<String, People>,
     /// In their order; `None` when the server could not tell them.
-    #[serde(default)]
     pub channels: Option<Vec<Channel>>,
-    #[serde(default)]
     pub viewer: Viewer,
     /// What the companion of the viewer shares, once it is read.
-    #[serde(default)]
     pub companion: Option<Companion>,
     /// Those that the server gave with the place of each video, whatever the
     /// viewer did here since.
-    #[serde(default)]
     pub marks: BTreeMap<String, Mark>,
     #[serde(skip)]
     pub twins: Twins,
@@ -98,16 +92,12 @@ pub struct Title {
     pub watched: Watched,
     pub pictures: Pictures,
     /// The one in which it was made, when it is known.
-    #[serde(default)]
     pub original_language: Option<Language>,
     /// The viewer keeps it in their list.
-    #[serde(default)]
     pub is_listed: bool,
     /// It is on a drive plugged into the console.
-    #[serde(default)]
     pub on_drive: bool,
     /// It, or some of its episodes, was copied from the server to the console.
-    #[serde(default)]
     pub is_downloaded: bool,
 }
 
@@ -166,10 +156,8 @@ pub struct Started {
     pub position: f64,
     pub length: Option<f64>,
     /// When the viewer last watched the title.
-    #[serde(default)]
     pub date: Option<Timestamp>,
     /// The video is only on a drive plugged into the console.
-    #[serde(default)]
     pub on_drive: bool,
 }
 
@@ -190,17 +178,14 @@ pub struct EpisodeVideo {
     pub synopsis: String,
     pub length: Option<f64>,
     /// Of its file on the server, in bytes.
-    #[serde(default)]
     pub size: Option<u64>,
     /// Where the viewer stopped, in seconds.
     pub position: f64,
     /// To its end.
     pub watched: bool,
     /// When the viewer last watched it.
-    #[serde(default)]
     pub date: Option<Timestamp>,
     /// It is only on a drive plugged into the console.
-    #[serde(default)]
     pub on_drive: bool,
 }
 
@@ -765,9 +750,8 @@ mod tests {
     }
 
     #[test]
-    fn what_comes_on_its_own_stays_until_it_is_read_again() -> serde_json::Result<()> {
-        let read = r#"{"titles":[],"started":[],"channels":null}"#;
-        let mut library: Library = serde_json::from_str(read)?;
+    fn what_comes_on_its_own_stays_until_it_is_read_again() {
+        let mut library = Library::default();
         let known = Library {
             episodes: [("gone".to_owned(), vec![episode(1, 1, false)])].into(),
             channels: Some(Vec::new()),
@@ -776,14 +760,6 @@ mod tests {
         library.fill_from(known);
         assert_eq!(library.channels, Some(Vec::new()));
         assert!(library.episodes.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn a_library_kept_before_the_episodes_were_is_still_read() -> serde_json::Result<()> {
-        let library: Library = serde_json::from_str(r#"{"titles":[],"started":[]}"#)?;
-        assert_eq!(library, Library::default());
-        Ok(())
     }
 
     #[test]

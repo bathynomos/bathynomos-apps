@@ -15,7 +15,8 @@ use crate::server::{self, Request};
 use crate::{Outcome, PICTURE, check_part, part, picture};
 
 fn at(address: &str) -> Result<Server, serde_json::Error> {
-    let session = serde_json::from_value(json!({ "viewer": "ada", "token": "key" }))?;
+    let session =
+        serde_json::from_value(json!({ "viewer": "ada", "name": "ada", "token": "key" }))?;
     Ok(Server::new(
         Link::new(APPLICATION, address, "device"),
         session,
