@@ -5,7 +5,7 @@ mod live;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use bathynomos_kit::activity::{Item, Kind};
+use bathynomos_kit::activity::{Item, ItemDetails, Kind};
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::worker::Worker;
 use tracing::warn;
@@ -367,7 +367,7 @@ impl Source {
                 kind: Kind::Film,
                 key: Item::key(&[&name]),
                 title: stem.to_string_lossy().into_owned(),
-                series: None,
+                details: ItemDetails::default(),
             },
             reading: Some(Reading {
                 location: name.clone(),

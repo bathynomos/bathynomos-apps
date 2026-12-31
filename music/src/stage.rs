@@ -14,7 +14,7 @@ use bathynomos_controller::buttons::Button;
 use bathynomos_controller::{Hand, Heard};
 use bathynomos_design::navigation::Direction;
 use bathynomos_design::text_entry::{Arrangement, Input};
-use bathynomos_kit::activity::{Item, Journal, Kind};
+use bathynomos_kit::activity::{Item, ItemDetails, Journal, Kind};
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::network::MobileData;
@@ -861,7 +861,7 @@ impl Stage {
             let item = item(&listener, listened.track.song());
             let (zone, spent) = (TimeZone::system(), listened.spent);
             let journal = &threads.journal;
-            journal.record(item, spent, &zone, listened.is_counted);
+            journal.record(item, spent, &zone, listened.details);
         }
         if let (Some((track, heard)), Some(threads)) = (heard, &self.threads) {
             threads.teller.tell(&track, heard);
@@ -1025,7 +1025,14 @@ fn item(listener: &str, song: &Song) -> Item {
         kind: Kind::Song,
         key: Item::key(&[listener, &song.id]),
         title: song.title.clone(),
-        series: song.album.clone(),
+        details: ItemDetails {
+            series: song.album.clone(),
+            makers: song.artist.clone().into_iter().collect(),
+            genres: song.genre.clone().into_iter().collect(),
+            year: song.year.and_then(|year| year.try_into().ok()),
+            length: Some(song.length.as_secs()).filter(|seconds| *seconds > 0),
+            ..ItemDetails::default()
+        },
     }
 }
 

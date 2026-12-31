@@ -8,6 +8,7 @@ mod search;
 pub mod sorting;
 mod typing;
 
+use bathynomos_kit::activity::ItemDetails;
 use std::collections::HashMap;
 
 use bathynomos_controller::buttons::{Button, Repeat};
@@ -710,6 +711,29 @@ impl State {
 
     pub fn series(&self) -> Option<&SeriesPage> {
         self.series.as_ref()
+    }
+
+    /// Who wrote `book`, its genres and its year, as far as what is open tells.
+    pub(crate) fn about(&self, book: &Book) -> ItemDetails {
+        let novel = self.novel.as_ref().filter(|it| it.book.key == book.key);
+        let page = self.series.as_ref();
+        let page = page.filter(|page| page.series.key == book.series);
+        let details = page.and_then(|page| page.details.as_ref());
+        let shown = self.grids.iter().flat_map(|grid| &grid.series);
+        let series = page.map(|page| &page.series).into_iter();
+        let series = series.chain(shown.filter(|series| series.key == book.series));
+        let series: Vec<_> = series.collect();
+        let of_novel = novel.map(|novel| novel.authors().to_vec());
+        let of_series = series.iter().find(|series| !series.authors.is_empty());
+        ItemDetails {
+            makers: of_novel
+                .filter(|authors| !authors.is_empty())
+                .or_else(|| of_series.map(|series| series.authors.clone()))
+                .unwrap_or_default(),
+            genres: details.map(|it| it.genres.clone()).unwrap_or_default(),
+            year: series.iter().find_map(|series| series.year).map(i32::from),
+            ..ItemDetails::default()
+        }
     }
 
     pub fn reading(&self) -> Option<&Reading> {

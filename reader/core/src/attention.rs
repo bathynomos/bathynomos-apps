@@ -2,10 +2,14 @@
 
 use std::time::{Duration, Instant};
 
-use bathynomos_kit::activity::{Item, Spent};
+use bathynomos_kit::activity::{Item, SessionDetails, Spent};
 use jiff::Timestamp;
 
+use crate::novel::PAGES;
 use crate::shelf::{Book, Key, Progress};
+
+/// Beyond that, pages were jumped over and not turned.
+const TURN: usize = 2;
 
 /// Longer without turning a page, and the reader is elsewhere.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
@@ -31,15 +35,18 @@ impl Now {
 pub(crate) struct Read {
     pub item: Item,
     pub spent: Spent,
-    pub finished: bool,
+    pub details: SessionDetails,
 }
 
 struct Open {
     key: Key,
     item: Item,
     place: Progress,
-    /// The reader reached its end since this was last told.
-    has_finished: bool,
+    is_novel: bool,
+    /// Where the reader was when this was last told.
+    told: Progress,
+    /// What happened since.
+    details: SessionDetails,
     /// Since when the page is over the eyes of the reader; `None` while the
     /// application is not shown.
     since: Option<Instant>,
@@ -58,12 +65,38 @@ impl Open {
         self.spent.add(now.date - (gap - read), read);
     }
 
+    fn turn_to(&mut self, place: Progress) {
+        if place.finished && !self.place.finished {
+            self.details.finished += 1;
+        }
+        let turned = place.page.saturating_sub(self.place.page);
+        if !self.is_novel && turned <= TURN {
+            self.details.pages += turned as u32;
+        }
+        self.place = place;
+    }
+
     fn take(&mut self) -> Read {
+        let mut details = std::mem::take(&mut self.details);
+        let told = std::mem::replace(&mut self.told, self.place);
+        if self.is_novel {
+            details.from = Some(share(&told));
+            details.to = Some(share(&self.place));
+        }
         Read {
             item: self.item.clone(),
             spent: std::mem::take(&mut self.spent),
-            finished: std::mem::take(&mut self.has_finished),
+            details,
         }
+    }
+}
+
+/// How far in a novel a place is, from 0 to 1.
+fn share(place: &Progress) -> f64 {
+    if place.finished {
+        1.0
+    } else {
+        place.page as f64 / (PAGES - 1) as f64
     }
 }
 
@@ -90,8 +123,7 @@ impl Attention {
             (Some(open), Some(book)) if open.key == book.key => {
                 if has_moved(&open.place, &book.progress) {
                     open.count(now);
-                    open.has_finished |= book.progress.finished && !open.place.finished;
-                    open.place = book.progress;
+                    open.turn_to(book.progress);
                 }
                 None
             }
@@ -104,7 +136,9 @@ impl Attention {
                     key: book.key.clone(),
                     item: item(book),
                     place: book.progress,
-                    has_finished: false,
+                    is_novel: book.is_novel,
+                    told: book.progress,
+                    details: SessionDetails::default(),
                     since: Some(now.instant),
                     spent: Spent::default(),
                 });
@@ -132,7 +166,7 @@ impl Attention {
 
 #[cfg(test)]
 mod tests {
-    use bathynomos_kit::activity::Kind;
+    use bathynomos_kit::activity::{ItemDetails, Kind};
 
     use super::*;
     use crate::shelf::Progress;
@@ -168,7 +202,7 @@ mod tests {
             kind: Kind::Book,
             key: book.key.id.clone(),
             title: book.key.id.clone(),
-            series: None,
+            details: ItemDetails::default(),
         }
     }
 
@@ -182,19 +216,19 @@ mod tests {
         let mut attention = Attention::default();
         let mut follow = |book: Option<Book>, seconds| {
             let spent = attention.follow(book.as_ref(), item, at(seconds));
-            spent.map(|it| (it.item.key, it.spent.seconds(), it.finished))
+            spent.map(|it| (it.item.key, it.spent.seconds(), it.details.finished))
         };
         assert_eq!(follow(Some(book("one", 0, false)), 0), None);
         assert_eq!(follow(Some(book("one", 1, false)), 60), None);
         // Away for an hour with the book open.
         assert_eq!(follow(Some(book("one", 9, true)), 3660), None);
-        let left = Some(("one".to_owned(), 60 + 300 + 20, true));
+        let left = Some(("one".to_owned(), 60 + 300 + 20, 1));
         assert_eq!(follow(Some(book("other", 0, false)), 3680), left);
-        assert_eq!(follow(None, 3710), Some(("other".to_owned(), 30, false)));
+        assert_eq!(follow(None, 3710), Some(("other".to_owned(), 30, 0)));
         assert_eq!(follow(None, 3720), None);
         // Opening a book that was finished before does not finish it again.
         assert_eq!(follow(Some(book("one", 9, true)), 3730), None);
-        assert_eq!(follow(None, 3740), Some(("one".to_owned(), 10, false)));
+        assert_eq!(follow(None, 3740), Some(("one".to_owned(), 10, 0)));
     }
 
     #[test]
@@ -226,5 +260,38 @@ mod tests {
         attention.follow(Some(&book("one", 1, false)), item, at(30));
         let left = attention.follow(None, item, at(600));
         assert_eq!(left.map(|it| it.spent.seconds()), Some(0));
+    }
+    #[test]
+    fn pages_that_are_turned_count_and_those_jumped_over_do_not() {
+        let start = Instant::now();
+        let at = |seconds| Now {
+            instant: start + Duration::from_secs(seconds),
+            date: Timestamp::UNIX_EPOCH + Duration::from_secs(seconds),
+        };
+        let mut attention = Attention::default();
+        for (seconds, page) in [(0, 0), (10, 2), (20, 8), (30, 9)] {
+            attention.follow(Some(&book("one", page, false)), item, at(seconds));
+        }
+        let left = attention.follow(None, item, at(40));
+        assert_eq!(
+            left.map(|it| (it.details.pages, it.details.to)),
+            Some((3, None))
+        );
+    }
+
+    #[test]
+    fn a_session_of_a_novel_tells_where_it_began_and_ended() {
+        let now = Now::get();
+        let mut attention = Attention::default();
+        let novel = |page| Book {
+            is_novel: true,
+            pages: PAGES,
+            ..book("one", page, false)
+        };
+        attention.follow(Some(&novel(250)), item, now);
+        attention.follow(Some(&novel(500)), item, now);
+        let left = attention.follow(None, item, now);
+        let span = left.map(|it| (it.details.from, it.details.to, it.details.pages));
+        assert_eq!(span, Some((Some(0.25), Some(0.5), 0)));
     }
 }

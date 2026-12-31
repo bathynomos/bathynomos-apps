@@ -9,7 +9,7 @@ use bathynomos_controller::buttons::{Button, Device};
 use bathynomos_controller::labels::Labels;
 use bathynomos_controller::{Change, Hand};
 use bathynomos_design::bridge::ffi::ButtonLabels;
-use bathynomos_kit::activity::{Journal, Spent};
+use bathynomos_kit::activity::{Journal, SessionDetails, Spent};
 use bathynomos_kit_ui::described::{Describe, Described, number};
 use bathynomos_kit_ui::keys::Command;
 use cxx_qt::{CxxQtType, Threading};
@@ -57,6 +57,8 @@ pub struct PlayerRust {
     /// Where what is watched is written down.
     journal: Option<Arc<Journal>>,
     spent: Spent,
+    /// The end of this film was told to the journal.
+    told_finished: bool,
     title: QString,
     /// The width of the picture over its height.
     shape: f64,
@@ -84,6 +86,7 @@ impl PlayerRust {
             playback: Playback::default(),
             journal,
             spent: Spent::default(),
+            told_finished: false,
             title: QString::default(),
             shape: WIDE,
             is_small: false,
@@ -113,8 +116,15 @@ impl PlayerRust {
     fn note(&mut self, is_over: bool) {
         let finished = is_over || self.playback.is_watched();
         if let (Some(journal), Some(source)) = (&self.journal, &self.source) {
+            // Told once, however often the rest of the film is noted.
+            let newly = finished && !self.told_finished && self.spent != Spent::default();
+            self.told_finished |= newly;
+            let details = SessionDetails {
+                finished: newly.into(),
+                ..SessionDetails::default()
+            };
             let zone = TimeZone::system();
-            journal.take(source.item.clone(), &mut self.spent, &zone, finished);
+            journal.take(source.item.clone(), &mut self.spent, &zone, details);
         }
     }
 
@@ -500,6 +510,7 @@ impl Player {
     pub fn play(mut self: Pin<&mut Self>, source: Source) {
         let mut state = self.as_mut().rust_mut();
         state.close();
+        state.told_finished = false;
         state.source = Some(source);
         self.as_mut().changed();
         self.as_mut().find_course();

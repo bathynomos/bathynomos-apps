@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use bathynomos_kit::activity::{Item, Kind};
+use bathynomos_kit::activity::{Item, ItemDetails, Kind};
 use bathynomos_kit::worker::Worker;
 use tracing::warn;
 
@@ -174,7 +174,7 @@ impl Source {
                 kind: Kind::Channel,
                 key: Item::key(&[&id]),
                 title: channel.title.clone(),
-                series: None,
+                details: ItemDetails::default(),
             },
             reading: None,
             find_reading: Some(Box::new(move || {

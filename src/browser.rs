@@ -25,7 +25,7 @@ use std::{fs, io, mem, thread};
 
 use bathynomos_controller::Change;
 use bathynomos_controller::buttons::{Button, Device};
-use bathynomos_kit::activity::{Item, Journal, Kind as ActivityKind};
+use bathynomos_kit::activity::{Item, ItemDetails, Journal, Kind as ActivityKind};
 use bathynomos_kit::files;
 use bathynomos_kit::jellyfin::Account;
 use bathynomos_kit::notes::Notes;
@@ -431,17 +431,26 @@ impl BrowserRust {
 
     /// What the activity knows a video by.
     fn item_of(&self, started: &Started) -> Item {
-        let title = self.browse.library().title(&started.title);
-        let name = title.map(|title| title.name.clone()).unwrap_or_default();
+        let found = self.browse.library().title(&started.title);
+        let name = found.map(|title| title.name.clone()).unwrap_or_default();
         let (kind, title, series) = match &started.episode {
             Some(episode) => (ActivityKind::Episode, name_of_episode(episode), Some(name)),
             None => (ActivityKind::Film, name, None),
         };
+        let episode = started.episode.as_ref();
         Item {
             kind,
             key: Item::key(&[&started.video]),
             title,
-            series,
+            details: ItemDetails {
+                series,
+                genres: found.map(|it| it.genres.clone()).unwrap_or_default(),
+                year: found.and_then(|it| it.year).map(i32::from),
+                season: episode.and_then(|it| it.season),
+                episode: episode.and_then(|it| it.number),
+                length: started.length.map(|seconds| seconds.round() as u64),
+                ..ItemDetails::default()
+            },
         }
     }
 
