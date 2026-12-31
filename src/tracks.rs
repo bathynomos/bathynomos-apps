@@ -102,10 +102,8 @@ pub struct Pick {
     language: Option<Language>,
     title: String,
     purpose: Purpose,
-    #[serde(default)]
     is_partial: bool,
     /// Where it stood among those of its language, title and purpose.
-    #[serde(default)]
     place: usize,
 }
 

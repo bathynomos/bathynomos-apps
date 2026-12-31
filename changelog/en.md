@@ -12,6 +12,14 @@ What a player notices in each version, the newest first.
 - The bar of what plays takes the colours of the cover. It has the title and the artist on two lines, and a button for the next song or chapter.
 - The player is clearer: a larger main button, what is left of a book between the times, and a button that adds the song to your list.
 
+### Reader
+
+- A series that you read with one page across the screen is shown a page at a time again, until you choose it again.
+
+### Cinema
+
+- The voices and the subtitles that you chose for a film or a series before 0.2.2 may have to be chosen again.
+
 ## 0.4.8
 
 ### Audio

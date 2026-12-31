@@ -29,7 +29,6 @@ struct Debt {
     song: String,
     what: What,
     /// The server took that this play started.
-    #[serde(default)]
     start_is_known: bool,
 }
 
