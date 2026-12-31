@@ -6,7 +6,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 ### Pour les trois
 
-- Les paramètres ont « Garder mon historique », allumé au départ, et « Effacer l’historique » : ce que vous regardez, lisez et écoutez est gardé sur votre appareil seulement.
+- Les paramètres ont « Garder l’historique », allumé au départ, et « Effacer l’historique » : ce que vous regardez, lisez et écoutez est gardé sur votre appareil seulement.
 - Au doigt, la lumière sur un bouton disparaît deux fois plus vite une fois que vous l’avez touché.
 
 ### Reader

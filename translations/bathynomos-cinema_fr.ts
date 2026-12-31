@@ -940,7 +940,7 @@ The time left until the end of the film, such as −9:41.</extracomment>
     </message>
     <message>
         <source>Keep my history</source>
-        <translation>Garder mon historique</translation>
+        <translation>Garder l&apos;historique</translation>
     </message>
     <message>
         <source>Erase history</source>

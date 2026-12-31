@@ -529,7 +529,7 @@
     </message>
     <message>
         <source>Keep my history</source>
-        <translation>Garder mon historique</translation>
+        <translation>Garder l&apos;historique</translation>
     </message>
     <message>
         <source>Erase history</source>
