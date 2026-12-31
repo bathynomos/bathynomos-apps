@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.10
+
+### Pour les trois
+
+- La boule des interrupteurs est bien centrée.
+
 ## 0.4.9
 
 ### Audio

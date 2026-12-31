@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.10
+
+### For all three
+
+- The knob of the switches is centred.
+
 ## 0.4.9
 
 ### Audio
