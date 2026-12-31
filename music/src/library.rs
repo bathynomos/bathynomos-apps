@@ -203,7 +203,7 @@ fn album(mut songs: Vec<Song>) -> Option<Album> {
 
 /// What names are sorted by: without case, nor the article before the name of a
 /// band, and the numbers in them by what they are worth.
-fn sort_key(name: &str) -> String {
+pub fn sort_key(name: &str) -> String {
     let name = name.to_lowercase();
     let mut bare = name.strip_prefix("the ").unwrap_or(&name);
     let mut key = String::with_capacity(name.len());

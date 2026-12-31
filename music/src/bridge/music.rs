@@ -153,12 +153,20 @@ pub mod ffi {
     enum Section {
         Home,
         Books,
-        Albums,
-        Artists,
-        Playlists,
+        Music,
         Downloads,
         Search,
         Settings,
+    }
+
+    /// What the page of the music shows, from left to right.
+    #[qenum]
+    #[namespace = "bathynomos::Browse"]
+    enum Tab {
+        Albums,
+        Artists,
+        Songs,
+        Playlists,
     }
 
     /// What the albums of a row of the home have in common.
@@ -229,6 +237,7 @@ pub mod ffi {
     #[namespace = "bathynomos::Touching"]
     enum Touched {
         Page,
+        Tab,
         Card,
         Cell,
         Listen,
@@ -472,6 +481,9 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "playlistAt"]
         fn playlist_at(self: &Music, place: i32) -> QMap_QString_QVariant;
+        #[qinvokable]
+        #[cxx_name = "songAt"]
+        fn song_at(self: &Music, index: i32) -> QMap_QString_QVariant;
         #[qinvokable]
         #[cxx_name = "listedAt"]
         fn listed_at(self: &Music, playlist: i32, index: i32) -> QMap_QString_QVariant;

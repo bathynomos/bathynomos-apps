@@ -74,7 +74,7 @@ ItemPage {
         return DownloadWords.stuck(browse.state) ? DownloadWords.progress(browse) : "";
     }
 
-    icon: "music-notes"
+    icon: "music-notes-fill"
     actions: buttons
     action: buttons.findIndex(button => button.spot === browse.spot)
     onActions: browse.spot !== Browse.Song

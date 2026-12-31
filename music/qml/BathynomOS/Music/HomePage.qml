@@ -61,7 +61,7 @@ RowsPage {
         subtitle: root.metrics.upright ? Words.artist(album) : ""
         downloaded: album.downloaded === true
         heard: album.heard
-        icon: album.book ? "book-open" : "music-notes"
+        icon: album.book ? "book-open-fill" : "music-notes-fill"
         focused: ListView.view?.lit === true && index === ListView.view.place
         onChosen: root.music.touch(Touching.Card, line, index)
         onHeld: root.music.hold(Touching.Card, line, index)

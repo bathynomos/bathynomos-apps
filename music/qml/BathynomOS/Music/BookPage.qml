@@ -47,7 +47,7 @@ ItemPage {
             progress: book.heard ?? 0,
             left: started ? Words.left(book.left) : ""
         })
-    icon: "book-open"
+    icon: "book-open-fill"
     actions: buttons
     action: buttons.findIndex(button => button.spot === browse.spot)
     onActions: browse.spot !== Browse.Song

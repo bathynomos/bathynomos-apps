@@ -18,13 +18,13 @@ CoverGrid {
 
         width: root.cardWidth
         metrics: root.metrics
-        icon: "book-open"
+        icon: "book-open-fill"
         cover: book.cover ?? ""
         title: book.title ?? ""
         subtitle: book.artist ?? ""
         heard: book.heard
         dimmed: book.finished === true
-        focused: !root.music.browse.inMenu && index === root.place
+        focused: root.lit && index === root.place
         onChosen: root.music.touch(Touching.Cell, index, 0)
     }
 }

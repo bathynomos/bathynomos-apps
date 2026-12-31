@@ -13,7 +13,7 @@ CaptionedCard {
     property var heard
 
     covers: cover !== "" ? [cover] : []
-    icon: "music-notes"
+    icon: "music-notes-fill"
 
     ProgressLine {
         anchors.left: parent.left

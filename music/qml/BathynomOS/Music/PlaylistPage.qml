@@ -31,8 +31,8 @@ SongsPage {
         width: GridView.view.cellWidth
         height: GridView.view.cellHeight
 
-        SongRow {
-            readonly property var song: (root.music.edition, root.music.song, root.music.listedAt(root.playlistAt, cell.index))
+        ListedSong {
+            song: (root.music.edition, root.music.song, root.music.listedAt(root.playlistAt, cell.index))
 
             // Its words are where those of the page are.
             x: -root.metrics.rowPadding
@@ -40,12 +40,6 @@ SongsPage {
             height: parent.height
             metrics: root.metrics
             focused: root.browse.spot === Browse.Song && root.browse.song === cell.index
-            cover: song.cover ?? ""
-            title: song.title ?? ""
-            about: [song.artist, song.album].filter(Boolean).join(" · ")
-            length: song.length ?? 0
-            playing: song.playing === true
-            downloaded: song.downloaded === true
             onChosen: root.music.touch(Touching.Song, cell.index, 0)
             onAsked: root.music.hold(Touching.Song, cell.index, 0)
         }

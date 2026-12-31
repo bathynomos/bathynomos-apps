@@ -14,7 +14,7 @@ use tracing::warn;
 
 use crate::downloads::Copies;
 use crate::drive::{self, Found};
-use crate::library::{ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song};
+use crate::library::{ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song, sort_key};
 use crate::names::Names;
 use crate::server::{self, Row, Server};
 use crate::track::{Source, Track};
@@ -171,6 +171,8 @@ pub struct Records {
     names: Names,
     /// The place of the album of each song, by the identifier of the song.
     places: HashMap<String, usize>,
+    /// All the songs, sorted by title.
+    songs: Vec<String>,
     /// By the identifiers of their songs.
     tracks: HashMap<String, Track>,
     /// What came last.
@@ -260,7 +262,14 @@ impl Records {
                 songs.map(move |song| (song.id.clone(), place))
             });
         let artists = library.artists();
+        let mut songs: Vec<_> = library.songs().collect();
+        songs.sort_by_cached_key(|song| {
+            let artist = song.artist.as_deref().map(sort_key);
+            (sort_key(&song.title), artist)
+        });
+        let songs = songs.into_iter().map(|song| song.id.clone()).collect();
         let mut records = Self {
+            songs,
             names: Names::of(&library, &books, &artists),
             artists,
             places: places.collect(),
@@ -301,6 +310,11 @@ impl Records {
 
     pub fn albums(&self) -> &[Album] {
         &self.library.albums
+    }
+
+    /// All the songs, sorted by title.
+    pub fn songs(&self) -> &[String] {
+        &self.songs
     }
 
     pub fn artists(&self) -> &[Artist] {

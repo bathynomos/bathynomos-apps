@@ -121,7 +121,7 @@ SearchPage {
                         subtitle: found.round ? "" : Words.artist(hit)
                         downloaded: hit.downloaded === true
                         heard: hit.heard
-                        icon: found.read ? "book-open" : "music-notes"
+                        icon: found.read ? "book-open-fill" : "music-notes-fill"
                         focused: line.current && index === found.place
                         onChosen: root.music.touch(Touching.Hit, line.index, index)
                         onHeld: root.music.hold(Touching.Hit, line.index, index)

@@ -153,7 +153,7 @@ Item {
             PathShape {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.music.timed && line.modelData === "" && line.sung
-                path: KitIcons.path("music-notes")
+                path: KitIcons.path("music-notes-fill")
                 drawingSize: Icons.viewBoxSize
                 size: root.metrics.iconSize
                 color: Tokens.textPrimary

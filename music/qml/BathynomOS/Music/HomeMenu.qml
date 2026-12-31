@@ -30,22 +30,10 @@ Menu {
             shown: browse.books > 0
         },
         {
-            place: Browse.Albums,
-            icon: "disc",
-            name: qsTr("Albums"),
+            place: Browse.Music,
+            icon: "music-notes",
+            name: qsTr("Music"),
             shown: browse.albums > 0
-        },
-        {
-            place: Browse.Artists,
-            icon: "user",
-            name: qsTr("Artists"),
-            shown: browse.artists > 0
-        },
-        {
-            place: Browse.Playlists,
-            icon: "list-bullets",
-            name: qsTr("Playlists"),
-            shown: browse.playlists > 0
         },
         {
             place: Browse.Downloads,

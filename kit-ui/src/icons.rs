@@ -30,7 +30,7 @@ pub mod ffi {
 use cxx_qt_lib::QString;
 
 /// An icon in both styles names its other one, as those of `BathynomOS.Design` do.
-const ICONS: [(&str, &str); 43] = [
+const ICONS: [(&str, &str); 45] = [
     (
         "arrow-clockwise",
         include_str!("../assets/phosphor/arrow-clockwise-bold.svg"),
@@ -54,6 +54,10 @@ const ICONS: [(&str, &str); 43] = [
     (
         "book-open",
         include_str!("../assets/phosphor/book-open-bold.svg"),
+    ),
+    (
+        "book-open-fill",
+        include_str!("../assets/phosphor/book-open-fill.svg"),
     ),
     (
         "bookmark-simple",
@@ -114,6 +118,10 @@ const ICONS: [(&str, &str); 43] = [
     ("moon", include_str!("../assets/phosphor/moon-bold.svg")),
     (
         "music-notes",
+        include_str!("../assets/phosphor/music-notes-bold.svg"),
+    ),
+    (
+        "music-notes-fill",
         include_str!("../assets/phosphor/music-notes-fill.svg"),
     ),
     ("pause", include_str!("../assets/phosphor/pause-fill.svg")),

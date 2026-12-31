@@ -24,7 +24,7 @@ Column {
 
     PathShape {
         anchors.horizontalCenter: parent.horizontalCenter
-        path: KitIcons.path("music-notes")
+        path: KitIcons.path("music-notes-fill")
         drawingSize: Icons.viewBoxSize
         size: root.metrics.emptyStateIcon
         color: Tokens.textTertiary

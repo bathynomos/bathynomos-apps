@@ -19,6 +19,10 @@ Hints {
         }
         if (onMenu || music.browse.section === Browse.Home && music.browse.pages === 0 || music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Settings)
             return qsTr("Choose");
+        if (music.browse.onTabs)
+            return qsTr("Choose");
+        if (music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Music && music.browse.tab === Browse.Songs)
+            return qsTr("Listen");
         if (music.browse.leaf === Browse.Nothing && music.browse.section === Browse.Search) {
             if (!music.search.found)
                 return qsTr("Choose");

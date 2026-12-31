@@ -13,7 +13,7 @@ use cxx_qt::CxxQtType;
 use super::listening;
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};
-use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot};
+use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot, Tab};
 use crate::library::Album;
 use crate::records::Card;
 use crate::track::Track;
@@ -22,12 +22,19 @@ fn section(section: Section) -> ffi::Section {
     match section {
         Section::Home => ffi::Section::Home,
         Section::Books => ffi::Section::Books,
-        Section::Albums => ffi::Section::Albums,
-        Section::Artists => ffi::Section::Artists,
-        Section::Playlists => ffi::Section::Playlists,
+        Section::Music => ffi::Section::Music,
         Section::Downloads => ffi::Section::Downloads,
         Section::Search => ffi::Section::Search,
         Section::Settings => ffi::Section::Settings,
+    }
+}
+
+fn tab(tab: Tab) -> ffi::Tab {
+    match tab {
+        Tab::Albums => ffi::Tab::Albums,
+        Tab::Artists => ffi::Tab::Artists,
+        Tab::Songs => ffi::Tab::Songs,
+        Tab::Playlists => ffi::Tab::Playlists,
     }
 }
 
@@ -138,8 +145,9 @@ impl Music {
     /// and the settings (`pages`); whether the focus is in the menu (`inMenu`), and on
     /// which entry of it (`entry`, or -1); how many `rows` the
     /// home has, the `row` that has the focus, and the album that it tells about
-    /// (`featured`); how many `albums`, `artists` and `playlists` there are, and the one
-    /// of the grid that has the focus (`focus`); whether what has the focus has options
+    /// (`featured`); how many `books`, `albums`, `artists`, `songs` and `playlists`
+    /// there are, and the one of the grid that has the focus (`focus`); what the page of the
+    /// music shows, a `Browse.Tab` (`tab`), and whether the focus is on its tabs (`onTabs`); whether what has the focus has options
     /// (`hasOptions`); what stands over the page (`leaf`), how many do (`depth`), its
     /// `artist`, with the `card` that has the focus, `album` or `playlist`, and on the
     /// page of songs, the `spot` and the
@@ -164,7 +172,10 @@ impl Music {
             .number("books", records.books().len())
             .number("albums", records.albums().len())
             .number("artists", records.artists().len())
+            .number("songs", records.songs().len())
             .number("playlists", records.playlists().len())
+            .with("tab", &tab(browsing.tab()).repr)
+            .with("onTabs", &browsing.is_on_tabs())
             .with("downloads", &!browsing.kept().shelf().is_empty())
             .number("focus", browsing.grid_focus())
             .number("depth", browsing.depth())
@@ -215,6 +226,7 @@ impl Music {
                     Of::Playlist(playlist) => told
                         .with("leaf", &ffi::Leaf::Playlist.repr)
                         .number("playlist", playlist),
+                    Of::Songs => told,
                 };
                 let mut told = told
                     .with("spot", &spot.repr)
@@ -356,7 +368,20 @@ impl Music {
             let playlist = records.playlists().get(usize::try_from(playlist).ok()?)?;
             playlist.tracks.get(usize::try_from(index).ok()?)
         };
-        let Some(track) = find() else {
+        self.away_from_album(find())
+    }
+
+    /// The same, among all the songs.
+    pub fn song_at(&self, index: i32) -> Described {
+        let records = self.browsing().records();
+        let song = usize::try_from(index).ok();
+        let song = song.and_then(|index| records.songs().get(index));
+        self.away_from_album(song.and_then(|song| records.find(song)))
+    }
+
+    fn away_from_album(&self, track: Option<&Track>) -> Described {
+        let records = self.browsing().records();
+        let Some(track) = track else {
             return Described::default();
         };
         let song = track.song();

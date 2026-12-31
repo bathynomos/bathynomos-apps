@@ -79,37 +79,61 @@ Navigation {
         }
     }
 
-    Section {
-        id: albums
-
-        page: Browse.Albums
+    Part {
+        tab: Browse.Albums
         content: AlbumsPage {
+            anchors.topMargin: tabs.end
+            headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
     }
 
-    Section {
-        id: artists
-
-        page: Browse.Artists
+    Part {
+        tab: Browse.Artists
         content: ArtistsPage {
+            anchors.topMargin: tabs.end
+            headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
     }
 
-    Section {
-        id: playlists
-
-        page: Browse.Playlists
-        content: PlaylistsPage {
+    Part {
+        tab: Browse.Songs
+        content: AllSongsPage {
+            anchors.topMargin: tabs.end
+            headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             music: root.music
             metrics: root.metrics
         }
+    }
+
+    Part {
+        tab: Browse.Playlists
+        content: PlaylistsPage {
+            anchors.topMargin: tabs.end
+            headHeight: root.metrics.space4
+            footRoom: root.footOver(menu.footHeight)
+            music: root.music
+            metrics: root.metrics
+        }
+    }
+
+    MusicTabs {
+        id: tabs
+
+        readonly property real end: y + height + root.metrics.space2
+
+        x: root.metrics.marginX
+        y: (root.metrics.upright ? 146 : 134) * root.metrics.unit
+        width: root.metrics.upright ? parent.width - 2 * x : implicitWidth
+        visible: root.browse.pages > 0 && root.browse.section === Browse.Music
+        music: root.music
+        metrics: root.metrics
     }
 
     Section {
@@ -168,7 +192,7 @@ Navigation {
         metrics: root.metrics
         music: root.music
         upright: root.metrics.upright
-        scrolled: [home, books, albums, artists, playlists].reduce((down, section) => Math.max(down, section.scrolled), 0)
+        scrolled: [home, books].reduce((down, section) => Math.max(down, section.scrolled), 0)
     }
 
     component Section: MenuPage {
@@ -179,6 +203,15 @@ Navigation {
         property bool always: false
 
         showing: (always || root.browse.pages > 0) && root.browse.section === page ? "open" : ""
+    }
+
+    // One of the parts of the music, under the tabs.
+    component Part: Section {
+        // A Browse.Tab.
+        required property int tab
+
+        page: Browse.Music
+        showing: root.browse.pages > 0 && root.browse.section === page && root.browse.tab === tab ? "open" : ""
     }
 
     Component {

@@ -9,7 +9,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 use super::music::ffi::{self, Music};
-use crate::browsing::{self, Action, BookAction, Section, Setting, Spot};
+use crate::browsing::{self, Action, BookAction, Section, Setting, Spot, Tab};
 use crate::playing::{self, Choice, Control, Face, Way};
 use crate::stage::Target;
 
@@ -18,12 +18,20 @@ fn page(section: i32) -> Option<Section> {
     match section {
         ffi::Section::Home => Some(Section::Home),
         ffi::Section::Books => Some(Section::Books),
-        ffi::Section::Albums => Some(Section::Albums),
-        ffi::Section::Artists => Some(Section::Artists),
-        ffi::Section::Playlists => Some(Section::Playlists),
+        ffi::Section::Music => Some(Section::Music),
         ffi::Section::Downloads => Some(Section::Downloads),
         ffi::Section::Search => Some(Section::Search),
         ffi::Section::Settings => Some(Section::Settings),
+        _ => None,
+    }
+}
+
+fn tab(tab: i32) -> Option<Tab> {
+    match (ffi::Tab { repr: tab }) {
+        ffi::Tab::Albums => Some(Tab::Albums),
+        ffi::Tab::Artists => Some(Tab::Artists),
+        ffi::Tab::Songs => Some(Tab::Songs),
+        ffi::Tab::Playlists => Some(Tab::Playlists),
         _ => None,
     }
 }
@@ -67,6 +75,7 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
     let column = usize::try_from(column);
     Some(match touched {
         ffi::Touched::Page => Target::Browsing(Browsed::Entry(page(at)?)),
+        ffi::Touched::Tab => Target::Browsing(Browsed::Tab(tab(at)?)),
         ffi::Touched::Card => Target::Browsing(Browsed::Card {
             row: place.ok()?,
             column: column.ok()?,
