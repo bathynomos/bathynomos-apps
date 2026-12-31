@@ -127,6 +127,17 @@ impl Library {
     /// The places of the albums that these clues lead to, each once and in the
     /// same order.
     pub fn row(&self, clues: &[Clue]) -> Vec<usize> {
+        let places = self.places();
+        let mut known = HashSet::new();
+        let found = clues.iter().filter_map(|clue| places.get(clue).copied());
+        found
+            .filter(|&index| known.insert(index))
+            .take(ALBUMS_PER_ROW)
+            .collect()
+    }
+
+    /// The place of the album that each clue leads to.
+    pub fn places(&self) -> HashMap<Clue, usize> {
         let mut places = HashMap::new();
         for (index, album) in self.albums.iter().enumerate() {
             for song in &album.songs {
@@ -136,12 +147,7 @@ impl Library {
                 places.insert(Clue::Song(song.id.clone()), index);
             }
         }
-        let mut known = HashSet::new();
-        let found = clues.iter().filter_map(|clue| places.get(clue).copied());
-        found
-            .filter(|&index| known.insert(index))
-            .take(ALBUMS_PER_ROW)
-            .collect()
+        places
     }
 
     pub fn songs(&self) -> impl Iterator<Item = &Song> {

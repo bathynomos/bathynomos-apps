@@ -111,6 +111,11 @@ impl Book {
         &self.chapters
     }
 
+    /// The place of the chapter that this place is in.
+    pub fn chapter_of(&self, place: &Place) -> Option<usize> {
+        self.chapter_at(self.file(place)?, place.at)
+    }
+
     pub fn files(&self) -> &[File] {
         &self.files
     }

@@ -47,6 +47,7 @@ impl Music {
                     Kind::Added => ffi::Kind::Added,
                     Kind::Artists => ffi::Kind::Artists,
                     Kind::Albums => ffi::Kind::Albums,
+                    Kind::Books => ffi::Kind::Books,
                 };
                 describe(kind)
                     .number("count", places.len())
@@ -68,7 +69,9 @@ impl Music {
             self.row_found(row)?.hit(column)
         };
         match hit() {
-            Some(Hit::Artist(place) | Hit::Album(place) | Hit::Song(place, _)) => number(place),
+            Some(
+                Hit::Artist(place) | Hit::Album(place) | Hit::Book(place) | Hit::Song(place, _),
+            ) => number(place),
             None => index_or_none(None),
         }
     }

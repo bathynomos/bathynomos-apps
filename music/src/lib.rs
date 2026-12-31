@@ -2,6 +2,7 @@
 //! controller.
 
 pub mod app;
+pub mod books;
 pub mod bridge;
 pub mod browsing;
 pub mod covers;

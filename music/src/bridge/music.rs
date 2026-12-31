@@ -151,6 +151,7 @@ pub mod ffi {
     #[namespace = "bathynomos::Browse"]
     enum Section {
         Home,
+        Books,
         Albums,
         Artists,
         Playlists,
@@ -177,6 +178,7 @@ pub mod ffi {
         Album,
         Playlist,
         Kept,
+        Book,
     }
 
     /// What has the focus on the page of an album or of a playlist.
@@ -188,6 +190,8 @@ pub mod ffi {
         Download,
         More,
         Song,
+        Restart,
+        Mark,
     }
 
     /// What the settings have, from the top to the bottom.
@@ -213,6 +217,7 @@ pub mod ffi {
         Artists,
         Albums,
         Songs,
+        Books,
     }
 
     #[qml_element]
@@ -229,6 +234,8 @@ pub mod ffi {
         Mix,
         Download,
         More,
+        Restart,
+        Mark,
         Song,
         Letter,
         Hit,
@@ -421,6 +428,13 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "albumOf"]
         fn album_of(self: &Music, artist: i32, index: i32) -> QMap_QString_QVariant;
+        /// The book with this place, and one of its chapters.
+        #[qinvokable]
+        #[cxx_name = "bookAt"]
+        fn book_at(self: &Music, place: i32) -> QMap_QString_QVariant;
+        #[qinvokable]
+        #[cxx_name = "chapterOf"]
+        fn chapter_of(self: &Music, book: i32, index: i32) -> QMap_QString_QVariant;
         /// A song of an album.
         #[qinvokable]
         #[cxx_name = "songOf"]

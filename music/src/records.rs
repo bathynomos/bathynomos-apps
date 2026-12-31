@@ -3,6 +3,7 @@
 use bathynomos_kit::covers::AccountCovers;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::Hash;
 use std::io;
 use std::iter;
 use std::path::PathBuf;
@@ -155,6 +156,13 @@ pub struct Playlist {
     pub faces: Vec<Track>,
 }
 
+/// What a card of the home shows, by its place in the records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Card {
+    Album(usize),
+    Book(usize),
+}
+
 #[derive(Default)]
 pub struct Records {
     library: Library,
@@ -165,8 +173,8 @@ pub struct Records {
     places: HashMap<String, usize>,
     /// By the identifiers of their songs.
     tracks: HashMap<String, Track>,
-    /// The albums that came last.
-    added: Vec<usize>,
+    /// What came last.
+    added: Vec<Card>,
     /// Those that were played last elsewhere.
     played: Vec<usize>,
     playlists: Vec<Playlist>,
@@ -190,7 +198,10 @@ impl Records {
             let clues = clues.iter().map(|clue| twins.of(clue));
             records.library.row(&clues.collect::<Vec<_>>())
         };
-        records.added = in_turn(&row(&drives.added), &row(&server.added));
+        records.added = in_turn(
+            &records.cards_of(drives.added.iter().map(|clue| twins.of(clue))),
+            &records.cards_of(server.added.iter().map(|clue| twins.of(clue))),
+        );
         records.played = in_turn(&row(&drives.played), &row(&server.played));
         let here = |song| {
             let song = twins.songs.get(song).unwrap_or(song);
@@ -230,7 +241,7 @@ impl Records {
         records
     }
 
-    /// The clues lead to the albums that came last.
+    /// The clues lead to what came last.
     pub fn new(mut tracks: Vec<Track>, added: &[Clue]) -> Self {
         // Two drives can hold the same songs.
         let mut known = HashSet::new();
@@ -249,11 +260,11 @@ impl Records {
                 songs.map(move |song| (song.id.clone(), place))
             });
         let artists = library.artists();
-        Self {
-            names: Names::of(&library, &artists),
+        let mut records = Self {
+            names: Names::of(&library, &books, &artists),
             artists,
             places: places.collect(),
-            added: library.row(added),
+            added: Vec::new(),
             played: Vec::new(),
             playlists: Vec::new(),
             twins: HashMap::new(),
@@ -263,7 +274,18 @@ impl Records {
                 .collect(),
             library,
             books,
-        }
+        };
+        records.added = records.cards_of(added.iter().cloned());
+        records
+    }
+
+    /// What these clues lead to, each once and in the same order.
+    fn cards_of(&self, clues: impl Iterator<Item = Clue>) -> Vec<Card> {
+        let (albums, books) = (self.library.places(), self.books.places());
+        each_once(clues.filter_map(|clue| {
+            let album = albums.get(&clue).map(|&it| Card::Album(it));
+            album.or_else(|| books.get(&clue).map(|&it| Card::Book(it)))
+        }))
     }
 
     /// What is read to the listener, each as an album of its files.
@@ -289,7 +311,7 @@ impl Records {
         &self.playlists
     }
 
-    pub fn added(&self) -> &[usize] {
+    pub fn added(&self) -> &[Card] {
         &self.added
     }
 
@@ -423,16 +445,16 @@ impl Records {
     }
 }
 
-fn each_once(albums: impl Iterator<Item = usize>) -> Vec<usize> {
+fn each_once<T: Copy + Eq + Hash>(cards: impl Iterator<Item = T>) -> Vec<T> {
     let mut known = HashSet::new();
-    albums
-        .filter(|&album| known.insert(album))
+    cards
+        .filter(|&card| known.insert(card))
         .take(ALBUMS_PER_ROW)
         .collect()
 }
 
 /// One of each in turn, as long as both have some.
-fn in_turn(one: &[usize], other: &[usize]) -> Vec<usize> {
+fn in_turn<T: Copy + Eq + Hash>(one: &[T], other: &[T]) -> Vec<T> {
     let longest = one.len().max(other.len());
     each_once((0..longest).flat_map(|place| {
         [one.get(place), other.get(place)]
@@ -579,7 +601,7 @@ mod tests {
         ];
         let records = Records::new(tracks, &[Clue::Song("one".into())]);
         assert_eq!((records.albums().len(), records.all().len()), (1, 1));
-        assert!(records.added().is_empty());
+        assert_eq!(records.added(), [Card::Book(0)]);
         assert_eq!(records.books().len(), 1);
         assert_eq!(records.book_of("two"), Some(0));
         assert_eq!(records.book_of("song"), None);
@@ -600,10 +622,10 @@ mod tests {
         }
         let shelf = Shelf::of_directories(&[directory.path().to_owned()]);
         let records = Records::join(&shelf, &Shelf::default(), &[]);
-        let titles = records
-            .added()
-            .iter()
-            .map(|&it| &records.albums()[it].title);
+        let titles = records.added().iter().map(|it| match it {
+            Card::Album(it) => &records.albums()[*it].title,
+            Card::Book(it) => &records.books()[*it].title,
+        });
         let titles: Vec<_> = titles.flatten().collect();
         assert_eq!(titles, ["Dusk", "Moon", "Dawn"]);
         assert_eq!(records.all().len(), 3);
@@ -824,7 +846,7 @@ mod tests {
         let drives = join(["C", "A"].map(|album| shelf("drive", album, &["Low"])));
         let server = join(["D", "B"].map(|album| shelf("server", album, &["Low"])));
         let records = Records::join(&drives, &server, &[]);
-        assert_eq!(records.added(), [2, 3, 0, 1]);
+        assert_eq!(records.added(), [2, 3, 0, 1].map(Card::Album));
     }
 
     /// The smallest file of a song.

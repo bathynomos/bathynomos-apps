@@ -1,6 +1,9 @@
 //! Where the listener is among all that they have: the pages of the menu, and the
 //! artist and the album that stand over them. It decides what each button does.
 
+use std::sync::Arc;
+
+use bathynomos_audio_core::book::{Book, Bookmark};
 use bathynomos_controller::buttons::Button;
 use bathynomos_design::navigation::Direction;
 use bathynomos_kit::choices;
@@ -9,13 +12,14 @@ use bathynomos_kit::item::{Focus, Layout};
 use bathynomos_kit::menu::{self, Entry, Menu};
 use bathynomos_kit::rows::{self, Rows};
 
+use crate::books::Books;
 use crate::downloads::{Copies, Download, Progress};
 use crate::kept::{Kept, Wish};
-use crate::library::{Album, Song};
+use crate::library::Song;
 use crate::options::{Choice, Deed, Options, Subject};
 use crate::playing::{beside, direction_of};
 use crate::queue::Queue;
-use crate::records::Records;
+use crate::records::{Card, Records};
 use crate::search::{self, Hit, Kind, Search, Step as Found};
 use crate::track::Track;
 
@@ -27,6 +31,7 @@ const REMEMBERED: usize = 100;
 pub enum Section {
     #[default]
     Home,
+    Books,
     Albums,
     Artists,
     Playlists,
@@ -74,6 +79,10 @@ pub enum Sign {
     Updates,
     /// They want some music, as there is none.
     Fill,
+    /// The chapters of this book are to be read in its files.
+    Chapters(usize),
+    /// What is remembered of the books changed.
+    Books,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,17 +92,17 @@ pub enum About {
     Added,
 }
 
-/// Albums side by side on the home, by their places in the library.
+/// Cards side by side on the home.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub about: About,
     /// One at least.
-    pub albums: Vec<usize>,
+    pub cards: Vec<Card>,
 }
 
 impl rows::Row for Row {
     fn count(&self) -> usize {
-        self.albums.len()
+        self.cards.len()
     }
 
     fn is_like(&self, other: &Self) -> bool {
@@ -109,6 +118,26 @@ pub enum Action {
     Download,
     /// It opens the options of the whole.
     More,
+}
+
+/// What the page of a book offers over its chapters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BookAction {
+    /// From where the listener is.
+    Listen,
+    /// From its start.
+    Restart,
+    /// Tells that they heard it all, or takes that back.
+    Mark,
+}
+
+/// Where a book is read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    Resume,
+    Beginning,
+    /// By its place in the book.
+    Chapter(usize),
 }
 
 /// What has the focus on the page of an album or of a playlist.
@@ -138,6 +167,11 @@ pub enum Leaf {
         of: Of,
         focus: Focus<Action>,
     },
+    /// The focus is on a chapter, or on what is over them.
+    Book {
+        book: usize,
+        focus: Focus<BookAction>,
+    },
     /// The songs of an album that were downloaded.
     Kept,
 }
@@ -163,6 +197,8 @@ pub enum Target {
     Cell(usize),
     /// On the page of an album or of a playlist.
     Spot(Spot),
+    /// On the page of a book.
+    BookAction(BookAction),
     /// A letter of the search.
     Key(usize),
     Found {
@@ -199,6 +235,7 @@ pub enum Rank {
 
 pub struct Browsing {
     records: Records,
+    books: Books,
     /// A song of each album that was played, the last first.
     played: Vec<String>,
     copies: Copies,
@@ -207,6 +244,7 @@ pub struct Browsing {
     menu: Menu<Section>,
     rows: Rows<Row>,
     /// Where the focus is in the grids of the pages.
+    book: usize,
     album: usize,
     artist: usize,
     playlist: usize,
@@ -224,6 +262,8 @@ pub struct Browsing {
     offers_updates: bool,
     /// What the listener chose to play.
     chosen: Option<Queue<Track>>,
+    /// The book that they chose, by its place.
+    reading: Option<(usize, Start)>,
     /// What they chose to play after the song that plays.
     added: Option<(Rank, Vec<Track>)>,
     /// What they put in their list, or took out.
@@ -244,11 +284,13 @@ impl Browsing {
     pub fn new(played: Vec<String>) -> Self {
         Self {
             records: Records::default(),
+            books: Books::default(),
             played,
             copies: Copies::default(),
             downloaded: Vec::new(),
             menu: Menu::new(vec![Section::Settings, Section::Home]),
             rows: Rows::default(),
+            book: 0,
             album: 0,
             artist: 0,
             playlist: 0,
@@ -262,6 +304,7 @@ impl Browsing {
             offers_mobile_data: false,
             offers_updates: false,
             chosen: None,
+            reading: None,
             added: None,
             listed: None,
             asked: None,
@@ -269,8 +312,32 @@ impl Browsing {
         }
     }
 
+    /// Remembers the books as these do. To call before there are any.
+    pub fn open_books(&mut self, books: Books) {
+        self.books = books;
+    }
+
     pub fn records(&self) -> &Records {
         &self.records
+    }
+
+    pub fn books(&self) -> &Books {
+        &self.books
+    }
+
+    /// The chapters of a book were read in its files.
+    pub fn learn_book(&mut self, id: String, book: Arc<Book>) {
+        self.books.learn(id, book);
+        if let Some(Leaf::Book { book, mut focus }) = self.leaf() {
+            focus.keep_within(&self.book_layout(book));
+            self.turn(Leaf::Book { book, focus });
+        }
+    }
+
+    /// The listener is there in a book now.
+    pub fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
+        self.books.keep(id, bookmark);
+        self.arrange();
     }
 
     pub fn section(&self) -> Section {
@@ -284,10 +351,16 @@ impl Browsing {
     /// Those of what there is to play; none without any music.
     pub fn pages(&self) -> Vec<Section> {
         let records = &self.records;
-        if records.albums().is_empty() {
+        if records.albums().is_empty() && records.books().is_empty() {
             return Vec::new();
         }
-        let mut pages = vec![Section::Search, Section::Home, Section::Albums];
+        let mut pages = vec![Section::Search, Section::Home];
+        if !records.books().is_empty() {
+            pages.push(Section::Books);
+        }
+        if !records.albums().is_empty() {
+            pages.push(Section::Albums);
+        }
         if !records.artists().is_empty() {
             pages.push(Section::Artists);
         }
@@ -345,16 +418,17 @@ impl Browsing {
     /// Where the focus is in the grid of the page of the menu, or gets back.
     pub fn grid_focus(&self) -> usize {
         match self.section() {
+            Section::Books => self.book,
             Section::Artists => self.artist,
             Section::Playlists => self.playlist,
             _ => self.album,
         }
     }
 
-    /// The album that the home tells about.
-    pub fn featured(&self) -> Option<&Album> {
+    /// The card that the home tells about.
+    pub fn featured(&self) -> Option<Card> {
         let (row, column) = self.rows.focused()?;
-        self.records.albums().get(*row.albums.get(column)?)
+        row.cards.get(column).copied()
     }
 
     /// A song of each album that was played, the last first.
@@ -364,6 +438,10 @@ impl Browsing {
 
     pub fn take_chosen(&mut self) -> Option<Queue<Track>> {
         self.chosen.take()
+    }
+
+    pub fn take_reading(&mut self) -> Option<(usize, Start)> {
+        self.reading.take()
     }
 
     pub fn take_added(&mut self) -> Option<(Rank, Vec<Track>)> {
@@ -417,17 +495,23 @@ impl Browsing {
         let album = |place| after.album_as_in(&before, place);
         let artist = |place| after.artist_as_in(&before, place);
         let playlist = |place| after.playlist_as_in(&before, place);
+        let book = |place| after.book_as_in(&before, place);
+        self.books.renew(after);
+        self.book = book(self.book).unwrap_or_default();
         self.album = album(self.album).unwrap_or_default();
         self.artist = artist(self.artist).unwrap_or_default();
         self.playlist = playlist(self.playlist).unwrap_or_default();
-        let kept =
-            |albums: &[usize]| -> Vec<_> { albums.iter().filter_map(|&it| album(it)).collect() };
+        let card = |card: &Card| match *card {
+            Card::Album(place) => album(place).map(Card::Album),
+            Card::Book(place) => book(place).map(Card::Book),
+        };
+        let kept = |cards: &[Card]| -> Vec<_> { cards.iter().filter_map(card).collect() };
         let rows = self.rows.all().iter().map(|row| Row {
             about: row.about,
-            albums: kept(&row.albums),
+            cards: kept(&row.cards),
         });
         self.rows.renew(rows.collect(), |old, column, _| {
-            Some(kept(&old.albums[..column]).len())
+            Some(kept(&old.cards[..column]).len())
         });
         let leaves = std::mem::take(&mut self.leaves).into_iter();
         self.leaves = leaves
@@ -464,6 +548,14 @@ impl Browsing {
                     }
                     focus.keep_within(&self.layout(of, &self.actions(of)));
                     Some(Leaf::Songs { of, focus })
+                }
+                Leaf::Book {
+                    book: it,
+                    mut focus,
+                } => {
+                    let book = book(it)?;
+                    focus.keep_within(&self.book_layout(book));
+                    Some(Leaf::Book { book, focus })
                 }
                 Leaf::Kept => Some(leaf),
             })
@@ -558,6 +650,28 @@ impl Browsing {
         }
     }
 
+    /// The buttons of the page of a book.
+    pub fn book_actions(&self, book: usize) -> &'static [BookAction] {
+        let album = self.records.books().get(book);
+        if album.is_some_and(|album| self.books.heard(album).is_some()) {
+            &[BookAction::Listen, BookAction::Restart, BookAction::Mark]
+        } else {
+            &[BookAction::Listen, BookAction::Mark]
+        }
+    }
+
+    /// The page of a book, whose chapters are one under the other.
+    fn book_layout(&self, book: usize) -> Layout<'static, BookAction> {
+        let album = self.records.books().get(book);
+        let known = album.and_then(|album| self.books.of(album));
+        Layout {
+            actions: self.book_actions(book),
+            held: known.map_or(0, |book| book.chapters().len()),
+            columns: 1,
+            is_upright: self.menu.is_upright,
+        }
+    }
+
     /// Whether some of these songs can be copied.
     pub fn has_download(&self, of: Of) -> bool {
         of_server(&songs_of(&self.records, of)).next().is_some()
@@ -593,7 +707,11 @@ impl Browsing {
                 About::Downloaded => Kind::Downloaded,
                 About::Added => Kind::Added,
             };
-            search::Row::cards(kind, row.albums.clone())
+            let albums = row.cards.iter().filter_map(|card| match card {
+                Card::Album(place) => Some(*place),
+                Card::Book(_) => None,
+            });
+            search::Row::cards(kind, albums.collect())
         });
         rows.collect()
     }
@@ -617,15 +735,21 @@ impl Browsing {
     /// Makes the rows of the home, and leaves the focus on the same album, or on its
     /// neighbour once it is gone.
     fn arrange(&mut self) {
+        let albums = |albums: Vec<usize>| albums.into_iter().map(Card::Album);
+        let books = self.books.under_way(&self.records).into_iter();
+        let played = albums(self.records.played(&self.played));
         let rows = [
-            (About::Played, self.records.played(&self.played)),
-            (About::Downloaded, self.records.albums_of(&self.downloaded)),
+            (About::Played, books.map(Card::Book).chain(played).collect()),
+            (
+                About::Downloaded,
+                albums(self.records.albums_of(&self.downloaded)).collect(),
+            ),
             (About::Added, self.records.added().to_vec()),
         ];
-        let rows = rows.into_iter().filter(|(_, albums)| !albums.is_empty());
-        let rows = rows.map(|(about, albums)| Row { about, albums }).collect();
+        let rows = rows.into_iter().filter(|(_, cards)| !cards.is_empty());
+        let rows = rows.map(|(about, cards)| Row { about, cards }).collect();
         self.rows.renew(rows, |old, column, new| {
-            nearest(&old.albums, column, &new.albums)
+            nearest(&old.cards, column, &new.cards)
         });
     }
 
@@ -650,6 +774,7 @@ impl Browsing {
             }
             (Target::Cell(place), None) => {
                 let (focus, count) = match self.section() {
+                    Section::Books => (&mut self.book, self.records.books().len()),
                     Section::Albums => (&mut self.album, self.records.albums().len()),
                     Section::Artists => (&mut self.artist, self.records.artists().len()),
                     Section::Playlists => (&mut self.playlist, self.records.playlists().len()),
@@ -675,6 +800,20 @@ impl Browsing {
                     Spot::Action(action) => focus.point_at_action(action),
                 }
                 self.turn(Leaf::Songs { of, focus });
+            }
+            (Target::Spot(Spot::Song(chapter)), Some(Leaf::Book { book, mut focus })) => {
+                if chapter >= self.book_layout(book).held {
+                    return false;
+                }
+                focus.point_at_held(chapter);
+                self.turn(Leaf::Book { book, focus });
+            }
+            (Target::BookAction(action), Some(Leaf::Book { book, mut focus })) => {
+                if !self.book_actions(book).contains(&action) {
+                    return false;
+                }
+                focus.point_at_action(action);
+                self.turn(Leaf::Book { book, focus });
             }
             (Target::Key(key), None) if self.section() == Section::Search => {
                 if !self.search.point_at_key(key) {
@@ -732,6 +871,9 @@ impl Browsing {
             }
             (Some(Leaf::Songs { of, focus }), _) => {
                 self.press_on_songs(of, focus, button, repeats);
+            }
+            (Some(Leaf::Book { book, focus }), _) => {
+                self.press_on_book(book, focus, button, repeats);
             }
             (Some(Leaf::Kept), _) => self.press_on_kept(button),
             (None, Some(_)) => self.press_in_menu(button),
@@ -811,19 +953,20 @@ impl Browsing {
                 (Spot::Action(_), Of::Album(album)) => On::Album(album),
                 (Spot::Action(_), Of::Playlist(playlist)) => On::Playlist(playlist),
             }),
-            (Some(Leaf::Kept), ..)
+            (Some(Leaf::Kept | Leaf::Book { .. }), ..)
             | (None, Some(_), _)
-            | (.., Section::Downloads | Section::Settings) => None,
-            (.., Section::Home) => {
-                let (row, column) = self.rows.focused()?;
-                row.albums.get(column).copied().map(On::Album)
-            }
+            | (.., Section::Books | Section::Downloads | Section::Settings) => None,
+            (.., Section::Home) => match self.featured()? {
+                Card::Album(album) => Some(On::Album(album)),
+                Card::Book(_) => None,
+            },
             (.., Section::Albums) => Some(On::Album(self.album)),
             (.., Section::Artists) => Some(On::Artist(self.artist)),
             (.., Section::Playlists) => Some(On::Playlist(self.playlist)),
             (.., Section::Search) => Some(match self.search.found()? {
                 Hit::Artist(artist) => On::Artist(artist),
                 Hit::Album(album) => On::Album(album),
+                Hit::Book(_) => return None,
                 Hit::Song(album, song) => On::Song(Of::Album(album), song),
             }),
         }
@@ -966,6 +1109,16 @@ impl Browsing {
             (_, Section::Search) => self.press_on_search(button),
             (_, Section::Settings) => self.press_on_settings(button),
             (_, Section::Downloads) => self.press_on_kept(button),
+            (_, Section::Books) => {
+                let books = self.records.books().len();
+                match button {
+                    Button::Confirm => self.open_book(self.book),
+                    _ => match walk(self.book, books, self.columns, button) {
+                        Some(book) => self.book = book,
+                        None => self.leave_page(button),
+                    },
+                }
+            }
             (_, Section::Albums) => {
                 let albums = self.records.albums().len();
                 match button {
@@ -1008,6 +1161,7 @@ impl Browsing {
                 self.leaves.push(Leaf::Artist { artist, focus: 0 });
             }
             Found::Open(Hit::Album(album)) => self.open(Of::Album(album)),
+            Found::Open(Hit::Book(book)) => self.open_book(book),
             // The rest of its album comes after it.
             Found::Open(Hit::Song(album, song)) => {
                 self.play(Of::Album(album), |tracks| Queue::new(tracks, song));
@@ -1050,10 +1204,12 @@ impl Browsing {
 
     fn press_on_home(&mut self, button: Button) {
         if button == Button::Confirm
-            && let Some((row, column)) = self.rows.focused()
+            && let Some(card) = self.featured()
         {
-            let album = row.albums.get(column).copied();
-            self.open(Of::Album(album.unwrap_or_default()));
+            match card {
+                Card::Album(album) => self.open(Of::Album(album)),
+                Card::Book(book) => self.open_book(book),
+            }
         } else if !self.rows.press(button) {
             self.leave_page(button);
         }
@@ -1104,6 +1260,58 @@ impl Browsing {
                     self.nudge(button);
                 }
             }
+        }
+    }
+
+    fn press_on_book(
+        &mut self,
+        book: usize,
+        mut focus: Focus<BookAction>,
+        button: Button,
+        repeats: bool,
+    ) {
+        match (button, focus.held()) {
+            (Button::Back, _) => {
+                self.leaves.pop();
+            }
+            (Button::Confirm, Some(chapter)) => {
+                self.reading = Some((book, Start::Chapter(chapter)));
+            }
+            (Button::Confirm, None) => match focus.action() {
+                BookAction::Listen => self.reading = Some((book, Start::Resume)),
+                BookAction::Restart => self.reading = Some((book, Start::Beginning)),
+                BookAction::Mark => {
+                    if let Some(album) = self.records.books().get(book) {
+                        let is_finished = self.books.is_finished(album);
+                        self.books.mark(album, !is_finished);
+                        self.signs.push(Sign::Books);
+                        self.arrange();
+                        let actions = self.book_actions(book);
+                        if !actions.contains(&focus.action()) {
+                            focus.point_at_action(BookAction::Mark);
+                        }
+                        self.turn(Leaf::Book { book, focus });
+                    }
+                }
+            },
+            _ => {
+                if focus.press(button, repeats, &self.book_layout(book)) {
+                    self.turn(Leaf::Book { book, focus });
+                } else {
+                    self.nudge(button);
+                }
+            }
+        }
+    }
+
+    /// Opens the page of a book, whose chapters are looked for if they are not known
+    /// yet.
+    fn open_book(&mut self, book: usize) {
+        let focus = Focus::new(BookAction::Listen);
+        self.leaves.push(Leaf::Book { book, focus });
+        let album = self.records.books().get(book);
+        if album.is_some_and(|album| self.books.is_to_read(album)) {
+            self.signs.push(Sign::Chapters(book));
         }
     }
 
@@ -1187,7 +1395,7 @@ fn walk(focus: usize, count: usize, columns: usize, button: Button) -> Option<us
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::time::Duration;
 
     use super::*;
     use crate::library::{Clue, Song};
@@ -1364,7 +1572,7 @@ mod tests {
         }
         assert_eq!(browsing.played(), ["Sea 2", "Dawn 2"]);
         assert_eq!(browsing.rows().all()[0].about, About::Played);
-        assert_eq!(browsing.rows().all()[0].albums, [3, 0]);
+        assert_eq!(browsing.rows().all()[0].cards, [3, 0].map(Card::Album));
         // The focus stays where it was.
         assert_eq!((browsing.rows().row(), browsing.rows().column(1)), (1, 1));
         press(&mut browsing, &[Button::Back, Button::Down]);
@@ -1653,7 +1861,10 @@ mod tests {
         };
         let focus = |browsing: &Browsing| {
             let row = &browsing.rows().all()[browsing.rows().row()];
-            let album = browsing.featured().and_then(|album| album.title.clone());
+            let Some(Card::Album(album)) = browsing.featured() else {
+                panic!("no album has the focus");
+            };
+            let album = browsing.records().albums()[album].title.clone();
             (row.about, album.unwrap_or_default())
         };
         let downloaded = |album: &str| (About::Downloaded, album.to_owned());
@@ -1791,5 +2002,69 @@ mod tests {
         assert_eq!(spot(&browsing), Some(Spot::Action(Action::More)));
         press(&mut browsing, &[Button::Up]);
         assert_eq!(spot(&browsing), Some(Spot::Action(Action::Listen)));
+    }
+
+    /// A book of two files, beside an album.
+    fn with_book() -> Browsing {
+        let file = |id: &str| {
+            track(Song {
+                id: id.into(),
+                kind: crate::library::Kind::Book,
+                title: id.into(),
+                album: Some("Reef".into()),
+                length: Duration::from_secs(100),
+                ..Song::default()
+            })
+        };
+        let album = track(Song {
+            id: "song".into(),
+            album: Some("Tides".into()),
+            ..Song::default()
+        });
+        let clue = Clue::Song("one".into());
+        let mut browsing = Browsing::default();
+        let tracks = vec![file("one"), file("two"), album];
+        browsing.renew(Records::new(tracks, &[clue]));
+        browsing
+    }
+
+    #[test]
+    fn a_book_opens_from_the_home_and_is_read_from_a_chapter() {
+        let mut browsing = with_book();
+        assert_eq!(browsing.featured(), Some(Card::Book(0)));
+        press(&mut browsing, &[Button::Confirm]);
+        assert!(matches!(browsing.leaf(), Some(Leaf::Book { book: 0, .. })));
+        assert_eq!(browsing.take_signs(), [Sign::Chapters(0)]);
+        press(&mut browsing, &[Button::Confirm]);
+        assert_eq!(browsing.take_reading(), Some((0, Start::Resume)));
+        press(
+            &mut browsing,
+            &[Button::Down, Button::Down, Button::Confirm],
+        );
+        assert_eq!(browsing.take_reading(), Some((0, Start::Chapter(1))));
+        press(&mut browsing, &[Button::Back]);
+        assert_eq!(browsing.leaf(), None);
+    }
+
+    #[test]
+    fn a_book_is_marked_as_heard_and_back() {
+        let mut browsing = with_book();
+        press(&mut browsing, &[Button::Confirm, Button::Right]);
+        for is_finished in [true, false] {
+            press(&mut browsing, &[Button::Confirm]);
+            let album = &browsing.records().books()[0];
+            assert_eq!(browsing.books().is_finished(album), is_finished);
+        }
+    }
+
+    #[test]
+    fn a_book_has_its_page_in_the_menu_and_the_search_finds_it() {
+        let mut browsing = with_book();
+        assert!(browsing.pages().contains(&Section::Books));
+        assert!(browsing.point(Target::Entry(Section::Search)));
+        press(&mut browsing, &[Button::Confirm]);
+        browsing.look_for("reef");
+        let row = browsing.search().rows().first();
+        assert_eq!(row.and_then(|row| row.hit(0)), Some(Hit::Book(0)));
     }
 }

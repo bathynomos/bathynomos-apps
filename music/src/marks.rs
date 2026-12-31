@@ -8,7 +8,7 @@ use libmpv2::Mpv;
 use libmpv2::events::Event;
 use tracing::warn;
 
-use crate::library::Song;
+use crate::library::{Album, Song};
 use crate::track::Track;
 
 /// A server that is slow to answer has given up by then, in seconds.
@@ -37,8 +37,8 @@ pub fn book_of(files: &[Track]) -> Book {
 }
 
 /// The same before anything is read in them.
-pub fn plain_book_of(files: &[Track]) -> Book {
-    let files = files.iter().map(|track| file_of(track.song(), Vec::new()));
+pub fn plain_book_of(album: &Album) -> Book {
+    let files = album.songs.iter().map(|song| file_of(song, Vec::new()));
     Book::new(files.collect())
 }
 

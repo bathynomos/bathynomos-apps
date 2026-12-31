@@ -1,7 +1,7 @@
 //! What the window holds: what the listener has and what plays, the server that they
 //! link, the threads that work for them, and who holds which button.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -18,7 +18,6 @@ use bathynomos_design::text_entry::{Arrangement, Input};
 use bathynomos_kit::activity::{self, Item, Journal};
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::network::MobileData;
-use bathynomos_kit::notes::Notes;
 use bathynomos_kit::worker::Worker;
 use bathynomos_kit::{files, http};
 use bathynomos_kit_ui::keyboard::{self, Letters};
@@ -28,7 +27,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{error, info, warn};
 
-use crate::browsing::{self, Browsing, Leaf, Section};
+use crate::books::Books;
+use crate::browsing::{self, Browsing, Leaf, Section, Start};
 use crate::covers::Covers;
 use crate::downloads::{Downloads, Progress};
 use crate::hearing::{self, Hearing};
@@ -158,10 +158,6 @@ pub struct Stage {
     trouble: Option<Trouble>,
     linking: Option<Linking>,
     hearing: Hearing,
-    /// What is remembered of each book, by its identifier.
-    bookmarks: Option<Notes<Bookmark>>,
-    /// Those whose chapters were read, by their identifiers.
-    books: HashMap<String, Arc<Book>>,
     letters: Option<Letters>,
     /// The listener is asked, and is on the button that does it.
     question: Option<(Question, bool)>,
@@ -202,7 +198,7 @@ impl Stage {
         self.account = kept(&kept_in.join(account::KEPT));
         self.awaits_server = self.account.is_some();
         self.letters = Some(Letters::open(kept_in.join(LETTERS), language));
-        self.bookmarks = Some(Notes::open(kept_in.join(BOOKS))?);
+        self.browsing.open_books(Books::open(&kept_in.join(BOOKS))?);
         self.list = kept(&kept_in.join(LIST)).unwrap_or_default();
         if let Some(kept) = &self.kept_covers {
             let listener = self.account.as_ref().map(Account::listener);
@@ -388,7 +384,7 @@ impl Stage {
             News::Book(id, book) => {
                 let book = Arc::new(book);
                 self.playing.learn_book(&id, Arc::clone(&book));
-                self.books.insert(id, book);
+                self.browsing.learn_book(id, book);
                 self.edition += 1;
             }
             News::Sources(Told::Records {
@@ -713,10 +709,18 @@ impl Stage {
                         }
                     }
                     browsing::Sign::Fill => self.fill(),
+                    browsing::Sign::Chapters(book) => self.read_chapters(book),
+                    browsing::Sign::Books => {
+                        self.edition += 1;
+                        self.write_bookmarks();
+                    }
                 }
             }
             if let Some(queue) = self.browsing.take_chosen() {
                 self.play(queue);
+            }
+            if let Some((book, start)) = self.browsing.take_reading() {
+                self.listen(book, start);
             }
             if let Some((rank, songs)) = self.browsing.take_added() {
                 self.playing.add(rank, songs);
@@ -833,43 +837,64 @@ impl Stage {
         self.is_on_player = true;
     }
 
-    /// The book of the records at this place, whose chapters are looked for if they are
-    /// not known yet.
-    fn book_at(&self, place: usize) -> Option<(&Album, Arc<Book>)> {
+    /// Looks for the chapters of the book at this place in its files.
+    fn read_chapters(&self, place: usize) {
         let records = self.browsing.records();
-        let album = records.books().get(place)?;
-        if let Some(book) = self.books.get(&album.id) {
-            return Some((album, Arc::clone(book)));
+        if let (Some(album), Some(threads)) = (records.books().get(place), &self.threads) {
+            threads.read_book(album.id.clone(), records.tracks_of(album));
         }
-        let files = records.tracks_of(album);
-        let book = Arc::new(marks::plain_book_of(&files));
-        if let Some(threads) = &self.threads {
-            threads.read_book(album.id.clone(), files);
-        }
-        Some((album, book))
     }
 
-    /// Reads this book to the listener, from where they stopped.
-    pub fn listen(&mut self, place: usize) {
-        let Some((album, book)) = self.book_at(place) else {
+    /// Reads the book at this place to the listener.
+    fn listen(&mut self, place: usize, start: Start) {
+        let records = self.browsing.records();
+        let books = self.browsing.books();
+        let Some(album) = records.books().get(place) else {
             return;
         };
-        let files = self.browsing.records().tracks_of(album);
-        let id = album.id.clone();
-        let kept = self.bookmarks.as_ref().and_then(|kept| kept.of(&id));
-        let start = kept.as_ref().map(|kept| book.resume(&kept.place));
-        let speed = kept.map_or(1.0, |kept| kept.speed);
-        let listening = Listening::new(id, book, speed, start.unwrap_or_default());
-        self.playing.listen(listening, files);
+        let Some(book) = books.of(album) else {
+            return;
+        };
         self.is_on_player = true;
+        let is_open = self
+            .playing
+            .listening()
+            .is_some_and(|it| it.id() == album.id);
+        if is_open && start == Start::Resume && !self.playing.has_ended() {
+            if !self.playing.is_playing() {
+                self.playing.toggle();
+            }
+            return;
+        }
+        let bookmark = books.bookmark(album);
+        let from = match start {
+            Start::Resume => bookmark.as_ref().map(|it| book.resume(&it.place)),
+            Start::Beginning => None,
+            Start::Chapter(chapter) => {
+                let chapter = book.chapters().get(chapter);
+                chapter.map(|chapter| (chapter.file, chapter.start))
+            }
+        };
+        let speed = bookmark.map_or(1.0, |it| it.speed);
+        let from = from.unwrap_or_default();
+        let listening = Listening::new(album.id.clone(), Arc::clone(book), speed, from);
+        let files = records.tracks_of(album);
+        if books.is_to_read(album) {
+            self.read_chapters(place);
+        }
+        self.playing.listen(listening, files);
     }
 
     fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
-        let (Some(books), Some(threads)) = (&mut self.bookmarks, &self.threads) else {
-            return;
-        };
-        books.put(id, Some(bookmark));
-        threads.keep(BOOKS, Some(books.all()));
+        self.browsing.keep_book(id, bookmark);
+        self.edition += 1;
+        self.write_bookmarks();
+    }
+
+    fn write_bookmarks(&self) {
+        if let Some(threads) = &self.threads {
+            threads.keep(BOOKS, Some(self.browsing.books().bookmarks().clone()));
+        }
     }
 
     /// Tells the server what it could not be told before.
@@ -888,7 +913,10 @@ impl Stage {
             let listener = account.map(Account::listener).unwrap_or_default();
             let song = listened.track.song();
             let (item, is_whole) = match self.book_of(song) {
-                Some(book) => (item_of_book(&listener, book), self.is_finished(book)),
+                Some(book) => (
+                    item_of_book(&listener, book),
+                    self.browsing.books().is_finished(book),
+                ),
                 None => (item(&listener, song), listened.is_counted),
             };
             let (zone, spent) = (TimeZone::system(), listened.spent);
@@ -905,12 +933,6 @@ impl Stage {
         let is_book = file.kind == Kind::Book;
         let place = records.book_of(&file.id).filter(|_| is_book);
         records.books().get(place?)
-    }
-
-    fn is_finished(&self, book: &Album) -> bool {
-        let bookmarks = self.bookmarks.as_ref();
-        let bookmark = bookmarks.and_then(|bookmarks| bookmarks.of(&book.id));
-        bookmark.is_some_and(|bookmark| bookmark.place.is_finished)
     }
 
     fn remember(&mut self) {

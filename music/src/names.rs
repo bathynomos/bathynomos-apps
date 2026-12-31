@@ -16,10 +16,12 @@ pub struct Names {
     albums: Vec<(String, String)>,
     /// The place of the album of each, its own there, and its title.
     songs: Vec<(usize, usize, String)>,
+    /// The title of each, then its author.
+    books: Vec<(String, String)>,
 }
 
 impl Names {
-    pub fn of(library: &Library, artists: &[Artist]) -> Self {
+    pub fn of(library: &Library, books: &Library, artists: &[Artist]) -> Self {
         let albums = library.albums.iter();
         let words = |name: &Option<String>| words_of(name.as_deref().unwrap_or_default());
         let songs = albums.clone().enumerate().flat_map(|(place, album)| {
@@ -30,6 +32,11 @@ impl Names {
             artists: artists.iter().map(|it| words_of(&it.name)).collect(),
             songs: songs.collect(),
             albums: albums
+                .map(|it| (words(&it.title), words(&it.artist)))
+                .collect(),
+            books: books
+                .albums
+                .iter()
                 .map(|it| (words(&it.title), words(&it.artist)))
                 .collect(),
         }
@@ -44,10 +51,12 @@ impl Names {
 
     /// Those with such a title, then those of such an artist.
     pub fn albums(&self, text: &str) -> Vec<usize> {
-        let ranks = self.albums.iter().map(|(title, artist)| {
-            rank(title, text).or_else(|| rank(artist, text).map(|rank| 2 + rank))
-        });
-        best(ranks.enumerate(), MOST_CARDS)
+        works(&self.albums, text)
+    }
+
+    /// The same among the books.
+    pub fn books(&self, text: &str) -> Vec<usize> {
+        works(&self.books, text)
     }
 
     pub fn songs(&self, text: &str) -> Vec<(usize, usize)> {
@@ -55,6 +64,13 @@ impl Names {
         let ranks = songs.map(|(album, song, title)| ((*album, *song), rank(title, text)));
         best(ranks, MOST_SONGS)
     }
+}
+
+fn works(works: &[(String, String)], text: &str) -> Vec<usize> {
+    let ranks = works
+        .iter()
+        .map(|(title, maker)| rank(title, text).or_else(|| rank(maker, text).map(|rank| 2 + rank)));
+    best(ranks.enumerate(), MOST_CARDS)
 }
 
 /// How well a name has a word that starts as `text`: the names that start so come

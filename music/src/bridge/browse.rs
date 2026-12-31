@@ -12,13 +12,15 @@ use cxx_qt::CxxQtType;
 
 use super::music::ffi::{self, Music};
 use super::music::{cover_of, index_or_none};
-use crate::browsing::{About, Action, Browsing, Leaf, Of, Section, Setting, Spot};
+use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot};
 use crate::library::Album;
+use crate::records::Card;
 use crate::track::Track;
 
 fn section(section: Section) -> ffi::Section {
     match section {
         Section::Home => ffi::Section::Home,
+        Section::Books => ffi::Section::Books,
         Section::Albums => ffi::Section::Albums,
         Section::Artists => ffi::Section::Artists,
         Section::Playlists => ffi::Section::Playlists,
@@ -58,6 +60,33 @@ fn described(browsing: &Browsing, album: Option<&Album>) -> Described {
         .with("length", &album.length.as_secs_f64())
 }
 
+/// Its `title`, its `artist`, who wrote it, its `cover`, its `length` in seconds, whether
+/// it is `finished`, and, if the listener is somewhere in it, how much of it they heard,
+/// from 0 to 1 (`heard`), what is `left`, in seconds, and the number of the `chapter` they
+/// are in.
+fn described_book(browsing: &Browsing, album: Option<&Album>) -> Described {
+    let Some(album) = album else {
+        return Described::default();
+    };
+    let books = browsing.books();
+    let cover = browsing.records().face_of(album).map(cover_of);
+    let told = Described::default()
+        .with("book", &true)
+        .text_if("title", album.title.as_deref())
+        .text_if("artist", album.artist.as_deref())
+        .text_if("cover", cover.as_deref())
+        .with("length", &album.length.as_secs_f64())
+        .with("finished", &books.is_finished(album));
+    let place = books.bookmark(album).map(|it| it.place);
+    let (Some(book), Some(heard), Some(place)) = (books.of(album), books.heard(album), place)
+    else {
+        return told;
+    };
+    told.with("heard", &heard.div_duration_f64(book.length()))
+        .with("left", &(book.length() - heard).as_secs_f64())
+        .number("chapter", book.chapter_of(&place).unwrap_or_default() + 1)
+}
+
 impl Music {
     fn browsing(&self) -> &Browsing {
         &self.rust().stage.browsing
@@ -66,6 +95,46 @@ impl Music {
     fn album(&self, place: Option<usize>) -> Described {
         let albums = self.browsing().records().albums();
         described(self.browsing(), place.and_then(|place| albums.get(place)))
+    }
+
+    fn card(&self, card: Option<Card>) -> Described {
+        let (browsing, records) = (self.browsing(), self.browsing().records());
+        match card {
+            Some(Card::Book(place)) => described_book(browsing, records.books().get(place)),
+            Some(Card::Album(place)) => self.album(Some(place)),
+            None => Described::default(),
+        }
+    }
+
+    pub fn book_at(&self, place: i32) -> Described {
+        self.card(usize::try_from(place).ok().map(Card::Book))
+    }
+
+    /// Its `title`, or nothing when only its `number` tells it, its `length` in seconds,
+    /// and whether the listener is in it (`current`).
+    pub fn chapter_of(&self, book: i32, index: i32) -> Described {
+        let browsing = self.browsing();
+        let find = || {
+            let album = browsing
+                .records()
+                .books()
+                .get(usize::try_from(book).ok()?)?;
+            let index = usize::try_from(index).ok()?;
+            let book = browsing.books().of(album)?;
+            Some((album, book, index, book.chapters().get(index)?))
+        };
+        let Some((album, book, index, chapter)) = find() else {
+            return Described::default();
+        };
+        let place = browsing.books().bookmark(album).map(|it| it.place);
+        let current = place
+            .filter(|place| !place.is_finished)
+            .and_then(|place| book.chapter_of(&place));
+        Described::default()
+            .text_if("title", chapter.title.as_deref())
+            .number("number", index + 1)
+            .with("length", &chapter.length.as_secs_f64())
+            .with("current", &(current == Some(index)))
     }
 
     /// The page of the menu (`section`) and how many there are beside the search
@@ -94,7 +163,8 @@ impl Music {
             .number("pages", browsing.pages().len().saturating_sub(1))
             .number("rows", browsing.rows().all().len())
             .number("row", browsing.rows().row())
-            .with("featured", &described(browsing, browsing.featured()))
+            .with("featured", &self.card(browsing.featured()))
+            .number("books", records.books().len())
             .number("albums", records.albums().len())
             .number("artists", records.artists().len())
             .number("playlists", records.playlists().len())
@@ -114,6 +184,22 @@ impl Music {
                 .with("leaf", &ffi::Leaf::Artist.repr)
                 .number("artist", artist)
                 .number("card", focus),
+            Some(Leaf::Book { book, focus }) => {
+                let album = records.books().get(book);
+                let known = album.and_then(|album| browsing.books().of(album));
+                let spot = match (focus.held(), focus.action()) {
+                    (Some(_), _) => ffi::Spot::Song,
+                    (None, BookAction::Listen) => ffi::Spot::Listen,
+                    (None, BookAction::Restart) => ffi::Spot::Restart,
+                    (None, BookAction::Mark) => ffi::Spot::Mark,
+                };
+                told.with("leaf", &ffi::Leaf::Book.repr)
+                    .number("book", book)
+                    .with("spot", &spot.repr)
+                    .with("song", &index_or_none(focus.held()))
+                    .number("place", focus.place())
+                    .number("chapters", known.map_or(0, |book| book.chapters().len()))
+            }
             Some(Leaf::Kept) => told
                 .with("leaf", &ffi::Leaf::Kept.repr)
                 .text("kept", browsing.kept().open_album().unwrap_or_default()),
@@ -158,7 +244,7 @@ impl Music {
         };
         Described::default()
             .with("about", &about.repr)
-            .number("count", row.albums.len())
+            .number("count", row.cards.len())
     }
 
     pub fn column_of(&self, row: i32) -> i32 {
@@ -173,9 +259,9 @@ impl Music {
                 .rows()
                 .all()
                 .get(usize::try_from(row).ok()?)?;
-            row.albums.get(usize::try_from(column).ok()?).copied()
+            row.cards.get(usize::try_from(column).ok()?).copied()
         };
-        self.album(place())
+        self.card(place())
     }
 
     pub fn album_at(&self, place: i32) -> Described {
