@@ -23,6 +23,17 @@ pub struct Place {
     pub heard: Timestamp,
 }
 
+/// What is remembered of a book that was listened to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Bookmark {
+    pub place: Place,
+    /// One being as it was recorded.
+    pub speed: f64,
+}
+
+/// Those that the listener is offered.
+pub const SPEEDS: [f64; 6] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chapter {
     /// `None` when nothing names it: it is then told by its number.
@@ -100,6 +111,10 @@ impl Book {
         &self.chapters
     }
 
+    pub fn files(&self) -> &[File] {
+        &self.files
+    }
+
     pub fn length(&self) -> Duration {
         self.files.iter().map(|file| file.length).sum()
     }
@@ -109,6 +124,22 @@ impl Book {
         self.chapters
             .iter()
             .rposition(|it| it.file == file && it.start <= at)
+    }
+
+    /// The file, and the place in it, this far from another one, in seconds. It never
+    /// leaves the book.
+    pub fn away_from(&self, file: usize, at: Duration, distance: f64) -> (usize, Duration) {
+        let before: Duration = self.files.iter().take(file).map(|it| it.length).sum();
+        let to = (before + at).as_secs_f64() + distance;
+        let mut to = Duration::try_from_secs_f64(to).unwrap_or_default();
+        let last = self.files.len().saturating_sub(1);
+        for (place, file) in self.files.iter().enumerate() {
+            if to < file.length || place == last {
+                return (place, to.min(file.length));
+            }
+            to -= file.length;
+        }
+        (0, Duration::ZERO)
     }
 
     /// How much of the book comes before this place. `None` when its file is gone.
@@ -219,6 +250,18 @@ mod tests {
         assert_eq!(book.chapter_at(0, minutes(10)), Some(1));
         assert_eq!(book.chapter_at(1, minutes(3)), Some(3));
         assert_eq!(book.chapter_at(2, Duration::ZERO), None);
+    }
+
+    #[test]
+    fn a_step_goes_from_file_to_file_and_stays_in_the_book() {
+        let book = book();
+        let second = Duration::from_secs(1);
+        let near_end = minutes(40) - 10 * second;
+        assert_eq!(book.away_from(0, near_end, 30.0), (1, 20 * second));
+        assert_eq!(book.away_from(1, 5 * second, -15.0), (0, near_end));
+        assert_eq!(book.away_from(0, second, -15.0), (0, Duration::ZERO));
+        let end = (1, minutes(20));
+        assert_eq!(book.away_from(1, minutes(20) - second, 30.0), end);
     }
 
     #[test]

@@ -74,8 +74,9 @@ impl Hearing {
         }
     }
 
-    /// The song is at this place, in seconds.
-    pub fn reach(&mut self, place: f64, now: Timestamp) -> Option<(Track, Heard)> {
+    /// The song is at this place, in seconds, and goes this much faster than it was
+    /// recorded.
+    pub fn reach(&mut self, place: f64, speed: f64, now: Timestamp) -> Option<(Track, Heard)> {
         let Some(current) = &mut self.current else {
             return None;
         };
@@ -83,7 +84,9 @@ impl Hearing {
         current.place = place;
         if (0.0..LEAP).contains(&step) {
             current.heard += step;
-            current.spent.add(now, Duration::from_secs_f64(step));
+            current
+                .spent
+                .add(now, Duration::from_secs_f64(step / speed));
         }
         let length = current.track.song().length.as_secs_f64();
         let enough = if length > 0.0 {
@@ -151,7 +154,7 @@ mod tests {
 
     /// What is told of a song that is heard from one second to another.
     fn hear(hearing: &mut Hearing, from: u32, to: u32) -> Vec<Heard> {
-        let told = (from..=to).filter_map(|second| hearing.reach(f64::from(second), SINCE));
+        let told = (from..=to).filter_map(|second| hearing.reach(f64::from(second), 1.0, SINCE));
         told.map(|(_, heard)| heard).collect()
     }
 
@@ -185,7 +188,7 @@ mod tests {
         let song = song(100);
         hearing.start(&song, SINCE);
         assert_eq!(hearing.start(&song, SINCE), None);
-        hearing.reach(1.0, SINCE);
+        hearing.reach(1.0, 1.0, SINCE);
         let stopped = Heard::Stopped(Duration::from_secs(1));
         assert_eq!(hearing.stop(), Some((song, stopped)));
         assert_eq!(hearing.stop(), None);
@@ -210,7 +213,7 @@ mod tests {
         let mut hearing = Hearing::default();
         let song = song(100);
         hearing.start(&song, SINCE);
-        hearing.reach(1.0, SINCE);
+        hearing.reach(1.0, 1.0, SINCE);
         let stopped = Heard::Stopped(Duration::from_secs(1));
         let of_drive = track(Song::default());
         assert_eq!(hearing.start(&of_drive, SINCE), Some((song, stopped)));

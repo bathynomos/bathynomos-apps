@@ -22,7 +22,7 @@ use crate::held::Act;
 use crate::linking::Linking;
 use crate::lyrics::Lyrics;
 use crate::player::Report;
-use crate::playing::{Control, Face, Focus};
+use crate::playing::{Choice, Control, Face, Focus, Way};
 use crate::queue::Repeat;
 use crate::sources::Place;
 use crate::stage::{News, Notice, Question, Stage};
@@ -76,6 +76,7 @@ pub mod ffi {
         Cover,
         Words,
         Queue,
+        Chapters,
     }
 
     /// What has the focus beside the cover.
@@ -90,6 +91,12 @@ pub mod ffi {
         Repeat,
         ToWords,
         ToQueue,
+        /// Those of a book.
+        Backward,
+        Forward,
+        ToChapters,
+        ToSpeed,
+        ToTimer,
     }
 
     #[qenum]
@@ -231,6 +238,8 @@ pub mod ffi {
         Button,
         Setting,
         Control,
+        Value,
+        Chapter,
         Line,
         Upcoming,
         Removal,
@@ -609,6 +618,7 @@ impl Music {
             Face::Cover => ffi::Face::Cover,
             Face::Words => ffi::Face::Words,
             Face::Queue => ffi::Face::Queue,
+            Face::Chapters => ffi::Face::Chapters,
         }
     }
 
@@ -620,8 +630,13 @@ impl Music {
             Focus::Control(Control::Play) => ffi::Focus::Play,
             Focus::Control(Control::Next) => ffi::Focus::ToNext,
             Focus::Control(Control::Repeat) => ffi::Focus::Repeat,
-            Focus::Way(Face::Words) => ffi::Focus::ToWords,
-            Focus::Way(Face::Queue | Face::Cover) => ffi::Focus::ToQueue,
+            Focus::Control(Control::Back) => ffi::Focus::Backward,
+            Focus::Control(Control::Forward) => ffi::Focus::Forward,
+            Focus::Way(Way::To(Face::Words)) => ffi::Focus::ToWords,
+            Focus::Way(Way::To(Face::Queue | Face::Cover)) => ffi::Focus::ToQueue,
+            Focus::Way(Way::To(Face::Chapters)) => ffi::Focus::ToChapters,
+            Focus::Way(Way::Choose(Choice::Speed)) => ffi::Focus::ToSpeed,
+            Focus::Way(Way::Choose(Choice::Timer)) => ffi::Focus::ToTimer,
         }
     }
 
@@ -689,7 +704,7 @@ impl Music {
     }
 
     pub fn leads_to_words(&self) -> bool {
-        self.stage.playing.ways().contains(&Face::Words)
+        self.stage.playing.ways().contains(&Way::To(Face::Words))
     }
 
     pub fn timed(&self) -> bool {

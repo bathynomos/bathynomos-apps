@@ -31,6 +31,7 @@ pub enum Kind {
     Episode,
     Channel,
     Book,
+    Audiobook,
     Song,
 }
 

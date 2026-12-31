@@ -1,12 +1,17 @@
 //! The screen of the song that plays: its cover, its words, and the queue. It
 //! decides what each button does, and leaves the rest to the threads and the view.
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use bathynomos_audio_core::book::{Book, Bookmark, File, SPEEDS};
+use bathynomos_audio_core::timer::{self, Step, Until};
 use bathynomos_controller::buttons::{Button, Repeat as Held};
 use bathynomos_design::navigation::Direction;
+use jiff::Timestamp;
 
 use crate::browsing::Rank;
+use crate::listening::Listening;
 use crate::lyrics::Lyrics;
 use crate::playback::{Order, Playback, Ticket};
 use crate::player::Report;
@@ -20,6 +25,13 @@ const STEP: f64 = 5.0;
 const LONG_STEP: f64 = 15.0;
 /// The listener who looks for a place never ends the song, in seconds.
 const END: f64 = 1.0;
+/// How far back and forward the buttons go in a book, in seconds.
+const BACK: f64 = 15.0;
+const FORWARD: f64 = 30.0;
+/// An application that ends all at once forgets no more of a book than this.
+const KEPT_EVERY: Duration = Duration::from_secs(10);
+/// Past this much of a chapter, in seconds, going back starts it again.
+const STARTED: f64 = 3.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Face {
@@ -27,13 +39,18 @@ pub enum Face {
     Cover,
     Words,
     Queue,
+    /// Those of a book.
+    Chapters,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Control {
     Shuffle,
+    /// The song before, or the chapter.
     Previous,
+    Back,
     Play,
+    Forward,
     Next,
     Repeat,
 }
@@ -46,21 +63,61 @@ const CONTROLS: [Control; 5] = [
     Control::Repeat,
 ];
 
+const BOOK_CONTROLS: [Control; 5] = [
+    Control::Previous,
+    Control::Back,
+    Control::Play,
+    Control::Forward,
+    Control::Next,
+];
+
+/// Where a button beside the cover leads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    To(Face),
+    Choose(Choice),
+}
+
+/// What the listener chooses among a few values for a book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    Speed,
+    /// When it stops by itself: one of [`timer::CHOICES`], or never.
+    Timer,
+}
+
+impl Choice {
+    pub fn count(self) -> usize {
+        match self {
+            Self::Speed => SPEEDS.len(),
+            Self::Timer => timer::CHOICES.len() + 1,
+        }
+    }
+}
+
+const BOOK_WAYS: [Way; 3] = [
+    Way::To(Face::Chapters),
+    Way::Choose(Choice::Speed),
+    Way::Choose(Choice::Timer),
+];
+
 /// What has the focus beside the cover, from the top to the bottom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
     /// The place in the song.
     Bar,
     Control(Control),
-    /// The way to another face.
-    Way(Face),
+    Way(Way),
 }
 
 /// What a finger can touch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Control(Control),
-    Way(Face),
+    Way(Way),
+    /// One of the values of the choice that is open.
+    Value(usize),
+    Chapter(usize),
     /// A line of the words.
     Line(usize),
     /// A song of the queue.
@@ -74,6 +131,8 @@ pub enum Target {
 pub enum Errand {
     Play(Order<Track>),
     FindWords(Track),
+    /// Remembers where the listener is in this book.
+    Keep(String, Bookmark),
 }
 
 /// What the view shows once.
@@ -87,7 +146,13 @@ pub enum Sign {
 
 pub struct Playing {
     playback: Playback<Track>,
+    /// The book that the songs are, if they are one.
+    listening: Option<Listening>,
     face: Face,
+    /// What is being chosen, and the place of the value that has the focus.
+    choice: Option<(Choice, usize)>,
+    /// The chapter that has the focus.
+    chapter: usize,
     focus: Focus,
     /// Those of the current song, once they are found.
     words: Option<Lyrics>,
@@ -104,6 +169,9 @@ pub struct Playing {
     is_on_removal: bool,
     /// The place that the listener looks for in the song, in seconds.
     sought: Option<f64>,
+    loudness: f64,
+    /// When the place in the book was last remembered.
+    kept_at: Option<Instant>,
     errands: Vec<Errand>,
     signs: Vec<Sign>,
 }
@@ -112,7 +180,10 @@ impl Default for Playing {
     fn default() -> Self {
         Self {
             playback: Playback::default(),
+            listening: None,
             face: Face::Cover,
+            choice: None,
+            chapter: 0,
             focus: Focus::Control(Control::Play),
             words: None,
             awaits_words: false,
@@ -121,6 +192,8 @@ impl Default for Playing {
             upcoming: 0,
             is_on_removal: false,
             sought: None,
+            loudness: 1.0,
+            kept_at: None,
             errands: Vec::new(),
             signs: Vec::new(),
         }
@@ -150,9 +223,11 @@ impl Playing {
         self.playback.has_ended()
     }
 
-    /// Where the song is, or the place that the listener looks for, in seconds.
+    /// Where the song or the chapter is, or the place that the listener looks for in it,
+    /// in seconds.
     pub fn position(&self) -> f64 {
-        self.sought.unwrap_or(self.playback.position())
+        let position = self.sought.unwrap_or(self.playback.position());
+        (position - self.span().0).max(0.0)
     }
 
     /// Where the song is, whatever place the listener looks for, in seconds.
@@ -160,10 +235,53 @@ impl Playing {
         self.playback.position()
     }
 
-    /// In seconds; zero when it is not known.
+    /// That of the song or of the chapter, in seconds; zero when it is not known.
     pub fn length(&self) -> f64 {
-        self.song()
-            .map_or(0.0, |track| track.song().length.as_secs_f64())
+        self.span().1
+    }
+
+    /// Where what the bar shows starts in its file, and how long it is, in seconds: the
+    /// song, or the chapter of a book.
+    fn span(&self) -> (f64, f64) {
+        if let Some(chapter) = self.listening.as_ref().and_then(Listening::current) {
+            return (chapter.start.as_secs_f64(), chapter.length.as_secs_f64());
+        }
+        let song = self.song().map(Track::song);
+        (0.0, song.map_or(0.0, |song| song.length.as_secs_f64()))
+    }
+
+    pub fn listening(&self) -> Option<&Listening> {
+        self.listening.as_ref()
+    }
+
+    /// What is being chosen, and the place of the value that has the focus.
+    pub fn choice(&self) -> Option<(Choice, usize)> {
+        self.choice
+    }
+
+    /// The place of the value that there is now.
+    pub fn chosen(&self, choice: Choice) -> Option<usize> {
+        let listening = self.listening.as_ref()?;
+        match choice {
+            Choice::Speed => SPEEDS.iter().position(|&it| it == listening.speed()),
+            Choice::Timer => match listening.timer() {
+                Some(timer) => timer::CHOICES.iter().position(|&it| it == timer.until()),
+                None => Some(timer::CHOICES.len()),
+            },
+        }
+    }
+
+    /// The chapter that has the focus.
+    pub fn chapter_focus(&self) -> usize {
+        self.chapter
+    }
+
+    pub fn controls(&self) -> &'static [Control] {
+        if self.listening.is_some() {
+            &BOOK_CONTROLS
+        } else {
+            &CONTROLS
+        }
     }
 
     pub fn face(&self) -> Face {
@@ -205,12 +323,14 @@ impl Playing {
         (self.upcoming, self.is_on_removal)
     }
 
-    /// The faces that the cover leads to.
-    pub fn ways(&self) -> &'static [Face] {
-        if self.leads_to_words {
-            &[Face::Words, Face::Queue]
+    /// Where the buttons beside the cover lead.
+    pub fn ways(&self) -> &'static [Way] {
+        if self.listening.is_some() {
+            &BOOK_WAYS
+        } else if self.leads_to_words {
+            &[Way::To(Face::Words), Way::To(Face::Queue)]
         } else {
-            &[Face::Queue]
+            &[Way::To(Face::Queue)]
         }
     }
 
@@ -224,16 +344,74 @@ impl Playing {
 
     /// Plays these songs, from the cover.
     pub fn play(&mut self, queue: Queue<Track>) {
-        self.face = Face::Cover;
-        self.focus = Focus::Control(Control::Play);
+        self.close_book();
+        self.show_cover();
         self.change(|playback| playback.play(queue));
     }
 
-    /// Plays these songs too, or now if nothing plays.
+    /// Reads a book to the listener, whose files are these.
+    pub fn listen(&mut self, listening: Listening, files: Vec<Track>) {
+        self.close_book();
+        self.show_cover();
+        let (file, at) = listening.heard();
+        let speed = listening.speed();
+        self.listening = Some(listening);
+        self.order(Order::Speed(speed));
+        self.change(|playback| playback.play_from(Queue::new(files, file), at.as_secs_f64()));
+    }
+
+    /// The chapters of this book were read in its files.
+    pub fn learn_book(&mut self, id: &str, book: Arc<Book>) {
+        let listening = self.listening.as_mut().filter(|it| it.id() == id);
+        if let Some(listening) = listening {
+            // The focus stays on the chapter that is heard.
+            let is_on_current = self.chapter == listening.chapter();
+            listening.learn(book);
+            if is_on_current {
+                self.chapter = listening.chapter();
+            }
+        }
+    }
+
+    /// What plays from now on is not a book any more.
+    fn close_book(&mut self) {
+        self.keep_place();
+        if self.listening.take().is_some() {
+            self.choice = None;
+            self.show_cover();
+            self.order(Order::Speed(1.0));
+            self.be_as_loud(1.0);
+        }
+    }
+
+    /// What is to be remembered of the book that is read, after its identifier.
+    pub fn bookmark(&self) -> Option<(String, Bookmark)> {
+        let listening = self.listening.as_ref()?;
+        let bookmark = listening.bookmark(Timestamp::now())?;
+        Some((listening.id().to_owned(), bookmark))
+    }
+
+    fn keep_place(&mut self) {
+        let bookmark = self.bookmark();
+        let errand = bookmark.map(|(id, bookmark)| Errand::Keep(id, bookmark));
+        self.errands.extend(errand);
+    }
+
+    fn show_cover(&mut self) {
+        self.face = Face::Cover;
+        self.focus = Focus::Control(Control::Play);
+    }
+
+    fn order(&mut self, order: Order<Track>) {
+        self.errands.push(Errand::Play(order));
+    }
+
+    /// Plays these songs too, or now if nothing plays. A book is read to its end first.
     pub fn add(&mut self, rank: Rank, songs: Vec<Track>) {
+        let is_book = self.listening.is_some();
         self.change(|playback| match rank {
-            Rank::Next => playback.insert_next(songs),
-            Rank::Last => playback.extend(songs),
+            Rank::Next if !is_book => playback.insert_next(songs),
+            _ => playback.extend(songs),
         });
     }
 
@@ -249,15 +427,18 @@ impl Playing {
             self.words = words.filter(is_said);
             self.awaits_words = false;
             self.leads_to_words = self.words.is_some();
-            if !self.leads_to_words && self.focus == Focus::Way(Face::Words) {
-                self.focus = Focus::Way(Face::Queue);
+            if !self.leads_to_words && self.focus == Focus::Way(Way::To(Face::Words)) {
+                self.focus = Focus::Way(Way::To(Face::Queue));
             }
         }
     }
 
-    pub fn take(&mut self, report: Report) {
+    pub fn take(&mut self, report: Report, now: Instant) {
         let before = self.queue().upcoming().len();
         self.change(|playback| playback.take(report));
+        if matches!(report, Report::Reached(ticket, _) if self.is_at(ticket)) {
+            self.reach(now);
+        }
         let count = self.queue().upcoming().len();
         // The focus stays on the same song, unless it is the one that starts.
         let gone = before.saturating_sub(count);
@@ -268,9 +449,19 @@ impl Playing {
     /// Puts the focus on what a finger touches. False when it is not there any more.
     pub fn point(&mut self, target: Target) -> bool {
         match (target, self.face) {
-            (Target::Control(control), Face::Cover) => self.focus = Focus::Control(control),
-            (Target::Way(face), Face::Cover) if self.ways().contains(&face) => {
-                self.focus = Focus::Way(face);
+            (Target::Value(place), _) => match &mut self.choice {
+                Some((choice, focus)) if place < choice.count() => *focus = place,
+                _ => return false,
+            },
+            _ if self.choice.is_some() => return false,
+            (Target::Control(control), Face::Cover) if self.controls().contains(&control) => {
+                self.focus = Focus::Control(control);
+            }
+            (Target::Way(way), Face::Cover) if self.ways().contains(&way) => {
+                self.focus = Focus::Way(way);
+            }
+            (Target::Chapter(place), Face::Chapters) if place < self.chapters() => {
+                self.chapter = place;
             }
             (Target::Line(line), Face::Words) => {
                 let lines = self.words.as_ref().map_or(&[][..], Lyrics::lines);
@@ -293,11 +484,14 @@ impl Playing {
     /// A finger is on this part of the bar, from 0 to 1. The song goes on from there
     /// once it leaves.
     pub fn slide(&mut self, part: f64) {
-        self.seek_to(part * self.length());
+        let (start, length) = self.span();
+        self.seek_to(start + part * length);
     }
 
+    /// Looks for this place in the file, in seconds.
     fn seek_to(&mut self, position: f64) {
-        let last = (self.length() - END).max(0.0);
+        let length = self.song().map(|track| track.song().length);
+        let last = (length.unwrap_or_default().as_secs_f64() - END).max(0.0);
         if !self.playback.has_ended() && last > 0.0 {
             self.sought = Some(position.clamp(0.0, last));
         }
@@ -312,7 +506,89 @@ impl Playing {
     pub fn arrive(&mut self) {
         if let Some(position) = self.sought.take() {
             self.change(|playback| playback.seek(position));
+            self.follow_listener();
         }
+    }
+
+    /// The listener went somewhere else in the book.
+    fn follow_listener(&mut self) {
+        let at = Duration::try_from_secs_f64(self.playback.position()).unwrap_or_default();
+        let file = self.queue().place();
+        if let Some(listening) = &mut self.listening {
+            listening.go_to(file, at);
+            self.keep_place();
+        }
+    }
+
+    /// The sound of a book goes on.
+    fn reach(&mut self, now: Instant) {
+        let at = Duration::try_from_secs_f64(self.playback.position()).unwrap_or_default();
+        let file = self.queue().place();
+        let Some(listening) = &mut self.listening else {
+            return;
+        };
+        let step = listening.reach(file, at, now);
+        if self.kept_at.is_none_or(|kept| now >= kept + KEPT_EVERY) {
+            self.kept_at = Some(now);
+            self.keep_place();
+        }
+        match step {
+            None => {}
+            Some(Step::GoesOn(loudness)) => self.be_as_loud(loudness),
+            Some(Step::Stops) => {
+                let mut until = None;
+                if let Some(listening) = &mut self.listening {
+                    until = listening.timer().map(timer::Timer::until);
+                    listening.stop_at(None);
+                }
+                self.toggle();
+                self.be_as_loud(1.0);
+                // What faded was not heard.
+                if matches!(until, Some(Until::After(_))) {
+                    self.step(-timer::FADE.as_secs_f64());
+                }
+            }
+        }
+    }
+
+    fn be_as_loud(&mut self, loudness: f64) {
+        if self.loudness != loudness {
+            self.loudness = loudness;
+            self.order(Order::Loudness(loudness));
+        }
+    }
+
+    /// Goes this far in the book, in seconds, from file to file.
+    fn step(&mut self, distance: f64) {
+        let Some(listening) = &self.listening else {
+            return;
+        };
+        let (file, at) = listening.heard();
+        let (to, place) = listening.book().away_from(file, at, distance);
+        self.go_to(to, place);
+    }
+
+    fn go_to(&mut self, file: usize, at: Duration) {
+        self.change(|playback| playback.go_to(file, at.as_secs_f64()));
+        self.follow_listener();
+    }
+
+    /// Goes to the start of a chapter. False when there is none.
+    fn go_to_chapter(&mut self, chapter: Option<usize>) -> bool {
+        let listening = self.listening.as_ref();
+        let chapter = listening
+            .zip(chapter)
+            .and_then(|(it, chapter)| it.book().chapters().get(chapter));
+        let Some((file, start)) = chapter.map(|it| (it.file, it.start)) else {
+            return false;
+        };
+        self.go_to(file, start);
+        true
+    }
+
+    fn chapters(&self) -> usize {
+        let listening = self.listening.as_ref();
+        listening.map_or(0, |it| it.book().chapters().len())
     }
 
     /// Does what the system asks, whatever the listener sees.
@@ -321,6 +597,9 @@ impl Playing {
             Command::Play if !self.is_playing() => self.toggle(),
             Command::Pause if self.is_playing() => self.toggle(),
             Command::Play | Command::Pause => {}
+            // The buttons of a headset, which nobody looks at, must not lose the place.
+            Command::Next if self.listening.is_some() => self.step(FORWARD),
+            Command::Previous if self.listening.is_some() => self.step(-BACK),
             Command::Next if self.can_skip() => self.change(Playback::skip),
             Command::Next => {}
             Command::Previous => self.change(Playback::go_back),
@@ -334,9 +613,11 @@ impl Playing {
     pub fn press(&mut self, button: Button) {
         match self.face {
             _ if self.song().is_none() && button != Button::Back => self.nudge(None),
+            _ if self.choice.is_some() => self.press_in_choice(button),
             Face::Cover => self.press_beside_cover(button),
             Face::Words => self.press_in_words(button),
             Face::Queue => self.press_in_queue(button),
+            Face::Chapters => self.press_in_chapters(button),
         }
     }
 
@@ -365,9 +646,12 @@ impl Playing {
             Button::Confirm => match self.focus {
                 Focus::Bar => self.toggle(),
                 Focus::Control(control) => self.act(control),
-                Focus::Way(face) => self.show(face),
+                Focus::Way(Way::To(face)) => self.show(face),
+                Focus::Way(Way::Choose(choice)) => {
+                    self.choice = Some((choice, self.chosen(choice).unwrap_or(0)));
+                }
             },
-            Button::Action if self.leads_to_words => self.show(Face::Words),
+            Button::Action if self.ways().contains(&Way::To(Face::Words)) => self.show(Face::Words),
             Button::Back => self.signs.push(Sign::Leave),
             _ => self.nudge(None),
         }
@@ -379,6 +663,15 @@ impl Playing {
                 let is_shuffled = !self.queue().is_shuffled();
                 self.change(|playback| playback.shuffle(is_shuffled, &mut rand::rng()));
             }
+            Control::Previous if self.listening.is_some() => self.go_back_in_book(),
+            Control::Next if self.listening.is_some() => {
+                let next = self.listening.as_ref().map(|it| it.chapter() + 1);
+                if !self.go_to_chapter(next) {
+                    self.nudge(None);
+                }
+            }
+            Control::Back => self.step(-BACK),
+            Control::Forward => self.step(FORWARD),
             Control::Previous => self.change(Playback::go_back),
             Control::Play => self.toggle(),
             Control::Next if self.can_skip() => self.change(Playback::skip),
@@ -401,14 +694,84 @@ impl Playing {
     }
 
     pub fn toggle(&mut self) {
-        self.change(Playback::toggle);
+        // A book that was heard to its end starts over.
+        let is_over = self.has_ended() && self.playback.position() == 0.0;
+        if self.listening.is_some() && is_over {
+            self.go_to(0, Duration::ZERO);
+        } else {
+            self.change(Playback::toggle);
+        }
+    }
+
+    fn go_back_in_book(&mut self) {
+        let is_started = self.position() > STARTED;
+        let chapter = self.listening.as_ref().map_or(0, Listening::chapter);
+        self.go_to_chapter(Some(chapter.saturating_sub(usize::from(!is_started))));
+    }
+
+    fn press_in_choice(&mut self, button: Button) {
+        let Some((choice, focus)) = self.choice else {
+            return;
+        };
+        match button {
+            Button::Up if focus > 0 => self.choice = Some((choice, focus - 1)),
+            Button::Down if focus + 1 < choice.count() => {
+                self.choice = Some((choice, focus + 1));
+            }
+            Button::Confirm => {
+                self.choice = None;
+                self.choose(choice, focus);
+            }
+            Button::Back => self.choice = None,
+            _ => self.nudge(direction_of(button)),
+        }
+    }
+
+    fn choose(&mut self, choice: Choice, value: usize) {
+        let Some(listening) = &mut self.listening else {
+            return;
+        };
+        match choice {
+            Choice::Speed => {
+                if let Some(&speed) = SPEEDS.get(value) {
+                    listening.hasten(speed);
+                    self.order(Order::Speed(speed));
+                    self.keep_place();
+                }
+            }
+            Choice::Timer => {
+                listening.stop_at(timer::CHOICES.get(value).copied());
+                self.be_as_loud(1.0);
+            }
+        }
+    }
+
+    /// A finger beside the values closes them.
+    pub fn close_choice(&mut self) {
+        self.choice = None;
+    }
+
+    fn press_in_chapters(&mut self, button: Button) {
+        match button {
+            Button::Up if self.chapter > 0 => self.chapter -= 1,
+            Button::Down if self.chapter + 1 < self.chapters() => self.chapter += 1,
+            Button::Confirm => {
+                self.go_to_chapter(Some(self.chapter));
+                if !self.is_playing() {
+                    self.toggle();
+                }
+                self.show(Face::Cover);
+            }
+            Button::Back => self.show(Face::Cover),
+            _ => self.nudge(direction_of(button)),
+        }
     }
 
     /// Goes up or down beside the cover.
     fn move_across(&mut self, direction: Direction) {
         let focus = match (self.focus, direction) {
             (Focus::Control(_), Direction::Up) => Some(Focus::Bar),
-            (Focus::Control(_), _) => self.ways().first().map(|&face| Focus::Way(face)),
+            (Focus::Control(_), _) => self.ways().first().map(|&way| Focus::Way(way)),
             (Focus::Bar, Direction::Down) | (Focus::Way(_), Direction::Up) => {
                 Some(Focus::Control(Control::Play))
             }
@@ -425,8 +788,10 @@ impl Playing {
                 self.look_for(if is_right { STEP } else { -STEP });
                 return;
             }
-            Focus::Control(control) => beside(&CONTROLS, &control, is_right).map(Focus::Control),
-            Focus::Way(face) => beside(self.ways(), &face, is_right).map(Focus::Way),
+            Focus::Control(control) => {
+                beside(self.controls(), &control, is_right).map(Focus::Control)
+            }
+            Focus::Way(way) => beside(self.ways(), &way, is_right).map(Focus::Way),
         };
         self.focus_on(focus, direction);
     }
@@ -450,7 +815,7 @@ impl Playing {
                 Direction::Left
             }));
         } else {
-            self.sought = Some(to);
+            self.sought = Some(self.span().0 + to);
         }
     }
 
@@ -531,6 +896,7 @@ impl Playing {
         self.line = None;
         self.upcoming = 0;
         self.is_on_removal = false;
+        self.chapter = self.listening.as_ref().map_or(0, Listening::chapter);
     }
 
     fn nudge(&mut self, direction: Option<Direction>) {
@@ -540,17 +906,35 @@ impl Playing {
     /// Does something with the songs, and follows them.
     fn change(&mut self, act: impl FnOnce(&mut Playback<Track>) -> Vec<Order<Track>>) {
         let before = self.song().cloned();
+        let was_playing = self.is_playing();
         let orders = act(&mut self.playback);
         self.errands.extend(orders.into_iter().map(Errand::Play));
         let song = self.song().cloned();
+        if was_playing
+            && !self.is_playing()
+            && let Some(listening) = &mut self.listening
+        {
+            listening.rest();
+            self.keep_place();
+        }
         if song == before {
             return;
+        }
+        let files = self.listening.as_ref().map(|it| it.book().files());
+        let is_of_book = |files: &[File]| {
+            let id = song.as_ref().map(|track| &track.song().id);
+            files.iter().any(|file| Some(&file.id) == id)
+        };
+        if files.is_some_and(|files| !is_of_book(files)) {
+            self.close_book();
         }
         self.sought = None;
         self.line = None;
         self.words = None;
-        self.awaits_words = song.is_some();
-        self.errands.extend(song.map(Errand::FindWords));
+        // Nobody sings a book.
+        let sung = song.filter(|_| self.listening.is_none());
+        self.awaits_words = sung.is_some();
+        self.errands.extend(sung.map(Errand::FindWords));
     }
 }
 
@@ -577,6 +961,8 @@ pub(crate) fn direction_of(button: Button) -> Option<Direction> {
 
 #[cfg(test)]
 mod tests {
+    use bathynomos_audio_core::book::Mark;
+
     use super::*;
     use crate::library::Song;
     use crate::track;
@@ -597,7 +983,7 @@ mod tests {
         let mut playing = Playing::default();
         let tracks = titles.iter().map(|title| track(title)).collect();
         playing.play(Queue::new(tracks, 0));
-        playing.take(Report::Started(1));
+        playing.take(Report::Started(1), Instant::now());
         playing.take_errands();
         playing
     }
@@ -611,7 +997,7 @@ mod tests {
         assert!(!playing.awaits_words());
         playing.press(Button::Action);
         assert_eq!(playing.face(), Face::Words);
-        playing.take(Report::Reached(1, 0.0));
+        playing.take(Report::Reached(1, 0.0), Instant::now());
         playing
     }
 
@@ -646,17 +1032,17 @@ mod tests {
         assert_eq!(errands.last(), Some(&Errand::FindWords(first.clone())));
         playing.learn(&first, Some(Lyrics::parse(TIMED)));
         press(&mut playing, &[Button::Down]);
-        assert_eq!(playing.focus(), Focus::Way(Face::Words));
-        playing.take(Report::Started(2));
-        assert_eq!(playing.focus(), Focus::Way(Face::Words));
+        assert_eq!(playing.focus(), Focus::Way(Way::To(Face::Words)));
+        playing.take(Report::Started(2), Instant::now());
+        assert_eq!(playing.focus(), Focus::Way(Way::To(Face::Words)));
         assert_eq!(playing.words(), None);
         // They came too late.
         playing.learn(&first, Some(Lyrics::parse(TIMED)));
         assert_eq!(playing.words(), None);
         // Nobody sings in this one.
         playing.learn(&second, Some(Lyrics::parse("[00:00]")));
-        assert_eq!(playing.focus(), Focus::Way(Face::Queue));
-        assert_eq!(playing.ways(), [Face::Queue]);
+        assert_eq!(playing.focus(), Focus::Way(Way::To(Face::Queue)));
+        assert_eq!(playing.ways(), [Way::To(Face::Queue)]);
         let errands = playing.take_errands();
         assert_eq!(errands.last(), Some(&Errand::FindWords(second)));
     }
@@ -674,7 +1060,7 @@ mod tests {
     #[test]
     fn a_song_goes_to_the_place_that_was_looked_for_once_the_button_is_up() {
         let mut playing = playing(&["a", "b"]);
-        playing.take(Report::Reached(1, 50.0));
+        playing.take(Report::Reached(1, 50.0), Instant::now());
         playing.press(Button::Up);
         assert_eq!(playing.focus(), Focus::Bar);
         playing.press(Button::Right);
@@ -684,7 +1070,7 @@ mod tests {
                 long: true,
             });
         }
-        playing.take(Report::Reached(1, 51.0));
+        playing.take(Report::Reached(1, 51.0), Instant::now());
         assert_eq!(playing.position(), 50.0 + STEP + 2.0 * LONG_STEP);
         assert!(sought(&mut playing).is_empty());
         playing.release(Button::Right);
@@ -697,7 +1083,7 @@ mod tests {
         );
         // The place was in the song that has just ended.
         playing.press(Button::Left);
-        playing.take(Report::Started(2));
+        playing.take(Report::Started(2), Instant::now());
         playing.release(Button::Left);
         assert_eq!(playing.position(), 0.0);
     }
@@ -707,7 +1093,7 @@ mod tests {
         let mut playing = with_words(TIMED);
         assert_eq!(playing.line(), None);
         assert!(playing.words().is_some());
-        playing.take(Report::Reached(1, 12.0));
+        playing.take(Report::Reached(1, 12.0), Instant::now());
         assert_eq!((playing.line(), playing.is_on_line()), (Some(0), false));
         press(&mut playing, &[Button::Down]);
         assert_eq!((playing.line(), playing.sung()), (Some(2), Some(0)));
@@ -761,10 +1147,10 @@ mod tests {
         let mut playing = playing(&["a", "b", "c", "d"]);
         press(&mut playing, &[Button::Down, Button::Confirm]);
         press(&mut playing, &[Button::Down, Button::Right]);
-        playing.take(Report::Started(2));
+        playing.take(Report::Started(2), Instant::now());
         assert_eq!(playing.queue_focus(), (0, true));
         // The button would take out another song.
-        playing.take(Report::Started(3));
+        playing.take(Report::Started(3), Instant::now());
         assert_eq!(playing.queue_focus(), (0, false));
     }
 
@@ -801,7 +1187,7 @@ mod tests {
     #[test]
     fn the_song_goes_on_from_where_a_finger_leaves_the_bar() {
         let mut playing = playing(&["a", "b"]);
-        playing.take(Report::Reached(1, 10.0));
+        playing.take(Report::Reached(1, 10.0), Instant::now());
         playing.slide(0.5);
         assert_eq!(playing.position(), 50.0);
         playing.cancel_slide();
@@ -817,14 +1203,156 @@ mod tests {
     #[test]
     fn a_finger_only_points_at_what_the_face_has() {
         let mut playing = playing(&["a", "b", "c"]);
-        assert!(!playing.point(Target::Way(Face::Words)));
+        assert!(!playing.point(Target::Way(Way::To(Face::Words))));
         assert!(!playing.point(Target::Upcoming(0)));
-        assert!(playing.point(Target::Way(Face::Queue)));
+        assert!(playing.point(Target::Way(Way::To(Face::Queue))));
         playing.press(Button::Confirm);
         assert!(!playing.point(Target::Control(Control::Play)));
         assert!(!playing.point(Target::Removal(2)));
         assert!(playing.point(Target::Removal(1)));
         playing.press(Button::Confirm);
         assert!(!playing.point(Target::Removal(1)));
+    }
+
+    /// Reads a book of two files, the first of which has two chapters of fifty seconds.
+    fn reading() -> Playing {
+        let mark = |start| Mark {
+            title: None,
+            start: Duration::from_secs(start),
+        };
+        let files = [("a", vec![mark(0), mark(50)]), ("b", vec![])];
+        let files = files.map(|(id, marks)| File {
+            id: id.to_owned(),
+            title: id.to_owned(),
+            length: Duration::from_secs(100),
+            marks,
+        });
+        let book = Arc::new(Book::new(files.into()));
+        let listening = Listening::new("a".into(), book, 1.5, (0, Duration::from_secs(20)));
+        let mut playing = Playing::default();
+        playing.listen(listening, vec![track("a"), track("b")]);
+        let errands = playing.take_errands();
+        assert!(errands.contains(&Errand::Play(Order::Speed(1.5))));
+        assert!(matches!(errands[1], Errand::Play(Order::Open(_, 1, 20.0))));
+        assert!(!playing.awaits_words());
+        hear(&mut playing, 1, 20.0);
+        playing
+    }
+
+    fn hear(playing: &mut Playing, ticket: Ticket, position: f64) {
+        playing.take(Report::Started(ticket), Instant::now());
+        playing.take(Report::Reached(ticket, position), Instant::now());
+    }
+
+    fn heard(playing: &Playing) -> Option<(usize, u64)> {
+        let (file, at) = playing.listening()?.heard();
+        Some((file, at.as_secs()))
+    }
+
+    #[test]
+    fn a_book_shows_its_chapters_and_goes_through_them() {
+        let mut playing = reading();
+        assert_eq!((playing.position(), playing.length()), (20.0, 50.0));
+        playing.act(Control::Next);
+        assert_eq!((playing.position(), playing.length()), (0.0, 50.0));
+        assert_eq!(heard(&playing), Some((0, 50)));
+        playing.act(Control::Previous);
+        assert_eq!(heard(&playing), Some((0, 0)));
+        press(&mut playing, &[Button::Down, Button::Confirm]);
+        assert_eq!(
+            (playing.face(), playing.chapter_focus()),
+            (Face::Chapters, 0)
+        );
+        press(&mut playing, &[Button::Down, Button::Down, Button::Confirm]);
+        assert_eq!(
+            (playing.face(), heard(&playing)),
+            (Face::Cover, Some((1, 0)))
+        );
+        assert_eq!(playing.length(), 100.0);
+    }
+
+    #[test]
+    fn a_step_leaves_a_file_for_the_other_and_a_pause_lasts() {
+        let mut playing = reading();
+        playing.toggle();
+        playing.obey(Command::Next);
+        playing.obey(Command::Next);
+        playing.obey(Command::Next);
+        assert_eq!(heard(&playing), Some((1, 10)));
+        assert!(!playing.is_playing());
+        playing.obey(Command::Previous);
+        assert_eq!(heard(&playing), Some((0, 95)));
+    }
+
+    #[test]
+    fn a_finger_on_the_bar_stays_in_the_chapter() {
+        let mut playing = reading();
+        playing.act(Control::Next);
+        playing.slide(0.5);
+        assert_eq!(playing.position(), 25.0);
+        playing.arrive();
+        assert_eq!(heard(&playing), Some((0, 75)));
+    }
+
+    #[test]
+    fn the_timer_stops_the_book_a_little_before_what_faded() {
+        let mut playing = reading();
+        let choose = [Button::Down, Button::Right, Button::Right, Button::Confirm];
+        press(&mut playing, &choose);
+        assert_eq!(
+            playing.choice(),
+            Some((Choice::Timer, timer::CHOICES.len()))
+        );
+        for _ in &timer::CHOICES {
+            playing.press(Button::Up);
+        }
+        playing.press(Button::Confirm);
+        assert_eq!(
+            (playing.choice(), playing.chosen(Choice::Timer)),
+            (None, Some(0))
+        );
+        let start = Instant::now();
+        let mut at = |minutes: u64, position| {
+            let now = start + Duration::from_secs(60 * minutes);
+            playing.take(Report::Reached(1, position), now);
+            playing.is_playing()
+        };
+        assert!(at(0, 30.0));
+        assert!(at(14, 40.0));
+        assert!(!at(15, 45.0));
+        assert_eq!(heard(&playing), Some((0, 35)));
+        assert_eq!(playing.chosen(Choice::Timer), Some(timer::CHOICES.len()));
+    }
+
+    #[test]
+    fn a_book_is_remembered_and_gives_way_to_the_music() {
+        let mut playing = reading();
+        playing.take_errands();
+        playing.take(Report::Reached(1, 30.0), Instant::now());
+        playing.play(Queue::new(vec![track("song")], 0));
+        let errands = playing.take_errands();
+        let Some(Errand::Keep(id, bookmark)) = errands.first() else {
+            panic!("the place is lost");
+        };
+        assert_eq!((&**id, bookmark.speed), ("a", 1.5));
+        assert_eq!(bookmark.place.at, Duration::from_secs(30));
+        assert!(errands.contains(&Errand::Play(Order::Speed(1.0))));
+        assert!(playing.listening().is_none());
+    }
+
+    #[test]
+    fn a_book_that_ended_is_finished_and_starts_over() {
+        let mut playing = reading();
+        playing.go_to(1, Duration::from_secs(99));
+        let ticket = (1..10).find(|&it| playing.is_at(it)).unwrap_or_default();
+        playing.take(Report::Reached(ticket, 99.0), Instant::now());
+        playing.take_errands();
+        playing.take(Report::Ended(ticket), Instant::now());
+        let errands = playing.take_errands();
+        let is_finished = |it: &Errand| matches!(it, Errand::Keep(_, it) if it.place.is_finished);
+        assert!(errands.iter().any(is_finished));
+        playing.toggle();
+        assert_eq!(heard(&playing), Some((0, 0)));
+        assert!(playing.is_playing());
     }
 }

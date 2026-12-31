@@ -156,6 +156,17 @@ impl<T: Clone> Playback<T> {
         }
     }
 
+    /// Goes to this place in one of the songs, in seconds, and stays paused if it is.
+    pub fn go_to(&mut self, song: usize, position: f64) -> Vec<Order<T>> {
+        if song == self.queue.place() && !self.has_ended {
+            return self.seek(position);
+        }
+        self.queue.come_back(song);
+        self.failures = 0;
+        self.lost = None;
+        self.open(position)
+    }
+
     /// Goes to one of the upcoming songs.
     pub fn jump(&mut self, upcoming: usize) -> Vec<Order<T>> {
         self.move_to(|queue| queue.jump(upcoming))

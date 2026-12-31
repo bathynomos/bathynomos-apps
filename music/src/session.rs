@@ -152,13 +152,13 @@ mod tests {
         let mut it = Followed::new();
         assert_eq!(it.after(0), []);
         it.playing.play(songs());
-        it.playing.take(Report::Started(1));
+        it.playing.take(Report::Started(1), Instant::now());
         assert_eq!(it.after(0), told("a", true, 0.0));
         // It counts the time by itself.
-        it.playing.take(Report::Reached(1, 10.2));
+        it.playing.take(Report::Reached(1, 10.2), Instant::now());
         assert_eq!(it.after(10), []);
         // The server is slow.
-        it.playing.take(Report::Reached(1, 12.0));
+        it.playing.take(Report::Reached(1, 12.0), Instant::now());
         assert_eq!(it.after(20), told("a", true, 12.0));
         it.playing.obey(Command::Pause);
         assert_eq!(it.after(21), told("a", false, 12.0));

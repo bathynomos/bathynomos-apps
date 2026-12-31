@@ -10,7 +10,7 @@ use cxx_qt_lib::QString;
 
 use super::music::ffi::{self, Music};
 use crate::browsing::{self, Action, Section, Setting, Spot};
-use crate::playing::{self, Control, Face};
+use crate::playing::{self, Choice, Control, Face, Way};
 use crate::stage::Target;
 
 fn page(section: i32) -> Option<Section> {
@@ -45,8 +45,13 @@ fn control(focus: i32) -> Option<playing::Target> {
         ffi::Focus::Play => playing::Target::Control(Control::Play),
         ffi::Focus::ToNext => playing::Target::Control(Control::Next),
         ffi::Focus::Repeat => playing::Target::Control(Control::Repeat),
-        ffi::Focus::ToWords => playing::Target::Way(Face::Words),
-        ffi::Focus::ToQueue => playing::Target::Way(Face::Queue),
+        ffi::Focus::Backward => playing::Target::Control(Control::Back),
+        ffi::Focus::Forward => playing::Target::Control(Control::Forward),
+        ffi::Focus::ToWords => playing::Target::Way(Way::To(Face::Words)),
+        ffi::Focus::ToQueue => playing::Target::Way(Way::To(Face::Queue)),
+        ffi::Focus::ToChapters => playing::Target::Way(Way::To(Face::Chapters)),
+        ffi::Focus::ToSpeed => playing::Target::Way(Way::Choose(Choice::Speed)),
+        ffi::Focus::ToTimer => playing::Target::Way(Way::Choose(Choice::Timer)),
         _ => return None,
     })
 }
@@ -84,6 +89,8 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
         ffi::Touched::Button => Target::Browsing(Browsed::Button),
         ffi::Touched::Setting => Target::Browsing(Browsed::Setting(setting(at)?)),
         ffi::Touched::Control => Target::Playing(control(at)?),
+        ffi::Touched::Value => Target::Playing(Played::Value(place.ok()?)),
+        ffi::Touched::Chapter => Target::Playing(Played::Chapter(place.ok()?)),
         ffi::Touched::Line => Target::Playing(Played::Line(place.ok()?)),
         ffi::Touched::Upcoming => Target::Playing(Played::Upcoming(place.ok()?)),
         ffi::Touched::Removal => Target::Playing(Played::Removal(place.ok()?)),

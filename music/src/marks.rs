@@ -3,9 +3,13 @@
 
 use std::time::Duration;
 
-use bathynomos_audio_core::book::Mark;
+use bathynomos_audio_core::book::{Book, File, Mark};
 use libmpv2::Mpv;
 use libmpv2::events::Event;
+use tracing::warn;
+
+use crate::library::Song;
+use crate::track::Track;
 
 /// A server that is slow to answer has given up by then, in seconds.
 const PATIENCE: f64 = 30.0;
@@ -16,6 +20,35 @@ pub enum Error {
     Mpv(#[from] libmpv2::Error),
     #[error("the file is not opened in time")]
     TooLate,
+}
+
+/// The book that these files make, with the chapters that are marked in them. A file
+/// that is not read is a chapter by itself.
+pub fn book_of(files: &[Track]) -> Book {
+    let files = files.iter().map(|track| {
+        let song = track.song();
+        let marks = read(&track.address()).unwrap_or_else(|error| {
+            warn!(%error, "the chapters of a file are not read");
+            Vec::new()
+        });
+        file_of(song, marks)
+    });
+    Book::new(files.collect())
+}
+
+/// The same before anything is read in them.
+pub fn plain_book_of(files: &[Track]) -> Book {
+    let files = files.iter().map(|track| file_of(track.song(), Vec::new()));
+    Book::new(files.collect())
+}
+
+fn file_of(song: &Song, marks: Vec<Mark>) -> File {
+    File {
+        id: song.id.clone(),
+        title: song.title.clone(),
+        length: song.length,
+        marks,
+    }
 }
 
 /// Those of the file at this path or this address, in order.

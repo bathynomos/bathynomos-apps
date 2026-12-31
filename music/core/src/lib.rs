@@ -2,3 +2,4 @@
 //! sound.
 
 pub mod book;
+pub mod timer;

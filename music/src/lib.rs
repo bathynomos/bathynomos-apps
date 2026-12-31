@@ -12,6 +12,7 @@ pub mod held;
 pub mod kept;
 pub mod library;
 pub mod linking;
+pub mod listening;
 pub mod lyrics;
 pub mod marks;
 pub mod names;
