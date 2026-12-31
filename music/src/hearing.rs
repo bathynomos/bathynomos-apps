@@ -101,6 +101,14 @@ impl Hearing {
         Some((current.track.clone(), Heard::Enough(current.since)))
     }
 
+    /// What was heard so far is not to be written down.
+    pub fn forget_spent(&mut self) {
+        self.listened = None;
+        if let Some(current) = &mut self.current {
+            current.spent = Spent::default();
+        }
+    }
+
     /// The song stands still, and the application may be ended before it goes on.
     pub fn set_down(&mut self) {
         if let Some(current) = &mut self.current

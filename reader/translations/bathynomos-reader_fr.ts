@@ -260,6 +260,14 @@
         <extracomment>%1 is the name of a server.</extracomment>
         <translation>Changer le compte de «&#xa0;%1&#xa0;»&#xa0;?</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Effacer l&apos;historique ?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Effacer</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -571,6 +579,14 @@
         <comment>downloads</comment>
         <extracomment>Whether the downloads may use mobile data.</extracomment>
         <translation>Non</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Garder l&apos;historique</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Effacer l&apos;historique</translation>
     </message>
 </context>
 <context>

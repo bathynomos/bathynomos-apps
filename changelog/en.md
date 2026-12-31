@@ -6,6 +6,7 @@ What a player notices in each version, the newest first.
 
 ### For all three
 
+- The settings have “Keep my history”, on by default, and “Erase history”: what you watch, read and hear is noted on your device only.
 - By touch, the light over a button goes twice as fast once you have tapped it.
 
 ### Reader

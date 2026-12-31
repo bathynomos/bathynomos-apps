@@ -55,7 +55,7 @@ pub struct PlayerRust {
     thumbnails: Shelf,
     playback: Playback,
     /// Where what is watched is written down.
-    journal: Option<Journal>,
+    journal: Option<Arc<Journal>>,
     spent: Spent,
     title: QString,
     /// The width of the picture over its height.
@@ -69,7 +69,7 @@ pub struct PlayerRust {
 
 impl PlayerRust {
     /// `names` are those of the languages.
-    pub fn new(film: Film, names: Names, journal: Option<Journal>) -> Self {
+    pub fn new(film: Film, names: Names, journal: Option<Arc<Journal>>) -> Self {
         Self {
             film,
             names,

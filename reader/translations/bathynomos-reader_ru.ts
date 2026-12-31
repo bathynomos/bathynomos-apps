@@ -263,6 +263,14 @@
         <source>Try again in a moment.</source>
         <translation>Повторите попытку чуть позже.</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Стереть историю?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Стереть</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -574,6 +582,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Сохранять мою историю</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Стереть историю</translation>
     </message>
 </context>
 <context>

@@ -218,8 +218,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
         .as_ref()
         .map(|kept_in| Journal::open(kept_in.state.join(ACTIVITY)))
         .transpose()
-        .context("cannot start a thread")?;
-    let player = PlayerRust::new(film, names.clone(), journal);
+        .context("cannot start a thread")?
+        .map(Arc::new);
+    let player = PlayerRust::new(film, names.clone(), journal.clone());
     let confirm_file = kept_in.as_ref().map(|kept_in| kept_in.state.join(CONFIRM));
     // `None` where the system decides it.
     let confirm_button = (!swaps_confirm()).then(|| {
@@ -256,6 +257,7 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                 preferences: notes(Some(&kept_in), PREFERENCES),
                 companions: notes(Some(&kept_in), COMPANIONS)
                     .map(|notes| Arc::new(Companions::new(notes))),
+                journal: journal.clone(),
             };
             let locale = console.as_ref().map(Language::locale).unwrap_or_default();
             let letters = Letters::open(kept_in.state.join(LETTERS), &locale);
@@ -268,7 +270,7 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                 cache: kept_in.cache.join("updates"),
             })
             .context("cannot start a thread")?;
-            let settings = Settings::new(
+            let mut settings = Settings::new(
                 console,
                 names,
                 confirm_button,
@@ -276,6 +278,11 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                 updates::are_offered(),
                 cfg!(target_os = "android").then(|| kept_in.mobile_data().is_allowed()),
             );
+            if let Some(journal) = &journal
+                && bathynomos::allows_history()
+            {
+                settings.offer_history(journal.is_kept());
+            }
             let account = kept_in.read_account();
             let window = Window::browse(player, account, kept_in, settings, remembered, letters)?;
             (window, keyboard::BUTTONS)

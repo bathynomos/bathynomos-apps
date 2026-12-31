@@ -263,6 +263,14 @@
         <source>Try again in a moment.</source>
         <translation>Spróbuj za chwilę.</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Wyczyścić historię?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Wyczyść</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -574,6 +582,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Aktualizacje</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Zachowuj moją historię</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Wyczyść historię</translation>
     </message>
 </context>
 <context>

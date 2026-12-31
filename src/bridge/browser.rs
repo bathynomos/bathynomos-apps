@@ -182,6 +182,8 @@ pub mod ffi {
         Drives,
         Updates,
         MobileData,
+        History,
+        EraseHistory,
     }
 
     /// Of the subtitles.
@@ -222,6 +224,10 @@ pub mod ffi {
         /// answer that does.
         #[qproperty(bool, quitting, READ = is_quitting, NOTIFY = changed)]
         #[qproperty(bool, quit_agreed, cxx_name = "quitAgreed", READ = quit_agreed, NOTIFY = changed)]
+        /// The viewer is asked whether to erase their history, and whether the
+        /// focus is on the answer that does.
+        #[qproperty(bool, erasing, READ = is_erasing, NOTIFY = changed)]
+        #[qproperty(bool, erase_agreed, cxx_name = "eraseAgreed", READ = erase_agreed, NOTIFY = changed)]
         /// How many copies the viewer is asked to remove, 0 when they are not,
         /// and whether the focus is on the answer that does.
         #[qproperty(i32, removing, READ = removing, NOTIFY = changed)]
@@ -318,6 +324,9 @@ pub mod ffi {
         #[cxx_name = "downloadsEdition"]
         fn downloads_edition(self: &Browser) -> i32;
         fn is_quitting(self: &Browser) -> bool;
+        fn is_erasing(self: &Browser) -> bool;
+        #[cxx_name = "eraseAgreed"]
+        fn erase_agreed(self: &Browser) -> bool;
         #[cxx_name = "quitAgreed"]
         fn quit_agreed(self: &Browser) -> bool;
         fn removing(self: &Browser) -> i32;

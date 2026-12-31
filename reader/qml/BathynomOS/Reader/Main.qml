@@ -293,6 +293,13 @@ Item {
         }
 
         Question {
+            about: Reading.ErasingHistory
+            title: qsTr("Erase history?")
+            details: ""
+            answers: [qsTr("Cancel"), qsTr("Erase")]
+        }
+
+        Question {
             about: Reading.Refused
             title: qsTr("This book cannot be opened")
             details: qsTr("The server doesn't let your account read it. Ask the person who runs the server, or sign in again in the settings.")

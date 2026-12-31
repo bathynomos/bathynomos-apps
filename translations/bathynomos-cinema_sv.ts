@@ -291,6 +291,21 @@
     </message>
 </context>
 <context>
+    <name>EraseDialog</name>
+    <message>
+        <source>Erase history?</source>
+        <translation>Rensa historiken?</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Rensa</translation>
+    </message>
+</context>
+<context>
     <name>GuideLine</name>
     <message>
         <source>No information</source>
@@ -922,6 +937,14 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>None</source>
         <extracomment>The viewer likes to have no subtitles.</extracomment>
         <translation>Inga</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Spara min historik</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Rensa historiken</translation>
     </message>
 </context>
 <context>

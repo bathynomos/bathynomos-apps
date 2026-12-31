@@ -413,6 +413,8 @@ pub enum Dialog {
     },
     /// From where to go on with a book, which was read both here and elsewhere.
     Places,
+    /// Whether what was written down of the reading is to be removed.
+    EraseHistory,
     /// The book cannot be opened, which is all there is to say.
     Unreadable(Unreadable),
 }
@@ -469,6 +471,17 @@ pub enum Setting {
     MobileData,
     /// Those of the application.
     Updates,
+    /// Whether what is read is written down, day by day.
+    History,
+    /// What was written down is removed.
+    EraseHistory,
+}
+
+/// What the reader asks of their history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryWish {
+    Keep(bool),
+    Erase,
 }
 
 /// Whether it is still to come.
@@ -486,6 +499,11 @@ struct Opening {
 
 #[derive(Debug)]
 pub struct State {
+    /// Whether the history of what is read is kept; `None` where the reader has no
+    /// say in it.
+    keeps_history: Option<bool>,
+    /// What the reader asked of it, until it is taken.
+    history_wish: Option<HistoryWish>,
     /// Those that are open over the page of the menu, the one that is seen last.
     over: Vec<Page>,
     /// In the order in which they were linked.
@@ -560,6 +578,8 @@ impl State {
             access: None,
             mobile_data: None,
             show_updates: None,
+            keeps_history: None,
+            history_wish: None,
             has_closed_drive: false,
             setting: 0,
             server: 0,
@@ -2165,6 +2185,12 @@ impl State {
                         show();
                     }
                 }
+                Setting::History => {
+                    let is_kept = !self.keeps_history();
+                    self.keeps_history = Some(is_kept);
+                    self.history_wish = Some(HistoryWish::Keep(is_kept));
+                }
+                Setting::EraseHistory => self.ask(Dialog::EraseHistory),
                 Setting::Pairs => {
                     self.preferences.pairs = !self.preferences.pairs;
                     self.orders.push(Order::Keep(self.preferences));
@@ -2196,10 +2222,25 @@ impl State {
             (Setting::Drives, has_drives),
             (Setting::MobileData, self.mobile_data.is_some()),
             (Setting::Updates, self.show_updates.is_some()),
+            (Setting::History, self.keeps_history.is_some()),
+            (Setting::EraseHistory, self.keeps_history.is_some()),
         ]
         .into_iter()
         .filter_map(|(setting, is_there)| is_there.then_some(setting))
         .collect()
+    }
+
+    /// The reader chose before whether their history is kept.
+    pub fn offer_history(&mut self, is_kept: bool) {
+        self.keeps_history = Some(is_kept);
+    }
+
+    pub fn keeps_history(&self) -> bool {
+        self.keeps_history.unwrap_or_default()
+    }
+
+    pub fn take_history_wish(&mut self) -> Option<HistoryWish> {
+        self.history_wish.take()
     }
 
     /// The application looks for its updates, and `show` opens their page.
@@ -2302,7 +2343,8 @@ impl State {
             | Dialog::SignOut(_)
             | Dialog::Replace(_)
             | Dialog::Drives
-            | Dialog::Removal { .. } => 2,
+            | Dialog::Removal { .. }
+            | Dialog::EraseHistory => 2,
             Dialog::Book { on_server: true } => 2 + usize::from(is_failed()),
             Dialog::Book { on_server: false } => 1,
             Dialog::Server(server) => self.server_options(server).len(),
@@ -2338,6 +2380,9 @@ impl State {
                     }
                     Dialog::Replace(server) if focus == 1 => self.replace(server),
                     Dialog::Drives if focus == 1 => self.ask_for_drives(),
+                    Dialog::EraseHistory if focus == 1 => {
+                        self.history_wish = Some(HistoryWish::Erase);
+                    }
                     Dialog::Places if focus > 0 => self.open_divided(focus == 1),
                     Dialog::Removal { of_series: true } if focus == 1 => self.uncopy_series(),
                     Dialog::Removal { of_series: false } if focus == 1 => {

@@ -65,6 +65,15 @@ see What is the address of your server?
 down
 b
 see Music server
+down 12
+a
+see Erase history?
+b
+gone Erase history?
+a
+see Erase history?
+b
+gone Erase history?
 b 2
 gone Music server
 

@@ -1,6 +1,7 @@
 //! How the view is told what there is to play. The places of the albums and of the
 //! artists are those of the records.
 
+use bathynomos_kit::bathynomos;
 use std::borrow::Cow;
 use std::pin::Pin;
 use std::time::Duration;
@@ -43,6 +44,8 @@ fn setting(setting: Setting) -> ffi::Setting {
         Setting::Server => ffi::Setting::Server,
         Setting::Drives => ffi::Setting::Drives,
         Setting::MobileData => ffi::Setting::MobileData,
+        Setting::History => ffi::Setting::History,
+        Setting::EraseHistory => ffi::Setting::EraseHistory,
         Setting::Updates => ffi::Setting::Updates,
     }
 }
@@ -182,6 +185,8 @@ impl Music {
             .with("hasOptions", &browsing.has_options())
             .with("setting", &setting(browsing.setting()).repr)
             .with("offersDrives", &stage.may_read_drives().is_some())
+            .with("offersHistory", &bathynomos::allows_history())
+            .with("keepsHistory", &stage.keeps_history())
             .with("offersMobileData", &stage.mobile_data().is_some())
             .with("usesMobileData", &stage.mobile_data().unwrap_or_default())
             .with("offersUpdates", &stage.offers_updates())

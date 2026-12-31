@@ -34,6 +34,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "qml/BathynomOS/Cinema/EpisodeRow.qml",
             "qml/BathynomOS/Cinema/DownloadButton.qml",
             "qml/BathynomOS/Cinema/QuitDialog.qml",
+            "qml/BathynomOS/Cinema/EraseDialog.qml",
             "qml/BathynomOS/Cinema/RemovalDialog.qml",
             "qml/BathynomOS/Cinema/PlacesDialog.qml",
             "qml/BathynomOS/Cinema/DrivesDialog.qml",

@@ -88,11 +88,22 @@ see Continue watching
 # Settings and a list of its values.
 left 2
 a
-see Change account
+see Language of the voices
 a
-gone Change account
+gone Confirm button
 b
+see Confirm button
+down 12
 see Change account
+up
+a
+see Erase history?
+b
+gone Erase history?
+a
+see Erase history?
+b
+gone Erase history?
 b
 b
 see Continue watching

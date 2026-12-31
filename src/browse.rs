@@ -159,6 +159,10 @@ pub enum Wish {
     Leave,
     /// The downloads may use mobile data from now on, or not.
     AllowMobileData(bool),
+    /// Write down what is watched from now on, or no more.
+    KeepHistory(bool),
+    /// Remove what was written down.
+    EraseHistory,
     /// Watch this copy.
     OpenCopy(String),
     /// Give up this copy, or remove it.
@@ -294,6 +298,8 @@ pub struct Browse {
     drives: Option<DrivesQuestion>,
     /// Whether the viewer is to leave the application, and what they are asked.
     quitting: Option<Question>,
+    /// Whether to remove their history, as they are asked.
+    erasing: Option<Question>,
     pub settings: Settings,
     search: Search,
     list: Grid,
@@ -322,6 +328,7 @@ impl Default for Browse {
             series_download: None,
             drives: None,
             quitting: None,
+            erasing: None,
             settings: Settings::default(),
             search: Search::default(),
             list: Grid::default(),
@@ -622,6 +629,10 @@ impl Browse {
         self.quitting
     }
 
+    pub fn erasing(&self) -> Option<Question> {
+        self.erasing
+    }
+
     /// How many pages of titles are opened, one from the other.
     pub fn depth(&self) -> usize {
         self.opened.len()
@@ -824,6 +835,7 @@ impl Browse {
             || self.marking.is_some()
             || self.series_download.is_some()
             || self.quitting.is_some()
+            || self.erasing.is_some()
     }
 
     /// Gives the focus to a spot, if it is there and nothing covers it.
@@ -844,7 +856,8 @@ impl Browse {
                 .or(self.removal.as_mut().map(|it| &mut it.question))
                 .or(self.marking.as_mut().map(|it| &mut it.question))
                 .or(self.series_download.as_mut().map(|it| &mut it.question))
-                .or(self.quitting.as_mut());
+                .or(self.quitting.as_mut())
+                .or(self.erasing.as_mut());
             let is_asked = question.is_some();
             if let Some(question) = question {
                 question.is_agreed = answer > 0;
@@ -940,6 +953,11 @@ impl Browse {
             let is_agreed = drives.question.press(button)?;
             self.drives = None;
             return Some(Wish::LetRead(is_agreed));
+        }
+        if let Some(erasing) = &mut self.erasing {
+            let is_agreed = erasing.press(button)?;
+            self.erasing = None;
+            return is_agreed.then_some(Wish::EraseHistory);
         }
         if let Some(quitting) = &mut self.quitting {
             let is_agreed = quitting.press(button)?;
@@ -1099,6 +1117,11 @@ impl Browse {
                 Done::AsksForDrives => Some(Wish::AskForDrives),
                 Done::SeesUpdates => Some(Wish::ShowUpdates),
                 Done::AllowsMobileData(is_allowed) => Some(Wish::AllowMobileData(is_allowed)),
+                Done::KeepsHistory(is_kept) => Some(Wish::KeepHistory(is_kept)),
+                Done::ErasesHistory => {
+                    self.erasing = Some(Question { is_agreed: false });
+                    None
+                }
                 Done::LeftAccount => Some(Wish::Relink),
             };
         }

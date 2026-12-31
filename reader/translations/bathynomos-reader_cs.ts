@@ -263,6 +263,14 @@
         <source>Try again in a moment.</source>
         <translation>Zkuste to za chvíli.</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Vymazat historii?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Vymazat</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -574,6 +582,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Aktualizace</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Uchovávat mou historii</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Vymazat historii</translation>
     </message>
 </context>
 <context>

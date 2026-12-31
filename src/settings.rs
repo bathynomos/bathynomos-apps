@@ -27,6 +27,10 @@ pub enum Setting {
     Updates,
     /// Whether the downloads may use what is billed by the byte.
     MobileData,
+    /// Whether what is watched is written down, day by day.
+    History,
+    /// What was written down is removed.
+    EraseHistory,
 }
 
 /// What the viewer has done on the page.
@@ -46,6 +50,10 @@ pub enum Done {
     SeesUpdates,
     /// The downloads may use mobile data, or not.
     AllowsMobileData(bool),
+    /// Their history is to be kept, or not.
+    KeepsHistory(bool),
+    /// They want to erase it.
+    ErasesHistory,
     /// They want another account.
     LeftAccount,
 }
@@ -70,6 +78,9 @@ pub enum Value {
     Updates,
     /// Whether the downloads may use mobile data.
     MobileData(bool),
+    /// Whether their history is kept.
+    History(bool),
+    EraseHistory,
 }
 
 /// The values of a setting, as a list.
@@ -105,6 +116,8 @@ pub struct Settings {
     has_updates: bool,
     /// Whether the downloads may use mobile data; `None` where there is none.
     mobile_data: Option<bool>,
+    /// Whether what is watched is written down; `None` where it cannot be.
+    history: Option<bool>,
     row: usize,
     values: Option<Values>,
 }
@@ -129,16 +142,23 @@ impl Settings {
         }
     }
 
+    /// What is watched can be written down, and is or not.
+    pub fn offer_history(&mut self, is_kept: bool) {
+        self.history = Some(is_kept);
+    }
+
     /// Those of another viewer, not known yet.
     pub fn of_another(&self) -> Self {
-        Self::new(
+        let mut settings = Self::new(
             self.console.clone(),
             self.names.clone(),
             self.confirm_button,
             self.access,
             self.has_updates,
             self.mobile_data,
-        )
+        );
+        settings.history = self.history;
+        settings
     }
 
     /// From the top to the bottom of the page.
@@ -156,6 +176,8 @@ impl Settings {
             ),
             (Setting::MobileData, self.mobile_data.is_some()),
             (Setting::Updates, self.has_updates),
+            (Setting::History, self.history.is_some()),
+            (Setting::EraseHistory, self.history.is_some()),
         ]
         .into_iter()
         .filter_map(|(setting, is_shown)| is_shown.then_some(setting))
@@ -212,6 +234,8 @@ impl Settings {
             Setting::Drives => Value::Drives(self.access.is_some_and(|access| access.is_given)),
             Setting::Updates => Value::Updates,
             Setting::MobileData => Value::MobileData(self.mobile_data.unwrap_or_default()),
+            Setting::History => Value::History(self.history.unwrap_or_default()),
+            Setting::EraseHistory => Value::EraseHistory,
         }
     }
 
@@ -227,6 +251,14 @@ impl Settings {
             }
             if setting == Setting::Updates {
                 return Some(Done::SeesUpdates);
+            }
+            if setting == Setting::History {
+                let is_kept = !self.history.unwrap_or_default();
+                self.history = Some(is_kept);
+                return Some(Done::KeepsHistory(is_kept));
+            }
+            if setting == Setting::EraseHistory {
+                return Some(Done::ErasesHistory);
             }
             // What they like is not known yet.
             let is_of_the_application =
@@ -314,7 +346,9 @@ impl Settings {
                 | Setting::ConfirmButton
                 | Setting::Drives
                 | Setting::Updates
-                | Setting::MobileData,
+                | Setting::MobileData
+                | Setting::History
+                | Setting::EraseHistory,
                 _,
             ) => {}
         }
@@ -344,7 +378,9 @@ impl Settings {
             }
             Setting::MobileData => (vec![Value::MobileData(false), Value::MobileData(true)], 2),
             // The system has them, or a page of their own.
-            Setting::Drives | Setting::Updates => (Vec::new(), 0),
+            Setting::Drives | Setting::Updates | Setting::History | Setting::EraseHistory => {
+                (Vec::new(), 0)
+            }
         };
         let current = self.value(setting);
         Values {

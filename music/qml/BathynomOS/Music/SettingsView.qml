@@ -64,6 +64,15 @@ SettingsPage {
                 details: UpdateWords.details(),
                 value: UpdateWords.state()
             });
+        if (music.browse.offersHistory)
+            lines.push({
+            about: Browse.History,
+            label: qsTr("Keep my history"),
+            on: music.browse.keepsHistory === true
+        }, {
+            about: Browse.EraseHistory,
+            label: qsTr("Erase history")
+        });
         return lines;
     }
 }
