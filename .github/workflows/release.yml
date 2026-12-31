@@ -31,14 +31,14 @@ jobs:
     uses: ./.github/workflows/reader.yml
     secrets: inherit
 
-  music:
-    name: Music
-    uses: ./.github/workflows/music.yml
+  audio:
+    name: Audio
+    uses: ./.github/workflows/audio.yml
     secrets: inherit
 
   release:
     name: Release
-    needs: [tests, linux, windows, android, reader, music]
+    needs: [tests, linux, windows, android, reader, audio]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -73,6 +73,6 @@ jobs:
           for language in changelog/*; do
             cp "$language" "changelog-${language#*/}"
           done
-          gh release create "v${version:?}" bathynomos-cinema-* bathynomos-reader-* bathynomos-music-* changelog-* \
-            --target "$GITHUB_SHA" --title "BathynomOS Cinema, Reader and Music $version" \
+          gh release create "v${version:?}" bathynomos-cinema-* bathynomos-reader-* bathynomos-audio-* changelog-* \
+            --target "$GITHUB_SHA" --title "BathynomOS Cinema, Reader and Audio $version" \
             --notes "$(cat new.md)"$'\n\n### Which file\n\n'"$NOTES"

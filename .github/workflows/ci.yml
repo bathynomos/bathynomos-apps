@@ -113,8 +113,8 @@ jobs:
           test "$code" -eq 124
           grep --quiet 'the window is open' window.log
           ! grep --quiet --extended-regexp 'ERROR|qrc:/' window.log
-      - run: cargo build -p bathynomos-music --locked
-      - name: Music opens, and plays a song
+      - run: cargo build -p bathynomos-audio --locked
+      - name: Audio opens, and plays a song
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
@@ -128,7 +128,7 @@ jobs:
           opens() {
             # It stays open until it is told to stop.
             code=0
-            timeout 10 target/debug/bathynomos-music "$@" "$RUNNER_TEMP/music" 2> window.log || code=$?
+            timeout 10 target/debug/bathynomos-audio "$@" "$RUNNER_TEMP/music" 2> window.log || code=$?
             cat window.log
             test "$code" -eq 124
             if grep --quiet --extended-regexp 'ERROR|qrc:/' window.log; then exit 1; fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gathers the notices and the addresses of the sources of what the package of an
-# application for Android holds from elsewhere. For Cinema and Music, it
+# application for Android holds from elsewhere. For Cinema and Audio, it
 # builds, from Linux, what decodes the films and the songs and draws the films,
 # with only what it uses. The program holds it all: the libraries are static.
 # Usage: dependencies.sh <application> <arm64-v8a, armeabi-v7a or x86_64> \

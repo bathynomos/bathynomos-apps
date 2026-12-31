@@ -4,8 +4,9 @@
 
 use crate::releases::Version;
 
-/// The applications. A heading that names none of them is for all.
-const APPLICATIONS: [&str; 3] = ["Cinema", "Reader", "Music"];
+/// The applications, and the name that Audio had before. A heading that names none of
+/// them is for all.
+const APPLICATIONS: [&str; 4] = ["Cinema", "Reader", "Audio", "Music"];
 
 /// What is new for `application` in the versions that `wanted` accepts, one
 /// sentence each, the newest first.
@@ -50,11 +51,11 @@ They come out together.
 
 - Films.
 
-### Music
+### Audio
 
 - Songs.
 
-### Reader and Music
+### Reader and Audio
 
 - Covers.
 
@@ -78,7 +79,7 @@ They come out together.
             ["Films.", "Smoother.", "Series."]
         );
         assert_eq!(
-            read(SOME, "Music", |it| it > first),
+            read(SOME, "Audio", |it| it > first),
             ["Songs.", "Covers.", "Smoother."]
         );
         assert_eq!(read(SOME, "Cinema", |it| it == first), ["Series."]);

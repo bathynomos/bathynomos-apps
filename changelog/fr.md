@@ -9,6 +9,13 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Les paramètres ont « Garder l’historique », allumé au départ, et « Effacer l’historique » : ce que vous regardez, lisez et écoutez est gardé sur votre appareil seulement.
 - Au doigt, la lumière sur un bouton disparaît deux fois plus vite une fois que vous l’avez touché.
 
+### Audio
+
+- Music s’appelle désormais Audio, et lit aussi vos livres audio. Sur Android, c’est une nouvelle application : installez-la, puis désinstallez Music.
+- Les fichiers M4B, et ce qui est dans un dossier nommé « Audiobooks », ont leur page, avec leurs chapitres. Chaque livre reprend où vous vous êtes arrêté, à la vitesse que vous lui avez choisie.
+- Pour s’endormir avec un livre : la minuterie baisse le son, puis arrête la lecture, au bout de 15 minutes à une heure, ou à la fin du chapitre.
+- Les albums, les artistes et les playlists sont maintenant ensemble sous Musique, avec une page de tous vos titres.
+
 ### Reader
 
 - Les titres qui commencent par « L’ » sont rangés sans cet article, et un auteur qu’un livre nomme « Morel, Ada » est désormais Ada Morel.

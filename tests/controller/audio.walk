@@ -1,0 +1,130 @@
+# The home: the options of a card, the menu, and the question before leaving.
+see Recently added
+menu
+see Play next
+b
+gone Play next
+b
+see Quit
+b
+see Quit Audio?
+b
+gone Quit Audio?
+a
+see Open
+
+# An album, a song and its options.
+a
+see Shuffle
+down
+menu
+see Add to the queue
+b
+gone Add to the queue
+up
+
+# What plays, its queue and back.
+a
+see Queue
+down
+a
+see Up next
+b
+see Queue
+b
+see Shuffle
+b
+see Audiobooks
+
+# The pages of the menu.
+b
+right
+a
+see Open
+b
+see Audiobooks
+
+# A book: its chapters, its speed and its timer.
+a 2
+see Mark listened
+a
+see Chapters
+down
+a
+see Part 3
+b
+right
+a
+see Speed
+down
+a
+see 1.25×
+right
+a
+see End of the chapter
+up 2
+a
+see 60 min
+gone End of the chapter
+b
+see Restart
+right 2
+a
+see Listened
+b
+see Audiobooks
+
+# The music: its tabs, and all the songs.
+b
+right
+a
+see Artists
+up
+right 2
+see Song 2-3
+down
+menu
+see Play next
+b
+gone Play next
+b
+see Audiobooks
+
+# Search.
+b
+left
+a
+see Space
+a
+right
+a
+b
+b
+see Audiobooks
+
+# Settings and the keyboard that links a server.
+left 2
+a
+see Music server
+a
+see What is the address of your server?
+down
+b
+see Music server
+down 12
+a
+see Erase history?
+b
+gone Erase history?
+a
+see Erase history?
+b
+gone Erase history?
+b 2
+gone Music server
+
+# Leaving.
+b
+see Quit Audio?
+right
+a
