@@ -6,7 +6,7 @@ use std::net::{Ipv4Addr, UdpSocket};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use ureq::ResponseExt;
+use ureq::{Agent, ResponseExt};
 
 use super::{Application, Error, Result, Server};
 use crate::address::{addresses, first};
@@ -94,13 +94,12 @@ impl PublicInfo {
 
 impl Server {
     /// The server at an address as someone types it, `192.168.1.5` or
-    /// `media.example.org`.
-    pub fn at(application: Application, typed: &str, device: &str) -> Result<Self> {
-        first(
-            addresses(typed, USUAL_PORT)
-                .iter()
-                .map(|address| Self::new(application, address, device).identify()),
-        )
+    /// `media.example.org`. It is asked with this agent.
+    pub fn at(application: Application, typed: &str, device: &str, agent: &Agent) -> Result<Self> {
+        first(addresses(typed, USUAL_PORT).iter().map(|address| {
+            let server = Self::new(application, address, device);
+            server.through(agent.clone()).identify()
+        }))
     }
 
     fn moved(&self, address: &str) -> Self {

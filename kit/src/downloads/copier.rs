@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use super::{About, Chore, Content, Download, Shared, Stage, State};
+use super::{About, Chore, Content, Download, Shared, Stage, State, places};
 use crate::copying::{self, Copying, Halt, Original, Part, Rests};
 use crate::files;
 
@@ -67,8 +68,7 @@ impl<C: Content> Copier<C> {
             let rest = state
                 .rest_until
                 .and_then(|it| it.checked_duration_since(now));
-            let next = state.waiting.front().filter(|_| !state.is_stopped());
-            let next = next.and_then(|id| state.downloads.get(id));
+            let next = state.due().next().filter(|_| !state.is_stopped());
             if let (Some((download, owner)), None) = (next.zip(state.owner.clone()), rest) {
                 let about = Box::new(download.about.clone());
                 state.current = Some(C::id(&about.what).to_owned());
@@ -92,8 +92,24 @@ impl<C: Content> Copier<C> {
                 self.tidy(&owner)
             }
             Chore::Note(owner, all) => change_asked::<C>(&owner, |asked| {
-                let known: HashSet<_> = asked.iter().map(|it| id::<C>(it).to_owned()).collect();
-                asked.extend(all.into_iter().filter(|it| !known.contains(id::<C>(it))));
+                let known = asked.iter().map(|it| id::<C>(&it.about).to_owned());
+                let known: HashSet<_> = known.collect();
+                let others = all.into_iter().filter(|it| !known.contains(id::<C>(it)));
+                asked.extend(others.map(|about| Asked {
+                    about,
+                    is_paused: false,
+                }));
+            }),
+            Chore::PutFirst(owner, order) => change_asked::<C>(&owner, |asked| {
+                let places = places(&order);
+                let place = |it: &Asked<C::What>| places.get(id::<C>(&it.about)).copied();
+                asked.sort_by_key(|it| place(it).unwrap_or(places.len()));
+            }),
+            Chore::Pause(owner, all, is_paused) => change_asked::<C>(&owner, |asked| {
+                let changed = asked
+                    .iter_mut()
+                    .filter(|it| all.contains(id::<C>(&it.about)));
+                changed.for_each(|it| it.is_paused = is_paused);
             }),
             Chore::Remove(owner, all) => self.remove(&owner, &all),
             Chore::Other(write) => write(),
@@ -132,12 +148,25 @@ impl<C: Content> Copier<C> {
         let kept = kept.into_iter();
         let kept = kept.map(|it| (id::<C>(&it.about).to_owned(), it));
         state.downloads.extend(kept);
+        // What was chosen meanwhile is not noted yet.
+        let chores = mem::take(&mut state.chores);
+        for chore in &chores {
+            match chore {
+                Chore::Pause(of, all, is_paused) if of == owner => state.pause(all, *is_paused),
+                Chore::PutFirst(of, order) if of == owner => state.put_first(order),
+                _ => {}
+            }
+        }
+        state.chores = chores;
         state.edition += 1;
     }
 
     fn remove(&self, owner: &C::Owner, all: &HashSet<String>) -> io::Result<()> {
-        let forget =
-            || change_asked::<C>(owner, |asked| asked.retain(|it| !all.contains(id::<C>(it))));
+        let forget = || {
+            change_asked::<C>(owner, |asked| {
+                asked.retain(|it| !all.contains(id::<C>(&it.about)));
+            })
+        };
         let forgotten = noted_around(forget, || {
             for directory in all.iter().filter_map(|id| C::place(owner, id)) {
                 remove(&directory);
@@ -250,9 +279,11 @@ impl<C: Content> Going<'_, C> {
     /// Fails once the server is to be left alone, before it is asked for more.
     pub fn go_on(&self) -> Result<(), Halt> {
         let mut state = self.shared.state();
-        let is_wanted =
-            !state.is_closed && !state.is_stopped() && state.same(&self.about).is_some();
-        is_wanted.then_some(()).ok_or(Halt::Stopped)
+        let is_stopped = state.is_closed || state.is_stopped();
+        let same = state.same(&self.about).filter(|it| !it.is_paused);
+        (!is_stopped && same.is_some())
+            .then_some(())
+            .ok_or(Halt::Stopped)
     }
 
     /// Changes what is told of it, unless the copy is to stop.
@@ -261,7 +292,8 @@ impl<C: Content> Going<'_, C> {
         if state.is_closed || state.is_stopped() || !state.chores.is_empty() {
             return Err(Halt::Stopped);
         }
-        change(state.same(&self.about).ok_or(Halt::Stopped)?);
+        let same = state.same(&self.about).filter(|it| !it.is_paused);
+        change(same.ok_or(Halt::Stopped)?);
         Ok(())
     }
 }
@@ -304,7 +336,16 @@ fn part_of(whole: &Path) -> PathBuf {
     whole.with_added_extension("part")
 }
 
-/// The copies of an owner, those that were asked for first at the start.
+/// One that was asked for.
+#[derive(Serialize, Deserialize)]
+struct Asked<W> {
+    #[serde(flatten)]
+    about: About<W>,
+    #[serde(default)]
+    is_paused: bool,
+}
+
+/// The copies of an owner, in the order in which they are to be copied, or were.
 fn read<C: Content>(owner: &C::Owner) -> Vec<Download<C::What>> {
     let directories = C::all(owner).map(|all| directories(&all));
     let directories = directories.unwrap_or_else(|| Ok(Vec::new()));
@@ -331,10 +372,21 @@ fn read<C: Content>(owner: &C::Owner) -> Vec<Download<C::What>> {
         .iter()
         .map(|it| id::<C>(&it.about).to_owned())
         .collect();
-    let others = asked::<C>(owner).into_iter();
+    let asked = asked::<C>(owner);
+    let order: Vec<_> = asked
+        .iter()
+        .map(|it| id::<C>(&it.about).to_owned())
+        .collect();
+    let paused = asked.iter().filter(|it| it.is_paused);
+    let paused: HashSet<_> = paused.map(|it| id::<C>(&it.about).to_owned()).collect();
+    let others = asked.into_iter().map(|it| it.about);
     let others = others.filter(|about| !begun.contains(id::<C>(about)));
     downloads.extend(others.map(|about| Download::new(about, Stage::Pending)));
-    downloads.sort_by_key(Download::turn);
+    let places = places(&order);
+    downloads.sort_by_key(|it| (places.get(id::<C>(&it.about)).copied(), it.turn()));
+    for download in &mut downloads {
+        download.is_paused = paused.contains(id::<C>(&download.about));
+    }
     downloads
 }
 
@@ -351,7 +403,7 @@ where
 }
 
 /// What was asked for, and is not whole.
-fn asked<C: Content>(owner: &C::Owner) -> Vec<About<C::What>> {
+fn asked<C: Content>(owner: &C::Owner) -> Vec<Asked<C::What>> {
     let Some(home) = C::home(owner) else {
         return Vec::new();
     };
@@ -359,9 +411,9 @@ fn asked<C: Content>(owner: &C::Owner) -> Vec<About<C::What>> {
         warn!(%error, "some downloads are forgotten");
         None
     });
-    let mut asked: Vec<About<C::What>> = asked.unwrap_or_default();
-    asked.retain(|about| {
-        let place = C::place(owner, id::<C>(about));
+    let mut asked: Vec<Asked<C::What>> = asked.unwrap_or_default();
+    asked.retain(|it| {
+        let place = C::place(owner, id::<C>(&it.about));
         place.is_some_and(|place| !place.join(C::FILE).exists())
     });
     asked
@@ -369,7 +421,7 @@ fn asked<C: Content>(owner: &C::Owner) -> Vec<About<C::What>> {
 
 fn change_asked<C: Content>(
     owner: &C::Owner,
-    change: impl FnOnce(&mut Vec<About<C::What>>),
+    change: impl FnOnce(&mut Vec<Asked<C::What>>),
 ) -> io::Result<()> {
     let Some(home) = C::home(owner) else {
         return Err(io::ErrorKind::InvalidFilename.into());

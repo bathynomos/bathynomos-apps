@@ -4,10 +4,13 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use bathynomos_audio_core::library::Clue;
+use bathynomos_audio_core::server::account::Account;
 use bathynomos_audio_core::server::jellyfin::{APPLICATION, Server};
+use bathynomos_audio_core::server::keys::Keyring;
 use bathynomos_audio_core::server::{Error, Moment, Row, Server as _};
 use bathynomos_kit::http;
 use bathynomos_kit::jellyfin::Server as Link;
+use bathynomos_kit::servers::Account as _;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -50,7 +53,8 @@ fn song(number: usize) -> Value {
         "Id": format!("song{number}"), "Name": "Low tide", "Artists": ["Ada", "Bo"],
         "Album": "Tides", "AlbumId": "tides", "AlbumPrimaryImageTag": "red",
         "AlbumArtist": "Ada", "Genres": ["Jazz"], "IndexNumber": number,
-        "ProductionYear": 2004, "RunTimeTicks": 1_850_000_000_u64, "ImageTags": {}
+        "ProductionYear": 2004, "RunTimeTicks": 1_850_000_000_u64, "ImageTags": {},
+        "DateCreated": "2026-01-31T10:00:00.0000000Z"
     })
 }
 
@@ -71,6 +75,7 @@ fn the_songs_are_read_a_page_at_a_time() -> Outcome {
     assert_eq!(last.album_artist.as_deref(), Some("Ada"));
     assert_eq!(last.genre.as_deref(), Some("Jazz"));
     assert_eq!((last.track, last.year), (Some(602), Some(2004)));
+    assert_eq!(last.added, Some("2026-01-31T10:00:00Z".parse()?));
     assert_eq!(last.length, Duration::from_secs(185));
     assert_eq!(last.shelf, "tides");
     assert_eq!(last.cover.as_deref(), Some("tides/red"));
@@ -213,5 +218,24 @@ fn a_song_is_counted_once() -> Outcome {
         asked.recv()?,
         ("/Sessions/Playing/Stopped?".to_owned(), place)
     );
+    Ok(())
+}
+
+#[test]
+fn who_signed_in_for_something_else_has_their_music() -> Outcome {
+    let address = server::serve(|_| (200, json!({ "Items": [song(1)] })))?;
+    let session =
+        serde_json::from_value(json!({ "viewer": "ada", "name": "Ada", "token": "key" }))?;
+    let account = bathynomos_kit::jellyfin::Account::new(
+        &Link::new(APPLICATION, &address, "device"),
+        session,
+    );
+    let account = Account::from(account);
+    assert_eq!((account.person(), account.site()), ("Ada", &*address));
+    let server = account.open(&Keyring::default());
+    let [song] = &server.songs()?[..] else {
+        return Err("there is one song".into());
+    };
+    assert_eq!(song.id, format!("{}/song1", account.owner()));
     Ok(())
 }

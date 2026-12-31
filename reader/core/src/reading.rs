@@ -852,24 +852,32 @@ impl Reading {
             Control::Previous => self.wishes.push(Wish::Open(Beside::Previous)),
             Control::Next => self.wishes.push(Wish::Open(Beside::Next)),
             Control::Display => {
-                self.habit.display = Some(match self.display() {
+                self.show_as(match self.display() {
                     Display::One => Display::Two,
                     Display::Two if self.lies_down() => Display::Across,
                     Display::Two | Display::Across => Display::Strip,
                     Display::Strip => Display::One,
                 });
-                self.zoom = LEAST_ZOOM;
-                self.change_habit();
             }
-            Control::RightToLeft => {
-                self.habit.right_to_left = Some(!self.is_right_to_left());
-                self.change_habit();
-            }
+            Control::RightToLeft => self.read_from_right(!self.is_right_to_left()),
             Control::Shift => {
                 self.habit.shifted = !self.habit.shifted;
                 self.change_habit();
             }
         }
+    }
+
+    /// Shows the pages this way from now on, in the whole series.
+    pub fn show_as(&mut self, display: Display) {
+        self.habit.display = Some(display);
+        self.zoom = LEAST_ZOOM;
+        self.change_habit();
+    }
+
+    /// Reads the pages from the right, or from the left, in the whole series.
+    pub fn read_from_right(&mut self, is_right_to_left: bool) {
+        self.habit.right_to_left = Some(is_right_to_left);
+        self.change_habit();
     }
 
     fn change_habit(&mut self) {
@@ -1423,6 +1431,15 @@ mod tests {
         assert!(manga.take_wishes().contains(&Wish::Keep(kept)));
         manga.act(Control::Display);
         assert_eq!((manga.display(), manga.page()), (Display::One, 3));
+
+        manga.show_as(Display::Across);
+        assert_eq!((manga.display(), manga.page()), (Display::Across, 3));
+        manga.show_as(Display::Two);
+        assert_eq!(manga.display(), Display::Two);
+        assert_eq!(manga.seen(), [2, 3]);
+        manga.read_from_right(false);
+        assert!(!manga.is_right_to_left());
+        assert_eq!(manga.page(), 3);
     }
 
     fn across(count: usize) -> Reading {

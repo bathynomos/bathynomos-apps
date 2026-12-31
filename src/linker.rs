@@ -12,6 +12,7 @@ use bathynomos_controller::buttons::{Button, Device};
 use bathynomos_design::bridge::Direction as NudgeDirection;
 use bathynomos_design::navigation::Direction;
 use bathynomos_design::text_entry::{HardwareKey, Input, TextEntryView, TouchPhase, char_index};
+use bathynomos_kit::http;
 use bathynomos_kit::jellyfin::{
     self, Account, Error, Found, ListedAccount, Server, Session, Trial, find,
 };
@@ -332,7 +333,7 @@ impl Linker {
         match wish {
             Wish::Open(Found { address, .. }) | Wish::Reach(address) => {
                 let device = self.rust().device.clone();
-                self.open(move || Server::at(APPLICATION, &address, &device));
+                self.open(move || Server::at(APPLICATION, &address, &device, &http::agent()));
             }
             Wish::Enter(account) => self.enter(account),
             Wish::SignIn(credentials) => self.sign_in(credentials),

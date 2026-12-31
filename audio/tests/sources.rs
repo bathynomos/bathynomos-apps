@@ -13,6 +13,7 @@ use bathynomos_audio_core::downloads::Copies;
 use bathynomos_audio_core::server::Trouble;
 use bathynomos_audio_core::server::account::{Account, Password, find, sign_in};
 use bathynomos_audio_core::server::keys::Keyring;
+use bathynomos_kit::http;
 use bathynomos_kit::servers::Account as _;
 use serde_json::{Value, json};
 
@@ -59,9 +60,10 @@ fn account(
         (200, told("ok", name, content))
     })?;
     Ok(sign_in(
-        &find(&address)?,
+        &find(&address, &http::agent())?,
         "Ada",
         &Password("secret".to_owned()),
+        &http::agent(),
     )?)
 }
 

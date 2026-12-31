@@ -37,8 +37,7 @@ pub struct Found {
 }
 
 /// The server at an address as someone types it.
-pub fn at(typed: &str) -> http::Result<Found> {
-    let agent = http::agent();
+pub fn at(typed: &str, agent: &Agent) -> http::Result<Found> {
     first(addresses(typed, USUAL_PORT).iter().map(|address| {
         let answer = agent.get(format!("{address}{STATUS}")).call()?;
         // The address may have led to another one.
@@ -67,11 +66,11 @@ pub struct Account {
     pub grant: Grant,
 }
 
-pub fn sign_in(found: &Found, name: &str, password: &str) -> Result<Account> {
+pub fn sign_in(found: &Found, name: &str, password: &str, agent: &Agent) -> Result<Account> {
     if !found.takes_passwords {
         return Err(Error::NoTokens);
     }
-    let answer = http::agent()
+    let answer = agent
         .post(format!("{}/login", found.address))
         .header("x-return-tokens", "true")
         .send_json(json!({ "username": name, "password": password }))
@@ -94,9 +93,9 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(address: String, key: Arc<Key>) -> Self {
+    pub fn new(address: String, key: Arc<Key>, agent: Agent) -> Self {
         Self {
-            agent: http::agent(),
+            agent,
             address,
             key,
         }

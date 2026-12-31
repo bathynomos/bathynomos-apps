@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use bathynomos_kit::http;
+use jiff::Timestamp;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use ureq::{Body, http::Response};
@@ -121,6 +122,8 @@ pub struct Song {
     cover_art: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
     duration: u64,
+    #[serde(default, deserialize_with = "lenient")]
+    created: Option<Timestamp>,
 }
 
 impl From<Song> for library::Song {
@@ -139,6 +142,7 @@ impl From<Song> for library::Song {
             year: number(song.year),
             length: Duration::from_secs(song.duration),
             cover: text(song.cover_art),
+            added: song.created,
             kind: library::Kind::Music,
             shelf: song.album_id.unwrap_or_default(),
             in_book: None,

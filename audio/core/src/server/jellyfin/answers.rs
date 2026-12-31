@@ -51,6 +51,8 @@ pub struct Item {
     #[serde(default, deserialize_with = "lenient")]
     run_time_ticks: u64,
     #[serde(default, deserialize_with = "lenient")]
+    date_created: Option<Timestamp>,
+    #[serde(default, deserialize_with = "lenient")]
     image_tags: Images,
     #[serde(default, deserialize_with = "lenient")]
     album_primary_image_tag: Option<String>,
@@ -86,6 +88,7 @@ impl From<Item> for Song {
             track: number(song.index_number),
             year: number(song.production_year),
             length: Duration::from_millis(song.run_time_ticks / TICKS_PER_MILLISECOND),
+            added: song.date_created,
             kind: Kind::Music,
             shelf: song.album_id.unwrap_or_default(),
             in_book: None,

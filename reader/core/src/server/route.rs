@@ -174,6 +174,26 @@ pub(super) fn looker(
     Ok(config.build().into())
 }
 
+/// How a server is asked.
+pub(crate) enum Path {
+    /// By this way.
+    Route(Arc<Route>),
+    /// At its first address, the only one that it has.
+    Straight,
+    /// Not at all: the reader left it.
+    Nowhere,
+}
+
+/// Asks a server by the path that it has at the time.
+pub(crate) fn agent_of(path: impl Fn() -> Path + Send + Sync + 'static) -> Agent {
+    let carry = move |request: Request<SendBody>, next: MiddlewareNext| match path() {
+        Path::Route(route) => route.carry(request, next),
+        Path::Straight => next.handle(request),
+        Path::Nowhere => Err(ureq::Error::ConnectionFailed),
+    };
+    config(0).middleware(carry).build().into()
+}
+
 impl Route {
     /// The way to this server, unless it is only at home.
     pub fn to(server: &Found, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
@@ -217,9 +237,7 @@ impl Route {
     /// Asks the server wherever it is what it is asked at its first address.
     pub(super) fn agent(self: &Arc<Self>) -> Agent {
         let route = Arc::clone(self);
-        let carry =
-            move |request: Request<SendBody>, next: MiddlewareNext| route.carry(request, next);
-        config(0).middleware(carry).build().into()
+        agent_of(move || Path::Route(Arc::clone(&route)))
     }
 
     fn carry(
@@ -463,6 +481,23 @@ mod tests {
         lock(&doors.last).is_closed.store(true, Ordering::Relaxed);
         agent.get(format!("{AWAY}/file")).call()?;
         assert_eq!(doors.opened.load(Ordering::Relaxed), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_server_that_is_only_at_home_is_asked_where_it_is() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let answer = agent_of(|| Path::Straight)
+            .get(format!("{}/file", proxied()?))
+            .call()?;
+        assert_eq!(answer.status(), 200);
+        Ok(())
+    }
+
+    #[test]
+    fn a_server_that_was_left_is_not_asked() -> io::Result<()> {
+        let asked = agent_of(|| Path::Nowhere).get(proxied()?).call();
+        assert!(matches!(asked, Err(ureq::Error::ConnectionFailed)));
         Ok(())
     }
 

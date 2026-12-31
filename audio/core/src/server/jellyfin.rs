@@ -17,6 +17,7 @@ use crate::library::{Clue, Song};
 use crate::lyrics::Lyrics;
 use answers::{Items, UserData, Words};
 
+pub const NAME: &str = "Jellyfin";
 pub const APPLICATION: Application = Application {
     name: "BathynomOS Audio",
     version: env!("CARGO_PKG_VERSION"),
@@ -89,7 +90,7 @@ impl super::Server for Server {
         all_pages(|start| {
             let songs = self.items(&[
                 ("includeItemTypes", "Audio"),
-                ("fields", "Genres"),
+                ("fields", "Genres,DateCreated"),
                 ("sortBy", "SortName"),
                 ("startIndex", &start.to_string()),
                 ("limit", &SONGS_PER_REQUEST.to_string()),

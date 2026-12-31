@@ -130,7 +130,10 @@ mod tests {
     #[test]
     fn a_name_goes_out_and_comes_back() {
         let server = subsonic::Account::new("http://nowhere", "Ada", "secret");
-        let server = Scoped::new(subsonic::Server::new(server), "ada".to_owned());
+        let server = Scoped::new(
+            subsonic::Server::new(server, bathynomos_kit::http::agent()),
+            "ada".to_owned(),
+        );
         let name = server.outside("al/42");
         assert_eq!(name, "ada/al/42");
         assert_eq!(scope_of(&name), Some("ada"));

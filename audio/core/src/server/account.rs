@@ -11,6 +11,7 @@ use bathynomos_kit::jellyfin as kit;
 use bathynomos_kit::servers;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
+use ureq::Agent;
 use uuid::Uuid;
 
 use super::keys::Keyring;
@@ -39,25 +40,25 @@ impl Found {
     /// As its listeners know it.
     pub fn name(&self) -> &str {
         match self {
-            Self::Jellyfin(_) => "Jellyfin",
+            Self::Jellyfin(_) => jellyfin::NAME,
             Self::Subsonic(found) => &found.name,
             Self::Audiobookshelf(_) => audiobookshelf::NAME,
         }
     }
 }
 
-/// Looks for a server of any kind at an address as the listener types it.
-pub fn find(typed: &str) -> http::Result<Found> {
+/// Looks for a server of any kind at an address as the listener types it. `agent` asks.
+pub fn find(typed: &str, agent: &Agent) -> http::Result<Found> {
     let device = Uuid::new_v4().to_string();
     // Each takes its time when nothing answers.
     let found = thread::scope(|scope| {
         let each = [
             scope.spawn(|| {
-                let found = kit::Server::at(jellyfin::APPLICATION, typed, &device);
+                let found = kit::Server::at(jellyfin::APPLICATION, typed, &device, agent);
                 found.map(Found::Jellyfin)
             }),
-            scope.spawn(|| subsonic::at(typed).map(Found::Subsonic)),
-            scope.spawn(|| audiobookshelf::at(typed).map(Found::Audiobookshelf)),
+            scope.spawn(|| subsonic::at(typed, agent).map(Found::Subsonic)),
+            scope.spawn(|| audiobookshelf::at(typed, agent).map(Found::Audiobookshelf)),
         ];
         each.map(|it| it.join().unwrap_or_else(|panic| resume_unwind(panic)))
     });
@@ -98,18 +99,19 @@ impl Account {
     /// the keys that change.
     pub fn open(&self, keys: &Keyring) -> Arc<dyn Server> {
         let scope = servers::Account::owner(self);
+        let agent = keys.agent(&self.address);
         match self.access.clone() {
             Access::Jellyfin(account) => {
-                let server = account.server(jellyfin::APPLICATION);
+                let server = account.server(jellyfin::APPLICATION).through(agent);
                 let server = jellyfin::Server::new(server, account.session);
                 Arc::new(Scoped::new(server, scope))
             }
             Access::Subsonic(account) => {
-                Arc::new(Scoped::new(subsonic::Server::new(account), scope))
+                Arc::new(Scoped::new(subsonic::Server::new(account, agent), scope))
             }
             Access::Audiobookshelf(account) => {
                 let key = keys.key(&scope, &account.grant);
-                let server = audiobookshelf::Server::new(account.address, key);
+                let server = audiobookshelf::Server::new(account.address, key, agent);
                 Arc::new(Scoped::new(server, scope))
             }
         }
@@ -126,6 +128,7 @@ impl Account {
     /// Forgets the keys of this account, which is of no use any more. The server is told by
     /// what this gives.
     pub fn sign_out(self, keys: &Keyring) -> impl FnOnce() -> Result<()> + Send + 'static {
+        let agent = keys.agent(&self.address);
         let mut key = None;
         if let Access::Audiobookshelf(account) = &self.access {
             let owner = servers::Account::owner(&self);
@@ -137,15 +140,27 @@ impl Account {
         move || {
             match (self.access, key) {
                 (Access::Jellyfin(account), _) => {
-                    let server = account.server(jellyfin::APPLICATION);
+                    let server = account.server(jellyfin::APPLICATION).through(agent);
                     server.sign_out(&account.session)?;
                 }
                 (Access::Audiobookshelf(account), Some(key)) => {
-                    audiobookshelf::Server::new(account.address, key).sign_out()?;
+                    audiobookshelf::Server::new(account.address, key, agent).sign_out()?;
                 }
                 (Access::Subsonic(_) | Access::Audiobookshelf(_), _) => {}
             }
             Ok(())
+        }
+    }
+}
+
+impl From<kit::Account> for Account {
+    /// One who signed in for something else than music is known there too.
+    fn from(account: kit::Account) -> Self {
+        Self {
+            server: jellyfin::NAME.to_owned(),
+            name: account.session.name.clone(),
+            address: account.address().to_owned(),
+            access: Access::Jellyfin(account),
         }
     }
 }
@@ -177,25 +192,26 @@ impl servers::Account for Account {
     }
 }
 
-pub fn sign_in(found: &Found, name: &str, password: &Password) -> Result<Account> {
+pub fn sign_in(found: &Found, name: &str, password: &Password, agent: &Agent) -> Result<Account> {
     let (address, access) = match found {
         Found::Jellyfin(server) => {
+            let server = server.clone().through(agent.clone());
             let session = server.sign_in(name, &password.0)?;
-            let account = kit::Account::new(server, session);
-            (server.address(), Access::Jellyfin(account))
+            let account = kit::Account::new(&server, session);
+            (server.address().to_owned(), Access::Jellyfin(account))
         }
         Found::Subsonic(found) => {
             let account = subsonic::Account::new(&found.address, name, &password.0);
-            subsonic::Server::new(account.clone()).greet()?;
-            (&*found.address, Access::Subsonic(account))
+            subsonic::Server::new(account.clone(), agent.clone()).greet()?;
+            (found.address.clone(), Access::Subsonic(account))
         }
         Found::Audiobookshelf(found) => {
-            let account = audiobookshelf::sign_in(found, name, &password.0)?;
-            (&*found.address, Access::Audiobookshelf(account))
+            let account = audiobookshelf::sign_in(found, name, &password.0, agent)?;
+            (found.address.clone(), Access::Audiobookshelf(account))
         }
     };
     Ok(Account {
-        address: address.to_owned(),
+        address,
         server: found.name().to_owned(),
         name: name.to_owned(),
         access,

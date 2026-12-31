@@ -105,6 +105,8 @@ struct Item {
     id: String,
     #[serde(default, deserialize_with = "lenient")]
     updated_at: i64,
+    #[serde(default, deserialize_with = "lenient")]
+    added_at: Option<i64>,
     /// Its files are gone.
     #[serde(default, deserialize_with = "lenient")]
     is_missing: bool,
@@ -216,6 +218,9 @@ fn songs_of(book: Item) -> impl Iterator<Item = Song> {
         album_artist: authors,
         genre: genres.into_iter().next(),
         year: published_year.and_then(|it| it.get(..4)?.parse().ok()),
+        added: book
+            .added_at
+            .and_then(|it| Timestamp::from_millisecond(it).ok()),
         // Its name changes with it.
         cover: media
             .cover_path

@@ -2419,6 +2419,7 @@ mod tests {
         browsing.show_kept(vec![Download {
             song: file,
             progress: Progress::Done,
+            is_paused: false,
             size: None,
         }]);
         browsing.show_downloaded(vec!["a".to_owned()]);
