@@ -59,6 +59,7 @@ Item {
 
     readonly property bool hasCover: item.covers !== undefined
     readonly property bool hasPicture: !hasCover
+    // At most, with some room left between the cover and the menu.
     readonly property real headHeight: Math.min((hasCover ? 0.54 : 0.5) * (height - footHeight), hasCover ? coverHeight + 332 * metrics.unit : 900 * metrics.unit)
     // The menu, over the cover, and the button under it.
     readonly property real aroundCover: 142 * metrics.unit + 2 * metrics.space5 + metrics.buttonHeight
@@ -234,6 +235,7 @@ Item {
                     Tap {
                         id: tap
 
+                        enabled: root.leads
                         onTapped: root.opened()
                         onLongPressed: root.held()
                     }
