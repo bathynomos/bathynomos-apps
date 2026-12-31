@@ -71,6 +71,8 @@ bool Window::open()
             [this](Qt::ApplicationState state) {
                 if (state == Qt::ApplicationSuspended) {
                     m_reader.setDown();
+                } else if (state == Qt::ApplicationActive) {
+                    m_reader.pickUp();
                 }
             });
     kit::takeStage(*this, m_scene);

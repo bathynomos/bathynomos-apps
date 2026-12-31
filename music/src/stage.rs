@@ -20,7 +20,8 @@ use bathynomos_kit::network::MobileData;
 use bathynomos_kit::worker::Worker;
 use bathynomos_kit::{files, http};
 use bathynomos_kit_ui::keyboard::{self, Letters};
-use jiff::{Timestamp, Zoned};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{error, info, warn};
@@ -361,7 +362,7 @@ impl Stage {
                 self.playing.take(report);
                 let heard = match report {
                     Report::Reached(ticket, place) if self.playing.is_at(ticket) => {
-                        self.hearing.reach(place)
+                        self.hearing.reach(place, Timestamp::now())
                     }
                     _ if self.playing.has_ended() => self.hearing.stop(),
                     _ => None,
@@ -822,10 +823,13 @@ impl Stage {
     /// Tells the server that has the song, and writes down the song that was left.
     fn tell(&mut self, heard: Option<(Track, hearing::Heard)>) {
         if let (Some(listened), Some(threads)) = (self.hearing.take_listened(), &self.threads) {
-            let now = Zoned::now().datetime();
-            let item = item(listened.track.song());
+            let server = listened.track.server();
+            let account = server.and(self.account.as_ref());
+            let listener = account.map(Account::listener).unwrap_or_default();
+            let item = item(&listener, listened.track.song());
+            let (zone, spent) = (TimeZone::system(), listened.spent);
             let journal = &threads.journal;
-            journal.record(item, now, listened.seconds, listened.is_counted);
+            journal.record(item, spent, &zone, listened.is_counted);
         }
         if let (Some((track, heard)), Some(threads)) = (heard, &self.threads) {
             threads.teller.tell(&track, heard);
@@ -963,6 +967,11 @@ impl Stage {
             self.question = Some((Question::Drives, false));
         }
         self.session.follow(&self.playing, Instant::now());
+        if !self.playing.is_playing() {
+            // The application may be ended while the song stands still.
+            self.hearing.set_down();
+            self.tell(None);
+        }
         let errands = self.playing.take_errands();
         let Some(threads) = &self.threads else {
             return;
@@ -976,11 +985,12 @@ impl Stage {
     }
 }
 
-/// What the activity knows a song by.
-fn item(song: &Song) -> Item {
+/// What the activity knows a song by. `listener` is that of its server, if it is
+/// of one.
+fn item(listener: &str, song: &Song) -> Item {
     Item {
         kind: Kind::Song,
-        key: Item::key(&[&song.id]),
+        key: Item::key(&[listener, &song.id]),
         title: song.title.clone(),
         series: song.album.clone(),
     }

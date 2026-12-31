@@ -10,11 +10,10 @@ use bathynomos_design::text_entry::Input;
 use bathynomos_kit::activity::{Item, Journal, Kind};
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::servers::{Account as _, Servers};
-use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use tracing::warn;
 
-use crate::attention::{Attention, Spent};
+use crate::attention::{Attention, Now, Read};
 use crate::gallery::{Gallery, Limits};
 use crate::library::Library;
 use crate::novel::Novels;
@@ -144,26 +143,26 @@ impl Session {
         let book = novel.or_else(|| self.state.reading().map(|reading| &reading.book));
         let shelves = self.library.shelves();
         let item = |book: &Book| item(book, shelves.owner(book.key.shelf));
-        let spent = self.attention.follow(book, item, Instant::now());
-        self.note(spent);
+        let read = self.attention.follow(book, item, Now::get());
+        self.note(read);
     }
 
     /// Writes down the reading so far: the application may be ended, or the device
-    /// turned off, before the book is closed.
+    /// turned off, before the book is closed. Time stops counting.
     pub fn set_down(&mut self) {
-        let spent = self.attention.rest(Instant::now());
-        self.note(spent);
+        let read = self.attention.set_down(Now::get());
+        self.note(read);
     }
 
-    fn note(&self, spent: Option<Spent>) {
-        if let Some(spent) = spent {
-            let now = Timestamp::now().to_zoned(self.zone.clone()).datetime();
-            let Spent {
-                item,
-                seconds,
-                finished,
-            } = spent;
-            self.journal.record(item, now, seconds, finished);
+    /// The reader is back.
+    pub fn pick_up(&mut self) {
+        self.attention.pick_up(Now::get());
+    }
+
+    fn note(&self, read: Option<Read>) {
+        if let Some(read) = read {
+            let (spent, zone) = (read.spent, &self.zone);
+            self.journal.record(read.item, spent, zone, read.finished);
         }
     }
 

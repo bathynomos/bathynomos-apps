@@ -9,12 +9,13 @@ use bathynomos_controller::buttons::{Button, Device};
 use bathynomos_controller::labels::Labels;
 use bathynomos_controller::{Change, Hand};
 use bathynomos_design::bridge::ffi::ButtonLabels;
-use bathynomos_kit::activity::Journal;
+use bathynomos_kit::activity::{Journal, Spent};
 use bathynomos_kit_ui::described::{Describe, Described, number};
 use bathynomos_kit_ui::keys::Command;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString};
-use jiff::Zoned;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use tracing::error;
 
 use crate::bridge::player::ffi::{Button as ViewButton, Control as ViewControl, Player};
@@ -55,6 +56,7 @@ pub struct PlayerRust {
     playback: Playback,
     /// Where what is watched is written down.
     journal: Option<Journal>,
+    spent: Spent,
     title: QString,
     /// The width of the picture over its height.
     shape: f64,
@@ -81,6 +83,7 @@ impl PlayerRust {
             thumbnails: Shelf::default(),
             playback: Playback::default(),
             journal,
+            spent: Spent::default(),
             title: QString::default(),
             shape: WIDE,
             is_small: false,
@@ -108,11 +111,10 @@ impl PlayerRust {
 
     /// Writes down what was watched of the film since the last time.
     fn note(&mut self, is_over: bool) {
-        let seconds = self.playback.take_played();
         let finished = is_over || self.playback.is_watched();
         if let (Some(journal), Some(source)) = (&self.journal, &self.source) {
-            let now = Zoned::now().datetime();
-            journal.record(source.item.clone(), now, seconds, finished);
+            let zone = TimeZone::system();
+            journal.take(source.item.clone(), &mut self.spent, &zone, finished);
         }
     }
 
@@ -957,6 +959,8 @@ impl Player {
                 let before = (self.mark(), self.shown(), self.in_intro());
                 let mut state = self.as_mut().rust_mut();
                 state.playback.reached(position);
+                let watched = state.playback.take_played();
+                state.spent.add(Timestamp::now(), watched);
                 let place = state.playback.due_place();
                 state.keep(place);
                 self.as_mut().position_changed();

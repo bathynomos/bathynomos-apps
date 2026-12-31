@@ -2,8 +2,11 @@
 //! ADR 0108. It stays on the device.
 
 use std::io;
+use std::mem;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
@@ -17,6 +20,9 @@ const DAY: i64 = 24 * 60 * 60;
 
 /// Each day has four parts of six hours, the first from midnight.
 const PART: i64 = DAY / 4;
+
+/// A shorter break than this does not end a stretch.
+const BREAK: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -45,6 +51,38 @@ impl Item {
     /// for an address can hold a password.
     pub fn key(parts: &[&str]) -> String {
         Uuid::new_v5(&Uuid::NAMESPACE_OID, parts.join("\n").as_bytes()).to_string()
+    }
+}
+
+/// Time spent on something and not written down yet, with when it was.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Spent(Vec<Stretch>);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Stretch {
+    ended: Timestamp,
+    lasted: Duration,
+}
+
+impl Spent {
+    /// Adds the time that `lasted` until `ended`.
+    pub fn add(&mut self, ended: Timestamp, lasted: Duration) {
+        if lasted.is_zero() {
+            return;
+        }
+        let since_last = |last: &Stretch| ended.duration_since(last.ended).unsigned_abs();
+        match self.0.last_mut() {
+            Some(last) if since_last(last) <= lasted + BREAK => {
+                last.ended = ended;
+                last.lasted += lasted;
+            }
+            _ => self.0.push(Stretch { ended, lasted }),
+        }
+    }
+
+    /// The whole seconds of it.
+    pub fn seconds(&self) -> u64 {
+        self.0.iter().map(|it| it.lasted.as_secs()).sum()
     }
 }
 
@@ -101,18 +139,29 @@ impl Journal {
         })
     }
 
-    /// Adds the `seconds` spent on `item` until `ended`, as the user's clock shows
-    /// it, and whether they finished it then.
-    pub fn record(&self, item: Item, ended: DateTime, seconds: u64, finished: bool) {
-        if seconds == 0 {
-            return;
-        }
-        let directory = self.directory.clone();
-        self.worker.run(move || {
-            if let Err(error) = add(&directory, &item, ended, seconds, finished) {
-                warn!(%error, "the activity is not kept");
+    /// Writes down what was `spent` on `item`, by the clock of `zone`, and whether
+    /// the user finished it at the end of that.
+    pub fn record(&self, item: Item, spent: Spent, zone: &TimeZone, finished: bool) {
+        let count = spent.0.len();
+        for (index, stretch) in spent.0.into_iter().enumerate() {
+            let seconds = stretch.lasted.as_secs();
+            if seconds == 0 {
+                continue;
             }
-        });
+            let ended = stretch.ended.to_zoned(zone.clone()).datetime();
+            let finished = finished && index + 1 == count;
+            let (directory, item) = (self.directory.clone(), item.clone());
+            self.worker.run(move || {
+                if let Err(error) = add(&directory, &item, ended, seconds, finished) {
+                    warn!(%error, "the activity is not kept");
+                }
+            });
+        }
+    }
+
+    /// The same, and `spent` starts again from nothing.
+    pub fn take(&self, item: Item, spent: &mut Spent, zone: &TimeZone, finished: bool) {
+        self.record(item, mem::take(spent), zone, finished);
     }
 }
 
@@ -175,6 +224,15 @@ mod tests {
         }
     }
 
+    fn spent(stretches: &[(DateTime, u64)]) -> Result<Spent, jiff::Error> {
+        let mut spent = Spent::default();
+        for &(ended, seconds) in stretches {
+            let ended = ended.to_zoned(TimeZone::UTC)?.timestamp();
+            spent.add(ended, Duration::from_secs(seconds));
+        }
+        Ok(spent)
+    }
+
     fn kept(directory: &Path, month: &str) -> io::Result<Month> {
         Ok(files::read(&directory.join(month))?.unwrap_or_default())
     }
@@ -190,9 +248,19 @@ mod tests {
         let directory = tempfile::tempdir()?;
         let journal = Journal::open(directory.path().to_owned())?;
         let evening = date(2026, 12, 31).at(20, 0, 0, 0);
-        journal.record(film("Draft"), evening, 60, false);
-        journal.record(film("Title"), evening, 40, true);
-        journal.record(film("Title"), evening, 0, true);
+        journal.record(
+            film("Draft"),
+            spent(&[(evening, 60)])?,
+            &TimeZone::UTC,
+            false,
+        );
+        journal.record(
+            film("Title"),
+            spent(&[(evening, 40)])?,
+            &TimeZone::UTC,
+            true,
+        );
+        journal.record(film("Title"), Spent::default(), &TimeZone::UTC, true);
         drop(journal);
         let month = kept(directory.path(), "2026-12.json")?;
         assert_eq!(seen(&month), [(3, 100, true)]);
@@ -201,11 +269,25 @@ mod tests {
     }
 
     #[test]
+    fn time_is_kept_at_the_hour_when_it_was_spent() -> TestResult {
+        let directory = tempfile::tempdir()?;
+        let journal = Journal::open(directory.path().to_owned())?;
+        let at = |hour, minute| date(2026, 12, 31).at(hour, minute, 0, 0);
+        // A film paused in the morning, and seen to its end in the evening.
+        let spent = spent(&[(at(8, 0), 600), (at(20, 0), 30), (at(20, 1), 30)])?;
+        journal.record(film("Title"), spent, &TimeZone::UTC, true);
+        drop(journal);
+        let month = kept(directory.path(), "2026-12.json")?;
+        assert_eq!(seen(&month), [(1, 600, false), (3, 60, true)]);
+        Ok(())
+    }
+
+    #[test]
     fn a_session_is_cut_at_midnight_between_two_months() -> TestResult {
         let directory = tempfile::tempdir()?;
         let journal = Journal::open(directory.path().to_owned())?;
         let after = date(2027, 1, 1).at(0, 0, 50, 0);
-        journal.record(film("Title"), after, 80, true);
+        journal.record(film("Title"), spent(&[(after, 80)])?, &TimeZone::UTC, true);
         drop(journal);
         assert_eq!(
             seen(&kept(directory.path(), "2026-12.json")?),

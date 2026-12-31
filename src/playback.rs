@@ -486,11 +486,9 @@ impl Playback {
         self.shown && ending.is_some_and(|ending| self.position() >= ending)
     }
 
-    /// The whole seconds watched that were not taken before.
-    pub fn take_played(&mut self) -> u64 {
-        let seconds = self.played.floor();
-        self.played -= seconds;
-        seconds as u64
+    /// What was watched and not taken before.
+    pub fn take_played(&mut self) -> Duration {
+        Duration::from_secs_f64(std::mem::take(&mut self.played))
     }
 
     /// Whether the viewer has seen all but the credits.

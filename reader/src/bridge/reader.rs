@@ -267,6 +267,10 @@ pub mod ffi {
         #[cxx_name = "setDown"]
         fn set_down(self: Pin<&mut Reader>);
 
+        /// It is shown again.
+        #[cxx_name = "pickUp"]
+        fn pick_up(self: Pin<&mut Reader>);
+
         /// A finger touched a card or a button. On the page of a series, the row 0
         /// is that of the buttons, and among the downloads the row 1 is that of what
         /// their lines offer.
@@ -641,6 +645,10 @@ impl Reader {
 
     pub fn set_down(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().table.session.set_down();
+    }
+
+    pub fn pick_up(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().table.session.pick_up();
     }
 
     pub fn tick(mut self: Pin<&mut Self>) {

@@ -2,49 +2,73 @@
 
 use std::time::{Duration, Instant};
 
-use bathynomos_kit::activity::Item;
+use bathynomos_kit::activity::{Item, Spent};
+use jiff::Timestamp;
 
-use crate::shelf::{Book, Key};
+use crate::shelf::{Book, Key, Progress};
 
 /// Longer without turning a page, and the reader is elsewhere.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
-/// What was spent on a book and not told yet.
+/// A time, on the clock that measures and on the one that dates.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Now {
+    pub instant: Instant,
+    pub date: Timestamp,
+}
+
+impl Now {
+    pub fn get() -> Self {
+        Self {
+            instant: Instant::now(),
+            date: Timestamp::now(),
+        }
+    }
+}
+
+/// What was spent on a book and not written down yet.
 #[derive(Debug, PartialEq)]
-pub(crate) struct Spent {
+pub(crate) struct Read {
     pub item: Item,
-    pub seconds: u64,
+    pub spent: Spent,
     pub finished: bool,
 }
 
 struct Open {
     key: Key,
     item: Item,
-    page: usize,
-    /// Whether the book is finished, as it was last seen.
-    is_finished: bool,
+    place: Progress,
     /// The reader reached its end since this was last told.
     has_finished: bool,
-    since: Instant,
-    spent: Duration,
+    /// Since when the page is over the eyes of the reader; `None` while the
+    /// application is not shown.
+    since: Option<Instant>,
+    spent: Spent,
 }
 
 impl Open {
-    fn count(&mut self, now: Instant) {
-        let gap = now.saturating_duration_since(self.since);
-        self.spent += gap.min(PATIENCE);
-        self.since = now;
+    fn count(&mut self, now: Now) {
+        let Some(since) = self.since.replace(now.instant) else {
+            return;
+        };
+        let gap = now.instant.saturating_duration_since(since);
+        let read = gap.min(PATIENCE);
+        // They left after the time that counts, not now.
+        self.spent.add(now.date - (gap - read), read);
     }
 
-    fn take(&mut self) -> Spent {
-        let seconds = self.spent.as_secs();
-        self.spent -= Duration::from_secs(seconds);
-        Spent {
+    fn take(&mut self) -> Read {
+        Read {
             item: self.item.clone(),
-            seconds,
+            spent: std::mem::take(&mut self.spent),
             finished: std::mem::take(&mut self.has_finished),
         }
     }
+}
+
+/// Whether the reader is somewhere else in the book, whenever that was told.
+fn has_moved(from: &Progress, to: &Progress) -> bool {
+    (from.page, from.finished, from.spot) != (to.page, to.finished, to.spot)
 }
 
 #[derive(Default)]
@@ -59,40 +83,49 @@ impl Attention {
         &mut self,
         book: Option<&Book>,
         item: impl FnOnce(&Book) -> Item,
-        now: Instant,
-    ) -> Option<Spent> {
+        now: Now,
+    ) -> Option<Read> {
         match (&mut self.open, book) {
             (Some(open), Some(book)) if open.key == book.key => {
-                let finished = book.progress.finished;
-                if open.page != book.progress.page || open.is_finished != finished {
+                if has_moved(&open.place, &book.progress) {
                     open.count(now);
-                    open.page = book.progress.page;
-                    open.has_finished |= finished && !open.is_finished;
-                    open.is_finished = finished;
+                    open.has_finished |= book.progress.finished && !open.place.finished;
+                    open.place = book.progress;
                 }
                 None
             }
             _ => {
-                let left = self.rest(now);
+                let left = self.open.take().map(|mut open| {
+                    open.count(now);
+                    open.take()
+                });
                 self.open = book.map(|book| Open {
                     key: book.key.clone(),
                     item: item(book),
-                    page: book.progress.page,
-                    is_finished: book.progress.finished,
+                    place: book.progress,
                     has_finished: false,
-                    since: now,
-                    spent: Duration::ZERO,
+                    since: Some(now.instant),
+                    spent: Spent::default(),
                 });
                 left
             }
         }
     }
 
-    /// What was spent so far, for what may be the last time.
-    pub fn rest(&mut self, now: Instant) -> Option<Spent> {
+    /// The application is not shown any more: what was spent so far, for what may
+    /// be the last time.
+    pub fn set_down(&mut self, now: Now) -> Option<Read> {
         let open = self.open.as_mut()?;
         open.count(now);
+        open.since = None;
         Some(open.take())
+    }
+
+    /// It is shown again.
+    pub fn pick_up(&mut self, now: Now) {
+        if let Some(open) = &mut self.open {
+            open.since = Some(now.instant);
+        }
     }
 }
 
@@ -141,11 +174,14 @@ mod tests {
     #[test]
     fn the_time_over_a_book_is_told_once_it_is_left() {
         let start = Instant::now();
-        let at = |seconds| start + Duration::from_secs(seconds);
+        let at = |seconds| Now {
+            instant: start + Duration::from_secs(seconds),
+            date: Timestamp::UNIX_EPOCH + Duration::from_secs(seconds),
+        };
         let mut attention = Attention::default();
         let mut follow = |book: Option<Book>, seconds| {
             let spent = attention.follow(book.as_ref(), item, at(seconds));
-            spent.map(|it| (it.item.key, it.seconds, it.finished))
+            spent.map(|it| (it.item.key, it.spent.seconds(), it.finished))
         };
         assert_eq!(follow(Some(book("one", 0, false)), 0), None);
         assert_eq!(follow(Some(book("one", 1, false)), 60), None);
@@ -158,5 +194,21 @@ mod tests {
         // Opening a book that was finished before does not finish it again.
         assert_eq!(follow(Some(book("one", 9, true)), 3730), None);
         assert_eq!(follow(None, 3740), Some(("one".to_owned(), 10, false)));
+    }
+
+    #[test]
+    fn nothing_is_counted_while_the_application_is_not_shown() {
+        let start = Instant::now();
+        let at = |seconds| Now {
+            instant: start + Duration::from_secs(seconds),
+            date: Timestamp::UNIX_EPOCH + Duration::from_secs(seconds),
+        };
+        let mut attention = Attention::default();
+        let seconds = |read: Option<Read>| read.map(|it| it.spent.seconds());
+        attention.follow(Some(&book("one", 0, false)), item, at(0));
+        assert_eq!(seconds(attention.set_down(at(20))), Some(20));
+        attention.pick_up(at(3600));
+        attention.follow(Some(&book("one", 1, false)), item, at(3630));
+        assert_eq!(seconds(attention.follow(None, item, at(3640))), Some(40));
     }
 }
