@@ -71,6 +71,12 @@ see Restart
 right 2
 a
 see Listened
+
+# By touch, its main button.
+tap Listen
+see Chapters
+b
+see Restart
 b
 see Audiobooks
 

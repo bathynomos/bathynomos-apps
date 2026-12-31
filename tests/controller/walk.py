@@ -40,7 +40,7 @@ def build_driver(directory):
     headers, libraries, version = (run(qmake, "-query", name) for name in
                                    ("QT_INSTALL_HEADERS", "QT_INSTALL_LIBS", "QT_VERSION"))
     driver = directory / "drive.so"
-    modules = ("QtCore", "QtGui", "QtQml", "QtQmlModels", "QtNetwork", "QtQuick")
+    modules = ("QtCore", "QtGui", "QtQml", "QtQmlModels", "QtNetwork", "QtQuick", "QtTest")
     run(os.environ.get("CXX", "c++"), "-std=c++17", "-shared", "-fPIC", str(HERE / "drive.cpp"),
         "-o", str(driver), f"-I{headers}", *(f"-I{headers}/{module}" for module in modules),
         f"-L{libraries}", "-lQt6Quick", "-lQt6Gui", "-lQt6Core", f"-Wl,-rpath,{libraries}")

@@ -912,6 +912,9 @@ impl Browsing {
                 focus.point_at_held(chapter);
                 self.turn(Leaf::Book { book, focus });
             }
+            (Target::Spot(Spot::Action(Action::Listen)), Some(Leaf::Book { .. })) => {
+                return self.point(Target::BookAction(BookAction::Listen));
+            }
             (Target::BookAction(action), Some(Leaf::Book { book, mut focus })) => {
                 if !self.book_actions(book).contains(&action) {
                     return false;
@@ -2241,6 +2244,15 @@ mod tests {
             let album = &browsing.records().books()[0];
             assert_eq!(browsing.books().is_finished(album), is_finished);
         }
+    }
+
+    #[test]
+    fn a_finger_listens_to_a_book() {
+        let mut browsing = with_book();
+        press(&mut browsing, &[Button::Confirm, Button::Down]);
+        assert!(browsing.point(Target::Spot(Spot::Action(Action::Listen))));
+        press(&mut browsing, &[Button::Confirm]);
+        assert_eq!(browsing.take_reading(), Some((0, Start::Resume)));
     }
 
     #[test]

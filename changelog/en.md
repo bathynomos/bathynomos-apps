@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.8
+
+### Audio
+
+- On a phone, the “Listen” button of a book answers your finger.
+
 ## 0.4.7
 
 ### Audio
