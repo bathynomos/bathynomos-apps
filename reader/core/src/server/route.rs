@@ -174,11 +174,22 @@ pub(super) fn looker(
     Ok(config.build().into())
 }
 
-/// Asks a server by the way that it has at the time, or where it is asked when it has none.
-pub(crate) fn agent_of(way: impl Fn() -> Option<Arc<Route>> + Send + Sync + 'static) -> Agent {
-    let carry = move |request: Request<SendBody>, next: MiddlewareNext| match way() {
-        Some(route) => route.carry(request, next),
-        None => next.handle(request),
+/// How a server is asked.
+pub(crate) enum Path {
+    /// By this way.
+    Route(Arc<Route>),
+    /// At its first address, the only one that it has.
+    Straight,
+    /// Not at all: the reader left it.
+    Nowhere,
+}
+
+/// Asks a server by the path that it has at the time.
+pub(crate) fn agent_of(path: impl Fn() -> Path + Send + Sync + 'static) -> Agent {
+    let carry = move |request: Request<SendBody>, next: MiddlewareNext| match path() {
+        Path::Route(route) => route.carry(request, next),
+        Path::Straight => next.handle(request),
+        Path::Nowhere => Err(ureq::Error::ConnectionFailed),
     };
     config(0).middleware(carry).build().into()
 }
@@ -226,7 +237,7 @@ impl Route {
     /// Asks the server wherever it is what it is asked at its first address.
     pub(super) fn agent(self: &Arc<Self>) -> Agent {
         let route = Arc::clone(self);
-        agent_of(move || Some(Arc::clone(&route)))
+        agent_of(move || Path::Route(Arc::clone(&route)))
     }
 
     fn carry(
@@ -476,7 +487,7 @@ mod tests {
     #[test]
     fn a_server_that_is_only_at_home_is_asked_where_it_is() -> Result<(), Box<dyn std::error::Error>>
     {
-        let answer = agent_of(|| None)
+        let answer = agent_of(|| Path::Straight)
             .get(format!("{}/file", proxied()?))
             .call()?;
         assert_eq!(answer.status(), 200);

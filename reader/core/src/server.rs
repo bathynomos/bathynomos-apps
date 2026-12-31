@@ -27,8 +27,8 @@ use ureq::typestate::{AgentScope, WithoutBody};
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
-pub(crate) use self::route::agent_of;
 pub use self::route::{Hold, Passage, Route, Side, Tunnel};
+pub(crate) use self::route::{Path, agent_of};
 use crate::shelf::{self, Shelf, ShelfId};
 
 /// How the application names itself to a server.

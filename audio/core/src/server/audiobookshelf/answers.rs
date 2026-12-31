@@ -218,7 +218,9 @@ fn songs_of(book: Item) -> impl Iterator<Item = Song> {
         album_artist: authors,
         genre: genres.into_iter().next(),
         year: published_year.and_then(|it| it.get(..4)?.parse().ok()),
-        added: book.added_at.and_then(|it| Timestamp::from_millisecond(it).ok()),
+        added: book
+            .added_at
+            .and_then(|it| Timestamp::from_millisecond(it).ok()),
         // Its name changes with it.
         cover: media
             .cover_path

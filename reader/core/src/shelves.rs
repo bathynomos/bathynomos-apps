@@ -155,13 +155,18 @@ impl Shelves {
     }
 
     /// What asks the server of this account for something else than books, wherever it is
-    /// at the time, as if it were always at its first address.
+    /// at the time, as if it were always at its first address. Nothing answers once the
+    /// reader left it.
     pub fn agent(self: &Arc<Self>, owner: &str) -> Agent {
         let (shelves, owner) = (Arc::clone(self), owner.to_owned());
         server::agent_of(move || {
             let linked = shelves.linked();
             let mut servers = linked.servers.iter();
-            servers.find(|it| it.owner == owner)?.route.clone()
+            match servers.find(|it| it.owner == owner).map(|it| &it.route) {
+                Some(Some(route)) => server::Path::Route(Arc::clone(route)),
+                Some(None) => server::Path::Straight,
+                None => server::Path::Nowhere,
+            }
         })
     }
 

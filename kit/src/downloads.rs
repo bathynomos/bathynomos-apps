@@ -398,6 +398,10 @@ impl<C: Content> Downloads<C> {
                     download.is_paused = is_paused;
                 }
             }
+            // Its owner may know that the server is back.
+            if !is_paused {
+                state.rest_until = None;
+            }
             let owner = state.owner.clone();
             let chore = owner.map(|owner| Chore::Pause(owner, all, is_paused));
             state.chores.extend(chore);
@@ -552,7 +556,9 @@ impl<C: Content> State<C> {
 
     /// `None` when there is nothing left to copy, or nothing that can be.
     pub fn underway(&self, name: impl FnOnce(&C::What) -> &str) -> Option<Underway> {
-        let next = self.due().next();
+        // One that was put first waits for that which comes.
+        let is_current = |it: &&Download<C::What>| self.is_current(it);
+        let next = self.due().find(is_current).or_else(|| self.due().next());
         let is_over = next.is_none() && !self.is_reading;
         if is_over || self.is_refused {
             return None;
