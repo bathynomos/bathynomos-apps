@@ -79,7 +79,7 @@ The same action or state has the same words in every application, and those of B
 | Continue watching, reading, listening | Reprendre | The row of what is under way |
 | Audiobooks | Livres audio | The page of the menu, and what its search finds |
 | Music | Musique | The page of the menu |
-| Albums, Artists, Songs | Albums, Artistes, Titres | What the page of the music shows, and what its search finds |
+| Albums, Artists, Songs | Albums, Artistes, Titres | What the page of the music shows, what its search finds, and for the artists, a row of the home |
 | Playlists, My list | Playlists, Ma liste | Beside the albums, and in it the songs that were added to the list |
 | Various artists, Other songs | Artistes divers, Autres titres | An album without a single artist, and what is outside any album |
 | Now playing, Up next | En cours de lecture, À suivre | |

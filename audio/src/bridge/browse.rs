@@ -115,6 +115,7 @@ impl Audio {
         match card {
             Some(Card::Book(place)) => described_book(browsing, records.books().get(place)),
             Some(Card::Album(place)) => self.album(Some(place)),
+            Some(Card::Artist(place)) => self.artist_at(number(place)),
             None => Described::default(),
         }
     }
@@ -268,8 +269,9 @@ impl Audio {
         };
         let about = match row.about {
             About::Played => ffi::About::Played,
-            About::Downloaded => ffi::About::Downloaded,
             About::Added => ffi::About::Added,
+            About::Artists => ffi::About::AlbumArtists,
+            About::Downloaded => ffi::About::Downloaded,
         };
         Described::default()
             .with("about", &about.repr)

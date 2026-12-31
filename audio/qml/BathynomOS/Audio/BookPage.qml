@@ -22,8 +22,7 @@ ItemPage {
             spot: Browse.Listen,
             touched: Touching.Listen,
             icon: Icons.path("play"),
-            //: %1 is "Chapter 9".
-            label: started ? qsTr("Resume %1").arg(Words.chapter(book.chapter)) : qsTr("Listen")
+            label: started ? Words.resume(book) : qsTr("Listen")
         },
         download.button,
         {

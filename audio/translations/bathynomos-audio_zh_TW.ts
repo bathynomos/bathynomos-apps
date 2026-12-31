@@ -10,16 +10,6 @@
     </message>
 </context>
 <context>
-    <name>ArtistsPage</name>
-    <message numerus="yes">
-        <source>%n album(s)</source>
-        <extracomment>How many albums an artist has.</extracomment>
-        <translation>
-            <numerusform>%n 張專輯</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>AskingView</name>
     <message>
         <source>Back</source>
@@ -40,11 +30,6 @@
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>繼續%1</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>聆聽</translation>
@@ -161,9 +146,7 @@
     </message>
     <message>
         <source>%1 · %2</source>
-        <extracomment>%1 is &quot;Chapter 9 of 47&quot;, and %2 is &quot;8 h 12 left&quot;.
-----------
-%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <extracomment>%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
         <translation>%1 · %2</translation>
     </message>
     <message>
@@ -258,6 +241,14 @@
         <source>Continue listening</source>
         <extracomment>The row of what is under way.</extracomment>
         <translation>繼續聆聽</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>藝人</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>聆聽</translation>
     </message>
 </context>
 <context>
@@ -521,6 +512,14 @@
         <source>Choose</source>
         <translation>選擇</translation>
     </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>從我的清單移除</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>加入我的清單</translation>
+    </message>
 </context>
 <context>
     <name>PlaylistPage</name>
@@ -754,6 +753,22 @@
     <message>
         <source>The server isn&apos;t answering.</source>
         <translation>伺服器沒有回應。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>%n 張專輯</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>繼續</translation>
+    </message>
+    <message>
+        <source>Resume %1</source>
+        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
+        <translation>繼續%1</translation>
     </message>
 </context>
 <context>

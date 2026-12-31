@@ -10,17 +10,6 @@
     </message>
 </context>
 <context>
-    <name>ArtistsPage</name>
-    <message numerus="yes">
-        <source>%n album(s)</source>
-        <extracomment>How many albums an artist has.</extracomment>
-        <translation>
-            <numerusform>%n album</numerusform>
-            <numerusform>%n album</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>AskingView</name>
     <message>
         <source>Back</source>
@@ -41,11 +30,6 @@
 </context>
 <context>
     <name>BookPage</name>
-    <message>
-        <source>Resume %1</source>
-        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
-        <translation>Riprendi %1</translation>
-    </message>
     <message>
         <source>Listen</source>
         <translation>Ascolta</translation>
@@ -162,9 +146,7 @@
     </message>
     <message>
         <source>%1 · %2</source>
-        <extracomment>%1 is &quot;Chapter 9 of 47&quot;, and %2 is &quot;8 h 12 left&quot;.
-----------
-%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <extracomment>%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
         <translation>%1 · %2</translation>
     </message>
     <message>
@@ -259,6 +241,14 @@
         <source>Continue listening</source>
         <extracomment>The row of what is under way.</extracomment>
         <translation>Continua ad ascoltare</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artisti</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ascolta</translation>
     </message>
 </context>
 <context>
@@ -523,6 +513,14 @@
         <source>Choose</source>
         <translation>Scegli</translation>
     </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>Rimuovi dalla mia lista</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>Aggiungi alla mia lista</translation>
+    </message>
 </context>
 <context>
     <name>PlaylistPage</name>
@@ -757,6 +755,23 @@
     <message>
         <source>The server isn&apos;t answering.</source>
         <translation>Il server non risponde.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>%n album</numerusform>
+            <numerusform>%n album</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Resume %1</source>
+        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
+        <translation>Riprendi %1</translation>
     </message>
 </context>
 <context>

@@ -23,9 +23,17 @@ b
 gone Add to the queue
 up
 
-# What plays, its queue and back.
+# What plays, the list of the listener, the queue and back.
 a
 see Queue
+up 2
+see Add to my list
+a
+see Remove from my list
+a
+see Add to my list
+down 2
+see Pause
 down
 a
 see Up next

@@ -84,6 +84,7 @@ pub mod ffi {
     #[qenum]
     #[namespace = "bathynomos::Playing"]
     enum Focus {
+        List,
         Bar,
         Shuffle,
         ToPrevious,
@@ -173,8 +174,9 @@ pub mod ffi {
     #[namespace = "bathynomos::Browse"]
     enum About {
         Played,
-        Downloaded,
         Added,
+        AlbumArtists,
+        Downloaded,
     }
 
     /// What stands over the page of the menu.
@@ -304,7 +306,9 @@ pub mod ffi {
         #[qproperty(bool, playing, READ = playing, NOTIFY = changed)]
         #[qproperty(bool, shuffled, READ = shuffled, NOTIFY = changed)]
         #[qproperty(Repeating, repeating, READ = repeating, NOTIFY = changed)]
-        /// Another song comes when the listener asks for the next.
+        /// The song is in the listener's list.
+        #[qproperty(bool, listed, READ = listed, NOTIFY = changed)]
+        /// Another song or chapter comes when the listener asks for the next.
         #[qproperty(bool, can_skip, cxx_name = "canSkip", READ = can_skip, NOTIFY = changed)]
         /// The title of the song that comes next; empty for none.
         #[qproperty(QString, next, READ = next, NOTIFY = changed)]
@@ -376,6 +380,7 @@ pub mod ffi {
         fn playing(self: &Audio) -> bool;
         fn shuffled(self: &Audio) -> bool;
         fn repeating(self: &Audio) -> Repeating;
+        fn listed(self: &Audio) -> bool;
         #[cxx_name = "canSkip"]
         fn can_skip(self: &Audio) -> bool;
         fn next(self: &Audio) -> QString;
@@ -528,6 +533,12 @@ pub mod ffi {
         /// Stops the song that plays, or goes on with it, wherever the focus is.
         #[qinvokable]
         fn toggle(self: Pin<&mut Audio>);
+        /// Goes to the next song or chapter, wherever the focus is.
+        #[qinvokable]
+        fn skip(self: Pin<&mut Audio>);
+        /// Goes on with the first card of the home.
+        #[qinvokable]
+        fn resume(self: Pin<&mut Audio>);
         /// It asks to quit, among the settings.
         #[qinvokable]
         fn quit(self: Pin<&mut Audio>);
@@ -673,6 +684,7 @@ impl Audio {
 
     pub fn focus(&self) -> ffi::Focus {
         match self.stage.playing.focus() {
+            Focus::List => ffi::Focus::List,
             Focus::Bar => ffi::Focus::Bar,
             Focus::Control(Control::Shuffle) => ffi::Focus::Shuffle,
             Focus::Control(Control::Previous) => ffi::Focus::ToPrevious,
@@ -722,6 +734,10 @@ impl Audio {
             Repeat::All => ffi::Repeating::RepeatAll,
             Repeat::One => ffi::Repeating::RepeatOne,
         }
+    }
+
+    pub fn listed(&self) -> bool {
+        self.stage.is_song_listed()
     }
 
     pub fn can_skip(&self) -> bool {

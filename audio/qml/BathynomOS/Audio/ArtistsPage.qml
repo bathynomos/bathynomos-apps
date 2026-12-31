@@ -21,8 +21,7 @@ CoverGrid {
         round: true
         cover: artist.cover ?? ""
         title: artist.name ?? ""
-        //: How many albums an artist has.
-        subtitle: artist.count > 0 ? qsTr("%n album(s)", "", artist.count) : ""
+        subtitle: Words.albums(artist.count ?? 0)
         downloaded: artist.downloaded === true
         focused: root.lit && index === root.audio.browse.focus
         onChosen: root.audio.touch(Touching.Cell, index, 0)

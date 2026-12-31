@@ -7,6 +7,10 @@ Item {
 
     // Its address, without the width; empty for none.
     required property string cover
+    // How dark it is.
+    property real veil: 0.65
+    // Darker towards the bottom.
+    property bool shaded: true
 
     Rectangle {
         anchors.fill: parent
@@ -63,11 +67,12 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Tokens.bgBase, 0.65)
+        color: Qt.alpha(Tokens.bgBase, root.veil)
     }
 
     Rectangle {
         anchors.fill: parent
+        visible: root.shaded
         gradient: Gradient {
             GradientStop {
                 position: 0.5

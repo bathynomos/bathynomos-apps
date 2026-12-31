@@ -116,8 +116,10 @@ pub enum Sign {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum About {
     Played,
-    Downloaded,
     Added,
+    /// Those of the albums of the rows above.
+    Artists,
+    Downloaded,
 }
 
 /// Cards side by side on the home.
@@ -545,6 +547,19 @@ impl Browsing {
         row.cards.get(column).copied()
     }
 
+    /// What an upright home tells about to a finger, over the rows.
+    pub fn lead(&self) -> Option<Card> {
+        self.rows.all().first()?.cards.first().copied()
+    }
+
+    /// The songs of an album, from the last one that was played.
+    pub fn queue_from_last(&self, album: usize) -> Queue<Track> {
+        let tracks = songs_of(&self.records, Of::Album(album));
+        let place = |id: &String| tracks.iter().position(|it| it.song().id == *id);
+        let last = self.played.iter().find_map(place);
+        Queue::new(tracks, last.unwrap_or_default())
+    }
+
     /// A song of each album that was played, the last first.
     pub fn played(&self) -> &[String] {
         &self.played
@@ -623,6 +638,7 @@ impl Browsing {
         let card = |card: &Card| match *card {
             Card::Album(place) => album(place).map(Card::Album),
             Card::Book(place) => book(place).map(Card::Book),
+            Card::Artist(place) => artist(place).map(Card::Artist),
         };
         let kept = |cards: &[Card]| -> Vec<_> { cards.iter().filter_map(card).collect() };
         let rows = self.rows.all().iter().map(|row| Row {
@@ -842,17 +858,18 @@ impl Browsing {
 
     /// The rows of the home, which the search shows before anything is typed.
     fn offered(&self) -> Vec<search::Row> {
-        let rows = self.rows.all().iter().map(|row| {
+        let rows = self.rows.all().iter().filter_map(|row| {
             let kind = match row.about {
                 About::Played => Kind::Played,
-                About::Downloaded => Kind::Downloaded,
                 About::Added => Kind::Added,
+                About::Artists => return None,
+                About::Downloaded => Kind::Downloaded,
             };
             let albums = row.cards.iter().filter_map(|card| match card {
                 Card::Album(place) => Some(*place),
-                Card::Book(_) => None,
+                Card::Book(_) | Card::Artist(_) => None,
             });
-            search::Row::cards(kind, albums.collect())
+            Some(search::Row::cards(kind, albums.collect()))
         });
         rows.collect()
     }
@@ -879,10 +896,18 @@ impl Browsing {
         let albums = |albums: Vec<usize>| albums.into_iter().map(Card::Album);
         let books = self.books.under_way(&self.records).into_iter();
         let played = albums(self.records.played(&self.played));
+        let played: Vec<_> = books.map(Card::Book).chain(played).collect();
+        let added = self.records.added().to_vec();
+        let artists = self.records.artists_of(&[&played[..], &added].concat());
+        let downloaded = self.records.cards_with(&self.downloaded);
         let rows = [
-            (About::Played, books.map(Card::Book).chain(played).collect()),
-            (About::Downloaded, self.records.cards_with(&self.downloaded)),
-            (About::Added, self.records.added().to_vec()),
+            (About::Played, played),
+            (About::Added, added),
+            (
+                About::Artists,
+                artists.into_iter().map(Card::Artist).collect(),
+            ),
+            (About::Downloaded, downloaded),
         ];
         let rows = rows.into_iter().filter(|(_, cards)| !cards.is_empty());
         let rows = rows.map(|(about, cards)| Row { about, cards }).collect();
@@ -1130,6 +1155,7 @@ impl Browsing {
             | (.., Section::Books | Section::Downloads | Section::Settings) => None,
             (.., Section::Home) => match self.featured()? {
                 Card::Album(album) => Some(On::Album(album)),
+                Card::Artist(artist) => Some(On::Artist(artist)),
                 Card::Book(_) => None,
             },
             (.., Section::Music) if self.is_on_tabs => None,
@@ -1396,6 +1422,7 @@ impl Browsing {
             match card {
                 Card::Album(album) => self.open(Of::Album(album)),
                 Card::Book(book) => self.open_book(book),
+                Card::Artist(artist) => self.leaves.push(Leaf::Artist { artist, focus: 0 }),
             }
         } else if !self.rows.press(button) {
             self.leave_page(button);
@@ -1814,7 +1841,8 @@ mod tests {
         assert_eq!(browsing.rows().row(), 0);
         // A drive is taken out: its songs are not forgotten.
         browsing.renew(records(&ALL[1..2]));
-        assert_eq!(browsing.rows().all().len(), 1);
+        let rows = browsing.rows().all().iter();
+        assert!(rows.map(|row| row.about).eq([About::Added, About::Artists]));
         browsing.remember(&track_of("Moon 1"));
         assert_eq!(browsing.played(), ["Moon 1", "Sea 2", "Dawn 2"]);
     }
@@ -2094,6 +2122,55 @@ mod tests {
     }
 
     #[test]
+    fn the_home_has_the_artists_of_its_albums() {
+        let mut browsing = browsing();
+        press(&mut browsing, &[Button::Down]);
+        let row = &browsing.rows().all()[browsing.rows().row()];
+        assert_eq!(row.about, About::Artists);
+        let Some(Card::Artist(artist)) = browsing.featured() else {
+            panic!("no artist has the focus");
+        };
+        press(&mut browsing, &[Button::Confirm]);
+        assert_eq!(browsing.leaf(), Some(Leaf::Artist { artist, focus: 0 }));
+        press(&mut browsing, &[Button::Back, Button::Menu]);
+        assert_eq!(
+            browsing.options().map(|options| options.about),
+            Some(Subject::Artist)
+        );
+        // The search offers albums alone, and the focus stays on the same artist.
+        let offered = browsing.offered();
+        assert!(matches!(
+            offered[..],
+            [search::Row::Cards {
+                kind: Kind::Added,
+                ..
+            }]
+        ));
+        press(&mut browsing, &[Button::Back]);
+        let name = |browsing: &Browsing| match browsing.featured() {
+            Some(Card::Artist(it)) => Some(browsing.records().artists()[it].name.clone()),
+            _ => None,
+        };
+        let before = name(&browsing);
+        browsing.renew(records(&ALL));
+        assert!(before.is_some());
+        assert_eq!(name(&browsing), before);
+    }
+
+    #[test]
+    fn an_album_goes_on_from_the_last_song_that_was_played() {
+        let mut browsing = browsing();
+        let first = |browsing: &Browsing| {
+            let queue = browsing.queue_from_last(0);
+            queue.current().map(|track| track.song().id.clone())
+        };
+        assert_eq!(first(&browsing).as_deref(), Some("Dawn 1"));
+        browsing.remember(&track_of("Dawn 2"));
+        assert_eq!(browsing.lead(), Some(Card::Album(0)));
+        assert_eq!(first(&browsing).as_deref(), Some("Dawn 2"));
+    }
+
+    #[test]
     fn the_focus_goes_to_the_neighbour_of_a_download_that_is_removed() {
         let mut browsing = browsing();
         let show = |browsing: &mut Browsing, albums: &[&str]| {
@@ -2109,9 +2186,14 @@ mod tests {
             (row.about, album.unwrap_or_default())
         };
         let downloaded = |album: &str| (About::Downloaded, album.to_owned());
+        let point = |browsing: &mut Browsing| {
+            let mut rows = browsing.rows().all().iter();
+            let row = rows.position(|row| row.about == About::Downloaded);
+            row.is_some_and(|row| browsing.point(Target::Card { row, column: 1 }))
+        };
         browsing.remember(&track_of("Sea 1"));
         show(&mut browsing, &["Night", "Moon", "Dawn"]);
-        assert!(browsing.point(Target::Card { row: 1, column: 1 }));
+        assert!(point(&mut browsing));
         show(&mut browsing, &["Night", "Dawn"]);
         assert_eq!(focus(&browsing), downloaded("Dawn"));
         show(&mut browsing, &["Night"]);
@@ -2119,12 +2201,12 @@ mod tests {
         show(&mut browsing, &[]);
         assert_eq!(
             browsing.rows().all()[browsing.rows().row()].about,
-            About::Added
+            About::Artists
         );
 
         // Without the server, its songs are gone too.
         show(&mut browsing, &["Night", "Moon", "Dawn"]);
-        assert!(browsing.point(Target::Card { row: 1, column: 1 }));
+        assert!(point(&mut browsing));
         browsing.renew(records(&[ALL[0], ALL[2], ALL[3]]));
         assert_eq!(focus(&browsing), downloaded("Dawn"));
     }
@@ -2217,7 +2299,7 @@ mod tests {
         assert_eq!(browsing.entry(), Some(Section::Settings));
         press(&mut browsing, &[Button::Down]);
         assert_eq!(browsing.entry(), None);
-        press(&mut browsing, &[Button::Down]);
+        press(&mut browsing, &[Button::Down, Button::Down]);
         assert_eq!(browsing.entry(), Some(Section::Home));
         press(&mut browsing, &[Button::Left, Button::Down]);
         assert_eq!(browsing.entry(), Some(Section::Home));

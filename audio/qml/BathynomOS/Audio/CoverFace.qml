@@ -11,17 +11,39 @@ Item {
     required property WindowMetrics metrics
 
     readonly property bool upright: metrics.upright
+    // What a round button has around its icon, which is on the margin.
+    readonly property real overhang: 20 * metrics.unit
     readonly property bool isBook: audio.reading.chapter !== undefined
-    // Of an upright window: under the way back, and what the cover can take there.
-    readonly property real above: 146 * metrics.unit
-    readonly property real room: height - above - column.height - (Touch.used ? 2 : 3) * metrics.space6
+    // Of an upright window: under the way back, over the hints, and what the cover can
+    // take between them.
+    readonly property real above: 190 * metrics.unit
+    readonly property real end: height - (Touch.used ? 0 : 100 * metrics.unit)
+    readonly property real room: end - above - column.height - 2 * metrics.space6
+    readonly property string chapter: {
+        if (!isBook)
+            return "";
+        //: "Chapter 9 of 47".
+        return qsTr("Chapter %1 of %2").arg(audio.reading.chapter).arg(audio.reading.chapters);
+    }
+
+    // Beside the way back.
+    UiText {
+        x: 160 * root.metrics.unit
+        y: 78 * root.metrics.unit - height / 2
+        width: parent.width - 2 * x
+        visible: root.upright
+        horizontalAlignment: Text.AlignHCenter
+        elide: Text.ElideRight
+        metrics: root.metrics
+        textStyle: UiText.Label
+        text: root.isBook ? root.chapter : root.audio.song.album ?? ""
+    }
 
     Cover {
         id: cover
 
         x: root.upright ? (parent.width - width) / 2 : 170 * root.metrics.unit
-        // In the middle of an upright window, with what is under it.
-        y: root.upright ? root.above + (root.room - height) / 2 : 120 * root.metrics.unit
+        y: root.upright ? root.above : 120 * root.metrics.unit
         width: root.upright ? Math.min(parent.width - 2 * root.metrics.marginX, root.room) : 700 * root.metrics.unit
         height: width
         metrics: root.metrics
@@ -58,23 +80,19 @@ Item {
         id: column
 
         x: root.upright ? root.metrics.marginX : 980 * root.metrics.unit
-        y: root.upright ? cover.y + cover.height + root.metrics.space6 : cover.y + (cover.height - height) / 2
+        y: root.upright ? (cover.y + cover.height + root.end - height) / 2 : cover.y + (cover.height - height) / 2
         width: root.upright ? parent.width - 2 * x : 770 * root.metrics.unit
 
         UiText {
             width: parent.width
+            visible: !root.upright
             elide: Text.ElideRight
             metrics: root.metrics
             textStyle: UiText.Label
             color: Tokens.textSecondary
             text: {
-                const reading = root.audio.reading;
-                if (root.isBook) {
-                    //: "Chapter 9 of 47".
-                    const chapter = qsTr("Chapter %1 of %2").arg(reading.chapter).arg(reading.chapters);
-                    //: %1 is "Chapter 9 of 47", and %2 is "8 h 12 left".
-                    return qsTr("%1 · %2").arg(chapter).arg(Words.left(reading.left));
-                }
+                if (root.isBook)
+                    return root.chapter;
                 const song = root.audio.song;
                 //: Where a song is among those that play.
                 const place = qsTr("%1 of %2").arg(song.place).arg(song.count);
@@ -83,31 +101,55 @@ Item {
             }
         }
 
-        UiText {
+        Item {
             width: parent.width
-            topPadding: root.metrics.space3
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-            metrics: root.metrics
-            textStyle: root.upright ? UiText.Title : UiText.Display
-            text: root.audio.song.title ?? ""
-        }
+            height: words.height
 
-        UiText {
-            width: parent.width
-            topPadding: root.metrics.space3
-            visible: text !== ""
-            elide: Text.ElideRight
-            metrics: root.metrics
-            textStyle: UiText.Heading
-            color: Tokens.textSecondary
-            text: root.audio.song.artist ?? ""
+            Column {
+                id: words
+
+                width: parent.width - (listing.visible ? listing.width + root.metrics.space3 : 0)
+
+                UiText {
+                    width: parent.width
+                    topPadding: root.upright ? 0 : root.metrics.space3
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    metrics: root.metrics
+                    textStyle: root.upright ? UiText.Title : UiText.Display
+                    text: root.audio.song.title ?? ""
+                }
+
+                UiText {
+                    width: parent.width
+                    topPadding: root.upright ? root.metrics.space2 : root.metrics.space3
+                    visible: text !== ""
+                    elide: Text.ElideRight
+                    metrics: root.metrics
+                    textStyle: UiText.Heading
+                    color: Tokens.textSecondary
+                    text: root.audio.song.artist ?? ""
+                }
+            }
+
+            RoundButton {
+                id: listing
+
+                // Its icon ends where the bar does.
+                x: parent.width - width + root.overhang
+                y: (parent.height - height) / 2
+                visible: !root.isBook
+                metrics: root.metrics
+                icon: Icons.path(root.audio.listed ? "check" : "plus")
+                focused: root.audio.focus === Playing.List
+                onChosen: root.audio.touch(Touching.Control, Playing.List, 0)
+            }
         }
 
         Item {
             width: parent.width
-            height: root.metrics.space7
+            height: root.upright ? root.metrics.space6 : root.metrics.space7
         }
 
         ProgressBar {
@@ -123,7 +165,8 @@ Item {
                 readonly property bool focused: root.audio.focus === Playing.Bar && !Touch.used
 
                 x: bar.reached * bar.width - width / 2
-                anchors.verticalCenter: parent.verticalCenter
+                // Not an anchor, which rounds to a logical pixel.
+                y: (parent.height - height) / 2
                 width: root.metrics.sliderKnob
                 height: width
                 radius: width / 2
@@ -170,6 +213,13 @@ Item {
             }
 
             Time {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                visible: root.isBook
+                text: root.isBook ? Words.left(root.audio.reading.left) : ""
+            }
+
+            Time {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 text: root.audio.length > 0 ? Clock.time(root.audio.length) : ""
@@ -184,9 +234,11 @@ Item {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             // From one side to the other in an upright window.
-            spacing: root.upright ? Math.min((column.width - 480 * root.metrics.unit) / 4, root.metrics.space7) : root.metrics.space4
+            spacing: root.upright ? (column.width + 2 * root.overhang - playButton.width - 4 * shuffleButton.width) / 4 : root.metrics.space4
 
             Button {
+                id: shuffleButton
+
                 visible: !root.isBook
                 icon: KitIcons.path("shuffle")
                 focused: root.audio.focus === Playing.Shuffle
@@ -201,17 +253,20 @@ Item {
             }
 
             Button {
+                id: playButton
+
                 icon: root.audio.playing ? KitIcons.path("pause") : Icons.path("play")
                 focused: root.audio.focus === Playing.Play
                 onChosen: root.audio.touch(Touching.Control, Playing.Play, 0)
                 main: true
+                implicitWidth: (root.upright ? 152 : 128) * root.metrics.unit
             }
 
             Button {
                 icon: KitIcons.path("skip-forward")
                 focused: root.audio.focus === Playing.ToNext
                 onChosen: root.audio.touch(Touching.Control, Playing.ToNext, 0)
-                held: root.isBook ? root.audio.reading.chapter >= root.audio.reading.chapters : !root.audio.canSkip
+                held: !root.audio.canSkip
             }
 
             Button {

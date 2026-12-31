@@ -8,6 +8,9 @@ What a player notices in each version, the newest first.
 
 - Audio plays the audiobooks of your Audiobookshelf server, with their chapters. You go on where you stopped on any device, and what you hear without a connection is told to the server later.
 - A book of a server can be downloaded from its page, to listen to it anywhere. Those that are downloaded are on Home too.
+- On a phone, the home opens on what you were listening to, with a button to go on, then the artists of your latest albums.
+- The bar of what plays takes the colours of the cover. It has the title and the artist on two lines, and a button for the next song or chapter.
+- The player is clearer: a larger main button, what is left of a book between the times, and a button that adds the song to your list.
 
 ## 0.4.8
 

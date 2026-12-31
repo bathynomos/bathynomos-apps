@@ -150,6 +150,7 @@ pub struct Playlist {
 pub enum Card {
     Album(usize),
     Book(usize),
+    Artist(usize),
 }
 
 #[derive(Default)]
@@ -302,8 +303,8 @@ impl Records {
     /// The place of the book of a file.
     pub fn book_of(&self, file: &str) -> Option<usize> {
         match self.places.get(file)? {
-            Card::Album(_) => None,
             Card::Book(place) => Some(*place),
+            Card::Album(_) | Card::Artist(_) => None,
         }
     }
 
@@ -335,6 +336,16 @@ impl Records {
         each_once(here.chain(self.played.iter().copied()))
     }
 
+    /// The places of the artists of these cards, each once.
+    pub fn artists_of(&self, cards: &[Card]) -> Vec<usize> {
+        let artist = |card: &Card| match *card {
+            Card::Album(album) => self.artist_of(album),
+            Card::Artist(artist) => Some(artist),
+            Card::Book(_) => None,
+        };
+        each_once(cards.iter().filter_map(artist))
+    }
+
     /// The albums and the books of these songs, each once.
     pub fn cards_with(&self, songs: &[String]) -> Vec<Card> {
         each_once(
@@ -348,7 +359,7 @@ impl Records {
     pub fn album_of(&self, song: &str) -> Option<usize> {
         match self.places.get(song)? {
             Card::Album(place) => Some(*place),
-            Card::Book(_) => None,
+            Card::Book(_) | Card::Artist(_) => None,
         }
     }
 
@@ -707,6 +718,7 @@ mod tests {
         let titles = records.added().iter().map(|it| match it {
             Card::Album(it) => &records.albums()[*it].title,
             Card::Book(it) => &records.books()[*it].title,
+            Card::Artist(_) => &None,
         });
         let titles: Vec<_> = titles.flatten().collect();
         assert_eq!(titles, ["Dusk", "Moon", "Dawn"]);

@@ -53,6 +53,7 @@ fn setting(setting: i32, server: Option<usize>) -> Option<Setting> {
 fn control(focus: i32) -> Option<playing::Target> {
     let focus = ffi::Focus { repr: focus };
     Some(match focus {
+        ffi::Focus::List => playing::Target::List,
         ffi::Focus::Shuffle => playing::Target::Control(Control::Shuffle),
         ffi::Focus::ToPrevious => playing::Target::Control(Control::Previous),
         ffi::Focus::Play => playing::Target::Control(Control::Play),
@@ -150,6 +151,16 @@ impl Audio {
 
     pub fn toggle(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().stage.toggle();
+        self.show_after(true);
+    }
+
+    pub fn skip(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().stage.skip();
+        self.show_after(true);
+    }
+
+    pub fn resume(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().stage.resume();
         self.show_after(true);
     }
 
