@@ -495,6 +495,13 @@ mod tests {
     }
 
     #[test]
+    fn a_server_that_was_left_is_not_asked() -> io::Result<()> {
+        let asked = agent_of(|| Path::Nowhere).get(proxied()?).call();
+        assert!(matches!(asked, Err(ureq::Error::ConnectionFailed)));
+        Ok(())
+    }
+
+    #[test]
     fn a_way_is_not_doubted_for_what_an_older_one_did() -> Result<(), &'static str> {
         let server = Found {
             kind: Kind::Komga,

@@ -15,9 +15,6 @@ use uuid::Uuid;
 
 use super::Result;
 
-/// The directory of the keys that are kept.
-pub const KEYS: &str = "keys";
-
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tokens {
     /// Lets the listener in, for a while.

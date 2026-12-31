@@ -393,11 +393,7 @@ impl<C: Content> Downloads<C> {
     /// Has these wait until they are to go on, wherever they are.
     pub fn pause(&self, all: HashSet<String>, is_paused: bool) {
         self.change(|state| {
-            for id in &all {
-                if let Some(download) = state.downloads.get_mut(id) {
-                    download.is_paused = is_paused;
-                }
-            }
+            state.pause(&all, is_paused);
             // Its owner may know that the server is back.
             if !is_paused {
                 state.rest_until = None;
@@ -408,14 +404,15 @@ impl<C: Content> Downloads<C> {
         });
     }
 
-    /// Copies these before the others, in this order, once the one that is under way is
-    /// whole.
+    /// Copies these before the others, in this order, once the one that has begun to come
+    /// is whole.
     pub fn put_first(&self, order: Vec<String>) {
         self.change(|state| {
-            let places = places(&order);
-            let last = places.len();
-            let waiting = state.waiting.make_contiguous();
-            waiting.sort_by_key(|id| places.get(&**id).copied().unwrap_or(last));
+            let begun = state.due().next().filter(|it| it.received > 0);
+            let begun = begun.map(|it| C::id(&it.about.what).to_owned());
+            let others = order.into_iter().filter(|id| begun.as_ref() != Some(id));
+            let order: Vec<_> = begun.iter().cloned().chain(others).collect();
+            state.put_first(&order);
             let owner = state.owner.clone();
             let chore = owner.map(|owner| Chore::PutFirst(owner, order));
             state.chores.extend(chore);
@@ -492,6 +489,20 @@ impl<C: Content> State<C> {
         queue.map(|it| &it.about.what)
     }
 
+    fn pause(&mut self, all: &HashSet<String>, is_paused: bool) {
+        for id in all {
+            if let Some(download) = self.downloads.get_mut(id) {
+                download.is_paused = is_paused;
+            }
+        }
+    }
+
+    fn put_first(&mut self, order: &[String]) {
+        let places = places(order);
+        let place = |id: &String| places.get(&**id).copied().unwrap_or(places.len());
+        self.waiting.make_contiguous().sort_by_key(place);
+    }
+
     /// Those that are to be copied now, in their order.
     fn due(&self) -> impl Iterator<Item = &Download<C::What>> {
         let queue = self.waiting.iter().filter_map(|id| self.downloads.get(id));
@@ -556,7 +567,7 @@ impl<C: Content> State<C> {
 
     /// `None` when there is nothing left to copy, or nothing that can be.
     pub fn underway(&self, name: impl FnOnce(&C::What) -> &str) -> Option<Underway> {
-        // One that was put first waits for that which comes.
+        // Another may have been put first since this one was asked for.
         let is_current = |it: &&Download<C::What>| self.is_current(it);
         let next = self.due().find(is_current).or_else(|| self.due().next());
         let is_over = next.is_none() && !self.is_reading;

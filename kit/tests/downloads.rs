@@ -1,5 +1,6 @@
 //! What is copied, and in which order, from a server that gives one byte at a time.
 
+use std::collections::HashSet;
 use std::io::{self, Read};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -154,6 +155,9 @@ fn files_are_copied_in_the_order_of_their_owner_but_for_the_paused_ones() -> io:
     // The one that is under way stops with the next byte.
     lock(&owner.server).let_out = 1;
     wait(|| asked() == ["a", "d"]);
+    // The next one is given no byte before this is closed.
+    downloads.be(None);
+    lock(&owner.server).let_out = 1;
     drop(downloads);
 
     let downloads = open(&owner)?;
@@ -170,5 +174,57 @@ fn files_are_copied_in_the_order_of_their_owner_but_for_the_paused_ones() -> io:
     downloads.pause(set(&["a", "b"]), false);
     wait(|| queue(&downloads).is_empty());
     assert_eq!(asked(), ["a", "d", "d", "c", "b", "a"]);
+    Ok(())
+}
+
+#[test]
+fn one_that_has_begun_to_come_is_whole_before_those_put_first() -> io::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let owner = Owner {
+        directory: directory.path().to_owned(),
+        server: Arc::default(),
+    };
+    let downloads = open(&owner)?;
+    add(&downloads, &["a", "b", "c"]);
+    lock(&owner.server).let_out = 10;
+    wait(|| lock(&owner.server).let_out == 0);
+    let part = directory.path().join("all/a/file.part");
+    wait(|| part.metadata().is_ok_and(|it| it.len() == 10));
+    downloads.put_first(vec!["c".to_owned()]);
+    assert_eq!(queue(&downloads), ["a", "c", "b"]);
+    lock(&owner.server).let_out = 10_000;
+    wait(|| queue(&downloads).is_empty());
+    let mut asked = lock(&owner.server).asked.clone();
+    // It may be asked for what is left of it.
+    asked.dedup();
+    assert_eq!(asked, ["a", "c", "b"]);
+    Ok(())
+}
+
+#[test]
+fn what_is_chosen_before_the_copies_are_read_counts() -> io::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let owner = Owner {
+        directory: directory.path().to_owned(),
+        server: Arc::default(),
+    };
+    let asked = serde_json::json!(["a", "b", "c"].map(|id| serde_json::json!({
+        "id": id,
+        "asked": "2026-01-01T00:00:00Z",
+        "rank": 0,
+        "size": null,
+        "version": null,
+        "is_ready": false,
+    })));
+    std::fs::write(directory.path().join("asked.json"), asked.to_string())?;
+    lock(&owner.server).let_out = 10_000;
+    let downloads = Downloads::<Files>::new(|| {})?;
+    downloads.hold(true);
+    downloads.be(Some(owner.clone()));
+    downloads.pause(HashSet::from(["a".to_owned()]), true);
+    downloads.put_first(vec!["c".to_owned()]);
+    downloads.hold(false);
+    wait(|| queue(&downloads) == ["a"]);
+    assert!(!lock(&owner.server).asked.contains(&"a".to_owned()));
     Ok(())
 }

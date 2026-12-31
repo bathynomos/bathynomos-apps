@@ -17,6 +17,7 @@ use crate::library::{Clue, Song};
 use crate::lyrics::Lyrics;
 use answers::{Items, UserData, Words};
 
+pub const NAME: &str = "Jellyfin";
 pub const APPLICATION: Application = Application {
     name: "BathynomOS Audio",
     version: env!("CARGO_PKG_VERSION"),

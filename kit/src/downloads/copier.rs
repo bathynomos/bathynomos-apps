@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
-use tracing::warn;
-
 use serde::{Deserialize, Serialize};
+use tracing::warn;
 
 use super::{About, Chore, Content, Download, Shared, Stage, State, places};
 use crate::copying::{self, Copying, Halt, Original, Part, Rests};
@@ -149,6 +148,16 @@ impl<C: Content> Copier<C> {
         let kept = kept.into_iter();
         let kept = kept.map(|it| (id::<C>(&it.about).to_owned(), it));
         state.downloads.extend(kept);
+        // What was chosen meanwhile is not noted yet.
+        let chores = mem::take(&mut state.chores);
+        for chore in &chores {
+            match chore {
+                Chore::Pause(of, all, is_paused) if of == owner => state.pause(all, *is_paused),
+                Chore::PutFirst(of, order) if of == owner => state.put_first(order),
+                _ => {}
+            }
+        }
+        state.chores = chores;
         state.edition += 1;
     }
 

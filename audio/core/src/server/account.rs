@@ -40,7 +40,7 @@ impl Found {
     /// As its listeners know it.
     pub fn name(&self) -> &str {
         match self {
-            Self::Jellyfin(_) => "Jellyfin",
+            Self::Jellyfin(_) => jellyfin::NAME,
             Self::Subsonic(found) => &found.name,
             Self::Audiobookshelf(_) => audiobookshelf::NAME,
         }
@@ -157,7 +157,7 @@ impl From<kit::Account> for Account {
     /// One who signed in for something else than music is known there too.
     fn from(account: kit::Account) -> Self {
         Self {
-            server: "Jellyfin".to_owned(),
+            server: jellyfin::NAME.to_owned(),
             name: account.session.name.clone(),
             address: account.address().to_owned(),
             access: Access::Jellyfin(account),
