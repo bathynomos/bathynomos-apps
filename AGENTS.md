@@ -25,7 +25,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo xtask translations check   # every string in every language; `update` extracts new ones
 cargo test --workspace --locked
 cargo deny check
-tests/controller/walk.py         # Linux: the applications, screen after screen, with the buttons of a controller alone
+tests/controller/walk.py         # Linux: the applications, screen after screen, with the buttons of a controller
 ```
 
 `CI` runs these on every push to a pull request, except for the security advisories, which it reads every week. The packages take hours of the machines that all the repositories of BathynomOS share. A pull request has those it can break, once it is ready: each application it touches is opened on a simulated phone and television, its code is checked for 32-bit ARM, and the packages for Linux and for Android's devices are built when it changes how they are made or the locked crates (`packaging.yml`). Open it as a draft, and mark it ready when its review is done and `CI` is green. Each later push builds them again: put fixes together in one push, and merge once they pass. `main` builds all of them once a night, and after a merge only when the packaging or its workflows change.
