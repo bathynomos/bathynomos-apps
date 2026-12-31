@@ -2,6 +2,12 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.11
+
+### Audio
+
+- Looking for a podcast by its name finds many more of them.
+
 ## 0.4.10
 
 ### For all three

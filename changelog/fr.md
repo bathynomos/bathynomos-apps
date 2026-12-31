@@ -2,6 +2,12 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.11
+
+### Audio
+
+- La recherche d’un podcast par son nom en trouve beaucoup plus.
+
 ## 0.4.10
 
 ### Pour les trois

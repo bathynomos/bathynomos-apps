@@ -1656,6 +1656,10 @@ fn is_address(words: &str) -> bool {
     let words = words.trim();
     words.contains("://")
         || (words.contains('?') && words.contains('='))
+        || words.split_whitespace().any(|word| {
+            word.split_once('.')
+                .is_some_and(|(_, rest)| rest.contains('/'))
+        })
         || (!words.contains(char::is_whitespace) && words.contains(['.', '/', '?', '@', ':']))
 }
 
@@ -1936,6 +1940,7 @@ mod tests {
             "nas:8080/feed?key=1",
             "sea.example/feed?key=1 2",
             "https://sea.example/private 2",
+            "sea.example/private 2",
         ] {
             assert!(is_address(address), "{address}");
         }

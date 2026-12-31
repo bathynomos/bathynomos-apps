@@ -94,14 +94,17 @@ fn a_podcast_goes_where_its_feed_says() -> Outcome {
 
 #[test]
 fn the_directories_answer_for_each_other() -> Outcome {
+    let fails = serve(|_| (403, String::new(), String::new()))?;
+    let find = |apple: &str, fyyd: &str, gpodder: &str, words| {
+        Directory::at(apple.to_owned(), fyyd.to_owned(), gpodder.to_owned()).find(words)
+    };
     let gpodder = serve(|head| {
         assert!(head.starts_with("get /search.json?q=deep%20sea "));
         let found = r#"[{"url":"https://sea.example","title":"Deep sea","author":null,
             "logo_url":"https://sea.example/a.png"}]"#;
         (200, String::new(), found.to_owned())
     })?;
-    let fails = serve(|_| (500, String::new(), String::new()))?;
-    let found = Directory::at(gpodder, fails.clone()).find("deep sea")?;
+    let found = find(&fails, &fails, &gpodder, "deep sea")?;
     assert_eq!(found[0].cover.as_deref(), Some("https://sea.example/a.png"));
 
     let fyyd = serve(|_| {
@@ -109,9 +112,42 @@ fn the_directories_answer_for_each_other() -> Outcome {
             "author":"Ada"}]}"#;
         (200, String::new(), found.to_owned())
     })?;
-    let found = Directory::at(fails.clone(), fyyd).find("reefs")?;
+    let found = find(&fails, &fyyd, &fails, "reefs")?;
     assert_eq!(found[0].author.as_deref(), Some("Ada"));
-    assert!(Directory::at(fails.clone(), fails).find("reefs").is_err());
+
+    let apple = serve(|_| {
+        let found = r#"{"resultCount":2,"results":[
+            {"collectionName":"Only there","artistName":"Bo"},
+            {"feedUrl":"https://kelp.example","collectionName":"Kelp","artistName":"Bo",
+            "artworkUrl600":"https://kelp.example/a.png"}]}"#;
+        (200, String::new(), found.to_owned())
+    })?;
+    let found = find(&apple, &fails, &fails, "kelp")?;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].address, "https://kelp.example");
+    assert!(find(&fails, &fails, &fails, "reefs").is_err());
+    Ok(())
+}
+
+#[test]
+fn a_last_word_that_is_not_quite_the_right_one_hides_nothing() -> Outcome {
+    let fails = serve(|_| (500, String::new(), String::new()))?;
+    let one = |title: &str| {
+        format!(r#"{{"feedUrl":"https://sea.example/{title}","collectionName":"{title}"}}"#)
+    };
+    let apple = serve(move |head| {
+        let found = if head.contains("term=the%20deep%20sea&") {
+            let mut found: Vec<_> = (0..29).map(|number| one(&number.to_string())).collect();
+            found.push(one("The Deep Sea Tale"));
+            found.join(",")
+        } else {
+            one("Radio")
+        };
+        (200, String::new(), format!(r#"{{"results":[{found}]}}"#))
+    })?;
+    let found = Directory::at(apple, fails.clone(), fails).find("the deep sea tales")?;
+    let titles: Vec<_> = found.iter().take(3).map(|it| &*it.title).collect();
+    assert_eq!(titles, ["The Deep Sea Tale", "Radio", "0"]);
     Ok(())
 }
 
