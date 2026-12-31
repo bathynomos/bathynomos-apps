@@ -8,6 +8,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
 - Audio lit ensemble la musique de plusieurs serveurs, dont ses réglages donnent la liste. Quand l’un est éteint ou vous refuse, les autres jouent toujours.
 - Votre serveur est à relier de nouveau, et votre musique à télécharger de nouveau.
+- Sur un téléphone, les pochettes ne passent plus par-dessus les onglets de Musique quand vous faites défiler.
 
 ## 0.4.6
 

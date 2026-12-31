@@ -90,6 +90,15 @@ gone Play next
 b
 see Audiobooks
 
+# In a small upright window, the tabs stay readable over what scrolls.
+size 412x500
+a
+down 5
+clear Songs
+b
+see Audiobooks
+size 1280x720
+
 # Search.
 b
 left

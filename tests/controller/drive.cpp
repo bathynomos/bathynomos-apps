@@ -44,6 +44,51 @@ void read(const QQuickItem *item, qreal opacity, QStringList &into)
         read(child, opacity, into);
 }
 
+// Where this text is; nothing when it is not on the screen.
+QRectF place(const QQuickItem *item, qreal opacity, const QString &text)
+{
+    opacity *= item->opacity();
+    if (!item->isVisible() || opacity < 0.05)
+        return {};
+    if (item->inherits("QQuickText") && item->property("text").toString() == text)
+        return item->mapRectToScene(item->boundingRect()) & QRectF({}, item->window()->size());
+    for (const QQuickItem *child : item->childItems()) {
+        if (const QRectF at = place(child, opacity, text); !at.isEmpty())
+            return at;
+    }
+    return {};
+}
+
+// The first thing that scrolls with a page and is drawn there, inside `seen`.
+const QQuickItem *scrolled(const QQuickItem *item, const QRectF &there, QRectF seen, bool scrolls)
+{
+    if (!item->isVisible() || item->opacity() < 0.05)
+        return nullptr;
+    const QRectF at = item->mapRectToScene(item->boundingRect()) & seen;
+    if (scrolls && (item->flags() & QQuickItem::ItemHasContents) && at.intersects(there))
+        return item;
+    if (item->clip())
+        seen = at;
+    const bool moves = scrolls || item->inherits("QQuickFlickable");
+    for (const QQuickItem *child : item->childItems()) {
+        if (const QQuickItem *found = scrolled(child, there, seen, moves))
+            return found;
+    }
+    return nullptr;
+}
+
+// Whether this text is on the screen, and nothing that scrolls goes over it.
+bool isClear(const QString &text)
+{
+    bool clear = false;
+    there([&] {
+        const QQuickItem *all = window()->contentItem();
+        const QRectF at = place(all, 1, text);
+        clear = !at.isEmpty() && !scrolled(all, at, QRectF({}, window()->size()), false);
+    });
+    return clear;
+}
+
 QStringList texts()
 {
     QStringList found;
@@ -88,10 +133,20 @@ void walk()
                 press(buttons[verb]);
             continue;
         }
+        if (verb == "size") {
+            const QSize size(rest.section('x', 0, 0).toInt(), rest.section('x', 1).toInt());
+            there([&] {
+                window()->showNormal();
+                window()->resize(size);
+            });
+            nap(500);
+            continue;
+        }
+        const bool isKnown = verb == "see" || verb == "gone" || verb == "clear";
         bool found = false;
-        for (int tries = 0; tries < 100 && !found; ++tries, nap(100))
-            found = texts().contains(rest) == (verb == "see");
-        if (!found || (verb != "see" && verb != "gone")) {
+        for (int tries = 0; isKnown && tries < 100 && !found; ++tries, nap(100))
+            found = verb == "clear" ? isClear(rest) : texts().contains(rest) == (verb == "see");
+        if (!found) {
             std::fprintf(stderr, "walk: failed at \"%s\", with on the screen: %s\n", qPrintable(line),
                          qPrintable(texts().join(" | ")));
             there([] { QCoreApplication::exit(1); });

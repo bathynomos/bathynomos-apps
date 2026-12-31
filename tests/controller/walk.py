@@ -7,8 +7,9 @@ are drawn with OpenGL.
 Usage: walk.py [cinema|reader|audio]...
 
 A line of a walk presses a button (up, down, left, right, a, b, y, menu), as many
-times as it says, or waits for a text to be on the screen (see) or to have left
-it (gone). The last one leaves the application."""
+times as it says, or waits for a text to be on the screen (see), to have left it
+(gone), or to have nothing that scrolls go over it (clear). `size` changes the size of
+the window, such as 412x500. The last line leaves the application."""
 
 import json
 import os
