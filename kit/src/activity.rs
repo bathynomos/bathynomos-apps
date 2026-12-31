@@ -44,7 +44,6 @@ pub struct Item {
     pub kind: Kind,
     pub key: String,
     pub title: String,
-    #[serde(default)]
     pub details: ItemDetails,
 }
 
@@ -198,7 +197,6 @@ struct Session {
     seconds: u64,
     /// By how many seconds the user's clock was ahead of UTC at the start.
     ahead: i32,
-    #[serde(default)]
     details: SessionDetails,
 }
 

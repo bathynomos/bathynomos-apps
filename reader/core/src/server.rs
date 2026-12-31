@@ -238,11 +238,11 @@ pub struct Account {
     #[serde(default)]
     pub side: Side,
     /// Where the same server is on the other side.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub other: Option<String>,
     /// The router of home, by the address of its hardware: with an address elsewhere
     /// too, the server is not asked at that of home behind another one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub router: Option<String>,
     pub name: String,
     key: Secret,

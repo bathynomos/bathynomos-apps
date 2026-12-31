@@ -186,6 +186,7 @@ mod tests {
             release("v0.2.0", &["cinema-0.2.0.AppImage", "reader-0.2.0.apk"]),
             release("v0.1.9", &["cinema-0.1.9.apk"]),
             release("v0.1.10", &["cinema.apk", "cinema-0.1.10.apk"]),
+            // Its tag is no version of all the applications.
             release("reader-v0.4.0", &["reader-0.4.0.apk"]),
         ]);
         let cinema = newest(told.clone(), "cinema")?;
@@ -193,7 +194,6 @@ mod tests {
             cinema.as_deref(),
             Some("0.1.10 at v0.1.10/cinema-0.1.10.apk")
         );
-        // Those of before 0.2.0 had tags of their own.
         let reader = newest(told.clone(), "reader")?;
         assert_eq!(reader.as_deref(), Some("0.2.0 at v0.2.0/reader-0.2.0.apk"));
         assert_eq!(newest(told, "music")?, None);

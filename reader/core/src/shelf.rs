@@ -157,7 +157,6 @@ pub struct Progress {
     pub finished: bool,
     pub at: Option<Timestamp>,
     /// Of a novel, where it is exactly.
-    #[serde(default)]
     pub spot: Option<Spot>,
 }
 

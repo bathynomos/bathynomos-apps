@@ -105,11 +105,8 @@ struct Kept {
 struct KeptSeries {
     title: String,
     authors: Vec<String>,
-    #[serde(default)]
     edition: Option<String>,
-    #[serde(default)]
     year: Option<i16>,
-    #[serde(default)]
     genres: Vec<String>,
     summary: String,
     flow: Option<Flow>,
@@ -122,22 +119,18 @@ struct KeptSeries {
 struct KeptBook {
     id: String,
     name: Name,
-    #[serde(default)]
     is_novel: bool,
     pages: usize,
     progress: Progress,
     /// That of the last place that the server gave.
-    #[serde(default)]
     mark: Option<Mark>,
     stage: Stage,
     /// Until it is whole, those that have a smaller one come before it.
     #[serde(default)]
     turn: usize,
     /// How many of its pages were there when the reader had it wait.
-    #[serde(default)]
     paused: Option<usize>,
     /// In bytes, once it is whole.
-    #[serde(default)]
     size: Option<u64>,
 }
 

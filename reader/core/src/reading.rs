@@ -55,7 +55,6 @@ pub struct Habit {
     /// Whether the first page of a pair is on the right.
     pub right_to_left: Option<bool>,
     /// As [`spread::paired`].
-    #[serde(default)]
     pub shifted: bool,
 }
 

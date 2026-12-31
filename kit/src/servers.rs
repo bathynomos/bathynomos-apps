@@ -39,6 +39,7 @@ pub struct Linked<A> {
 pub struct Servers<A> {
     file: PathBuf,
     all: Vec<Linked<A>>,
+    /// The file holds just these.
     is_kept: bool,
 }
 
@@ -54,11 +55,6 @@ impl<A: Account> Servers<A> {
             all: all.unwrap_or_default(),
             file,
         }
-    }
-
-    /// Whether the file holds just these.
-    pub fn is_kept(&self) -> bool {
-        self.is_kept
     }
 
     /// Whether a server that is not among them is one that the user has not linked.
@@ -229,7 +225,7 @@ mod tests {
         let directory = tempfile::tempdir()?;
         let file = directory.path().join("servers.json");
         let mut servers = Servers::open(file.clone());
-        assert!(!servers.is_kept());
+        assert!(!servers.is_kept);
         for site in ["one", "two", "three"] {
             servers.link(someone("Komga", site, "Ada"), None)?;
         }
@@ -245,7 +241,7 @@ mod tests {
         servers.unlink("two Ada")?;
 
         let again = Servers::<Someone>::open(file);
-        assert!(again.is_kept());
+        assert!(again.is_kept);
         let again = again.all();
         assert_eq!(again, servers.all());
         assert_eq!(again.len(), 1);
@@ -259,10 +255,10 @@ mod tests {
         let file = directory.path().join("servers.json");
         fs::write(&file, r#"[{"name":"#)?;
         let mut servers = Servers::open(file.clone());
-        assert!(!servers.is_kept() && servers.all().is_empty());
+        assert!(!servers.is_kept && servers.all().is_empty());
         assert!(directory.path().join("servers.damaged").exists());
         servers.link(someone("Komga", "nas", "Ada"), None)?;
-        assert!(servers.is_kept() && !servers.are_all());
+        assert!(servers.is_kept && !servers.are_all());
         // It held the key too.
         servers.unlink("nas Ada")?;
         assert!(!directory.path().join("servers.damaged").exists());

@@ -84,7 +84,6 @@ pub struct Taste {
     pub voices: Option<Language>,
     pub subtitles: TastedSubtitles,
     /// The next episode waits until they ask for it.
-    #[serde(default)]
     pub stops: bool,
 }
 
@@ -118,7 +117,6 @@ pub struct Choice {
     subtitles: Option<PickedSubtitles>,
     /// Those that show with them, for a viewer who reads another language.
     second: Option<Pick>,
-    #[serde(default)]
     has_clear_voices: bool,
 }
 
@@ -1011,18 +1009,6 @@ mod tests {
 
         let kept = serde_json::to_string(tracks.choice())?;
         assert!(episode(serde_json::from_str(&kept)?).has_clear_voices());
-        Ok(())
-    }
-
-    #[test]
-    fn a_choice_kept_by_an_earlier_version_is_read() -> serde_json::Result<()> {
-        let kept = r#"{"voices":null,"subtitles":{"Like":{"language":"en","title":"","purpose":"Everyone"}}}"#;
-        let tracks = film(Wishes {
-            choice: serde_json::from_str(kept)?,
-            ..wishes("", TastedSubtitles::Console)
-        });
-        assert_eq!((tracks.shown(), tracks.second()), (Some(2), None));
-        assert!(!tracks.has_clear_voices());
         Ok(())
     }
 
