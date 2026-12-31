@@ -1,0 +1,38 @@
+name: Start an Android emulator
+description: Starts the emulator of a device, the only one that adb then sees, and waits until it is ready.
+
+inputs:
+  image:
+    description: The image of its system, as sdkmanager names it
+    required: true
+  device:
+    description: The device, as avdmanager names it
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        DEVICE: ${{ inputs.device }}
+        # Otherwise each tool has its own idea of it.
+        ANDROID_AVD_HOME: ${{ runner.temp }}/devices
+      run: |
+        sudo chmod a+rw /dev/kvm
+        tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+        (yes || true) | "$tools/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
+        mkdir "$ANDROID_AVD_HOME"
+        "$tools/avdmanager" create avd --name device --package "$IMAGE" --device "$DEVICE"
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+        # It makes the key that the emulator then trusts.
+        "$ANDROID_HOME/platform-tools/adb" start-server
+        nohup "$ANDROID_HOME/emulator/emulator" -avd device -no-window -no-audio -no-snapshot \
+          -no-boot-anim -gpu swangle > "$RUNNER_TEMP/emulator.log" 2>&1 &
+        # It cuts the connection as it starts.
+        export PATH="$ANDROID_HOME/platform-tools:$PATH"
+        timeout 600 bash -c \
+          'until [ "$(adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do sleep 2; done'
+        # Until then the system still changes its own look, and starts again an
+        # application that opens meanwhile.
+        timeout 300 adb shell am wait-for-broadcast-idle
