@@ -155,10 +155,10 @@ jobs:
           name: ${{ inputs.application }}-pictures-${{ matrix.on }}
           path: pictures
 
-  # The other checks open a file of their own, for the processor of the emulator. The
-  # image of this one also runs the programs of ARM, thus the file that is released.
+  # An emulator installs the files for ARM too, but Qt does not start there: the other
+  # checks open one of their own.
   update:
-    name: Update ${{ inputs.application }} on a phone
+    name: Install ${{ inputs.application }} over its last release
     needs: package
     # Only a run started by hand signs it as the releases are.
     if: github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.for), 'devices')
@@ -185,13 +185,9 @@ jobs:
         with:
           image: system-images;android-35;google_apis;x86_64
           device: pixel_6
-      - run: >-
-          packaging/android/check-update.sh "io.github.bathynomos.${APPLICATION#bathynomos-}"
-          pictures "$FILE" ${{ hashFiles('released.apk') && 'released.apk' }}
+      # Android refuses an update that another key signed, or an older version.
+      - if: hashFiles('released.apk') != ''
+        run: adb install released.apk
+      - run: adb install -r "$FILE"
       - if: failure()
         run: cat "$RUNNER_TEMP/emulator.log"
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ${{ inputs.application }}-pictures-update
-          path: pictures
