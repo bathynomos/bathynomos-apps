@@ -377,11 +377,11 @@
     </message>
     <message>
         <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
-        <translation>Deine Server haben weder Musik noch Hörbücher. Du kannst auch einen USB-Stick mit deinen anschließen.</translation>
+        <translation>Deine Server haben weder Musik noch Hörbücher. Du kannst auch einen USB-Stick mit deinen eigenen anschließen.</translation>
     </message>
     <message>
         <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
-        <translation>Dein Server hat weder Musik noch Hörbücher. Du kannst auch einen USB-Stick mit deinen anschließen.</translation>
+        <translation>Dein Server hat weder Musik noch Hörbücher. Du kannst auch einen USB-Stick mit deinen eigenen anschließen.</translation>
     </message>
     <message>
         <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>

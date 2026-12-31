@@ -115,6 +115,14 @@ impl Account {
         }
     }
 
+    /// The listener has just signed in: from now on, the keys of this account are those
+    /// of its owner.
+    pub fn adopt(&self, keys: &Keyring) {
+        if let Access::Audiobookshelf(account) = &self.access {
+            keys.adopt(&servers::Account::owner(self), &account.grant);
+        }
+    }
+
     /// Tells the server that this account is of no use any more.
     pub fn sign_out(&self, keys: &Keyring) -> Result<()> {
         match &self.access {

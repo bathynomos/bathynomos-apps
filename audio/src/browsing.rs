@@ -11,6 +11,7 @@ use bathynomos_kit::grid::{self, Step};
 use bathynomos_kit::item::{Focus, Layout};
 use bathynomos_kit::menu::{self, Entry, Menu};
 use bathynomos_kit::rows::{self, Rows};
+use jiff::Timestamp;
 
 use crate::books::Books;
 use crate::downloads::{Copies, Download, Progress};
@@ -387,9 +388,10 @@ impl Browsing {
     }
 
     /// A server tells where the listener stopped in its books.
-    pub fn learn_stops(&mut self, stops: Vec<Stop>) {
+    /// `is_resumed` is that of [`Books::follow_stops`].
+    pub fn learn_stops(&mut self, stops: Vec<Stop>, is_resumed: impl Fn(&str, Timestamp) -> bool) {
         self.books.learn_stops(stops);
-        self.books.follow_stops(&self.records);
+        self.books.follow_stops(&self.records, is_resumed);
         self.arrange();
     }
 
@@ -758,7 +760,7 @@ impl Browsing {
     fn actions(&self, of: Of) -> Vec<Action> {
         let mut actions = vec![Action::Listen, Action::Shuffle, Action::More];
         if self.has_download(of) {
-            actions.insert(2, Action::Download);
+            actions.insert(1, Action::Download);
         }
         actions
     }
@@ -779,8 +781,8 @@ impl Browsing {
         let is_started = album.is_some_and(|album| self.books.heard(album).is_some());
         let actions = [
             Some(BookAction::Listen),
-            is_started.then_some(BookAction::Restart),
             self.has_book_download(book).then_some(BookAction::Download),
+            is_started.then_some(BookAction::Restart),
             Some(BookAction::Mark),
         ];
         actions.into_iter().flatten().collect()
@@ -2045,7 +2047,7 @@ mod tests {
         let mut browsing = Browsing::default();
         browsing.renew(records(vec![song(&server, "a")]));
         browsing.open(Of::Album(0));
-        press(&mut browsing, &[Button::Right, Button::Right]);
+        press(&mut browsing, &[Button::Right]);
         assert_eq!(browsing.leaf(), at(Action::Download));
         press(&mut browsing, &[Button::Confirm]);
         let asked = browsing
@@ -2057,7 +2059,7 @@ mod tests {
         browsing.set_upright(true);
         press(&mut browsing, &[Button::Up]);
         assert_eq!(browsing.leaf(), at(Action::Listen));
-        press(&mut browsing, &[Button::Down, Button::Right]);
+        press(&mut browsing, &[Button::Down]);
         assert_eq!(browsing.leaf(), at(Action::Download));
 
         // A drive has it too.
@@ -2080,7 +2082,7 @@ mod tests {
         let mut browsing = Browsing::default();
         browsing.renew(Records::new(vec![server], &[]));
         browsing.open(Of::Album(0));
-        press(&mut browsing, &[Button::Right, Button::Right, Button::Menu]);
+        press(&mut browsing, &[Button::Right, Button::Menu]);
         let place = choices(&browsing)
             .iter()
             .position(|it| *it == Choice::Artist);

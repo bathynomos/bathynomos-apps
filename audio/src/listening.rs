@@ -8,6 +8,18 @@ use bathynomos_audio_core::book::{Book, Bookmark, Chapter};
 use bathynomos_audio_core::timer::{Heard, Step, Timer, Until};
 use jiff::Timestamp;
 
+/// How long after a book went on it may still go to where the listener stopped on another
+/// device. A server that answers later does not take them away from what they hear.
+const HASTE: Duration = Duration::from_secs(30);
+
+/// A book that has just gone on from where the listener was.
+struct Resumed {
+    /// When they were there.
+    since: Option<Timestamp>,
+    at: Timestamp,
+    clock: Instant,
+}
+
 pub struct Listening {
     /// That of the book in the records.
     id: String,
@@ -16,6 +28,9 @@ pub struct Listening {
     timer: Option<Timer>,
     /// The file and the place in it that were heard last.
     heard: (usize, Duration),
+    /// When they were; `None` as long as nothing was.
+    heard_at: Option<Timestamp>,
+    resumed: Option<Resumed>,
     /// The sound went to the end of the last file.
     is_over: bool,
 }
@@ -29,6 +44,8 @@ impl Listening {
             speed,
             timer: None,
             heard: start,
+            heard_at: None,
+            resumed: None,
             is_over: false,
         }
     }
@@ -88,10 +105,11 @@ impl Listening {
         length.saturating_sub(before.unwrap_or_default())
     }
 
-    pub fn bookmark(&self, now: Timestamp) -> Option<Bookmark> {
+    /// `None` as long as nothing was heard.
+    pub fn bookmark(&self) -> Option<Bookmark> {
         let (file, at) = self.heard;
-        let mut place = self.book.place(file, at, now)?;
-        place.is_finished |= self.is_over;
+        let mut place = self.book.place(file, at, self.heard_at?)?;
+        place.is_finished |= self.is_over && self.book.ends_here();
         Some(Bookmark {
             place,
             speed: self.speed,
@@ -111,8 +129,26 @@ impl Listening {
         self.timer = until.map(Timer::new);
     }
 
+    /// It goes on from where the listener was then.
+    pub fn resume(&mut self, since: Option<Timestamp>) {
+        self.resumed = Some(Resumed {
+            since,
+            at: Timestamp::now(),
+            clock: Instant::now(),
+        });
+    }
+
+    /// Whether it has just gone on from a place that was there before the one of this time.
+    pub fn is_behind(&self, stopped: Timestamp) -> bool {
+        self.resumed.as_ref().is_some_and(|it| {
+            let is_later = it.since.is_none_or(|since| since < stopped);
+            is_later && stopped < it.at && it.clock.elapsed() < HASTE
+        })
+    }
+
     /// The listener goes there.
     pub fn go_to(&mut self, file: usize, at: Duration) {
+        self.resumed = None;
         self.reach(file, at);
         if let Some(timer) = &mut self.timer {
             timer.go_elsewhere();
@@ -122,6 +158,7 @@ impl Listening {
     /// The sound is at this place.
     pub fn reach(&mut self, file: usize, at: Duration) {
         self.heard = (file, at);
+        self.heard_at = Some(Timestamp::now());
         self.is_over = false;
     }
 
@@ -138,6 +175,7 @@ impl Listening {
     /// The last file ended by itself.
     pub fn finish(&mut self) {
         self.is_over = true;
+        self.heard_at = Some(Timestamp::now());
     }
 
     pub fn rest(&mut self) {

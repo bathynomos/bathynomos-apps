@@ -7,9 +7,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use bathynomos_kit::files;
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
+use uuid::Uuid;
 
 use super::Result;
 
@@ -24,7 +24,8 @@ pub struct Tokens {
 /// What a listener who signs in is given.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grant {
-    pub since: Timestamp,
+    /// Another one each time that they sign in.
+    pub id: Uuid,
     pub tokens: Tokens,
 }
 
@@ -32,11 +33,19 @@ pub struct Grant {
 #[derive(Clone, Default)]
 pub struct Keyring {
     directory: PathBuf,
-    keys: Arc<Mutex<HashMap<String, Arc<Key>>>>,
+    ring: Arc<Mutex<Ring>>,
+}
+
+#[derive(Default)]
+struct Ring {
+    /// By what the listener was given.
+    keys: HashMap<Uuid, Arc<Key>>,
+    /// The last of each account, which has its file.
+    last: HashMap<String, Uuid>,
 }
 
 pub struct Key {
-    since: Timestamp,
+    grant: Uuid,
     /// Held while the server gives others.
     tokens: Mutex<Tokens>,
     /// `None` once the listener has left, or signed in again. Never held for long.
@@ -47,40 +56,49 @@ impl Keyring {
     pub fn new(directory: PathBuf) -> Self {
         Self {
             directory,
-            keys: Arc::default(),
+            ring: Arc::default(),
         }
     }
 
     /// That of an account that was given this. The tokens that came after are in its file.
     pub fn key(&self, owner: &str, grant: &Grant) -> Arc<Key> {
-        let mut keys = lock(&self.keys);
-        let known = keys.get(owner);
-        if let Some(known) = known.filter(|it| it.since == grant.since) {
+        let mut ring = lock(&self.ring);
+        if let Some(known) = ring.keys.get(&grant.id) {
             return Arc::clone(known);
         }
-        if known.is_some_and(|it| it.since > grant.since) {
+        if ring.last.contains_key(owner) {
             // The listener has signed in again since.
-            return Arc::new(Key::new(grant.clone(), None));
+            return ring.put(Key::new(grant.clone(), None));
         }
         let file = self.file_of(owner);
         let kept = files::read_undamaged::<Grant>(&file).unwrap_or_else(|error| {
             warn!(%error, "the key of a server is not read");
             None
         });
-        let kept = kept.filter(|it| it.since == grant.since);
-        let grant = kept.unwrap_or_else(|| grant.clone());
-        let key = Arc::new(Key::new(grant, Some(file)));
-        if let Some(before) = keys.insert(owner.to_owned(), Arc::clone(&key)) {
-            *lock(&before.file) = None;
-        }
-        key
+        let kept = kept.filter(|it| it.id == grant.id);
+        ring.last.insert(owner.to_owned(), grant.id);
+        ring.put(Key::new(kept.unwrap_or_else(|| grant.clone()), Some(file)))
     }
 
-    /// Forgets the key of a listener who leaves, unless they have signed in again since.
+    /// The listener has signed in again: this replaces what they were given before.
+    pub fn adopt(&self, owner: &str, grant: &Grant) {
+        let mut ring = lock(&self.ring);
+        let before = ring.last.insert(owner.to_owned(), grant.id);
+        if let Some(before) = before.and_then(|it| ring.keys.get(&it)) {
+            *lock(&before.file) = None;
+        }
+        ring.put(Key::new(grant.clone(), Some(self.file_of(owner))));
+    }
+
+    /// Forgets the key of a listener who leaves.
     pub fn remove(&self, owner: &str, grant: &Grant) -> io::Result<()> {
         let key = self.key(owner, grant);
-        let mut file = lock(&key.file);
-        match file.take() {
+        let mut ring = lock(&self.ring);
+        ring.keys.remove(&grant.id);
+        if ring.last.get(owner) == Some(&grant.id) {
+            ring.last.remove(owner);
+        }
+        match lock(&key.file).take() {
             Some(file) => files::discard(&file),
             None => Ok(()),
         }
@@ -91,10 +109,18 @@ impl Keyring {
     }
 }
 
+impl Ring {
+    fn put(&mut self, key: Key) -> Arc<Key> {
+        let key = Arc::new(key);
+        self.keys.insert(key.grant, Arc::clone(&key));
+        key
+    }
+}
+
 impl Key {
     fn new(grant: Grant, file: Option<PathBuf>) -> Self {
         Self {
-            since: grant.since,
+            grant: grant.id,
             tokens: Mutex::new(grant.tokens),
             file: Mutex::new(file),
         }
@@ -111,7 +137,7 @@ impl Key {
         if tokens.access == refused {
             *tokens = ask(&tokens.refresh)?;
             let grant = Grant {
-                since: self.since,
+                id: self.grant,
                 tokens: tokens.clone(),
             };
             if let Some(file) = &*lock(&self.file)
@@ -139,9 +165,9 @@ mod tests {
         }
     }
 
-    fn grant(second: i64, name: &str) -> Grant {
+    fn grant(name: &str) -> Grant {
         Grant {
-            since: Timestamp::constant(second, 0),
+            id: Uuid::new_v4(),
             tokens: tokens(name),
         }
     }
@@ -150,7 +176,7 @@ mod tests {
     fn a_key_is_renewed_once_for_all_and_lasts() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let ring = || Keyring::new(directory.path().to_owned());
-        let first = grant(1, "one");
+        let first = grant("one");
         let shared = ring();
         let (here, there) = (shared.key("ada", &first), shared.key("ada", &first));
         let renewed = here.renew("one", |refresh| {
@@ -168,12 +194,14 @@ mod tests {
     fn who_signs_in_again_has_the_key_that_they_are_given() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let ring = Keyring::new(directory.path().to_owned());
-        let (first, second) = (grant(1, "one"), grant(2, "two"));
+        let (first, second) = (grant("one"), grant("two"));
         let before = ring.key("ada", &first);
+        ring.adopt("ada", &second);
         assert_eq!(ring.key("ada", &second).tokens().access, "two");
         // What was opened before does not write over it, nor what still comes.
         before.renew("one", |_| Ok(tokens("old")))?;
-        assert_eq!(ring.key("ada", &first).tokens().access, "one");
+        assert_eq!(ring.key("ada", &first).tokens().access, "old");
+        assert_eq!(std::fs::read_dir(directory.path())?.count(), 0);
         ring.remove("ada", &first)?;
         assert_eq!(ring.key("ada", &second).tokens().access, "two");
         Ok(())
@@ -183,7 +211,7 @@ mod tests {
     fn nothing_is_left_of_who_leaves() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let ring = Keyring::new(directory.path().to_owned());
-        let first = grant(1, "one");
+        let first = grant("one");
         let key = ring.key("ada", &first);
         key.renew("one", |_| Ok(tokens("two")))?;
         ring.remove("ada", &first)?;

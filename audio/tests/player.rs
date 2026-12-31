@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use bathynomos_audio::library::{Clue, Song};
 use bathynomos_audio::lyrics::Lyrics;
@@ -25,6 +26,7 @@ use common::make;
 type Outcome = Result<(), Box<dyn Error>>;
 
 const PATIENCE: Duration = Duration::from_secs(20);
+const SOON: Duration = Duration::from_secs(5);
 /// The size, in bytes, of the start of a WAV file.
 const HEADER: usize = 44;
 
@@ -368,8 +370,10 @@ impl Server for Parts {
     }
 
     fn part(&self, song: &str, start: u64, length: u64, _: Option<&str>) -> server::Result<Part> {
-        if song != "song" {
-            return Err(http::Error::Missing.into());
+        match song {
+            "song" => {}
+            "silent" => thread::sleep(3 * SOON),
+            _ => return Err(http::Error::Missing.into()),
         }
         let size = self.file.len();
         let from = usize::try_from(start).unwrap_or(size).min(size);
@@ -416,5 +420,28 @@ fn a_file_that_a_server_gives_in_parts_plays_whole_and_from_a_place() -> Outcome
         assert!(heard.len().abs_diff(left) <= 4);
         assert!(sound.ends_with(&heard));
     }
+    Ok(())
+}
+
+#[test]
+fn a_server_that_does_not_answer_holds_nothing_back() -> Outcome {
+    let directory = tempfile::tempdir()?;
+    let song = directory.path().join("song.wav");
+    make("-f lavfi -i sine=d=1", &[], &song)?;
+    let server: Arc<dyn Server> = Arc::new(Parts {
+        file: Vec::new(),
+        asked: AtomicU32::new(0),
+    });
+    let silent = || Location::Server(Arc::clone(&server), "silent".to_owned());
+    let (player, reports) = player(&directory.path().join("heard"))?;
+    player.obey(Order::Open(silent(), 1, 0.0))?;
+    thread::sleep(SOON / 10);
+    let since = Instant::now();
+    player.obey(Order::Open(at(&song.to_string_lossy()), 2, 0.0))?;
+    until_the_end(&reports)?;
+    player.obey(Order::Open(silent(), 3, 0.0))?;
+    thread::sleep(SOON / 10);
+    drop(player);
+    assert!(since.elapsed() < SOON);
     Ok(())
 }

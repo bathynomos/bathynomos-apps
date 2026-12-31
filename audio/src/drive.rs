@@ -205,7 +205,7 @@ impl Found {
             title,
             cover: None,
             shelf: shelf.join("/"),
-            marks: None,
+            in_book: None,
         }
     }
 

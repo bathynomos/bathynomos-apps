@@ -38,8 +38,19 @@ pub struct Song {
     /// Where the song is kept, without the directory of its disc: songs of one
     /// album stay together there, even when nothing tells who made it.
     pub shelf: String,
-    /// The chapters that a file of a book has; `None` when they are to be read in it.
-    pub marks: Option<Vec<Mark>>,
+    /// What a server tells of a file of a book; `None` when it is to be read in the file.
+    pub in_book: Option<InBook>,
+}
+
+/// A file among the others of its book, which may not all be there.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InBook {
+    /// The chapters that the file has.
+    pub marks: Vec<Mark>,
+    /// Where the file starts in the book.
+    pub start: Duration,
+    /// That of the whole book.
+    pub length: Duration,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

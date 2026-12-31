@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use std::{slice, thread};
@@ -13,13 +14,16 @@ use std::{slice, thread};
 use bathynomos_kit::http;
 use libmpv2::{Mpv, mpv_error};
 use libmpv2_sys as sys;
-use tracing::warn;
+use tracing::{error, warn};
 
 use crate::server::{Error, Server};
 
 const SCHEME: &CStr = c"parts";
 /// In bytes. An answer that waits for a listener who is slower would be cut.
 const PART: u64 = 4 << 20;
+/// What is read of an answer at once, in bytes, and how many of these wait to be heard.
+const PIECE: usize = 64 << 10;
+const AHEAD: usize = 8;
 /// How long a server that is gone is waited for.
 const PATIENCE: Duration = Duration::from_secs(30);
 const REST: Duration = Duration::from_secs(1);
@@ -82,49 +86,97 @@ struct Reading {
     song: String,
     /// Where it is in the file, in bytes.
     place: u64,
-    size: u64,
+    /// Known once the server has answered.
+    size: Option<u64>,
     version: Option<String>,
     /// What the server gives from there on, until the end of a part.
-    content: Option<Box<dyn Read + Send>>,
+    answer: Option<Receiver<Told>>,
+    /// What came of it and is not read yet.
+    piece: Bytes,
+}
+
+type Bytes = io::Cursor<Vec<u8>>;
+
+/// What comes of a part.
+enum Told {
+    Begun { size: u64, version: Option<String> },
+    Piece(Vec<u8>),
+    Failed(Error),
 }
 
 impl Open {
-    fn new((server, song): File) -> Option<Self> {
-        let open = Self {
+    fn new((server, song): File) -> Self {
+        Self {
             reading: Mutex::new(Reading {
                 server,
                 song,
                 place: 0,
-                size: 0,
+                size: None,
                 version: None,
-                content: None,
+                answer: None,
+                piece: Bytes::default(),
             }),
             is_given_up: AtomicBool::new(false),
-        };
-        open.persist(Reading::ask)?;
-        Some(open)
+        }
     }
 
-    /// `None` when it cannot be read.
-    fn read(&self, into: &mut [u8]) -> Option<usize> {
-        self.persist(|reading| reading.read(into))
-    }
-
-    /// Tries until it is done, as long as the server may come back.
-    fn persist<T>(&self, mut attempt: impl FnMut(&mut Reading) -> Result<T, Error>) -> Option<T> {
+    /// `None` when the server does not tell it.
+    fn size(&self) -> Option<u64> {
         let mut reading = lock(&self.reading);
+        while reading.size.is_none() {
+            self.wait(&mut reading)?;
+        }
+        reading.size
+    }
+
+    /// Nothing at the end of the file, and `None` when it cannot be read.
+    fn read(&self, into: &mut [u8]) -> Option<usize> {
+        let mut reading = lock(&self.reading);
+        loop {
+            let count = reading.piece.read(into).ok()?;
+            reading.place += count as u64;
+            if count > 0 || into.is_empty() || reading.size.is_some_and(|it| reading.place >= it) {
+                return Some(count);
+            }
+            self.wait(&mut reading)?;
+        }
+    }
+
+    /// Waits for more of the file, as long as the server may come back. `None` when nothing
+    /// more is to come, or when nobody waits.
+    fn wait(&self, reading: &mut Reading) -> Option<()> {
         let since = Instant::now();
         while !self.is_given_up.load(Ordering::Relaxed) {
-            match attempt(&mut reading) {
-                Ok(done) => return Some(done),
-                Err(Error::Http(error)) if error.is_absence() && since.elapsed() < PATIENCE => {
-                    reading.content = None;
+            let answer = match reading.answer.take() {
+                Some(answer) => answer,
+                None => reading.ask()?,
+            };
+            let told = answer.recv_timeout(NAP);
+            reading.answer = Some(answer);
+            match told {
+                Ok(Told::Begun { size, version }) => {
+                    reading.version = version;
+                    if reading.size.replace(size).is_none() {
+                        return Some(());
+                    }
+                }
+                Ok(Told::Piece(piece)) => {
+                    reading.piece = Bytes::new(piece);
+                    return Some(());
+                }
+                Ok(Told::Failed(Error::Http(error)))
+                    if error.is_absence() && since.elapsed() < PATIENCE =>
+                {
+                    reading.answer = None;
                     self.rest();
                 }
-                Err(error) => {
+                Ok(Told::Failed(error)) => {
                     warn!(%error, "a file of a server is not read");
                     return None;
                 }
+                // The part ended.
+                Err(RecvTimeoutError::Disconnected) => reading.answer = None,
+                Err(RecvTimeoutError::Timeout) => {}
             }
         }
         None
@@ -139,39 +191,66 @@ impl Open {
 }
 
 impl Reading {
-    /// Asks for what comes next.
-    fn ask(&mut self) -> Result<(), Error> {
-        let version = self.version.as_deref();
-        let part = self.server.part(&self.song, self.place, PART, version)?;
-        // The file is not the one that was begun.
-        if part.start != self.place {
-            return Err(http::Error::Missing.into());
-        }
-        self.size = part.size;
-        self.version = part.version;
-        self.content = Some(part.content);
-        Ok(())
-    }
-
-    /// Nothing at the end of the file.
-    fn read(&mut self, into: &mut [u8]) -> Result<usize, Error> {
-        while self.place < self.size && !into.is_empty() {
-            let Some(content) = &mut self.content else {
-                self.ask()?;
-                continue;
-            };
-            match content.read(into) {
-                Ok(0) => self.content = None,
-                Ok(count) => {
-                    self.place += count as u64;
-                    return Ok(count);
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(error) => return Err(http::Error::from(ureq::Error::Io(error)).into()),
+    /// Asks for what comes next, on a thread that ends with it, or once nobody listens: a
+    /// server that does not answer keeps nobody waiting so.
+    fn ask(&self) -> Option<Receiver<Told>> {
+        let (tell, told) = mpsc::sync_channel(AHEAD);
+        let (server, song) = (Arc::clone(&self.server), self.song.clone());
+        let (start, version) = (self.place, self.version.clone());
+        let asking = thread::Builder::new().name("part".to_owned());
+        let asking = asking.spawn(move || {
+            if let Err(error) = give(&*server, &song, start, version.as_deref(), &tell) {
+                // The listener may have left.
+                let _ = tell.send(Told::Failed(error));
             }
+        });
+        if let Err(error) = asking {
+            error!(%error, "a file of a server is not asked for");
+            return None;
         }
-        Ok(0)
+        Some(told)
     }
+}
+
+fn give(
+    server: &dyn Server,
+    song: &str,
+    start: u64,
+    version: Option<&str>,
+    tell: &SyncSender<Told>,
+) -> Result<(), Error> {
+    let mut part = server.part(song, start, PART, version)?;
+    // The file is not the one that was begun.
+    if part.start != start {
+        return Err(http::Error::Missing.into());
+    }
+    let begun = Told::Begun {
+        size: part.size,
+        version: part.version,
+    };
+    if tell.send(begun).is_err() {
+        return Ok(());
+    }
+    let mut piece = vec![0; PIECE];
+    let mut is_empty = start < part.size;
+    loop {
+        match part.content.read(&mut piece) {
+            Ok(0) if is_empty => return Err(cut(io::ErrorKind::UnexpectedEof.into())),
+            Ok(0) => return Ok(()),
+            Ok(count) => {
+                is_empty = false;
+                if tell.send(Told::Piece(piece[..count].to_vec())).is_err() {
+                    return Ok(());
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(cut(error)),
+        }
+    }
+}
+
+fn cut(error: io::Error) -> Error {
+    http::Error::from(ureq::Error::Io(error)).into()
 }
 
 unsafe extern "C" fn open(
@@ -183,12 +262,12 @@ unsafe extern "C" fn open(
     // opens.
     let (files, address) = unsafe { (&*files.cast::<Files>(), CStr::from_ptr(address)) };
     let file = files.at(&address.to_string_lossy());
-    let Some(open) = file.and_then(Open::new) else {
+    let Some(file) = file else {
         return mpv_error::LoadingFailed;
     };
     // SAFETY: libmpv has it filled here.
     let into = unsafe { &mut *into };
-    into.cookie = Box::into_raw(Box::new(open)).cast();
+    into.cookie = Box::into_raw(Box::new(Open::new(file))).cast();
     into.read_fn = Some(read);
     into.seek_fn = Some(seek);
     into.size_fn = Some(size);
@@ -222,15 +301,17 @@ unsafe extern "C" fn seek(cookie: *mut c_void, place: i64) -> i64 {
     };
     if to != reading.place {
         reading.place = to;
-        reading.content = None;
+        reading.answer = None;
+        reading.piece = Bytes::default();
     }
     place
 }
 
 unsafe extern "C" fn size(cookie: *mut c_void) -> i64 {
     // SAFETY: libmpv only reads what is open.
-    let size = lock(&unsafe { opened(cookie) }.reading).size;
-    i64::try_from(size).unwrap_or(mpv_error::Unsupported.into())
+    let size = unsafe { opened(cookie) }.size();
+    let size = size.and_then(|it| i64::try_from(it).ok());
+    size.unwrap_or(mpv_error::Unsupported.into())
 }
 
 unsafe extern "C" fn close(cookie: *mut c_void) {

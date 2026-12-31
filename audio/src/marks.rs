@@ -58,8 +58,18 @@ pub fn book_of(files: &[Track]) -> (Book, bool) {
 
 /// The same before anything is read in them.
 pub fn plain_book_of(album: &Album) -> Book {
-    let files = album.songs.iter().map(file_of);
-    Book::new(files.collect())
+    let songs = &album.songs;
+    let told = songs
+        .iter()
+        .map(|song| Some((song.in_book.as_ref()?, song)));
+    let Some(told) = told.collect::<Option<Vec<_>>>() else {
+        return Book::new(songs.iter().map(file_of).collect());
+    };
+    let length = told.iter().map(|(in_book, _)| in_book.length).max();
+    let files = told
+        .into_iter()
+        .map(|(in_book, song)| (in_book.start, file_of(song)));
+    Book::within(files.collect(), length.unwrap_or_default())
 }
 
 fn file_of(song: &Song) -> File {
@@ -67,7 +77,10 @@ fn file_of(song: &Song) -> File {
         id: song.id.clone(),
         title: song.title.clone(),
         length: song.length,
-        marks: song.marks.clone().unwrap_or_default(),
+        marks: song
+            .in_book
+            .as_ref()
+            .map_or_else(Vec::new, |it| it.marks.clone()),
     }
 }
 

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use bathynomos_audio::library::{Clue, Kind};
+use bathynomos_audio::library::{Clue, InBook, Kind};
 use bathynomos_audio::server::account::{Account, Password, find, sign_in};
 use bathynomos_audio::server::keys::Keyring;
 use bathynomos_audio::server::{Error, Row, Stop};
@@ -157,7 +157,14 @@ fn its_books_come_with_their_chapters() -> Outcome {
         title: Some(title.to_owned()),
         start: Duration::from_secs(start),
     };
-    assert_eq!(first.marks, Some(vec![mark("Low", 0), mark("High", 50)]));
+    let in_book = InBook {
+        marks: vec![mark("Low", 0), mark("High", 50)],
+        start: Duration::ZERO,
+        length: Duration::from_secs(201),
+    };
+    assert_eq!(first.in_book, Some(in_book));
+    let start = second.in_book.as_ref().map(|it| it.start);
+    assert_eq!(start, Some(first.length));
     // A file that is one chapter has its name.
     assert_eq!((&*second.title, second.track), ("Slack", Some(2)));
     let added = ["tides", "text"].map(|it| Clue::Shelf(named(&account, it)));

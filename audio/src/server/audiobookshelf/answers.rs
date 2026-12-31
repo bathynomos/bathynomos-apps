@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::super::keys::Tokens;
 use super::super::{lenient, whole};
 use super::Stop;
-use crate::library::{Kind, Song};
+use crate::library::{InBook, Kind, Song};
 
 /// Chapters and files that are this near start together: the server rounds some of them.
 const TOGETHER: Duration = Duration::from_secs(1);
@@ -223,9 +223,11 @@ fn songs_of(book: Item) -> impl Iterator<Item = Song> {
         shelf: id,
         ..Song::default()
     };
+    let ends = media.tracks.iter().map(|it| it.start_offset + it.duration);
+    let whole_length = seconds(ends.fold(0.0, f64::max));
     media.tracks.into_iter().zip(1..).map(move |(file, track)| {
-        let length = seconds(file.duration);
-        let marks = marks_in(&marks, seconds(file.start_offset), length);
+        let (start, length) = (seconds(file.start_offset), seconds(file.duration));
+        let marks = marks_in(&marks, start, length);
         let name = || {
             let stem = Path::new(&file.title).file_stem();
             stem.map_or_else(String::new, |it| it.to_string_lossy().into_owned())
@@ -243,7 +245,11 @@ fn songs_of(book: Item) -> impl Iterator<Item = Song> {
             title,
             track: Some(track),
             length,
-            marks: Some(marks),
+            in_book: Some(InBook {
+                marks,
+                start,
+                length: whole_length,
+            }),
             ..whole.clone()
         }
     })

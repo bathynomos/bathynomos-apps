@@ -7,13 +7,13 @@ use std::sync::Arc;
 use bathynomos_kit::address::{addresses, first};
 use bathynomos_kit::copying::Part;
 use bathynomos_kit::http;
-use jiff::Timestamp;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ureq::http::Response;
 use ureq::http::header::AUTHORIZATION;
 use ureq::{Agent, Body, ResponseExt};
+use uuid::Uuid;
 
 use super::keys::{Grant, Key, Tokens};
 use super::{Error, Moment, Playlist, Result, Row, Stop, is_picture, is_said, picture};
@@ -81,7 +81,7 @@ pub fn sign_in(found: &Found, name: &str, password: &str) -> Result<Account> {
         address: found.address.clone(),
         listener: signed.user.id.clone(),
         grant: Grant {
-            since: Timestamp::now(),
+            id: Uuid::new_v4(),
             tokens: signed.into(),
         },
     })

@@ -352,6 +352,13 @@ impl Playing {
         self.change(|playback| playback.play_from(Queue::new(files, file), at.as_secs_f64()));
     }
 
+    /// The book that is read goes on from where the listener was then.
+    pub fn resume_book(&mut self, since: Option<Timestamp>) {
+        if let Some(listening) = &mut self.listening {
+            listening.resume(since);
+        }
+    }
+
     /// The chapters of this book were read in its files.
     pub fn learn_book(&mut self, id: &str, book: Arc<Book>) {
         let listening = self.listening.as_mut();
@@ -402,7 +409,7 @@ impl Playing {
     /// What is to be remembered of the book that is read, after its identifier.
     pub fn bookmark(&self) -> Option<(String, Bookmark)> {
         let listening = self.listening.as_ref()?;
-        let bookmark = listening.bookmark(Timestamp::now())?;
+        let bookmark = listening.bookmark()?;
         Some((listening.id().to_owned(), bookmark))
     }
 

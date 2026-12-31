@@ -25,13 +25,13 @@ ItemPage {
             //: %1 is "Chapter 9".
             label: started ? qsTr("Resume %1").arg(Words.chapter(book.chapter)) : qsTr("Listen")
         },
+        download.button,
         {
             spot: Browse.Restart,
             touched: Touching.Restart,
             icon: KitIcons.path("arrow-counter-clockwise"),
             label: qsTr("Restart")
         },
-        download.button,
         {
             spot: Browse.Mark,
             touched: Touching.Mark,

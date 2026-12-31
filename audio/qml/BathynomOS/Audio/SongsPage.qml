@@ -24,13 +24,13 @@ ItemPage {
                 icon: Icons.path("play"),
                 label: qsTr("Listen")
             },
+            download.button,
             {
                 spot: Browse.Shuffle,
                 touched: Touching.Mix,
                 icon: KitIcons.path("shuffle"),
                 label: qsTr("Shuffle")
             },
-            download.button,
             {
                 spot: Browse.More,
                 touched: Touching.More,

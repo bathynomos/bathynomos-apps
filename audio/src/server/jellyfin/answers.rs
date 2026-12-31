@@ -88,7 +88,7 @@ impl From<Item> for Song {
             length: Duration::from_millis(song.run_time_ticks / TICKS_PER_MILLISECOND),
             kind: Kind::Music,
             shelf: song.album_id.unwrap_or_default(),
-            marks: None,
+            in_book: None,
             id: song.id,
         }
     }
