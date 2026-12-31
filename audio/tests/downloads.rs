@@ -680,7 +680,7 @@ fn at_the_album(
     let nowhere = Place::Directories(Vec::new());
     stage.start(nowhere, kept_in, downloads, "en", Arc::new(tell))?;
     until(&mut stage, &news, |stage| !stage.awaits_server())?;
-    touch(&mut stage, Target::Entry(Section::Albums));
+    touch(&mut stage, Target::Entry(Section::Music));
     touch(&mut stage, Target::Cell(0));
     Ok((stage, news))
 }
