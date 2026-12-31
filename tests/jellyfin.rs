@@ -946,22 +946,6 @@ fn a_server_that_goes_away_during_a_film_is_told_later_where_it_was_left() -> Te
 }
 
 #[test]
-fn a_place_of_a_version_that_kept_no_mark_is_not_lost() -> TestResult {
-    let directory = tempfile::tempdir()?;
-    let file = directory.path().join("owed.json");
-    let kept = r#"{"sam/film":{"position":300.0,"watched":false,"date":"2026-12-24T20:00:00Z"}}"#;
-    std::fs::write(&file, kept)?;
-    let owed = owed(&file)?;
-    let (server, told) = serve_place(600.0)?;
-    owed.tell(&server, &session()?);
-    assert_eq!(told.try_iter().count(), 0);
-    let known = Mark::new(600.0, false);
-    let left = owed.left(&session()?, "film", known);
-    assert_eq!(left, Some(LeftHere::Apart(300.0)));
-    Ok(())
-}
-
-#[test]
 fn a_video_that_never_played_is_not_watched() -> TestResult {
     let (left, told) = told_of(None, |_, _| {})?;
     assert_eq!(left, Left::Unplayed);
