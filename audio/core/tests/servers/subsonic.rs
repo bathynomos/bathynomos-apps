@@ -3,9 +3,9 @@
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
-use bathynomos_audio::library::Clue;
-use bathynomos_audio::server::subsonic::{Account, Server};
-use bathynomos_audio::server::{Error, Moment, Playlist, Row, Server as _};
+use bathynomos_audio_core::library::Clue;
+use bathynomos_audio_core::server::subsonic::{Account, Server};
+use bathynomos_audio_core::server::{Error, Moment, Playlist, Row, Server as _};
 use bathynomos_kit::http;
 use jiff::Timestamp;
 use serde_json::{Value, json};

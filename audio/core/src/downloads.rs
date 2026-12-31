@@ -18,15 +18,13 @@ use bathynomos_kit::{files, http};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::covers::WIDEST;
 use crate::library::Song;
-use crate::linking::Trouble;
+use crate::listing::Listing;
 use crate::lyrics::Lyrics;
-use crate::records::Listing;
 use crate::server::account::{Account, KEPT};
 use crate::server::keys::Keyring;
 use crate::server::scoped::scope_of;
-use crate::server::{Error, Server};
+use crate::server::{Error, Server, Trouble};
 use place::{Place, safe};
 
 /// The directory of the keys of the servers.
@@ -45,6 +43,8 @@ struct Listener {
     account: Account,
     place: Place,
     server: Arc<dyn Server>,
+    /// The most that a cover is wide, in pixels.
+    cover_width: u32,
 }
 
 impl PartialEq for Listener {
@@ -130,7 +130,7 @@ fn gather_cover(
     if known.is_some() {
         return Ok(known);
     }
-    let Some(picture) = given(listener.server.cover(name, WIDEST))? else {
+    let Some(picture) = given(listener.server.cover(name, listener.cover_width))? else {
         return Ok(None);
     };
     let file = safe(&picture);
@@ -386,11 +386,12 @@ pub struct Downloads {
     report: Mutex<Arc<dyn Fn() + Send + Sync>>,
     allows_metered: AtomicBool,
     keys: Keyring,
+    cover_width: u32,
 }
 
 /// Those of the application, which may use mobile data as its owner chose. What it
-/// keeps is in `state`, the servers too.
-pub fn open(state: &Path, directory: PathBuf) -> Arc<Downloads> {
+/// keeps is in `state`, the servers too. No cover is wider than `cover_width`, in pixels.
+pub fn open(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads> {
     let downloads = Downloads {
         copies: Copies {
             directory,
@@ -400,6 +401,7 @@ pub fn open(state: &Path, directory: PathBuf) -> Arc<Downloads> {
         report: Mutex::new(Arc::new(|| {})),
         allows_metered: AtomicBool::new(MobileData::new(state).is_allowed()),
         keys: Keyring::new(state.join(KEYS)),
+        cover_width,
     };
     let servers = Servers::<Account>::open(state.join(KEPT));
     let accounts = || servers.all().iter().map(|it| &it.account);
@@ -414,10 +416,10 @@ pub fn open(state: &Path, directory: PathBuf) -> Arc<Downloads> {
 
 /// The same for the whole process, which on Android also copies without a window.
 #[cfg(target_os = "android")]
-pub fn of_process(state: &Path, directory: PathBuf) -> Arc<Downloads> {
+pub fn of_process(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads> {
     static OPENED: Mutex<Option<Arc<Downloads>>> = Mutex::new(None);
     let mut opened = lock(&OPENED);
-    Arc::clone(opened.get_or_insert_with(|| open(state, directory)))
+    Arc::clone(opened.get_or_insert_with(|| open(state, directory, cover_width)))
 }
 
 impl Downloads {
@@ -456,6 +458,7 @@ impl Downloads {
                     account: account.clone(),
                     place: self.copies.place_of(&owner),
                     server: account.open(&self.keys),
+                    cover_width: self.cover_width,
                 })),
                 Err(error) => warn!(%error, "nothing is copied from a server"),
             }

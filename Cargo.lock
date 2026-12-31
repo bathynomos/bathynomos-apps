@@ -209,7 +209,6 @@ dependencies = [
  "libmpv2",
  "libmpv2-sys",
  "lofty",
- "md-5",
  "openssl-probe",
  "pkg-config",
  "rand",
@@ -220,7 +219,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ureq",
- "url",
  "uuid",
 ]
 
@@ -236,8 +234,19 @@ dependencies = [
 name = "bathynomos-audio-core"
 version = "0.4.9"
 dependencies = [
+ "anyhow",
+ "bathynomos-kit",
  "jiff",
+ "md-5",
+ "rand",
  "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.23",
+ "tracing",
+ "ureq",
+ "url",
+ "uuid",
 ]
 
 [[package]]

@@ -1,10 +1,10 @@
 //! The page of what was downloaded: the songs of an album are one line, which opens on
 //! them.
 
+use bathynomos_audio_core::downloads::{Download, Progress};
+use bathynomos_audio_core::library::Song;
 use bathynomos_kit::shelf::{Chosen, Entry, Line, Shelf};
 
-use crate::downloads::{Download, Progress};
-use crate::library::Song;
 use crate::options::Deed;
 
 #[derive(Debug, Default)]

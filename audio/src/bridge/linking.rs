@@ -1,11 +1,12 @@
 //! How the view is told of the servers that the listener links.
 
+use bathynomos_audio_core::server::Trouble;
 use bathynomos_kit::servers::{Account as _, names};
 use bathynomos_kit_ui::described::{Describe, Described};
 use cxx_qt::CxxQtType;
 
 use super::audio::ffi::Audio;
-use crate::linking::{Question, Trouble};
+use crate::linking::Question;
 
 fn trouble(trouble: Trouble) -> &'static str {
     match trouble {

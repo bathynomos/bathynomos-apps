@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
+use bathynomos_audio_core::server::scoped::scope_of;
 use bathynomos_kit::activity::{SessionDetails, Spent};
 use jiff::Timestamp;
 
-use crate::server::scoped::scope_of;
 use crate::track::Track;
 
 /// A song counts once half of it was heard, or this long, in seconds.
@@ -158,10 +158,10 @@ impl Hearing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::downloads::Copies;
-    use crate::library::Song;
-    use crate::server::test::Noting;
+    use crate::noting::Noting;
     use crate::track::{Source, test::track};
+    use bathynomos_audio_core::downloads::Copies;
+    use bathynomos_audio_core::library::Song;
     use std::sync::Arc;
 
     const SINCE: Timestamp = Timestamp::UNIX_EPOCH;

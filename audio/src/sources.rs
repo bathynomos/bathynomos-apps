@@ -7,18 +7,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{io, mem, thread};
 
+use bathynomos_audio_core::downloads::Copies;
+use bathynomos_audio_core::listing::Listing;
+use bathynomos_audio_core::server::account::Account;
+use bathynomos_audio_core::server::keys::Keyring;
+use bathynomos_audio_core::server::{Server, Trouble};
 use bathynomos_kit::covers::Covers;
 use bathynomos_kit::mounts::Mounts;
 use bathynomos_kit::servers::Account as _;
 use bathynomos_kit::worker::Worker;
 use tracing::{error, warn};
 
-use crate::downloads::Copies;
-use crate::linking::Trouble;
-use crate::records::{Listing, Records, Shelf};
-use crate::server::Server;
-use crate::server::account::Account;
-use crate::server::keys::Keyring;
+use crate::records::{Records, Shelf};
 use crate::track::{Source, Track};
 
 /// What the device keeps of the servers.

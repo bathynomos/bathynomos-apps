@@ -1,8 +1,7 @@
 //! What a name that is typed finds.
 
+use bathynomos_audio_core::library::{Artist, Library};
 use bathynomos_kit::words::{has_word, words_of};
-
-use crate::library::{Artist, Library};
 
 /// The most of each that is found: past them, another letter is faster.
 const MOST_CARDS: usize = 20;

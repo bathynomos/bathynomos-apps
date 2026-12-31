@@ -1,7 +1,7 @@
 //! Finds and links a server as the listener does.
 
-use bathynomos_audio::server::Error;
-use bathynomos_audio::server::account::{Account, Found, Password, find, sign_in};
+use bathynomos_audio_core::server::Error;
+use bathynomos_audio_core::server::account::{Account, Found, Password, find, sign_in};
 use bathynomos_kit::http;
 use serde_json::{Value, json};
 

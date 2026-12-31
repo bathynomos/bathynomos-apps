@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use bathynomos_audio_core::downloads::Downloads;
+use bathynomos_audio_core::lyrics::Lyrics;
 use bathynomos_controller::buttons::{Button, Device};
 use bathynomos_controller::labels::Labels;
 use bathynomos_controller::{Change, Heard};
@@ -17,11 +19,9 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QStringList};
 
 use crate::covers::Covers;
-use crate::downloads::Downloads;
 use crate::held::Act;
 use crate::linking::Linking;
 use crate::listening::Listening;
-use crate::lyrics::Lyrics;
 use crate::player::Report;
 use crate::playing::{Choice, Control, Face, Focus, Way};
 use crate::queue::Repeat;

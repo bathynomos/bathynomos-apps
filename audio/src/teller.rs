@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use bathynomos_audio_core::server::{self, Error, Moment, Server, Stop};
 use bathynomos_kit::files;
 use bathynomos_kit::http;
 use bathynomos_kit::worker::Worker;
@@ -14,7 +15,6 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use crate::hearing::Heard;
-use crate::server::{self, Error, Moment, Server, Stop};
 use crate::track::Track;
 
 /// More than anyone hears while their server is away.
@@ -287,7 +287,7 @@ fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::test::{Noting, song};
+    use crate::noting::{Noting, song};
     use std::thread;
 
     const SINCE: Timestamp = Timestamp::UNIX_EPOCH;

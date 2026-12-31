@@ -1,8 +1,8 @@
 //! What can be done with what has the focus, beside opening it.
 
+use bathynomos_audio_core::downloads::Progress;
 use bathynomos_kit::choices::Choices;
 
-use crate::downloads::Progress;
 use crate::track::Track;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

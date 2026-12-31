@@ -7,13 +7,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bathynomos_audio_core::book::{Book, Bookmark, Place};
+use bathynomos_audio_core::library::Album;
+use bathynomos_audio_core::server::Stop;
 use bathynomos_kit::files;
 use jiff::Timestamp;
 
-use crate::library::Album;
 use crate::marks;
 use crate::records::Records;
-use crate::server::Stop;
 
 /// By the identifiers of the books in the records.
 #[derive(Default)]
@@ -218,8 +218,8 @@ impl Books {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{Kind, Song};
     use crate::track::test::track;
+    use bathynomos_audio_core::library::{Kind, Song};
 
     fn records(books: &[&str]) -> Records {
         let files = books.iter().map(|book| {

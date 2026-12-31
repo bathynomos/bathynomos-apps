@@ -1,20 +1,24 @@
 //! Follows the drives and the servers together.
 
+#[path = "../../kit/tests/server/mod.rs"]
+mod server;
+
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use bathynomos_audio::downloads::Copies;
-use bathynomos_audio::linking::Trouble;
-use bathynomos_audio::server::account::{Account, Password, find, sign_in};
-use bathynomos_audio::server::keys::Keyring;
 use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
+use bathynomos_audio_core::downloads::Copies;
+use bathynomos_audio_core::server::Trouble;
+use bathynomos_audio_core::server::account::{Account, Password, find, sign_in};
+use bathynomos_audio_core::server::keys::Keyring;
 use bathynomos_kit::servers::Account as _;
 use serde_json::{Value, json};
 
-use crate::Outcome;
-use crate::server::{Request, serve};
+use server::{Request, serve};
+
+type Outcome = Result<(), Box<dyn std::error::Error>>;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 const SHORTLY: Duration = Duration::from_millis(20);

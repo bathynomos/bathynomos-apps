@@ -6,11 +6,11 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
+use bathynomos_audio_core::library::{Kind, Song};
+use bathynomos_audio_core::lyrics::Lyrics;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::library::{Kind, Song};
-use crate::lyrics::Lyrics;
 use crate::tags::{self, Tags};
 
 const SOUNDS: [&str; 15] = [

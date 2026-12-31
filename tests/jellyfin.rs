@@ -26,10 +26,13 @@ use bathynomos_kit::worker::Worker;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
+#[path = "../kit/tests/server/once.rs"]
+mod once;
 #[path = "../kit/tests/server/mod.rs"]
 mod server;
 
-use server::{Answer, Request, give, serve};
+use once::give;
+use server::{Answer, Request, serve};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
