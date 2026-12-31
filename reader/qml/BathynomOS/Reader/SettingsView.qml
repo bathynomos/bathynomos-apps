@@ -60,6 +60,13 @@ SettingsPage {
                 details: UpdateWords.details(),
                 value: UpdateWords.state()
             });
+        if (view.history >= 0)
+            lines.push({
+            label: qsTr("Keep my history"),
+            on: view.keepsHistory === true
+        }, {
+            label: qsTr("Erase history")
+        });
         return lines;
     }
 }

@@ -245,6 +245,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>Kaldır</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Geçmiş silinsin mi?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Sil</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -516,6 +524,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Güncellemeler</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Geçmişimi sakla</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Geçmişi sil</translation>
     </message>
 </context>
 <context>

@@ -654,6 +654,9 @@ pub fn settings(state: &State) -> Described {
         .with("usesMobileData", &state.uses_mobile_data())
         .with("mobileData", &line(state::Setting::MobileData))
         .with("updates", &line(state::Setting::Updates))
+        .with("keepsHistory", &state.keeps_history())
+        .with("history", &line(state::Setting::History))
+        .with("eraseHistory", &line(state::Setting::EraseHistory))
 }
 
 /// The `servers` and which has the `focus`, or the button after the last; and the one

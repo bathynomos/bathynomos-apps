@@ -289,6 +289,21 @@
     </message>
 </context>
 <context>
+    <name>EraseDialog</name>
+    <message>
+        <source>Erase history?</source>
+        <translation>履歴を消去しますか？</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>消去</translation>
+    </message>
+</context>
+<context>
     <name>GuideLine</name>
     <message>
         <source>No information</source>
@@ -919,6 +934,14 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>None</source>
         <extracomment>The viewer likes to have no subtitles.</extracomment>
         <translation>なし</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>履歴を残す</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>履歴を消去</translation>
     </message>
 </context>
 <context>

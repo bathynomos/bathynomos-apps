@@ -291,6 +291,13 @@ Item {
         }
 
         Question {
+            about: Playing.ErasingHistory
+            title: qsTr("Erase history?")
+            details: ""
+            answers: [qsTr("Cancel"), qsTr("Erase")]
+        }
+
+        Question {
             about: Playing.SigningOut
             title: qsTr("Sign out of your server?")
             details: root.music.server.plays ? qsTr("The music stops. It stays on the server.") : qsTr("Your music stays on the server.")

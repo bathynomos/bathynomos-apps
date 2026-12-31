@@ -257,6 +257,14 @@
         <source>Try again in a moment.</source>
         <translation>잠시 후 다시 시도하세요.</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>기록을 지울까요?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>지우기</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -568,6 +576,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>업데이트</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>내 기록 저장</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>기록 지우기</translation>
     </message>
 </context>
 <context>

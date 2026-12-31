@@ -247,6 +247,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>Verwijderen</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Geschiedenis wissen?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Wissen</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -518,6 +526,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Updates</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Mijn geschiedenis bewaren</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Geschiedenis wissen</translation>
     </message>
 </context>
 <context>

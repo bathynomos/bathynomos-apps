@@ -245,6 +245,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>삭제</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>기록을 지울까요?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>지우기</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -516,6 +524,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>업데이트</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>내 기록 저장</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>기록 지우기</translation>
     </message>
 </context>
 <context>

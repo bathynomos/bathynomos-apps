@@ -249,6 +249,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>Удалить</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Стереть историю?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Стереть</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -520,6 +528,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Сохранять мою историю</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Стереть историю</translation>
     </message>
 </context>
 <context>

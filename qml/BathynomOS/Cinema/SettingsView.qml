@@ -33,7 +33,8 @@ SettingsPage {
         }, (_, index) => browser.settingAt(index));
         return [...settings.map(setting => ({
                     label: words.name(setting.setting),
-                    value: words.value(setting)
+                    value: words.value(setting),
+                    on: setting.on
                 })),
             {
                 label: browser.linked ? qsTr("Change account") : qsTr("Link a film server")

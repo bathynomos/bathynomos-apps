@@ -85,6 +85,7 @@ pub mod ffi {
         SigningOut,
         Replacing,
         AskingForDrives,
+        ErasingHistory,
         /// What can be done with a book.
         OfBook,
         RemovingSeries,
@@ -448,6 +449,7 @@ impl Reader {
             Some(Dialog::SignOut(_)) => ffi::Over::SigningOut,
             Some(Dialog::Replace(_)) => ffi::Over::Replacing,
             Some(Dialog::Drives) => ffi::Over::AskingForDrives,
+            Some(Dialog::EraseHistory) => ffi::Over::ErasingHistory,
             Some(Dialog::Book { .. }) => ffi::Over::OfBook,
             Some(Dialog::Removal { of_series: true }) => ffi::Over::RemovingSeries,
             Some(Dialog::Removal { of_series: false }) => ffi::Over::RemovingBook,

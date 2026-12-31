@@ -15,6 +15,7 @@ use bathynomos_controller::{Hand, Heard};
 use bathynomos_design::navigation::Direction;
 use bathynomos_design::text_entry::{Arrangement, Input};
 use bathynomos_kit::activity::{Item, Journal, Kind};
+use bathynomos_kit::bathynomos;
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::network::MobileData;
 use bathynomos_kit::worker::Worker;
@@ -81,6 +82,8 @@ pub enum Question {
     Removal,
     /// Whether the system may be asked to open the drives to the application.
     Drives,
+    /// Whether to remove what was written down of what was heard.
+    EraseHistory,
 }
 
 /// What a finger can touch.
@@ -150,6 +153,8 @@ pub struct Stage {
     trouble: Option<Trouble>,
     linking: Option<Linking>,
     hearing: Hearing,
+    /// The listener does not have their history kept.
+    keeps_no_history: bool,
     letters: Option<Letters>,
     /// The listener is asked, and is on the button that does it.
     question: Option<(Question, bool)>,
@@ -186,6 +191,7 @@ impl Stage {
         self.browsing = Browsing::new(kept(&kept_in.join(PLAYED)).unwrap_or_default());
         self.browsing.offer_drives(self.may_read_drives().is_some());
         self.browsing.offer_updates(self.offers_updates());
+        self.browsing.offer_history(bathynomos::allows_history());
         self.browsing.offer_mobile_data(self.mobile_data.is_some());
         self.account = kept(&kept_in.join(account::KEPT));
         self.awaits_server = self.account.is_some();
@@ -203,6 +209,7 @@ impl Stage {
         let teller = Teller::open(kept_in.join(OWED))?;
         let listed = teller.listed();
         let journal = Journal::open(kept_in.join(ACTIVITY))?;
+        self.keeps_no_history = !journal.is_kept();
         let reports = Arc::clone(&tell);
         downloads.watch(move || reports(News::Downloads));
         downloads.be(self.account.as_ref());
@@ -691,6 +698,10 @@ impl Stage {
                             show();
                         }
                     }
+                    browsing::Sign::History => self.toggle_history(),
+                    browsing::Sign::EraseHistory => {
+                        self.question = Some((Question::EraseHistory, false));
+                    }
                     browsing::Sign::Fill => self.fill(),
                 }
             }
@@ -753,6 +764,27 @@ impl Stage {
             self.notice = Some(notice);
         }
         self.follow_downloads();
+    }
+
+    pub fn keeps_history(&self) -> bool {
+        !self.keeps_no_history
+    }
+
+    fn toggle_history(&mut self) {
+        let Some(threads) = &self.threads else {
+            return;
+        };
+        self.keeps_no_history = !self.keeps_no_history;
+        // What was heard while it was off stays out of it.
+        self.hearing.forget_spent();
+        threads.journal.set_kept(!self.keeps_no_history);
+    }
+
+    fn erase_history(&mut self) {
+        if let Some(threads) = &self.threads {
+            self.hearing.forget_spent();
+            threads.journal.erase();
+        }
     }
 
     fn toggle_mobile_data(&mut self) {
@@ -865,6 +897,7 @@ impl Stage {
                         self.follow_downloads();
                     }
                     Question::Drives => self.ask_for_drives(),
+                    Question::EraseHistory => self.erase_history(),
                 }
             }
             _ => self.nudges.push(direction_of(button)),

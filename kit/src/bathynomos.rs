@@ -8,6 +8,12 @@ const SOCKET: &str = "BATHYNOMOS_APP";
 /// Where it shows the drives plugged into the console.
 pub const DRIVES: &str = "/run/bathynomos/drives";
 
+/// Whether the history of what is used may be kept: the profile of the console can
+/// say no.
+pub fn allows_history() -> bool {
+    env::var_os("BATHYNOMOS_HISTORY").is_none_or(|value| value != "off")
+}
+
 /// Whether it runs this application.
 pub fn is_there() -> bool {
     env::var_os(SOCKET).is_some()

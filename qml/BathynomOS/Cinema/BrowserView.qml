@@ -426,6 +426,13 @@ Item {
         confirmsRight: root.confirmsRight
     }
 
+    EraseDialog {
+        browser: root.browser
+        metrics: root.metrics
+        buttonLabels: root.buttonLabels
+        confirmsRight: root.confirmsRight
+    }
+
     PlacesDialog {
         browser: root.browser
         metrics: root.metrics

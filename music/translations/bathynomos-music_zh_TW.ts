@@ -245,6 +245,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>移除</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>要清除歷史記錄嗎？</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>清除</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -516,6 +524,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>更新</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>保留我的歷史記錄</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>清除歷史記錄</translation>
     </message>
 </context>
 <context>

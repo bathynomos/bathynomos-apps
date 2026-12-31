@@ -289,6 +289,21 @@
     </message>
 </context>
 <context>
+    <name>EraseDialog</name>
+    <message>
+        <source>Erase history?</source>
+        <translation>要清除历史记录吗？</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>清除</translation>
+    </message>
+</context>
+<context>
     <name>GuideLine</name>
     <message>
         <source>No information</source>
@@ -919,6 +934,14 @@ The time left until the end of the film, such as −9:41.</extracomment>
         <source>None</source>
         <extracomment>The viewer likes to have no subtitles.</extracomment>
         <translation>无</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>保留我的历史记录</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>清除历史记录</translation>
     </message>
 </context>
 <context>

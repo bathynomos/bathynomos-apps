@@ -260,6 +260,14 @@
         <source>Try again in a moment.</source>
         <translation>Försök igen om en stund.</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Rensa historiken?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Rensa</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -571,6 +579,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Uppdateringar</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Spara min historik</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Rensa historiken</translation>
     </message>
 </context>
 <context>

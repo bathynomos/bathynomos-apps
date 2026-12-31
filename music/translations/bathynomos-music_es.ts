@@ -247,6 +247,14 @@
         <extracomment>Removes the download.</extracomment>
         <translation>Quitar</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>¿Borrar el historial?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Borrar</translation>
+    </message>
 </context>
 <context>
     <name>NoMusic</name>
@@ -518,6 +526,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Actualizaciones</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Guardar mi historial</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Borrar el historial</translation>
     </message>
 </context>
 <context>

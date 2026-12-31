@@ -260,6 +260,14 @@
         <source>Try again in a moment.</source>
         <translation>Riprova tra un attimo.</translation>
     </message>
+    <message>
+        <source>Erase history?</source>
+        <translation>Cancellare la cronologia?</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Cancella</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -571,6 +579,14 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Keep my history</source>
+        <translation>Conserva la mia cronologia</translation>
+    </message>
+    <message>
+        <source>Erase history</source>
+        <translation>Cancella la cronologia</translation>
     </message>
 </context>
 <context>
