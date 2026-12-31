@@ -10,12 +10,12 @@
 
 </div>
 
-Audio plays the audiobooks and the songs on a USB drive, and the music of a [Navidrome](https://www.navidrome.org) or [Jellyfin](https://jellyfin.org) server at home. It runs on Android and Linux.
+Audio plays the audiobooks and the songs on a USB drive, and the music of your [Navidrome](https://www.navidrome.org) and [Jellyfin](https://jellyfin.org) servers. It runs on Android and Linux.
 
 - **Plug in a drive and listen.** Albums are put together from what is written in the files, or from their names. FLAC, MP3, M4A, Ogg, Opus and WAV files play, among others.
 - **Books that wait for you.** Each audiobook starts again where you stopped, at the speed you chose for it, with its chapters.
 - **To fall asleep.** A timer lowers the sound and stops, after some minutes or at the end of the chapter.
-- **Your server too,** with its playlists, and one search for everything.
+- **Your servers too,** as many as you have, with their playlists, and one search for everything.
 - **No gap between the songs** of an album.
 - **The words of a song,** line after line, when it comes with them.
 - **Away from home.** Download an album, and listen without a connection.

@@ -307,8 +307,11 @@ Item {
 
         Question {
             about: Playing.SigningOut
-            title: qsTr("Sign out of your server?")
-            details: root.audio.server.plays ? qsTr("Playback stops. Your music stays on the server.") : qsTr("Your music stays on the server.")
+            readonly property var server: root.audio.linked.servers[root.audio.browse.server]
+
+            //: %1 is a server.
+            title: qsTr("Sign out of %1?").arg(server?.name ?? "")
+            details: server?.plays ? qsTr("Playback stops. Your music stays on the server.") : qsTr("Your music stays on the server.")
             answers: [qsTr("Cancel"), qsTr("Sign out")]
         }
 

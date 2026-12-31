@@ -1,7 +1,7 @@
 //! What the window holds: what the listener has and what plays, the server that they
 //! link, the threads that work for them, and who holds which button.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,6 +19,7 @@ use bathynomos_kit::activity::{self, Item, ItemDetails, Journal, SessionDetails,
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::network::MobileData;
+use bathynomos_kit::servers::{Account as _, Linked, Servers};
 use bathynomos_kit::worker::Worker;
 use bathynomos_kit::{files, http};
 use bathynomos_kit_ui::keyboard::{self, Letters};
@@ -47,8 +48,9 @@ use crate::queue::Queue;
 use crate::records;
 use crate::server;
 use crate::server::account::{self, Account, Found};
+use crate::server::scoped::scope_of;
 use crate::session::{Command, Session};
-use crate::sources::{Kept, Place, Sources, Told};
+use crate::sources::{Kept, Place, Sources, ToRead, Told};
 use crate::teller::Teller;
 use crate::track::Track;
 
@@ -63,7 +65,7 @@ const LIST: &str = "list.json";
 /// The directory of what was heard.
 const ACTIVITY: &str = "activity";
 /// What the server is still to be told.
-const OWED: &str = "owed.json";
+const OWED: &str = "owed";
 
 /// How long a server that does not answer is left alone.
 const RETRY_AFTER: Duration = Duration::from_secs(30);
@@ -86,7 +88,8 @@ pub enum News {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Question {
     Quit,
-    SignOut,
+    /// Of the server at this place.
+    SignOut(usize),
     /// Whether to remove some downloads.
     Removal,
     /// Whether the system may be asked to open the drives to the application.
@@ -126,7 +129,8 @@ struct Threads {
     books: Worker,
     /// Writes the files that are kept.
     keeper: Worker,
-    teller: Teller,
+    /// One for each server, by its owner. They stay as long as the application runs.
+    tellers: HashMap<String, Teller>,
     journal: Journal,
     covers: Arc<Covers>,
     /// The number of the song that plays: the words of the others are not looked
@@ -155,14 +159,17 @@ pub struct Stage {
     threads: Option<Threads>,
     /// What there is on the drives is read.
     is_ready: bool,
-    /// The server is still to give its music.
+    /// A server is still to give its music.
     awaits_server: bool,
-    account: Option<Account>,
+    /// `None` before it starts.
+    servers: Option<Servers<Account>>,
     /// The songs of the drives that the listener put in their list, the last one first.
     list: Vec<String>,
-    /// Why the server does not give its music.
-    trouble: Option<Trouble>,
+    /// Why some servers do not give their music, by their owners.
+    troubles: HashMap<String, Trouble>,
     linking: Option<Linking>,
+    /// The owner of the server where the listener signs in again.
+    renewed: Option<String>,
     hearing: Hearing,
     /// The listener does not have their history kept.
     keeps_no_history: bool,
@@ -204,27 +211,38 @@ impl Stage {
         self.browsing.offer_updates(self.offers_updates());
         self.browsing.offer_history(bathynomos::allows_history());
         self.browsing.offer_mobile_data(self.mobile_data.is_some());
-        self.account = kept(&kept_in.join(account::KEPT));
-        self.awaits_server = self.account.is_some();
+        let servers = Servers::<Account>::open(kept_in.join(account::KEPT));
+        self.awaits_server = !servers.all().is_empty();
         self.letters = Some(Letters::open(kept_in.join(LETTERS), language));
         self.browsing.open_books(Books::open(&kept_in.join(BOOKS))?);
         self.list = kept(&kept_in.join(LIST)).unwrap_or_default();
-        if let Some(kept) = &self.kept_covers {
-            let listener = self.account.as_ref().map(Account::listener);
-            let listeners: Vec<&str> = listener.iter().map(String::as_str).collect();
+        let owners: Vec<_> = servers.all().iter().map(|it| it.account.owner()).collect();
+        if let Some(kept) = &self.kept_covers
+            && servers.are_all()
+        {
+            let owners: Vec<&str> = owners.iter().map(String::as_str).collect();
             // Those of a listener who has left.
-            if let Err(error) = kept.remove_others(&listeners) {
+            if let Err(error) = kept.remove_others(&owners) {
                 warn!(%error, "covers that nobody sees are left on this device");
             }
         }
         let covers = Arc::new(Covers::open()?);
-        let teller = Teller::open(kept_in.join(OWED))?;
-        let listed = teller.listed();
+        let mut tellers = HashMap::new();
+        for owner in owners {
+            let teller = Teller::open(owed_in(&kept_in, &owner))?;
+            tellers.insert(owner, teller);
+        }
+        let to_read = servers.all().iter().map(|it| ToRead {
+            listed: tellers[&it.account.owner()].listed(),
+            account: it.account.clone(),
+        });
+        let to_read = to_read.collect();
         let journal = Journal::open(kept_in.join(ACTIVITY))?;
         self.keeps_no_history = !journal.is_kept();
         let reports = Arc::clone(&tell);
         downloads.watch(move || reports(News::Downloads));
-        downloads.be(self.account.as_ref());
+        self.servers = Some(servers);
+        self.show_servers();
         self.browsing.follow(downloads.copies().clone());
         let reports = Arc::clone(&tell);
         let player = Player::new(&[], move |report| reports(News::Player(report)))?;
@@ -234,8 +252,7 @@ impl Stage {
             player,
             sources: Sources::open(
                 place,
-                self.account.clone(),
-                listed,
+                to_read,
                 self.list.clone(),
                 Kept {
                     copies: downloads.copies().clone(),
@@ -248,7 +265,7 @@ impl Stage {
             reader: Worker::new("songs")?,
             books: Worker::new("books")?,
             keeper: Worker::new("files")?,
-            teller,
+            tellers,
             journal,
             covers: Arc::clone(&covers),
             current: Arc::default(),
@@ -339,13 +356,14 @@ impl Stage {
         self.awaits_server
     }
 
-    pub fn account(&self) -> Option<&Account> {
-        self.account.as_ref()
+    /// In the order in which they were linked.
+    pub fn servers(&self) -> &[Linked<Account>] {
+        self.servers.as_ref().map_or(&[], Servers::all)
     }
 
-    /// Why the server does not give its music.
-    pub fn trouble(&self) -> Option<Trouble> {
-        self.trouble
+    /// Why the server of this owner does not give its music.
+    pub fn trouble(&self, owner: &str) -> Option<Trouble> {
+        self.troubles.get(owner).copied()
     }
 
     pub fn linking(&self) -> Option<&Linking> {
@@ -423,15 +441,7 @@ impl Stage {
                     self.question = None;
                 }
             }
-            News::Sources(Told::Server(trouble)) => {
-                self.trouble = trouble;
-                if trouble.is_none() {
-                    self.settle();
-                    if let Some(threads) = &self.threads {
-                        threads.downloads.resume();
-                    }
-                }
-            }
+            News::Sources(Told::Server(owner, trouble)) => self.learn_trouble(&owner, trouble),
             News::Downloads => {
                 self.follow_downloads();
                 #[cfg(target_os = "android")]
@@ -451,19 +461,55 @@ impl Stage {
         match (&mut self.linking, account) {
             (Some(linking), account) if linking.awaits(number) => {
                 if let Some(account) = linking.learn_account(number, account) {
-                    self.link(Some(account));
+                    self.link(account);
                     self.linking = None;
                     self.browsing.go_home();
                 }
             }
             // They gave up before the server let them in.
             (_, Ok(account)) => {
-                if let Some(threads) = &self.threads {
-                    threads.teller.leave(account);
+                if let Some(threads) = &mut self.threads
+                    && let Some(teller) = threads.teller(&account.owner())
+                {
+                    teller.leave(account);
                 }
             }
             (_, Err(_)) => {}
         }
+    }
+
+    fn learn_trouble(&mut self, owner: &str, trouble: Option<Trouble>) {
+        if self.account(owner).is_none() {
+            return;
+        }
+        if let Some(trouble) = trouble {
+            self.troubles.insert(owner.to_owned(), trouble);
+            self.show_servers();
+            return;
+        }
+        self.troubles.remove(owner);
+        self.show_servers();
+        if let Some(threads) = &self.threads {
+            threads.downloads.resume(owner);
+        }
+        self.settle();
+    }
+
+    /// Tells the servers what they could not be told before.
+    fn settle(&mut self) {
+        for linked in self.servers.iter().flat_map(Servers::all) {
+            let account = linked.account.clone();
+            if let Some(threads) = &mut self.threads
+                && let Some(teller) = threads.teller(&account.owner())
+            {
+                teller.settle(move || account.open());
+            }
+        }
+    }
+
+    fn account(&self, owner: &str) -> Option<&Account> {
+        let mut accounts = self.servers().iter().map(|it| &it.account);
+        accounts.find(|account| account.owner() == owner)
     }
 
     pub fn hear(&mut self, heard: Heard) -> Vec<Act> {
@@ -619,14 +665,12 @@ impl Stage {
     }
 
     /// Puts songs at the start of the list, one after the other, or takes them out.
-    /// The server keeps the list, but for the songs that it does not have.
+    /// The servers keep the list, but for the songs that none of them has.
     fn put_in_list(&mut self, tracks: &[Track], is_in: bool) {
         let list = self.list.clone();
         let mut told = Vec::new();
         for track in tracks {
-            let account = self.account.as_ref();
-            let mut songs =
-                account.map_or_else(Vec::new, |_| self.browsing.records().on_server(track));
+            let mut songs = self.browsing.records().on_servers(track);
             let is_kept_here = is_in && songs.is_empty();
             records::put_in(&mut self.list, &track.song().id, is_kept_here);
             if is_in {
@@ -634,29 +678,34 @@ impl Stage {
             }
             told.extend(songs);
         }
-        let Some(threads) = &self.threads else {
-            return;
-        };
-        if let Some(account) = &self.account {
-            for song in &told {
-                let account = account.clone();
-                threads
-                    .teller
-                    .put_in_list(move || account.open(), song, is_in);
+        for linked in self.servers.iter().flat_map(Servers::all) {
+            let owner = linked.account.owner();
+            let theirs = told.iter().filter(|song| scope_of(song) == Some(&*owner));
+            let theirs: Vec<_> = theirs.cloned().collect();
+            let Some(threads) = self.threads.as_mut().filter(|_| !theirs.is_empty()) else {
+                continue;
+            };
+            if let Some(teller) = threads.teller(&owner) {
+                for song in &theirs {
+                    let account = linked.account.clone();
+                    teller.put_in_list(move || account.open(), song, is_in);
+                }
             }
-            threads.sources.put_in_list(told, is_in);
+            threads.sources.put_in_list(owner, theirs, is_in);
         }
-        if self.list != list {
+        if self.list != list
+            && let Some(threads) = &self.threads
+        {
             threads.keep(LIST, Some(self.list.clone()));
             threads.sources.show_list(self.list.clone());
         }
     }
 
-    /// Gives the server the songs of the list that it turns out to have.
+    /// Gives the servers the songs of the list that they turn out to have.
     fn hand_list(&mut self) {
         let records = self.browsing.records();
         let songs = self.list.iter().rev().filter_map(|song| records.find(song));
-        let theirs = songs.filter(|track| !records.on_server(track).is_empty());
+        let theirs = songs.filter(|track| !records.on_servers(track).is_empty());
         let theirs: Vec<_> = theirs.cloned().collect();
         if !theirs.is_empty() {
             self.put_in_list(&theirs, true);
@@ -708,9 +757,12 @@ impl Stage {
                 match sign {
                     browsing::Sign::Nudge(direction) => self.nudges.push(direction),
                     browsing::Sign::Leave => self.question = Some((Question::Quit, false)),
-                    browsing::Sign::Server if self.is_to_sign_in() => self.ask_for_server(),
-                    browsing::Sign::Server => {
-                        self.question = Some((Question::SignOut, false));
+                    browsing::Sign::AnotherServer => self.ask_for_server(self.servers().len()),
+                    browsing::Sign::Server(place) if self.is_refused(place) => {
+                        self.ask_for_server(place);
+                    }
+                    browsing::Sign::Server(place) | browsing::Sign::SignOut(place) => {
+                        self.question = Some((Question::SignOut(place), false));
                     }
                     browsing::Sign::Drives => self.ask_for_drives(),
                     browsing::Sign::MobileData => self.toggle_mobile_data(),
@@ -850,8 +902,7 @@ impl Stage {
         let edition = copies.edition();
         if self.copied != edition {
             self.copied = edition;
-            let account = self.account.as_ref();
-            let songs = account.map_or_else(Vec::new, |account| copies.ids(account));
+            let songs = copies.ids();
             threads.sources.follow_copies();
             let next = self.playing.queue().after();
             let next = next.map(|track| track.song().id.clone());
@@ -942,7 +993,7 @@ impl Stage {
                 finished: 1,
                 ..SessionDetails::default()
             };
-            let (item, zone) = (item_of_book("", book), TimeZone::system());
+            let (item, zone) = (item_of_book(book), TimeZone::system());
             let spent = Spent::default();
             threads.journal.record(item, spent, &zone, details);
         }
@@ -957,31 +1008,23 @@ impl Stage {
         }
     }
 
-    /// Tells the server what it could not be told before.
-    fn settle(&self) {
-        if let (Some(account), Some(threads)) = (&self.account, &self.threads) {
-            let account = account.clone();
-            threads.teller.settle(move || account.open());
-        }
-    }
-
     /// Tells the server that has the song, and writes down the song that was left.
     fn tell(&mut self, heard: Option<(Track, hearing::Heard)>) {
         if let (Some(listened), Some(threads)) = (self.hearing.take_listened(), &self.threads) {
-            let server = listened.track.server();
-            let account = server.and(self.account.as_ref());
-            let listener = account.map(Account::listener).unwrap_or_default();
             let song = listened.track.song();
             let (item, details) = match self.book_of(song) {
                 // Its files are not songs: none is skipped, and it is finished once.
-                Some(book) => (item_of_book(&listener, book), SessionDetails::default()),
-                None => (item(&listener, song), listened.details),
+                Some(book) => (item_of_book(book), SessionDetails::default()),
+                None => (item(song), listened.details),
             };
             let zone = TimeZone::system();
             threads.journal.record(item, listened.spent, &zone, details);
         }
-        if let (Some((track, heard)), Some(threads)) = (heard, &self.threads) {
-            threads.teller.tell(&track, heard);
+        if let (Some((track, heard)), Some(threads)) = (heard, &self.threads)
+            && let Some(owner) = scope_of(&track.song().id)
+            && let Some(teller) = threads.tellers.get(owner)
+        {
+            teller.tell(&track, heard);
         }
     }
 
@@ -1014,7 +1057,7 @@ impl Stage {
                 match question {
                     _ if button == Button::Back || !is_on_it => {}
                     Question::Quit => self.has_left = true,
-                    Question::SignOut => self.link(None),
+                    Question::SignOut(place) => self.sign_out(place),
                     Question::Removal => {
                         let songs = self.to_remove.clone();
                         if let Some(threads) = &self.threads {
@@ -1034,11 +1077,14 @@ impl Stage {
     fn fill(&mut self) {
         if !self.is_ready || self.awaits_server {
             self.nudges.push(None);
-        } else if self.is_to_sign_in() {
-            self.ask_for_server();
-        } else if let Some(threads) = &self.threads {
+        } else if let Some(place) = self.place_to_sign_in() {
+            self.ask_for_server(place);
+        } else {
             self.awaits_server = true;
-            threads.follow(self.account.clone());
+            let accounts: Vec<_> = self.servers().iter().map(|it| it.account.clone()).collect();
+            for account in accounts {
+                self.read(account);
+            }
         }
     }
 
@@ -1059,62 +1105,130 @@ impl Stage {
         !self.is_on_player && self.question.is_none() && self.linking.is_none()
     }
 
-    fn is_to_sign_in(&self) -> bool {
-        self.account.is_none() || self.trouble == Some(Trouble::Refused)
+    /// The place of a server that asks the listener to sign in again, or the one after
+    /// the last without any server.
+    fn place_to_sign_in(&self) -> Option<usize> {
+        let mut places = 0..self.servers().len();
+        let is_refused = |place: &usize| self.is_refused(*place);
+        places
+            .find(is_refused)
+            .or(self.servers().is_empty().then_some(0))
     }
 
-    fn ask_for_server(&mut self) {
+    /// Whether the server at this place does not let the listener in any more.
+    fn show_servers(&mut self) {
+        let places = 0..self.servers().len();
+        let servers = places.map(|place| self.is_refused(place)).collect();
+        self.browsing.show_servers(servers);
+    }
+
+    fn is_refused(&self, place: usize) -> bool {
+        let linked = self.servers().get(place);
+        let trouble = linked.and_then(|it| self.trouble(&it.account.owner()));
+        trouble == Some(Trouble::Refused)
+    }
+
+    /// Signs in again to the server at this place, or to another one without any there.
+    fn ask_for_server(&mut self, place: usize) {
         let letters = self.letters.as_ref();
         let arrangement = letters.map_or(Arrangement::Qwerty, Letters::arrangement);
-        let account = self.account.as_ref();
-        let address = account.map(Account::address).unwrap_or_default();
-        let name = account.map(|account| account.name.clone());
-        self.linking = Some(Linking::new(arrangement, address, name.unwrap_or_default()));
+        let account = self.servers().get(place).map(|it| it.account.clone());
+        self.renewed = account.as_ref().map(Account::owner);
+        let (address, name) = account.map_or_else(Default::default, |it| (it.address, it.name));
+        self.linking = Some(Linking::new(arrangement, address, name));
     }
 
-    /// Whether some of what plays comes from the server.
-    pub fn needs_server(&self) -> bool {
+    /// Whether some of what plays comes from the server of this owner.
+    pub fn plays_from(&self, owner: &str) -> bool {
         let queue = self.playing.queue().songs();
-        queue.iter().any(|track| track.server().is_some())
+        queue
+            .iter()
+            .any(|track| track.server().is_some() && scope_of(&track.song().id) == Some(owner))
     }
 
-    /// Takes the music of this server in place of that of the one before.
-    fn link(&mut self, account: Option<Account>) {
-        if self.needs_server() {
+    fn stop_playing_from(&mut self, owner: &str) {
+        if self.plays_from(owner) {
             self.playing.play(Queue::default());
             self.is_on_player = false;
             let heard = self.hearing.stop();
             self.tell(heard);
         }
-        self.trouble = None;
-        self.awaits_server = account.is_some();
-        let before = std::mem::replace(&mut self.account, account);
+    }
+
+    /// Adds the music of this server, or has it in place of that where the listener
+    /// signs in again.
+    fn link(&mut self, account: Account) {
+        let owner = account.owner();
+        let renewed = self.renewed.take();
+        // What it let in is of no use any more.
+        let before = self.account(&owner).cloned();
+        self.stop_playing_from(&owner);
+        if let Some(renewed) = renewed.as_deref().filter(|it| *it != owner) {
+            self.forget_server(renewed);
+        }
+        if let Some(servers) = &mut self.servers
+            && let Err(error) = servers.link(account.clone(), renewed.as_deref())
+        {
+            error!(%error, "the server has to be linked again");
+        }
+        self.troubles.remove(&owner);
+        if let (Some(before), Some(threads)) = (before, &mut self.threads)
+            && let Some(teller) = threads.teller(&owner)
+        {
+            teller.leave(before);
+        }
+        self.awaits_server = true;
+        self.read(account);
+        self.follow_servers();
+    }
+
+    fn read(&mut self, account: Account) {
+        if let Some(threads) = &mut self.threads {
+            let teller = threads.teller(&account.owner());
+            let listed = teller.map_or_else(Vec::new, |teller| teller.listed());
+            threads.sources.read(ToRead { account, listed });
+        }
+    }
+
+    fn sign_out(&mut self, place: usize) {
+        let Some(linked) = self.servers().get(place) else {
+            return;
+        };
+        let owner = linked.account.owner();
+        self.forget_server(&owner);
+        if let Some(servers) = &mut self.servers
+            && let Err(error) = servers.unlink(&owner)
+        {
+            error!(%error, "a server that was left is still kept");
+        }
+        self.follow_servers();
+    }
+
+    /// Leaves nothing of the server of this owner here, and tells it.
+    fn forget_server(&mut self, owner: &str) {
+        self.stop_playing_from(owner);
+        self.troubles.remove(owner);
+        let account = self.account(owner).cloned();
+        if let Some(threads) = &mut self.threads {
+            threads.sources.leave(owner.to_owned());
+            if let (Some(account), Some(teller)) = (account, threads.teller(owner)) {
+                teller.forget();
+                teller.leave(account);
+            }
+        }
+        if let Some(kept) = &self.kept_covers
+            && let Err(error) = kept.remove(owner)
+        {
+            warn!(%error, "covers that nobody sees are left on this device");
+        }
+    }
+
+    /// The servers are not the same any more.
+    fn follow_servers(&mut self) {
+        self.show_servers();
         if let Some(threads) = &self.threads {
-            let is_same = before
-                .as_ref()
-                .zip(self.account.as_ref())
-                .is_some_and(|(before, now)| before.is_same(now));
-            if !is_same {
-                threads.teller.forget();
-            }
-            // Their covers stay with them at another address of their server.
-            let listener = self.account.as_ref().map(Account::listener);
-            let left = before
-                .as_ref()
-                .filter(|before| listener != Some(before.listener()));
-            if let Some((kept, left)) = self.kept_covers.as_ref().zip(left)
-                && let Err(error) = kept.remove(&left.listener())
-            {
-                warn!(%error, "covers that nobody sees are left on this device");
-            }
-            threads.downloads.be(self.account.as_ref());
-            threads.follow(self.account.clone());
-            // Two servers can call two covers the same.
-            threads.covers.forget();
-            threads.keep(account::KEPT, self.account.clone());
-            if let Some(before) = before {
-                threads.teller.leave(before);
-            }
+            let accounts = self.servers().iter().map(|it| &it.account);
+            threads.downloads.be(accounts);
         }
         self.follow_downloads();
     }
@@ -1148,12 +1262,15 @@ impl Stage {
     }
 }
 
-/// What the activity knows a song by. `listener` is that of its server, if it is
-/// of one.
-fn item(listener: &str, song: &Song) -> Item {
+fn key(id: &str) -> String {
+    Item::key(&[scope_of(id).unwrap_or_default(), id])
+}
+
+/// What the activity knows a song by.
+fn item(song: &Song) -> Item {
     Item {
         kind: activity::Kind::Song,
-        key: Item::key(&[listener, &song.id]),
+        key: key(&song.id),
         title: song.title.clone(),
         details: ItemDetails {
             series: song.album.clone(),
@@ -1166,10 +1283,10 @@ fn item(listener: &str, song: &Song) -> Item {
     }
 }
 
-fn item_of_book(listener: &str, book: &Album) -> Item {
+fn item_of_book(book: &Album) -> Item {
     Item {
         kind: activity::Kind::Audiobook,
-        key: Item::key(&[listener, &book.id]),
+        key: key(&book.id),
         title: book.title.clone().unwrap_or_default(),
         details: ItemDetails {
             makers: book.artist.clone().into_iter().collect(),
@@ -1217,10 +1334,14 @@ impl Threads {
         }
     }
 
-    fn follow(&self, account: Option<Account>) {
-        if let Err(error) = self.sources.link(account, self.teller.listed()) {
-            error!(%error, "the server is not read");
+    /// The one that tells the server of this owner.
+    fn teller(&mut self, owner: &str) -> Option<&Teller> {
+        if !self.tellers.contains_key(owner) {
+            let teller = Teller::open(owed_in(&self.kept_in, owner));
+            let teller = teller.inspect_err(|error| error!(%error, "a server is not told"));
+            self.tellers.insert(owner.to_owned(), teller.ok()?);
         }
+        self.tellers.get(owner)
     }
 
     /// Has the server answer, and tells what it says. What was asked before may
@@ -1274,6 +1395,11 @@ impl Threads {
             tell(News::Words(track, words));
         });
     }
+}
+
+/// The file of what the server of this owner is still to be told.
+fn owed_in(kept_in: &Path, owner: &str) -> PathBuf {
+    kept_in.join(OWED).join(owner).with_extension("json")
 }
 
 /// What a file holds, if it can be read.
@@ -1462,19 +1588,40 @@ mod tests {
     fn account() -> serde_json::Result<Account> {
         let server = subsonic::Account::new("http://nas", "Ada", "secret");
         serde_json::from_value(json!({
-            "server": "Navidrome", "name": "Ada", "access": { "subsonic": server }
+            "server": "Navidrome", "name": "Ada", "address": "http://nas",
+            "access": { "subsonic": server }
         }))
+    }
+
+    /// Of a listener who is signed in there.
+    fn linked(accounts: impl IntoIterator<Item = Account>) -> anyhow::Result<Stage> {
+        let directory = tempfile::tempdir()?;
+        let mut servers = Servers::open(directory.path().join("servers.json"));
+        for account in accounts {
+            servers.link(account, None)?;
+        }
+        let mut stage = Stage::default();
+        stage.servers = Some(servers);
+        stage.show_servers();
+        Ok(stage)
+    }
+
+    fn song_of(account: &Account) -> Track {
+        let song = Song {
+            id: format!("{}/a", account.owner()),
+            ..Song::default()
+        };
+        Track::new(
+            song,
+            Source::Server(account.open(), Copies::default(), None),
+        )
     }
 
     #[test]
     fn what_a_server_plays_stops_when_the_listener_signs_out() -> anyhow::Result<()> {
         let account = account()?;
-        let song = Track::new(
-            Song::default(),
-            Source::Server(account.open(), Copies::default(), None),
-        );
-        let mut stage = Stage::default();
-        stage.account = Some(account);
+        let song = song_of(&account);
+        let mut stage = linked([account])?;
         stage.learn(records(Records::default()));
         stage.play(Queue::new(vec![song], 0));
         stage.learn(News::Player(Report::Started(1)));
@@ -1487,10 +1634,10 @@ mod tests {
         ] {
             press(&mut stage, button);
         }
-        assert_eq!(stage.question(), Some((Question::SignOut, false)));
+        assert_eq!(stage.question(), Some((Question::SignOut(0), false)));
         press(&mut stage, Button::Right);
         press(&mut stage, Button::Confirm);
-        assert!(stage.account().is_none());
+        assert!(stage.servers().is_empty());
         assert!(stage.playing.song().is_none());
         // The server was told already.
         assert_eq!(stage.hearing.stop(), None);
@@ -1499,10 +1646,12 @@ mod tests {
 
     #[test]
     fn signing_in_again_starts_from_what_is_known() -> anyhow::Result<()> {
-        let mut stage = Stage::default();
-        stage.account = Some(account()?);
+        let account = account()?;
+        let owner = account.owner();
+        let mut stage = linked([account])?;
         stage.learn(records(Records::default()));
-        stage.learn(News::Sources(Told::Server(Some(Trouble::Refused))));
+        let refused = Told::Server(owner, Some(Trouble::Refused));
+        stage.learn(News::Sources(refused));
         press(&mut stage, Button::Confirm);
         let address = stage.linking().map(|linking| linking.entry().given_back());
         assert_eq!(address.as_deref(), Some("http://nas"));
@@ -1591,7 +1740,7 @@ mod tests {
         // Only once.
         press(&mut stage, Button::Back);
         assert_eq!(stage.question(), None);
-        stage.learn(News::Sources(Told::Server(None)));
+        stage.learn(News::Sources(Told::Server(String::new(), None)));
         assert_eq!(stage.question(), None);
 
         let mut stage = Stage::default();
@@ -1649,10 +1798,8 @@ mod tests {
                 id: format!("server {title}"),
                 ..song(title)
             };
-            Track::new(
-                song,
-                Source::Server(account.open(), Copies::default(), None),
-            )
+            let source = Source::Server(account.open(), Copies::default(), None);
+            Track::new(song, source)
         };
         let drive = Shelf {
             tracks: ["a", "b"].map(|id| track(song(id))).into(),
@@ -1663,14 +1810,13 @@ mod tests {
             ..Shelf::default()
         };
         let mut stage = Stage::default();
-        stage.account = Some(account);
         // The server is still to give its music.
-        stage.learn(records(Records::join(&drive, &Shelf::default(), &[])));
+        stage.learn(records(Records::join(&drive, &[], &[])));
         for track in [&drive.tracks[0], &drive.tracks[1], &drive.tracks[0]] {
             stage.put_in_list(std::slice::from_ref(track), true);
         }
         assert_eq!(stage.list, ["b", "a"]);
-        stage.learn(records(Records::join(&drive, &server, &stage.list)));
+        stage.learn(records(Records::join(&drive, &[&server], &stage.list)));
         assert_eq!(stage.list, ["b"]);
         stage.put_in_list(&drive.tracks, true);
         assert_eq!(stage.list, ["b"]);
@@ -1686,7 +1832,7 @@ mod tests {
         stage.touch(settings, Button::Confirm);
         assert!(stage.browsing.is_on_settings());
         stage.ask_to_quit();
-        let server = Target::Browsing(browsing::Target::Setting(Setting::Server));
+        let server = Target::Browsing(browsing::Target::Setting(Setting::AnotherServer));
         stage.touch(server, Button::Confirm);
         assert!(matches!(stage.question(), Some((Question::Quit, _))));
         stage.touch(Target::Answer(0), Button::Confirm);

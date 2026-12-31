@@ -273,10 +273,6 @@
         <translation>Zezwól</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Wylogować się z serwera?</translation>
-    </message>
-    <message>
         <source>Your music stays on the server.</source>
         <translation>Twoja muzyka zostanie na serwerze.</translation>
     </message>
@@ -320,6 +316,11 @@
     <message>
         <source>Playback stops. Your music stays on the server.</source>
         <translation>Odtwarzanie zostanie zatrzymane. Twoja muzyka zostanie na serwerze.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Wylogować się z serwera %1?</translation>
     </message>
 </context>
 <context>
@@ -572,15 +573,6 @@
         <translation>Zalogowano jako %1 na %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Serwer muzyki</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Połącz</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>Pamięci USB</translation>
     </message>
@@ -627,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>To system decyduje, czy Audio może odtwarzać zawartość nośnika.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Zaloguj się</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Wyloguj się</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Połącz serwer muzyki</translation>
     </message>
 </context>
 <context>

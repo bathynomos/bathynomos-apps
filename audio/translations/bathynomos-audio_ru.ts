@@ -273,10 +273,6 @@
         <translation>Разрешить</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Выйти из аккаунта на сервере?</translation>
-    </message>
-    <message>
         <source>Your music stays on the server.</source>
         <translation>Ваша музыка останется на сервере.</translation>
     </message>
@@ -320,6 +316,11 @@
     <message>
         <source>Playback stops. Your music stays on the server.</source>
         <translation>Воспроизведение остановится. Ваша музыка останется на сервере.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Выйти из аккаунта на %1?</translation>
     </message>
 </context>
 <context>
@@ -572,15 +573,6 @@
         <translation>Вход выполнен: %1, %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Музыкальный сервер</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Добавить</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB-накопители</translation>
     </message>
@@ -627,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Система решает, может ли Audio воспроизводить то, что есть на накопителе.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Войти</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Добавить музыкальный сервер</translation>
     </message>
 </context>
 <context>

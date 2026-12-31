@@ -1,4 +1,4 @@
-//! Follows the drives and the server together.
+//! Follows the drives and the servers together.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -8,7 +8,8 @@ use std::time::Duration;
 use bathynomos_audio::downloads::Copies;
 use bathynomos_audio::linking::Trouble;
 use bathynomos_audio::server::account::{Account, Password, find, sign_in};
-use bathynomos_audio::sources::{Kept, Place, Sources, Told};
+use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
+use bathynomos_kit::servers::Account as _;
 use serde_json::{Value, json};
 
 use crate::Outcome;
@@ -59,7 +60,14 @@ fn account(
     )?)
 }
 
-fn open(account: Option<Account>) -> std::io::Result<(Sources, Receiver<Told>)> {
+fn to_read(account: Account) -> ToRead {
+    ToRead {
+        account,
+        listed: Vec::new(),
+    }
+}
+
+fn open(accounts: impl IntoIterator<Item = Account>) -> std::io::Result<(Sources, Receiver<Told>)> {
     let (tell, news) = mpsc::channel();
     let tell = Mutex::new(tell);
     let tell = move |told| {
@@ -70,8 +78,7 @@ fn open(account: Option<Account>) -> std::io::Result<(Sources, Receiver<Told>)> 
     let nowhere = Place::Directories(Vec::new());
     let sources = Sources::open(
         nowhere,
-        account,
-        Vec::new(),
+        accounts.into_iter().map(to_read).collect(),
         Vec::new(),
         Kept {
             copies: Copies::default(),
@@ -89,17 +96,14 @@ fn until(news: &Receiver<Told>, songs: &[&str]) -> Result<Vec<Trouble>, mpsc::Re
     let mut troubles = Vec::new();
     loop {
         match news.recv_timeout(PATIENCE)? {
-            Told::Server(trouble) => troubles.extend(trouble),
+            Told::Server(_, trouble) => troubles.extend(trouble),
             Told::Records {
                 records,
                 awaits_server: false,
             } => {
                 let all = records.all();
-                if all
-                    .iter()
-                    .map(|it| &*it.song().id)
-                    .eq(songs.iter().copied())
-                {
+                let titles = all.iter().map(|it| &*it.song().title);
+                if titles.eq(songs.iter().copied()) {
                     return Ok(troubles);
                 }
             }
@@ -112,14 +116,14 @@ fn until(news: &Receiver<Told>, songs: &[&str]) -> Result<Vec<Trouble>, mpsc::Re
 fn a_server_that_failed_is_asked_again() -> Outcome {
     let asked = AtomicU32::new(0);
     let fails_once = move |_: &Request| (asked.fetch_add(1, Ordering::Relaxed) == 0).then_some(0);
-    let (_sources, news) = open(Some(account("low", fails_once)?))?;
+    let (_sources, news) = open([account("low", fails_once)?])?;
     assert_eq!(until(&news, &["low"])?, [Trouble::Failed]);
     Ok(())
 }
 
 #[test]
 fn the_playlists_come_after_the_songs() -> Outcome {
-    let (_sources, news) = open(Some(account("listed", |_| None)?))?;
+    let (_sources, news) = open([account("listed", |_| None)?])?;
     until(&news, &["listed"])?;
     let Told::Records { records, .. } = news.recv_timeout(PATIENCE)? else {
         return Err("no playlists".into());
@@ -131,10 +135,13 @@ fn the_playlists_come_after_the_songs() -> Outcome {
 
 #[test]
 fn the_list_has_what_the_server_is_still_to_be_told() -> Outcome {
-    let (sources, news) = open(None)?;
+    let (sources, news) = open([])?;
     until(&news, &[])?;
-    let listed = vec![("listed".to_owned(), true)];
-    sources.link(Some(account("listed", |_| None)?), listed)?;
+    let account = account("listed", |_| None)?;
+    let owner = account.owner();
+    let song = format!("{owner}/listed");
+    let listed = vec![(song.clone(), true)];
+    sources.read(ToRead { account, listed });
     until(&news, &["listed"])?;
     let titles = || match news.recv_timeout(PATIENCE) {
         Ok(Told::Records { records, .. }) => {
@@ -145,10 +152,10 @@ fn the_list_has_what_the_server_is_still_to_be_told() -> Outcome {
     };
     let night = Some("Night".to_owned());
     assert_eq!(titles(), Some(vec![None, night.clone()]));
-    sources.put_in_list(vec!["listed".to_owned()], false);
+    sources.put_in_list(owner, vec![song.clone()], false);
     assert_eq!(titles(), Some(vec![night.clone()]));
     // What is kept here is in the same list.
-    sources.show_list(vec!["listed".to_owned()]);
+    sources.show_list(vec![song]);
     assert_eq!(titles(), Some(vec![None, night]));
     Ok(())
 }
@@ -161,7 +168,7 @@ fn a_server_that_refuses_the_listener_is_left_alone() -> Outcome {
         count.fetch_add(1, Ordering::Relaxed);
         Some(40)
     };
-    let (_sources, news) = open(Some(account("low", refuses)?))?;
+    let (_sources, news) = open([account("low", refuses)?])?;
     assert_eq!(until(&news, &[])?, [Trouble::Refused]);
     assert!(news.recv_timeout(10 * SHORTLY).is_err());
     assert_eq!(asked.load(Ordering::Relaxed), 1);
@@ -169,7 +176,7 @@ fn a_server_that_refuses_the_listener_is_left_alone() -> Outcome {
 }
 
 #[test]
-fn a_server_that_is_stuck_does_not_delay_the_next() -> Outcome {
+fn a_server_that_is_stuck_does_not_delay_another() -> Outcome {
     let (go_on, stuck) = mpsc::channel::<()>();
     let (reach, reached) = mpsc::channel();
     let waits = move |_: &Request| {
@@ -178,13 +185,32 @@ fn a_server_that_is_stuck_does_not_delay_the_next() -> Outcome {
         let _ = stuck.recv();
         None
     };
-    let (sources, news) = open(Some(account("old", waits)?))?;
+    let (old, new) = (account("old", waits)?, account("new", |_| None)?);
+    let owners = [old.owner(), new.owner()];
+    let (sources, news) = open([old])?;
     reached.recv_timeout(PATIENCE)?;
-    sources.link(Some(account("new", |_| None)?), Vec::new())?;
+    sources.read(to_read(new));
+    loop {
+        if let Told::Records { records, .. } = news.recv_timeout(PATIENCE)?
+            && records.all().len() == 1
+        {
+            break;
+        }
+    }
+    let [old, new] = owners;
+    sources.leave(old);
     until(&news, &["new"])?;
     drop(go_on);
     assert!(news.recv_timeout(10 * SHORTLY).is_err());
-    sources.link(None, Vec::new())?;
+    sources.leave(new);
     until(&news, &[])?;
+    Ok(())
+}
+
+#[test]
+fn two_servers_may_call_two_songs_the_same() -> Outcome {
+    let servers = [account("low", |_| None)?, account("low", |_| None)?];
+    let (_sources, news) = open(servers)?;
+    until(&news, &["low", "low"])?;
     Ok(())
 }

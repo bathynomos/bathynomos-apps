@@ -271,10 +271,6 @@
         <translation>允許</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>要登出伺服器嗎？</translation>
-    </message>
-    <message>
         <source>Your music stays on the server.</source>
         <translation>您的音樂仍在伺服器上。</translation>
     </message>
@@ -316,6 +312,11 @@
     <message>
         <source>Playback stops. Your music stays on the server.</source>
         <translation>播放會停止。您的音樂仍在伺服器上。</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>要登出 %1 嗎？</translation>
     </message>
 </context>
 <context>
@@ -568,15 +569,6 @@
         <translation>已以 %1 登入 %2。</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>音樂伺服器</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>連結</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB 隨身碟</translation>
     </message>
@@ -623,6 +615,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>由系統決定 Audio 能否播放隨身碟中的內容。</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>登入</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>登出</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>連結音樂伺服器</translation>
     </message>
 </context>
 <context>

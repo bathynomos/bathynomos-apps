@@ -2,6 +2,13 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.7
+
+### Audio
+
+- Audio plays the music of several servers together, which its settings list. When one is off or refuses you, the others still play.
+- Your server has to be linked again, and your music downloaded again.
+
 ## 0.4.6
 
 ### For all three

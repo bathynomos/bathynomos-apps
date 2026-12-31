@@ -36,9 +36,11 @@ fn tab(tab: i32) -> Option<Tab> {
     }
 }
 
-fn setting(setting: i32) -> Option<Setting> {
+fn setting(setting: i32, server: Option<usize>) -> Option<Setting> {
     match (ffi::Setting { repr: setting }) {
-        ffi::Setting::Server => Some(Setting::Server),
+        ffi::Setting::Server => server.map(Setting::Server),
+        ffi::Setting::SignOut => server.map(Setting::SignOut),
+        ffi::Setting::AnotherServer => Some(Setting::AnotherServer),
         ffi::Setting::Drives => Some(Setting::Drives),
         ffi::Setting::MobileData => Some(Setting::MobileData),
         ffi::Setting::History => Some(Setting::History),
@@ -99,7 +101,7 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
             on_action: touched == ffi::Touched::KeptAction,
         }),
         ffi::Touched::Button => Target::Browsing(Browsed::Button),
-        ffi::Touched::Setting => Target::Browsing(Browsed::Setting(setting(at)?)),
+        ffi::Touched::Setting => Target::Browsing(Browsed::Setting(setting(at, column.ok())?)),
         ffi::Touched::Control => Target::Playing(control(at)?),
         ffi::Touched::Value => Target::Playing(Played::Value(place.ok()?)),
         ffi::Touched::Chapter => Target::Playing(Played::Chapter(place.ok()?)),

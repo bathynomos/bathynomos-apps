@@ -1,5 +1,6 @@
-//! How the view is told of the server that the listener links.
+//! How the view is told of the servers that the listener links.
 
+use bathynomos_kit::servers::{Account as _, names};
 use bathynomos_kit_ui::described::{Describe, Described};
 use cxx_qt::CxxQtType;
 
@@ -20,20 +21,23 @@ fn trouble(trouble: Trouble) -> &'static str {
 }
 
 impl Audio {
-    /// Its `kind`, its `address`, the `name` of the listener there, and why it does
-    /// not give its music (`trouble`); whether what plays comes from it (`plays`).
-    /// Empty without any.
-    pub fn server(&self) -> Described {
+    /// The `servers` that are linked. Each has a `name`, its `address`, who is signed in
+    /// there (`person`), why it does not give its music (`trouble`), and whether what
+    /// plays comes from it (`plays`).
+    pub fn linked(&self) -> Described {
         let stage = &self.rust().stage;
-        let Some(account) = stage.account() else {
-            return Described::default();
-        };
-        Described::default()
-            .text("kind", &account.server)
-            .text("address", &account.address())
-            .text("name", &account.name)
-            .text_if("trouble", stage.trouble().map(trouble))
-            .with("plays", &stage.needs_server())
+        let servers: Vec<_> = stage.servers().iter().collect();
+        let described = servers.iter().zip(names(&servers)).map(|(linked, name)| {
+            let account = &linked.account;
+            let owner = account.owner();
+            Described::default()
+                .text("name", &name)
+                .text("address", account.site())
+                .text("person", account.person())
+                .text_if("trouble", stage.trouble(&owner).map(trouble))
+                .with("plays", &stage.plays_from(&owner))
+        });
+        Described::default().list("servers", described)
     }
 
     /// The `question`: `address`, `name` or `password`; whether the server is to

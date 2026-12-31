@@ -1,4 +1,4 @@
-//! The server that the listener linked, and who they are there.
+//! The servers that the listener linked, and who they are there.
 
 use std::fmt;
 use std::panic::resume_unwind;
@@ -8,9 +8,11 @@ use std::thread;
 use bathynomos_kit::address::first;
 use bathynomos_kit::http;
 use bathynomos_kit::jellyfin as kit;
+use bathynomos_kit::servers;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::scoped::Scoped;
 use super::{Result, Server, jellyfin, subsonic};
 
 /// Never shown, not even in a journal.
@@ -64,6 +66,7 @@ pub struct Account {
     pub server: String,
     /// The one that the listener typed.
     pub name: String,
+    pub address: String,
     access: Access,
 }
 
@@ -81,44 +84,22 @@ impl fmt::Debug for Account {
     }
 }
 
-/// The file of who the listener is on their server.
-pub const KEPT: &str = "server.json";
+/// The file of who the listener is on their servers.
+pub const KEPT: &str = "servers.json";
 
 impl Account {
-    pub fn address(&self) -> String {
-        match &self.access {
+    /// What it names is in the scope of the [owner](servers::Account::owner).
+    pub fn open(&self) -> Arc<dyn Server> {
+        let scope = servers::Account::owner(self);
+        match self.access.clone() {
             Access::Jellyfin(account) => {
                 let server = account.server(jellyfin::APPLICATION);
-                server.address().to_owned()
+                let server = jellyfin::Server::new(server, account.session);
+                Arc::new(Scoped::new(server, scope))
             }
-            Access::Subsonic(account) => account.address.clone(),
-        }
-    }
-
-    /// Tells the listener apart from all the others, whatever their server.
-    pub fn listener(&self) -> String {
-        match &self.access {
-            // It does not change with the address of the server.
-            Access::Jellyfin(account) => account.session.viewer.clone(),
             Access::Subsonic(account) => {
-                format!("{}/{}", account.address, account.name.to_lowercase())
+                Arc::new(Scoped::new(subsonic::Server::new(account), scope))
             }
-        }
-    }
-
-    /// Whether they are of the same listener of the same server.
-    pub fn is_same(&self, other: &Self) -> bool {
-        // No server tells two listeners apart by their capitals.
-        self.name.to_lowercase() == other.name.to_lowercase() && self.address() == other.address()
-    }
-
-    pub fn open(&self) -> Arc<dyn Server> {
-        match self.access.clone() {
-            Access::Jellyfin(account) => Arc::new(jellyfin::Server::new(
-                account.server(jellyfin::APPLICATION),
-                account.session,
-            )),
-            Access::Subsonic(account) => Arc::new(subsonic::Server::new(account)),
         }
     }
 
@@ -132,19 +113,47 @@ impl Account {
     }
 }
 
+impl servers::Account for Account {
+    fn owner(&self) -> String {
+        let listener = match &self.access {
+            // It does not change with the address of the server.
+            Access::Jellyfin(account) => account.session.viewer.clone(),
+            // No server tells two listeners apart by their capitals.
+            Access::Subsonic(account) => {
+                format!("{}/{}", account.address, account.name.to_lowercase())
+            }
+        };
+        Uuid::new_v5(&Uuid::NAMESPACE_URL, listener.as_bytes()).to_string()
+    }
+
+    fn kind(&self) -> &str {
+        &self.server
+    }
+
+    fn site(&self) -> &str {
+        &self.address
+    }
+
+    fn person(&self) -> &str {
+        &self.name
+    }
+}
+
 pub fn sign_in(found: &Found, name: &str, password: &Password) -> Result<Account> {
-    let access = match found {
+    let (address, access) = match found {
         Found::Jellyfin(server) => {
             let session = server.sign_in(name, &password.0)?;
-            Access::Jellyfin(kit::Account::new(server, session))
+            let account = kit::Account::new(server, session);
+            (server.address(), Access::Jellyfin(account))
         }
         Found::Subsonic(found) => {
             let account = subsonic::Account::new(&found.address, name, &password.0);
             subsonic::Server::new(account.clone()).greet()?;
-            Access::Subsonic(account)
+            (&*found.address, Access::Subsonic(account))
         }
     };
     Ok(Account {
+        address: address.to_owned(),
         server: found.name().to_owned(),
         name: name.to_owned(),
         access,
@@ -153,12 +162,15 @@ pub fn sign_in(found: &Found, name: &str, password: &Password) -> Result<Account
 
 #[cfg(test)]
 mod tests {
+    use bathynomos_kit::servers::Account as _;
+
     use super::*;
 
     fn account(address: &str, name: &str, password: &str) -> Account {
         Account {
             server: "Navidrome".to_owned(),
             name: name.to_owned(),
+            address: address.to_owned(),
             access: Access::Subsonic(subsonic::Account::new(address, name, password)),
         }
     }
@@ -166,11 +178,9 @@ mod tests {
     #[test]
     fn a_listener_who_signs_in_again_is_the_same() {
         let ada = account("http://nas", "Ada", "secret");
-        assert!(ada.is_same(&account("http://nas", "ada", "another")));
-        assert!(!ada.is_same(&account("http://nas", "Bo", "secret")));
-        assert!(!ada.is_same(&account("http://other", "Ada", "secret")));
-        let listener = |name| account("http://nas", name, "secret").listener();
-        assert_eq!(listener("ada"), ada.listener());
-        assert_ne!(listener("Bo"), ada.listener());
+        let owner = |address, name| account(address, name, "another").owner();
+        assert_eq!(owner("http://nas", "ada"), ada.owner());
+        assert_ne!(owner("http://nas", "Bo"), ada.owner());
+        assert_ne!(owner("http://other", "Ada"), ada.owner());
     }
 }

@@ -272,10 +272,6 @@
         <translation>Tillåt</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Logga ut från din server?</translation>
-    </message>
-    <message>
         <source>Your music stays on the server.</source>
         <translation>Din musik finns kvar på servern.</translation>
     </message>
@@ -318,6 +314,11 @@
     <message>
         <source>Playback stops. Your music stays on the server.</source>
         <translation>Uppspelningen stoppas. Din musik finns kvar på servern.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Logga ut från %1?</translation>
     </message>
 </context>
 <context>
@@ -570,15 +571,6 @@
         <translation>Inloggad som %1 på %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Musikserver</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Länka</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB-enheter</translation>
     </message>
@@ -625,6 +617,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>Systemet avgör om Audio får spela upp det som finns på en enhet.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Logga in</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Logga ut</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Länka en musikserver</translation>
     </message>
 </context>
 <context>

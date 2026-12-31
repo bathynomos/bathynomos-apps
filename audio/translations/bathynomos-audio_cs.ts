@@ -273,10 +273,6 @@
         <translation>Povolit</translation>
     </message>
     <message>
-        <source>Sign out of your server?</source>
-        <translation>Odhlásit se ze serveru?</translation>
-    </message>
-    <message>
         <source>Your music stays on the server.</source>
         <translation>Vaše hudba zůstane na serveru.</translation>
     </message>
@@ -320,6 +316,11 @@
     <message>
         <source>Playback stops. Your music stays on the server.</source>
         <translation>Přehrávání se zastaví. Vaše hudba zůstane na serveru.</translation>
+    </message>
+    <message>
+        <source>Sign out of %1?</source>
+        <extracomment>%1 is a server.</extracomment>
+        <translation>Odhlásit se ze serveru %1?</translation>
     </message>
 </context>
 <context>
@@ -572,15 +573,6 @@
         <translation>Přihlášený účet: %1 na %2.</translation>
     </message>
     <message>
-        <source>Music server</source>
-        <translation>Hudební server</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <extracomment>No server is linked yet.</extracomment>
-        <translation>Propojit</translation>
-    </message>
-    <message>
         <source>USB drives</source>
         <translation>USB disky</translation>
     </message>
@@ -627,6 +619,18 @@
     <message>
         <source>The system decides whether Audio can play what is on a drive.</source>
         <translation>O tom, zda může Audio přehrávat obsah disku, rozhoduje systém.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Přihlásit se</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Odhlásit se</translation>
+    </message>
+    <message>
+        <source>Link a music server</source>
+        <translation>Propojit hudební server</translation>
     </message>
 </context>
 <context>

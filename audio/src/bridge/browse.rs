@@ -41,7 +41,9 @@ fn tab(tab: Tab) -> ffi::Tab {
 
 fn setting(setting: Setting) -> ffi::Setting {
     match setting {
-        Setting::Server => ffi::Setting::Server,
+        Setting::Server(_) => ffi::Setting::Server,
+        Setting::SignOut(_) => ffi::Setting::SignOut,
+        Setting::AnotherServer => ffi::Setting::AnotherServer,
         Setting::Drives => ffi::Setting::Drives,
         Setting::MobileData => ffi::Setting::MobileData,
         Setting::History => ffi::Setting::History,
@@ -156,7 +158,8 @@ impl Audio {
     /// page of songs, the `spot` and the
     /// `song` that have the focus, whether the server has some of them
     /// (`downloadable`), how far they are, a `Browse.Progress` (`state`), and from 0 to 1
-    /// (`progress`); among the settings, the `setting` that has it,
+    /// (`progress`); among the settings, the `setting` that has it, and
+    /// which `server` when it is one,
     /// whether the drives are one of them (`offersDrives`), and whether the application
     /// may read them (`mayReadDrives`).
     pub fn browse(&self) -> Described {
@@ -164,6 +167,10 @@ impl Audio {
         let stage = &self.rust().stage;
         let entry = browsing.entry().map_or(-1, |page| section(page).repr);
         let records = browsing.records();
+        let server = match browsing.setting() {
+            Setting::Server(place) | Setting::SignOut(place) => place,
+            _ => 0,
+        };
         let told = Described::default()
             .with("section", &section(browsing.section()).repr)
             .with("inMenu", &browsing.entry().is_some())
@@ -184,6 +191,7 @@ impl Audio {
             .number("depth", browsing.depth())
             .with("hasOptions", &browsing.has_options())
             .with("setting", &setting(browsing.setting()).repr)
+            .number("server", server)
             .with("offersDrives", &stage.may_read_drives().is_some())
             .with("offersHistory", &bathynomos::allows_history())
             .with("keepsHistory", &stage.keeps_history())
