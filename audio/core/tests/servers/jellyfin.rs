@@ -4,10 +4,13 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use bathynomos_audio_core::library::Clue;
+use bathynomos_audio_core::server::account::Account;
 use bathynomos_audio_core::server::jellyfin::{APPLICATION, Server};
+use bathynomos_audio_core::server::keys::Keyring;
 use bathynomos_audio_core::server::{Error, Moment, Row, Server as _};
 use bathynomos_kit::http;
 use bathynomos_kit::jellyfin::Server as Link;
+use bathynomos_kit::servers::Account as _;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -213,5 +216,24 @@ fn a_song_is_counted_once() -> Outcome {
         asked.recv()?,
         ("/Sessions/Playing/Stopped?".to_owned(), place)
     );
+    Ok(())
+}
+
+#[test]
+fn who_signed_in_for_something_else_has_their_music() -> Outcome {
+    let address = server::serve(|_| (200, json!({ "Items": [song(1)] })))?;
+    let session =
+        serde_json::from_value(json!({ "viewer": "ada", "name": "Ada", "token": "key" }))?;
+    let account = bathynomos_kit::jellyfin::Account::new(
+        &Link::new(APPLICATION, &address, "device"),
+        session,
+    );
+    let account = Account::from(account);
+    assert_eq!((account.person(), account.site()), ("Ada", &*address));
+    let server = account.open(&Keyring::default());
+    let [song] = &server.songs()?[..] else {
+        return Err("there is one song".into());
+    };
+    assert_eq!(song.id, format!("{}/song1", account.owner()));
     Ok(())
 }

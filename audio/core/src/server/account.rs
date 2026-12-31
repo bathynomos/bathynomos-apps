@@ -153,6 +153,18 @@ impl Account {
     }
 }
 
+impl From<kit::Account> for Account {
+    /// One who signed in for something else than music is known there too.
+    fn from(account: kit::Account) -> Self {
+        Self {
+            server: "Jellyfin".to_owned(),
+            name: account.session.name.clone(),
+            address: account.address().to_owned(),
+            access: Access::Jellyfin(account),
+        }
+    }
+}
+
 impl servers::Account for Account {
     fn owner(&self) -> String {
         let listener = match &self.access {

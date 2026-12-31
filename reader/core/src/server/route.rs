@@ -174,6 +174,15 @@ pub(super) fn looker(
     Ok(config.build().into())
 }
 
+/// Asks a server by the way that it has at the time, or where it is asked when it has none.
+pub(crate) fn agent_of(way: impl Fn() -> Option<Arc<Route>> + Send + Sync + 'static) -> Agent {
+    let carry = move |request: Request<SendBody>, next: MiddlewareNext| match way() {
+        Some(route) => route.carry(request, next),
+        None => next.handle(request),
+    };
+    config(0).middleware(carry).build().into()
+}
+
 impl Route {
     /// The way to this server, unless it is only at home.
     pub fn to(server: &Found, tunnel: Option<Arc<dyn Tunnel>>) -> Option<Arc<Self>> {
@@ -217,9 +226,7 @@ impl Route {
     /// Asks the server wherever it is what it is asked at its first address.
     pub(super) fn agent(self: &Arc<Self>) -> Agent {
         let route = Arc::clone(self);
-        let carry =
-            move |request: Request<SendBody>, next: MiddlewareNext| route.carry(request, next);
-        config(0).middleware(carry).build().into()
+        agent_of(move || Some(Arc::clone(&route)))
     }
 
     fn carry(
@@ -463,6 +470,16 @@ mod tests {
         lock(&doors.last).is_closed.store(true, Ordering::Relaxed);
         agent.get(format!("{AWAY}/file")).call()?;
         assert_eq!(doors.opened.load(Ordering::Relaxed), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_server_that_is_only_at_home_is_asked_where_it_is() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let answer = agent_of(|| None)
+            .get(format!("{}/file", proxied()?))
+            .call()?;
+        assert_eq!(answer.status(), 200);
         Ok(())
     }
 

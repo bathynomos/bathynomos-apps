@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use bathynomos_kit::covers::{AccountCovers, Covers};
 use bathynomos_kit::servers::Account as _;
 use tracing::warn;
+use ureq::Agent;
 
 use crate::backed::Backed;
 use crate::copies::{Copies, Store};
@@ -151,6 +152,17 @@ impl Shelves {
     /// Looks for the server of this account on its other side.
     pub fn find_other(&self, account: &Account, typed: &str) -> server::Result<Account> {
         server::find_other(account, typed, self.tunnel.clone(), &self.places)
+    }
+
+    /// What asks the server of this account for something else than books, wherever it is
+    /// at the time, as if it were always at its first address.
+    pub fn agent(self: &Arc<Self>, owner: &str) -> Agent {
+        let (shelves, owner) = (Arc::clone(self), owner.to_owned());
+        server::agent_of(move || {
+            let linked = shelves.linked();
+            let mut servers = linked.servers.iter();
+            servers.find(|it| it.owner == owner)?.route.clone()
+        })
     }
 
     /// On which side this server answered at last, unless it is only at home.

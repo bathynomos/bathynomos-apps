@@ -27,6 +27,7 @@ use ureq::typestate::{AgentScope, WithoutBody};
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
+pub(crate) use self::route::agent_of;
 pub use self::route::{Hold, Passage, Route, Side, Tunnel};
 use crate::shelf::{self, Shelf, ShelfId};
 
@@ -260,6 +261,14 @@ impl Account {
     /// The address of the server on this side, if it has one there.
     pub fn at(&self, side: Side) -> Option<&str> {
         address_at(side, (self.side, &self.address), self.other.as_deref())
+    }
+
+    /// What lets the reader in a Jellyfin server, which has more than books.
+    pub fn jellyfin(&self) -> Option<&bathynomos_kit::jellyfin::Account> {
+        match &self.key {
+            Secret::Jellyfin(account) => Some(account),
+            Secret::Key(_) => None,
+        }
     }
 }
 

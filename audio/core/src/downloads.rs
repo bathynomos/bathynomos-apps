@@ -402,23 +402,12 @@ pub struct Downloads {
 /// Those of the application, which may use mobile data as its owner chose. What it
 /// keeps is in `state`, the servers too, but for `keys`. No cover is wider than `cover_width`, in pixels.
 pub fn open(state: &Path, directory: PathBuf, cover_width: u32, keys: Keyring) -> Arc<Downloads> {
-    let downloads = Downloads {
-        copies: Copies {
-            directory,
-            each: Arc::default(),
-        },
-        each: Mutex::default(),
-        report: Mutex::new(Arc::new(|| {})),
-        allows_metered: AtomicBool::new(MobileData::new(state).is_allowed()),
-        keys,
-        cover_width,
-    };
+    let downloads = Downloads::new(directory, cover_width, keys);
+    downloads.allow_metered(MobileData::new(state).is_allowed());
     let servers = Servers::<Account>::open(state.join(KEPT));
     let accounts = || servers.all().iter().map(|it| &it.account);
-    if servers.are_all()
-        && let Err(error) = downloads.copies.remove_others(accounts())
-    {
-        warn!(%error, "copies that nobody hears are left on this device");
+    if servers.are_all() {
+        downloads.keep_only(accounts());
     }
     downloads.be(accounts());
     Arc::new(downloads)
@@ -438,6 +427,29 @@ pub fn of_process(
 }
 
 impl Downloads {
+    /// Those of nobody yet. No cover is wider than `cover_width`, in pixels.
+    pub fn new(directory: PathBuf, cover_width: u32, keys: Keyring) -> Self {
+        Self {
+            copies: Copies {
+                directory,
+                each: Arc::default(),
+            },
+            each: Mutex::default(),
+            report: Mutex::new(Arc::new(|| {})),
+            allows_metered: AtomicBool::new(false),
+            keys,
+            cover_width,
+        }
+    }
+
+    /// Removes what was copied for the listeners who have left. Nothing is to be copied
+    /// yet.
+    pub fn keep_only<'a>(&self, accounts: impl IntoIterator<Item = &'a Account>) {
+        if let Err(error) = self.copies.remove_others(accounts.into_iter()) {
+            warn!(%error, "copies that nobody hears are left on this device");
+        }
+    }
+
     pub fn copies(&self) -> &Copies {
         &self.copies
     }
