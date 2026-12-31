@@ -60,8 +60,9 @@ Rectangle {
     }
 
     PathShape {
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: root.stacked ? -18 * root.metrics.unit : 0
+        // An anchor rounds to a logical pixel, which is several of a phone's.
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2 - (root.stacked ? 18 * root.metrics.unit : 0)
         visible: root.icon !== "" && (root.text === "" || root.stacked)
         path: root.drawing
         drawingSize: Icons.viewBoxSize

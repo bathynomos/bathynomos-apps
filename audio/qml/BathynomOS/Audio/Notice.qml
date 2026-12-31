@@ -14,7 +14,7 @@ Rectangle {
 
     // It hides what plays, which has the same place.
     width: metrics.upright ? parent.width : 514 * metrics.unit
-    height: (metrics.upright ? 104 : 80) * metrics.unit
+    height: (metrics.upright ? 128 : 80) * metrics.unit
     radius: metrics.radiusMedium
     color: Tokens.bgElevated
     visible: opacity > 0

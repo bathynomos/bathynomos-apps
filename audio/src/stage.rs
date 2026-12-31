@@ -45,7 +45,7 @@ use crate::playback::Order;
 use crate::player::{Player, Report};
 use crate::playing::{self, Errand, Playing, Sign, direction_of};
 use crate::queue::Queue;
-use crate::records;
+use crate::records::{self, Card};
 use crate::server;
 use crate::server::account::{self, Account, Found};
 use crate::server::scoped::scope_of;
@@ -584,6 +584,52 @@ impl Stage {
         self.obey();
     }
 
+    /// Goes to the next song or chapter.
+    pub fn skip(&mut self) {
+        self.playing.skip();
+        self.obey();
+    }
+
+    /// Goes on with what the home tells about, over its rows.
+    pub fn resume(&mut self) {
+        if !self.is_browsed() {
+            return;
+        }
+        match self.browsing.lead() {
+            Some(Card::Book(book)) => self.listen(book, Start::Resume),
+            Some(Card::Album(album)) => self.resume_album(album),
+            _ => return,
+        }
+        self.obey();
+    }
+
+    fn resume_album(&mut self, album: usize) {
+        let song = self.playing.song();
+        let song = song.filter(|_| self.playing.listening().is_none());
+        let playing = song.and_then(|song| self.browsing.records().album_of(&song.song().id));
+        if playing == Some(album) {
+            self.is_on_player = true;
+            if !self.playing.is_playing() {
+                self.playing.toggle();
+            }
+        } else {
+            self.play(self.browsing.queue_from_last(album));
+        }
+    }
+
+    /// Whether the song that plays is in the listener's list.
+    pub fn is_song_listed(&self) -> bool {
+        let song = self.song_here();
+        song.is_some_and(|song| self.browsing.records().is_in_list(song))
+    }
+
+    /// The song that plays, as it is known now: a drive that has it too may have come.
+    fn song_here(&self) -> Option<&Track> {
+        let song = self.playing.song()?;
+        let here = self.browsing.records().find_twin(&song.song().id);
+        here.or(Some(song))
+    }
+
     /// A finger is on this part of the bar of the song that plays, from 0 to 1, or has
     /// just left it.
     pub fn slide(&mut self, part: f64, has_left: bool) {
@@ -774,6 +820,11 @@ impl Stage {
                 match sign {
                     Sign::Nudge(direction) => self.nudges.push(direction),
                     Sign::Leave => self.is_on_player = false,
+                    Sign::List => {
+                        if let Some(song) = self.song_here().cloned() {
+                            self.put_in_list(&[song], !self.is_song_listed());
+                        }
+                    }
                 }
             }
             for sign in self.browsing.take_signs() {
@@ -1805,6 +1856,66 @@ mod tests {
         assert!(stage.playing.is_playing());
         stage.command(Command::Pause);
         assert!(!stage.playing.is_playing());
+    }
+
+    #[test]
+    fn the_home_goes_on_with_its_first_album() {
+        let mut stage = playing();
+        stage.go_back();
+        stage.go_back();
+        stage.toggle();
+        assert!(!stage.playing.is_playing());
+        stage.resume();
+        assert!(stage.is_on_player() && stage.playing.is_playing());
+
+        // The bar goes to the next song from anywhere.
+        stage.go_back();
+        assert!(stage.playing.can_skip());
+        stage.skip();
+        let id = |stage: &Stage| stage.playing.song().map(|it| it.song().id.clone());
+        assert_eq!(id(&stage).as_deref(), Some("b"));
+        assert!(!stage.playing.can_skip() && !stage.is_on_player());
+    }
+
+    #[test]
+    fn the_home_goes_on_with_its_first_book_once_nothing_covers_it() {
+        let mut stage = reading();
+        assert!(!stage.playing.can_skip());
+        stage.touch(Target::Playing(playing::Target::List), Button::Confirm);
+        assert!(stage.list.is_empty());
+        stage.toggle();
+        stage.resume();
+        assert!(!stage.playing.is_playing());
+        stage.go_back();
+        let entry = |section| Target::Browsing(browsing::Target::Entry(section));
+        stage.touch(entry(Section::Settings), Button::Confirm);
+        stage.ask_to_quit();
+        stage.resume();
+        assert!(!stage.playing.is_playing());
+        stage.touch(Target::Answer(0), Button::Confirm);
+        stage.touch(entry(Section::Home), Button::Confirm);
+        stage.resume();
+        assert!(stage.is_on_player() && stage.playing.is_playing());
+    }
+
+    #[test]
+    fn the_song_that_plays_goes_in_the_list_and_out() {
+        let mut stage = playing();
+        let drive = Shelf {
+            tracks: stage.playing.queue().songs().to_vec(),
+            ..Shelf::default()
+        };
+        let list = Target::Playing(playing::Target::List);
+        for is_listed in [true, false] {
+            stage.touch(list, Button::Confirm);
+            stage.learn(records(Records::join(&drive, &[], &stage.list)));
+            assert_eq!(stage.is_song_listed(), is_listed);
+        }
+        // It is above the bar.
+        press(&mut stage, Button::Down);
+        assert_eq!(stage.playing.focus(), playing::Focus::Bar);
+        press(&mut stage, Button::Up);
+        assert_eq!(stage.playing.focus(), playing::Focus::List);
     }
 
     #[test]

@@ -22,6 +22,11 @@ QtObject {
         return count > 0 ? qsTr("%n song(s)", "", count) : "";
     }
 
+    function albums(count: int): string {
+        //: How many albums an artist has.
+        return count > 0 ? qsTr("%n album(s)", "", count) : "";
+    }
+
     function artist(album: var): string {
         if (album.artist !== undefined)
             return album.artist;
@@ -53,6 +58,12 @@ QtObject {
         return work.book ? place(work) : about(work);
     }
 
+    // The same in a few words, beside a cover.
+    function brief(work: var): string {
+        const left = work.left !== undefined ? this.left(work.left).replace(/ /g, "\u00a0") : "";
+        return [artist(work), left].filter(Boolean).join("\u00a0· ");
+    }
+
     // Who wrote a book, and how long it is.
     function book(book: var): string {
         return [book.artist, length(book.length ?? 0).replace(/ /g, "\u00a0")].filter(Boolean).join("\u00a0· ");
@@ -68,6 +79,14 @@ QtObject {
     function chapter(number: int): string {
         //: A chapter of a book, by its number.
         return qsTr("Chapter %1").arg(number);
+    }
+
+    // Goes on with an album or a book.
+    function resume(work: var): string {
+        if (work.chapter === undefined)
+            return qsTr("Resume");
+        //: %1 is "Chapter 9".
+        return qsTr("Resume %1").arg(chapter(work.chapter));
     }
 
     function left(seconds: real): string {

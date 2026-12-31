@@ -2,6 +2,14 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.9
+
+### Audio
+
+- On a phone, the home opens on what you were listening to, with a button to go on, then the artists of your latest albums.
+- The bar of what plays takes the colours of the cover. It has the title and the artist on two lines, and a button for the next song or chapter.
+- The player is clearer: a larger main button, what is left of a book between the times, and a button that adds the song to your list.
+
 ## 0.4.8
 
 ### Audio

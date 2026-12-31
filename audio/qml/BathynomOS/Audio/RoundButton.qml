@@ -48,7 +48,9 @@ Rectangle {
     }
 
     PathShape {
-        anchors.centerIn: parent
+        // An anchor rounds to a logical pixel, which is several of a phone's.
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
         path: root.icon
         drawingSize: Icons.viewBoxSize
         size: (root.main ? 60 : 48) * root.metrics.unit

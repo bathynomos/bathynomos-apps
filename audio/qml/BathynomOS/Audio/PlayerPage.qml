@@ -23,6 +23,8 @@ Item {
     // What the focused element beside the cover does.
     function act(): string {
         switch (root.audio.focus) {
+        case Playing.List:
+            return root.audio.listed ? qsTr("Remove from my list") : qsTr("Add to my list");
         case Playing.Shuffle:
             //: Plays the songs in the order of the album again.
             return root.audio.shuffled ? qsTr("Play in order") : qsTr("Shuffle");
@@ -53,6 +55,8 @@ Item {
         Backdrop {
             anchors.fill: parent
             cover: root.audio.song.cover ?? ""
+            // Words fill the other faces.
+            veil: root.audio.face === Playing.Cover ? 0.6 : 0.65
         }
     }
 

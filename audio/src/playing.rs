@@ -96,6 +96,8 @@ const BOOK_WAYS: [Way; 3] = [
 /// What has the focus beside the cover, from the top to the bottom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
+    /// Puts the song in the listener's list, or takes it out.
+    List,
     /// The place in the song.
     Bar,
     Control(Control),
@@ -105,6 +107,7 @@ pub enum Focus {
 /// What a finger can touch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
+    List,
     Control(Control),
     Way(Way),
     /// One of the values of the choice that is open.
@@ -134,6 +137,8 @@ pub enum Sign {
     Nudge(Option<Direction>),
     /// The listener leaves the screen.
     Leave,
+    /// The song goes in their list, or out of it.
+    List,
 }
 
 pub struct Playing {
@@ -469,6 +474,7 @@ impl Playing {
                 _ => return false,
             },
             _ if self.choice.is_some() => return false,
+            (Target::List, Face::Cover) if self.listening.is_none() => self.focus = Focus::List,
             (Target::Control(control), Face::Cover) if self.controls().contains(&control) => {
                 self.focus = Focus::Control(control);
             }
@@ -669,6 +675,7 @@ impl Playing {
             Button::Left => self.move_along(Direction::Left),
             Button::Right => self.move_along(Direction::Right),
             Button::Confirm => match self.focus {
+                Focus::List => self.signs.push(Sign::List),
                 Focus::Bar => self.toggle(),
                 Focus::Control(control) => self.act(control),
                 Focus::Way(Way::To(face)) => self.show(face),
@@ -710,8 +717,19 @@ impl Playing {
         }
     }
 
-    /// Whether another song comes after this one, when the listener asks for it.
+    /// Goes to the next song or chapter, if there is one.
+    pub fn skip(&mut self) {
+        if self.can_skip() {
+            self.act(Control::Next);
+        }
+    }
+
+    /// Whether another song or chapter comes after this one, when the listener asks for
+    /// it.
     pub fn can_skip(&self) -> bool {
+        if let Some(listening) = &self.listening {
+            return listening.chapter() + 1 < self.chapters();
+        }
         let queue = self.queue();
         queue.upcoming().len() > 0 || (queue.repeat == Repeat::All && !queue.is_empty())
     }
@@ -798,6 +816,8 @@ impl Playing {
         let focus = match (self.focus, direction) {
             (Focus::Control(_), Direction::Up) => Some(Focus::Bar),
             (Focus::Control(_), _) => self.ways().first().map(|&way| Focus::Way(way)),
+            (Focus::Bar, Direction::Up) if self.listening.is_none() => Some(Focus::List),
+            (Focus::List, Direction::Down) => Some(Focus::Bar),
             (Focus::Bar, Direction::Down) | (Focus::Way(_), Direction::Up) => {
                 Some(Focus::Control(Control::Play))
             }
@@ -810,6 +830,7 @@ impl Playing {
     fn move_along(&mut self, direction: Direction) {
         let is_right = direction == Direction::Right;
         let focus = match self.focus {
+            Focus::List => None,
             Focus::Bar => {
                 self.look_for(if is_right { STEP } else { -STEP });
                 return;

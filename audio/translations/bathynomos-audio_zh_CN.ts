@@ -10,16 +10,6 @@
     </message>
 </context>
 <context>
-    <name>ArtistsPage</name>
-    <message numerus="yes">
-        <source>%n album(s)</source>
-        <extracomment>How many albums an artist has.</extracomment>
-        <translation>
-            <numerusform>%n张专辑</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>AskingView</name>
     <message>
         <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
@@ -156,9 +146,7 @@
     </message>
     <message>
         <source>%1 · %2</source>
-        <extracomment>%1 is &quot;Chapter 9 of 47&quot;, and %2 is &quot;8 h 12 left&quot;.
-----------
-%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
+        <extracomment>%1 is an album, and %2 is &quot;3 of 12&quot;.</extracomment>
         <translation>%1 · %2</translation>
     </message>
     <message>
@@ -241,6 +229,14 @@
         <source>Continue listening</source>
         <extracomment>The row of what is under way.</extracomment>
         <translation>继续收听</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>艺人</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>收听</translation>
     </message>
 </context>
 <context>
@@ -504,6 +500,14 @@
         <source>Choose</source>
         <translation>选择</translation>
     </message>
+    <message>
+        <source>Remove from my list</source>
+        <translation>从我的列表移除</translation>
+    </message>
+    <message>
+        <source>Add to my list</source>
+        <translation>添加到我的列表</translation>
+    </message>
 </context>
 <context>
     <name>PlaylistPage</name>
@@ -746,6 +750,22 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1小时</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <extracomment>How many albums an artist has.</extracomment>
+        <translation>
+            <numerusform>%n张专辑</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>继续</translation>
+    </message>
+    <message>
+        <source>Resume %1</source>
+        <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
+        <translation>继续%1</translation>
     </message>
 </context>
 <context>

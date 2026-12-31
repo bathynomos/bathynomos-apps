@@ -46,7 +46,8 @@ Item {
         id: knob
 
         x: (root.goesLeft ? root.width - root.gone : root.gone) - width / 2
-        anchors.verticalCenter: parent.verticalCenter
+        // Not an anchor, which rounds to a logical pixel.
+        y: (parent.height - height) / 2
         width: root.metrics.sliderKnob
         height: width
         radius: width / 2

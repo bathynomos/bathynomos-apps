@@ -2,6 +2,14 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.9
+
+### Audio
+
+- Sur un téléphone, l’accueil s’ouvre sur ce que vous écoutiez, avec un bouton pour reprendre, puis les artistes de vos derniers albums.
+- La barre de lecture prend les couleurs de la pochette. Elle a le titre et l’artiste sur deux lignes, et un bouton pour le titre ou le chapitre suivant.
+- Le lecteur est plus clair : un bouton principal plus grand, ce qui reste d’un livre entre les temps, et un bouton qui ajoute le titre à votre liste.
+
 ## 0.4.8
 
 ### Audio

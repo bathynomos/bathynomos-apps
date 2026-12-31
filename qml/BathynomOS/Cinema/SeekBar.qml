@@ -112,7 +112,8 @@ Item {
 
         Rectangle {
             x: root.across(root.reached) - width / 2
-            anchors.verticalCenter: parent.verticalCenter
+            // Not an anchor, which rounds to a logical pixel.
+            y: (parent.height - height) / 2
             width: 42 * root.metrics.unit
             height: width
             radius: width / 2

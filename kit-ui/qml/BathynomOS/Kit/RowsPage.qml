@@ -20,7 +20,8 @@ Item {
     // One without cards is `alone`.
     required property var rowAt
     // A card, whose view has the index of its `line`, whether it is `wide`, and whether
-    // the focus is on the card at its `place`, as `lit`.
+    // the focus is on the card at its `place`, as `lit`. Its own place in the row comes
+    // `first` after its index.
     required property Component card
     // What a row without cards shows; it is told its `line`, and whether it is `lit`.
     property Component other: null
@@ -29,8 +30,10 @@ Item {
     required property var item
     // Names it.
     property string itemKey
-    // An upright window has room for it over the rows.
-    property bool hasHead: true
+    // That is the first card of the first row, which then starts with the second.
+    property bool leads: false
+    // The colours of its cover are behind it.
+    property bool tinted: false
     // What its button does there, for a finger.
     property string label
     property string icon
@@ -40,6 +43,8 @@ Item {
     property real cardWidth: metrics.rowCardWidth((metrics.upright ? 250 : 200) * metrics.unit)
     // How high a cover is for its width.
     property real coverShape: 1.42
+    // How high the cover over the rows is at most.
+    property real coverHeight: 568 * metrics.unit
     // There are words under the cards.
     property bool captioned: false
     // What the menu takes at the bottom.
@@ -53,12 +58,10 @@ Item {
     readonly property real scrolled: metrics.upright ? lines.contentY - lines.originY : 0
 
     readonly property bool hasCover: item.covers !== undefined
-    readonly property bool hasPicture: hasHead && !hasCover
-    readonly property real headHeight: {
-        if (!hasHead)
-            return 140 * metrics.unit;
-        return Math.min((hasCover ? 0.54 : 0.5) * (height - footHeight), 900 * metrics.unit);
-    }
+    readonly property bool hasPicture: !hasCover
+    readonly property real headHeight: Math.min((hasCover ? 0.54 : 0.5) * (height - footHeight), hasCover ? coverHeight + 332 * metrics.unit : 900 * metrics.unit)
+    // The menu, over the cover, and the button under it.
+    readonly property real aroundCover: 142 * metrics.unit + 2 * metrics.space5 + metrics.buttonHeight
     readonly property real wideWidth: metrics.rowCardWidth(392 * metrics.unit)
     readonly property real cardHeight: Math.round(coverShape * cardWidth) + (captioned ? metrics.space3 + 2 * metrics.captionLine : 0)
     // Of a window that lies down: one row, and the heading of the next, at the bottom.
@@ -69,6 +72,9 @@ Item {
 
     // The button of the page was touched.
     signal chosen
+    // A finger touched what it tells of, or stayed on it.
+    signal opened
+    signal held
 
     // A finger goes back to the first row.
     function rise() {
@@ -103,9 +109,10 @@ Item {
             id: behind
 
             anchors.fill: parent
-            active: root.metrics.upright && root.hasPicture
+            active: root.metrics.upright && (root.hasPicture || root.tinted)
             sourceComponent: Backdrop {
-                address: root.item.backdrop ?? ""
+                address: (root.tinted ? root.item.covers?.[0] : root.item.backdrop) ?? ""
+                soft: root.tinted
                 metrics: root.metrics
                 page: lines
                 seen: root.seen
@@ -141,12 +148,15 @@ Item {
 
             readonly property var row: root.rowAt(index)
             readonly property bool current: index === root.place
+            readonly property int first: root.leads && index === 0 ? 1 : 0
+            readonly property int count: (row.count ?? 0) - first
+            readonly property bool isEmpty: row.alone !== true && count <= 0
 
             width: lines.width
             // Rows of one height only when the first one on the screen has the focus.
-            height: root.metrics.upright ? implicitHeight : Math.max(implicitHeight, root.rowHeight)
+            height: root.metrics.upright ? (isEmpty ? 0 : implicitHeight) : Math.max(implicitHeight, root.rowHeight)
             opacity: current || Touch.used ? 1 : 0.45
-            sourceComponent: row.alone === true ? alone : cards
+            sourceComponent: isEmpty ? null : row.alone === true ? alone : cards
 
             Behavior on opacity {
                 NumberAnimation {
@@ -192,8 +202,9 @@ Item {
                         height: parent.wide ? 220 / 392 * cardWidth : root.cardHeight
                         cardWidth: parent.wide ? root.wideWidth : root.cardWidth
                         metrics: root.metrics
-                        entries: line.row.count ?? 0
-                        place: line.row.column ?? 0
+                        entries: line.count
+                        first: line.first
+                        place: Math.max(0, (line.row.column ?? 0) - first)
                         delegate: root.card
                     }
                 }
@@ -214,22 +225,30 @@ Item {
                 anchors.bottomMargin: root.metrics.space5
                 width: parent.width - 2 * x
                 spacing: root.hasCover ? root.metrics.space5 : root.metrics.space4
-                visible: root.hasHead && root.itemKey !== ""
+                visible: root.itemKey !== ""
 
                 Row {
                     width: parent.width
                     spacing: root.metrics.space5
+
+                    Tap {
+                        id: tap
+
+                        onTapped: root.opened()
+                        onLongPressed: root.held()
+                    }
 
                     CoverPicture {
                         id: cover
 
                         visible: root.hasCover
                         // Between the menu and the button.
-                        height: Math.min(568 * root.metrics.unit, root.headHeight - 142 * root.metrics.unit - 2 * root.metrics.space5 - root.metrics.buttonHeight)
+                        height: Math.min(root.coverHeight, root.headHeight - root.aroundCover)
                         width: height / root.coverShape
                         metrics: root.metrics
                         covers: root.item.covers ?? []
                         icon: root.coverIcon
+                        touched: tap.felt
                     }
 
                     ItemInfo {
