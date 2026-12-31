@@ -42,8 +42,6 @@ const MOST_GENRES_ASKED: usize = 12;
 const FEWEST_OF_GENRE: usize = 4;
 
 const SERVERS: &str = "servers.json";
-/// Where the only server was, before there could be several.
-const ACCOUNT: &str = "account.json";
 const PREFERENCES: &str = "preferences.json";
 const PLACES: &str = "places.json";
 /// Of the books of the catalogues.
@@ -68,24 +66,7 @@ impl Kept {
 
     /// The servers that are linked.
     pub fn servers(&self) -> Servers<Account> {
-        let mut servers = Servers::open(self.0.join(SERVERS));
-        let before = self.0.join(ACCOUNT);
-        if !servers.is_kept() {
-            let linked = files::read_undamaged::<Option<Account>>(&before);
-            let taken = linked.and_then(|account| match account.flatten() {
-                Some(account) => servers.link(account, None),
-                None => Ok(()),
-            });
-            if let Err(error) = taken {
-                warn!(%error, "the server is not in the list of those that are linked");
-            }
-        }
-        if servers.is_kept()
-            && let Err(error) = files::discard(&before)
-        {
-            warn!(%error, "the server is still where it was kept before");
-        }
-        servers
+        Servers::open(self.0.join(SERVERS))
     }
 
     /// Whether the copies may use it.

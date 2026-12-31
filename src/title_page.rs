@@ -563,14 +563,15 @@ mod tests {
         let title = |id, kind| {
             serde_json::json!({
                 "id": id, "kind": kind, "name": id, "synopsis": "", "genres": ["Drama", "Comedy"],
-                "watched": "Never", "pictures": {},
+                "watched": "Never", "pictures": {}, "is_listed": false, "on_drive": false,
+                "is_downloaded": false,
             })
         };
-        let mut library: Library = serde_json::from_value(serde_json::json!({
-            "titles": [title("series", "Series"), title("film", "Film")],
-            "started": [],
-            "episodes": {},
-        }))?;
+        let titles = [title("series", "Series"), title("film", "Film")];
+        let mut library = Library {
+            titles: serde_json::from_value(titles.into_iter().collect())?,
+            ..Library::default()
+        };
         let episodes = [(1, 1), (1, 2), (2, 1), (2, 2), (2, 3), (0, 1)]
             .into_iter()
             .map(|(season, number)| EpisodeVideo {

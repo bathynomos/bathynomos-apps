@@ -10,10 +10,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use bathynomos_cinema::downloads::{Downloads, Progress};
+use bathynomos_cinema::directories::Directories;
+use bathynomos_cinema::downloads::{self, Downloads, Progress};
 use bathynomos_cinema::jellyfin::APPLICATION;
 use bathynomos_cinema::library::{Episode, EpisodeVideo, Kind, Library, Pictures, Title, Watched};
 use bathynomos_cinema::pictures;
+use bathynomos_kit::files;
 use bathynomos_kit::jellyfin::{Account, Server};
 use serde_json::json;
 
@@ -200,7 +202,8 @@ fn account(server: &Server) -> serde_json::Result<Account> {
 }
 
 fn account_of(viewer: &str, server: &Server) -> serde_json::Result<Account> {
-    let session = serde_json::from_value(json!({ "viewer": viewer, "token": "secret" }))?;
+    let session =
+        serde_json::from_value(json!({ "viewer": viewer, "name": viewer, "token": "secret" }))?;
     Ok(Account::new(server, session))
 }
 
@@ -379,6 +382,47 @@ fn a_viewer_who_links_their_account_again_keeps_what_is_copied() -> TestResult {
     let asked = lock(&shelf).asked.clone();
     assert_eq!(asked.len(), 2);
     assert!(asked[1] > 600_000);
+    Ok(())
+}
+
+#[test]
+fn a_film_that_nobody_could_see_does_not_stay() -> TestResult {
+    const SAM: &str = "0123456789abcdef0123456789abcdef";
+    let directory = tempfile::tempdir()?;
+    let kept_in = Directories {
+        state: directory.path().join("state"),
+        cache: directory.path().join("cache"),
+    };
+    let start = |account: Option<Account>| -> TestResult {
+        let downloads = downloads::open(&kept_in)?;
+        downloads.be(account);
+        Ok(())
+    };
+    let film = kept_in.downloads().join(SAM).join("film");
+    let about = film.join("about.json");
+    // To read a directory fails, whoever runs this.
+    fs::create_dir_all(&about)?;
+    fs::create_dir(kept_in.account())?;
+    start(None)?;
+    assert!(film.exists());
+
+    let sam = account_of(SAM, &serve(&shelf(Vec::new()))?)?;
+    fs::remove_dir(kept_in.account())?;
+    files::keep(&kept_in.account(), &sam)?;
+    start(Some(sam.clone()))?;
+    assert!(film.exists());
+    fs::remove_dir(&about)?;
+    fs::write(&about, "{")?;
+    start(Some(sam.clone()))?;
+    assert!(!film.exists());
+
+    fs::create_dir(&film)?;
+    let ada = account_of("ada", &serve(&shelf(Vec::new()))?)?;
+    files::keep(&kept_in.account(), &ada)?;
+    let beside = kept_in.downloads().join("photos");
+    fs::create_dir(&beside)?;
+    start(None)?;
+    assert!(!film.exists() && beside.exists());
     Ok(())
 }
 

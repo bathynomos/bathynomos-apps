@@ -420,20 +420,21 @@ mod tests {
         for picture in [&picture("film"), &old, &picture("gone"), &still] {
             files::replace(&file(picture)?, b"JPEG")?;
         }
-        // Of a version that kept each width.
+        // No picture has such a name.
         let useless = directory.path().join("film-Poster-1f-326");
         fs::write(&useless, b"JPEG")?;
-        let library: Library = serde_json::from_value(serde_json::json!({
-            "titles": [{
+        let library = Library {
+            titles: serde_json::from_value(serde_json::json!([{
                 "id": "film", "kind": "Film", "name": "", "synopsis": "", "genres": [],
-                "watched": "Never", "pictures": { "poster": "1f" },
-            }],
-            "started": [],
-            "episodes": { "film": [{
+                "watched": "Never", "pictures": { "poster": "1f" }, "is_listed": false,
+                "on_drive": false, "is_downloaded": false,
+            }]))?,
+            episodes: serde_json::from_value(serde_json::json!({ "film": [{
                 "video": "episode", "synopsis": "", "position": 0.0, "watched": false,
-                "episode": { "name": "", "still": "1f" },
-            }] },
-        }))?;
+                "on_drive": false, "episode": { "name": "", "still": "1f" },
+            }] }))?,
+            ..Library::default()
+        };
         let unfinished = directory.path().join(".tmp1a2b3c");
         fs::write(&unfinished, b"JP")?;
         tidy(directory.path(), &library)?;

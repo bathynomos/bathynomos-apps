@@ -19,7 +19,6 @@ pub enum Kind {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct Song {
     pub id: String,
     pub kind: Kind,

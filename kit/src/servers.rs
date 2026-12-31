@@ -39,32 +39,30 @@ pub struct Linked<A> {
 pub struct Servers<A> {
     file: PathBuf,
     all: Vec<Linked<A>>,
+    /// The file holds just these, or there is none.
     is_kept: bool,
 }
 
 impl<A: Account> Servers<A> {
     /// Those of this file; none when it cannot be read.
     pub fn open(file: PathBuf) -> Self {
-        let all = files::read_undamaged(&file).unwrap_or_else(|error| {
-            warn!(%error, "the servers have to be linked again");
-            None
-        });
+        let all = files::read_undamaged(&file);
         Self {
-            is_kept: all.is_some(),
-            all: all.unwrap_or_default(),
+            is_kept: all.is_ok(),
+            all: all
+                .unwrap_or_else(|error| {
+                    warn!(%error, "the servers are not read");
+                    None
+                })
+                .unwrap_or_default(),
             file,
         }
     }
 
-    /// Whether the file holds just these.
-    pub fn is_kept(&self) -> bool {
-        self.is_kept
-    }
-
-    /// Whether a server that is not among them is one that the user has not linked.
-    /// After a damaged file, some may still have to be linked again.
+    /// Whether a server that is not among them is not linked: false when the file could
+    /// not be read this time.
     pub fn are_all(&self) -> bool {
-        self.is_kept && !files::aside(&self.file).exists()
+        self.is_kept
     }
 
     pub fn all(&self) -> &[Linked<A>] {
@@ -229,7 +227,6 @@ mod tests {
         let directory = tempfile::tempdir()?;
         let file = directory.path().join("servers.json");
         let mut servers = Servers::open(file.clone());
-        assert!(!servers.is_kept());
         for site in ["one", "two", "three"] {
             servers.link(someone("Komga", site, "Ada"), None)?;
         }
@@ -245,7 +242,6 @@ mod tests {
         servers.unlink("two Ada")?;
 
         let again = Servers::<Someone>::open(file);
-        assert!(again.is_kept());
         let again = again.all();
         assert_eq!(again, servers.all());
         assert_eq!(again.len(), 1);
@@ -254,19 +250,29 @@ mod tests {
     }
 
     #[test]
-    fn a_damaged_list_is_not_an_empty_one() -> Result<(), Box<dyn std::error::Error>> {
+    fn a_list_that_cannot_be_read_this_time_is_not_an_empty_one()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let file = directory.path().join("servers.json");
+        assert!(Servers::<Someone>::open(file.clone()).are_all());
+        // To read a directory fails, whoever runs this.
+        fs::create_dir(&file)?;
+        assert!(!Servers::<Someone>::open(file).are_all());
+        Ok(())
+    }
+
+    #[test]
+    fn a_damaged_list_is_set_aside() -> Result<(), Box<dyn std::error::Error>> {
         let directory = tempfile::tempdir()?;
         let file = directory.path().join("servers.json");
         fs::write(&file, r#"[{"name":"#)?;
         let mut servers = Servers::open(file.clone());
-        assert!(!servers.is_kept() && servers.all().is_empty());
+        assert!(servers.are_all() && servers.all().is_empty());
         assert!(directory.path().join("servers.damaged").exists());
         servers.link(someone("Komga", "nas", "Ada"), None)?;
-        assert!(servers.is_kept() && !servers.are_all());
         // It held the key too.
         servers.unlink("nas Ada")?;
         assert!(!directory.path().join("servers.damaged").exists());
-        assert!(servers.are_all());
         Ok(())
     }
 }

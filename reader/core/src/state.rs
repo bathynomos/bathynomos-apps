@@ -236,7 +236,6 @@ pub struct Preferences {
     pub pairs: bool,
     pub arrangement: Arrangement,
     /// How novels are shown.
-    #[serde(default)]
     pub text: Text,
 }
 

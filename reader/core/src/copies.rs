@@ -105,11 +105,8 @@ struct Kept {
 struct KeptSeries {
     title: String,
     authors: Vec<String>,
-    #[serde(default)]
     edition: Option<String>,
-    #[serde(default)]
     year: Option<i16>,
-    #[serde(default)]
     genres: Vec<String>,
     summary: String,
     flow: Option<Flow>,
@@ -122,22 +119,17 @@ struct KeptSeries {
 struct KeptBook {
     id: String,
     name: Name,
-    #[serde(default)]
     is_novel: bool,
     pages: usize,
     progress: Progress,
     /// That of the last place that the server gave.
-    #[serde(default)]
     mark: Option<Mark>,
     stage: Stage,
     /// Until it is whole, those that have a smaller one come before it.
-    #[serde(default)]
     turn: usize,
     /// How many of its pages were there when the reader had it wait.
-    #[serde(default)]
     paused: Option<usize>,
     /// In bytes, once it is whole.
-    #[serde(default)]
     size: Option<u64>,
 }
 
@@ -190,8 +182,40 @@ impl Store {
             }),
             directory,
         };
+        if let Err(error) = self.tidy(&copies) {
+            warn!(%error, "books that nobody can read are left on this device");
+        }
         copies.measure();
         Ok(copies)
+    }
+
+    /// Removes the books that no note tells of.
+    fn tidy(&self, copies: &Copies) -> io::Result<()> {
+        let known: HashSet<PathBuf> = {
+            let kept = copies.kept();
+            let all = kept.series.iter();
+            let ids = all.flat_map(|(id, series)| {
+                let books = series.books.iter().map(|book| &*book.id);
+                books.chain([id])
+            });
+            ids.map(|id| copies.place(id)).collect()
+        };
+        let entries = match fs::read_dir(&copies.directory) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            entries => entries?,
+        };
+        let mut others = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            let name = entry.file_name();
+            let is_place = name
+                .to_str()
+                .is_some_and(|name| Uuid::parse_str(name).is_ok());
+            if is_place && !known.contains(&entry.path()) {
+                others.push(entry.path());
+            }
+        }
+        self.discard(others)
     }
 
     /// Removes the copies of a reader.
@@ -896,9 +920,25 @@ impl Copies {
         details
     }
 
+    /// Has a book copied from its beginning.
+    fn ask_again(&self, book: &str) -> Result<()> {
+        self.change()?.change_books(|it| {
+            if it.id == book {
+                it.stage = Stage::Awaited;
+                it.size = None;
+            }
+        })
+    }
+
     pub fn pages(&self, book: &str) -> Option<Pages> {
         let place = self.whole(book)?;
-        bathynomos_kit::files::read(&place.join(PAGES)).ok()?
+        let pages = bathynomos_kit::files::read(&place.join(PAGES));
+        if pages.as_ref().is_err_and(bathynomos_kit::files::is_damage)
+            && let Err(error) = self.ask_again(book)
+        {
+            warn!(%error, "a book that cannot be read stays among the copies");
+        }
+        pages.ok()?
     }
 
     pub fn novel(&self, book: &str) -> Option<Box<dyn Source>> {
@@ -959,6 +999,66 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn a_book_that_no_note_tells_of_does_not_stay()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let store = Store::new(directory.path().to_owned());
+        let own = store.own("reader");
+        let book = own.join(Uuid::new_v5(&Uuid::NAMESPACE_URL, b"book").to_string());
+        let read = own.join("read");
+        fs::create_dir_all(&book)?;
+        fs::create_dir(&read)?;
+        // To read a directory fails, whoever runs this.
+        fs::create_dir(own.join(NOTES))?;
+        assert!(store.open("reader", 1).is_err());
+        assert!(book.exists());
+        fs::remove_dir(own.join(NOTES))?;
+        fs::write(own.join(NOTES), "{\"series\":{}}")?;
+        store.open("reader", 1)?;
+        assert!(!book.exists() && read.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_read_is_asked_for_again()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let copies = Store::new(directory.path().to_owned()).open("reader", 1)?;
+        let book = KeptBook {
+            id: "book".to_owned(),
+            name: Name::default(),
+            is_novel: false,
+            pages: 1,
+            progress: Progress::default(),
+            mark: None,
+            stage: Stage::Whole,
+            turn: 0,
+            paused: None,
+            size: Some(1),
+        };
+        let series = KeptSeries {
+            title: String::new(),
+            authors: Vec::new(),
+            edition: None,
+            year: None,
+            genres: Vec::new(),
+            summary: String::new(),
+            flow: None,
+            kind: None,
+            books: vec![book],
+        };
+        copies.change()?.change(|all| all.keep("series", series))?;
+        let pages = copies.place("book").join(PAGES);
+        // To read a directory fails, whoever runs this.
+        fs::create_dir_all(&pages)?;
+        assert!(copies.pages("book").is_none() && copies.is_whole("book"));
+        fs::remove_dir(&pages)?;
+        fs::write(&pages, "{")?;
+        assert!(copies.pages("book").is_none() && copies.awaits("book"));
+        Ok(())
+    }
 
     #[test]
     fn a_page_does_not_wait_for_what_is_written()

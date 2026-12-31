@@ -19,6 +19,18 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - La barre de lecture prend les couleurs de la pochette. Elle a le titre et l’artiste sur deux lignes, et un bouton pour le titre ou le chapitre suivant.
 - Le lecteur est plus clair : un bouton principal plus grand, ce qui reste d’un livre entre les temps, et un bouton qui ajoute le titre à votre liste.
 
+### Reader
+
+- Une série que vous lisiez avec une page sur toute la largeur de l’écran s’affiche de nouveau page par page, jusqu’à ce que vous le choisissiez encore.
+- Les serveurs que vous aviez reliés avant la 0.4.6 sont à relier de nouveau, et les livres téléchargés avant la 0.4.6 à télécharger de nouveau.
+- Les réglages de Reader choisis avant la 0.4.6, comme la présentation du texte des romans, sont à choisir de nouveau.
+
+### Cinema
+
+- Les voix et les sous-titres que vous aviez choisis pour un film ou une série avant la 0.2.2 sont peut-être à choisir de nouveau.
+- Les films et les épisodes téléchargés avant la 0.2.4 sont à télécharger de nouveau.
+- Quand quelqu’un d’autre s’est connecté, les téléchargements de la personne d’avant sont supprimés au démarrage suivant.
+
 ## 0.4.8
 
 ### Audio

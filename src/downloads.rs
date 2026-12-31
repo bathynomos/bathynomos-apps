@@ -2,6 +2,7 @@
 //! them without it.
 
 use std::collections::HashSet;
+use std::fs;
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -16,6 +17,7 @@ use bathynomos_kit::files;
 use bathynomos_kit::jellyfin::Account;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
+use uuid::Uuid;
 
 use crate::artwork::{Art, Gallery};
 use crate::directories::Directories;
@@ -196,6 +198,14 @@ pub fn open(kept_in: &Directories) -> io::Result<Arc<Downloads>> {
     let downloads = Downloads::new(kept_in.downloads(), || {})?;
     downloads.allow_metered(kept_in.mobile_data().is_allowed());
     downloads.films.follow_network();
+    let account = match files::read::<Account>(&kept_in.account()) {
+        Err(error) if !files::is_damage(&error) => {
+            warn!(%error, "films that nobody can watch may be left on this device");
+            return Ok(Arc::new(downloads));
+        }
+        account => account.ok().flatten(),
+    };
+    downloads.remove_others(account.as_ref());
     Ok(Arc::new(downloads))
 }
 
@@ -239,6 +249,31 @@ impl Downloads {
             account,
             directory: self.directory.clone(),
         }));
+    }
+
+    /// Removes those of all the viewers but this one, and nothing else that may be beside
+    /// them.
+    fn remove_others(&self, account: Option<&Account>) {
+        let directory = self.directory.clone();
+        let kept = account.and_then(|it| within(&directory, &it.session.viewer));
+        self.films.copies().write(move || {
+            let entries = match fs::read_dir(&directory) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+                entries => entries?,
+            };
+            for entry in entries {
+                let path = entry?.path();
+                let name = path.file_name().and_then(|name| name.to_str());
+                let is_of_viewer = name.is_some_and(|name| Uuid::parse_str(name).is_ok());
+                if is_of_viewer
+                    && Some(&path) != kept.as_ref()
+                    && let Err(error) = fs::remove_dir_all(path)
+                {
+                    warn!(%error, "films that nobody can watch are left on this device");
+                }
+            }
+            Ok(())
+        });
     }
 
     /// Copies a film, or an episode of a series.

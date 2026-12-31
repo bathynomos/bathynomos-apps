@@ -1673,8 +1673,8 @@ fn session_in(state: &Path) -> Result<Session, Box<dyn std::error::Error>> {
 fn a_joined_library_does_not_ask_for_what_home_leaves_out() -> TestResult {
     let (server, asked) = serve(blake)?;
     let state = tempfile::tempdir()?;
-    let account = serde_json::to_vec(&sign_in(server)?)?;
-    fs::write(state.path().join("account.json"), account)?;
+    let mut servers = Kept::new(state.path().to_owned()).servers();
+    servers.link(sign_in(server)?, None)?;
     let mut session = session_in(state.path())?;
     session.act(State::join_shelves);
     while asked.try_recv().is_ok() {}
@@ -1695,8 +1695,7 @@ fn a_joined_library_does_not_ask_for_what_home_leaves_out() -> TestResult {
     Ok(())
 }
 
-/// The server that was linked before there could be several is still there, and one
-/// that never answers keeps nobody waiting.
+/// One that never answers keeps nobody waiting.
 #[test]
 fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     let silent = TcpListener::bind("127.0.0.1:0")?;
@@ -1704,14 +1703,9 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     let state = tempfile::tempdir()?;
     let mut account = serde_json::to_value(sign_in(server)?)?;
     let file = |name: &str| state.path().join(name);
-    fs::write(file("account.json"), account.to_string())?;
-    assert_eq!(session_in(state.path())?.state.server_names(), ["Komga"]);
-    assert!(!file("account.json").exists());
-
-    let mut servers: Vec<serde_json::Value> =
-        serde_json::from_slice(&fs::read(file("servers.json"))?)?;
+    let answers = account.clone();
     account["address"] = json!(format!("http://{}", silent.local_addr()?));
-    servers.insert(0, json!({ "name": null, "account": account }));
+    let servers = [account, answers].map(|it| json!({ "name": null, "account": it }));
     fs::write(file("servers.json"), serde_json::to_vec(&servers)?)?;
     let mut session = session_in(state.path())?;
     let [silent_one, answers] = [0, 1].map(|at| session.state.servers()[at].0);
@@ -1745,18 +1739,17 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     assert_eq!(told.recv_timeout(Duration::from_secs(10))?, answers);
     drop(session);
 
-    // What was copied stays when the list of the servers is damaged.
+    // Nobody could see what was copied once the list of the servers is damaged. It stays
+    // when the list cannot be read this time: to read a directory fails, whoever runs this.
     let copy = file("books").join("copy");
     fs::create_dir_all(&copy)?;
-    fs::write(file("servers.json"), "[")?;
+    fs::remove_file(file("servers.json"))?;
+    fs::create_dir(file("servers.json"))?;
     assert!(session_in(state.path())?.state.servers().is_empty());
     assert!(copy.exists());
-    // Nor once the first of them is linked again.
-    fs::write(file("servers.json"), "[]")?;
-    session_in(state.path())?;
-    assert!(copy.exists());
-    fs::remove_file(file("servers.damaged"))?;
-    session_in(state.path())?;
+    fs::remove_dir(file("servers.json"))?;
+    fs::write(file("servers.json"), "[")?;
+    assert!(session_in(state.path())?.state.servers().is_empty());
     assert!(!copy.exists());
     Ok(())
 }
@@ -1767,9 +1760,8 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
 fn the_copies_leave_a_billed_network_alone() -> TestResult {
     let (server, asked) = serve(blake)?;
     let state = tempfile::tempdir()?;
-    let account = serde_json::to_value(sign_in(server)?)?;
-    fs::write(state.path().join("account.json"), account.to_string())?;
     let kept = Kept::new(state.path().to_owned());
+    kept.servers().link(sign_in(server)?, None)?;
     let open = || -> Result<Arc<Library>, Box<dyn std::error::Error>> {
         let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
         let store = Store::new(state.path().join("books"));

@@ -34,7 +34,7 @@ use server::{Answer, Request, give, serve};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn session() -> serde_json::Result<Session> {
-    serde_json::from_value(json!({ "viewer": "sam", "token": "secret" }))
+    serde_json::from_value(json!({ "viewer": "sam", "name": "sam", "token": "secret" }))
 }
 
 fn account(address: &str) -> serde_json::Result<Account> {
@@ -722,7 +722,8 @@ fn a_place_told_just_before_the_end_of_the_application_is_not_that_of_someone_el
 fn a_server_that_was_away_is_told_later_where_the_viewer_stopped() -> TestResult {
     let directory = tempfile::tempdir()?;
     let file = directory.path().join("owed.json");
-    let someone_else = serde_json::from_value(json!({ "viewer": "lea", "token": "" }))?;
+    let someone_else =
+        serde_json::from_value(json!({ "viewer": "lea", "name": "lea", "token": "" }))?;
     let before = owed(&file)?;
     note(&before, 300.0, 100.0)?;
     let turn = before.turn();
@@ -942,22 +943,6 @@ fn a_server_that_goes_away_during_a_film_is_told_later_where_it_was_left() -> Te
     owed.tell(&server, &session()?);
     assert_eq!(left_owed(&file)?, []);
     assert_eq!(server.mark(&session()?, "film")?, Mark::new(450.0, false));
-    Ok(())
-}
-
-#[test]
-fn a_place_of_a_version_that_kept_no_mark_is_not_lost() -> TestResult {
-    let directory = tempfile::tempdir()?;
-    let file = directory.path().join("owed.json");
-    let kept = r#"{"sam/film":{"position":300.0,"watched":false,"date":"2026-12-24T20:00:00Z"}}"#;
-    std::fs::write(&file, kept)?;
-    let owed = owed(&file)?;
-    let (server, told) = serve_place(600.0)?;
-    owed.tell(&server, &session()?);
-    assert_eq!(told.try_iter().count(), 0);
-    let known = Mark::new(600.0, false);
-    let left = owed.left(&session()?, "film", known);
-    assert_eq!(left, Some(LeftHere::Apart(300.0)));
     Ok(())
 }
 

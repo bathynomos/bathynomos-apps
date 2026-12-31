@@ -36,7 +36,6 @@ pub struct Known<P, M> {
     /// `None` once the server knows it.
     #[serde(flatten)]
     place: Option<P>,
-    #[serde(default = "Vec::new")]
     since: Vec<M>,
 }
 
@@ -283,14 +282,6 @@ mod tests {
             assert_eq!(is_last(&owed, if page == 1 { 10 } else { 11 }), Some(true));
             owed.pay("book", &Page { page }, Some(11))?;
         }
-        Ok(())
-    }
-
-    #[test]
-    fn what_was_owed_without_a_mark_is_not_known_to_be_the_last() -> Result<(), serde_json::Error> {
-        let known: Known<Page, u32> = serde_json::from_str(r#"{"page":4}"#)?;
-        assert_eq!(known.place, Some(Page { page: 4 }));
-        assert!(known.since.is_empty());
         Ok(())
     }
 }

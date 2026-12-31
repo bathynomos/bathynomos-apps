@@ -19,6 +19,18 @@ What a player notices in each version, the newest first.
 - The bar of what plays takes the colours of the cover. It has the title and the artist on two lines, and a button for the next song or chapter.
 - The player is clearer: a larger main button, what is left of a book between the times, and a button that adds the song to your list.
 
+### Reader
+
+- A series that you read with one page across the screen is shown a page at a time again, until you choose it again.
+- Servers that you linked before 0.4.6 have to be linked again, and books that you downloaded before 0.4.6 downloaded again.
+- The settings of Reader chosen before 0.4.6, such as how the text of novels is shown, have to be chosen again.
+
+### Cinema
+
+- The voices and the subtitles that you chose for a film or a series before 0.2.2 may have to be chosen again.
+- Films and episodes that you downloaded before 0.2.4 have to be downloaded again.
+- When someone else has signed in, the downloads of the one before are removed at the next start.
+
 ## 0.4.8
 
 ### Audio
