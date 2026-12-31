@@ -273,8 +273,8 @@
         <translation>Дозволити</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>Ваша музика залишиться на сервері.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Ваша музика залишиться на сервері. Завантаження буде видалено.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +314,8 @@
         <translation>Відтворити вміст цього USB-диска?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Відтворення зупиниться. Ваша музика залишиться на сервері.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Відтворення зупиниться. Ваша музика залишиться на сервері. Завантаження буде видалено.</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -371,6 +371,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>На вашому сервері немає музики. Можна підключити USB-диск із музикою чи аудіокнигами.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>На ваших серверах немає музики. Можна підключити USB-диск із музикою чи аудіокнигами.</translation>
     </message>
 </context>
 <context>

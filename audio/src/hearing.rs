@@ -5,6 +5,7 @@ use std::time::Duration;
 use bathynomos_kit::activity::{SessionDetails, Spent};
 use jiff::Timestamp;
 
+use crate::server::scoped::scope_of;
 use crate::track::Track;
 
 /// A song counts once half of it was heard, or this long, in seconds.
@@ -53,13 +54,13 @@ pub struct Hearing {
 }
 
 impl Hearing {
-    /// This song starts, maybe again. A server learns that its song stopped from the
-    /// next one, but not from one of the drives.
-    pub fn start(&mut self, track: &Track, since: Timestamp) -> Option<(Track, Heard)> {
+    /// This song starts, maybe again. A server learns that its song stopped from its
+    /// next one, but not from one of elsewhere.
+    pub fn start(&mut self, track: &Track, since: Timestamp) -> Vec<(Track, Heard)> {
         let current = self.current.as_ref();
         // The player can tell of a song that was left before it started.
         if current.is_some_and(|it| it.track == *track && it.heard == 0.0) {
-            return None;
+            return Vec::new();
         }
         let is_skipped = current.is_some_and(|it| it.track != *track && !it.is_counted);
         let left = self.stop();
@@ -78,10 +79,12 @@ impl Hearing {
             },
             spent: Spent::default(),
         });
-        match track.server() {
-            Some(_) => Some((track.clone(), Heard::Started(since))),
-            None => left,
-        }
+        let from = |track: &Track| scope_of(&track.song().id).map(ToOwned::to_owned);
+        let left = left.filter(|(left, _)| from(left) != from(track));
+        let started = track
+            .server()
+            .map(|_| (track.clone(), Heard::Started(since)));
+        left.into_iter().chain(started).collect()
     }
 
     /// The song is at this place, in seconds, and goes this much faster than it was
@@ -164,7 +167,13 @@ mod tests {
     const SINCE: Timestamp = Timestamp::UNIX_EPOCH;
 
     fn song(seconds: u64) -> Track {
+        song_of("ada", seconds)
+    }
+
+    /// Of a server of this owner.
+    fn song_of(owner: &str, seconds: u64) -> Track {
         let song = Song {
+            id: format!("{owner}/song"),
             length: Duration::from_secs(seconds),
             ..Song::default()
         };
@@ -182,7 +191,7 @@ mod tests {
     fn a_song_counts_once_half_of_it_was_heard() {
         let mut hearing = Hearing::default();
         let song = song(100);
-        let started = Some((song.clone(), Heard::Started(SINCE)));
+        let started = [(song.clone(), Heard::Started(SINCE))];
         assert_eq!(hearing.start(&song, SINCE), started);
         assert_eq!(hear(&mut hearing, 0, 49), []);
         // What the listener goes past is not heard.
@@ -207,7 +216,7 @@ mod tests {
         let mut hearing = Hearing::default();
         let song = song(100);
         hearing.start(&song, SINCE);
-        assert_eq!(hearing.start(&song, SINCE), None);
+        assert_eq!(hearing.start(&song, SINCE), []);
         hearing.reach(1.0, 1.0, SINCE);
         let stopped = Heard::Stopped(Duration::from_secs(1));
         assert_eq!(hearing.stop(), Some((song, stopped)));
@@ -240,13 +249,17 @@ mod tests {
     }
 
     #[test]
-    fn a_server_learns_that_the_drives_took_over() {
+    fn a_server_learns_that_another_place_took_over() {
         let mut hearing = Hearing::default();
-        let song = song(100);
-        hearing.start(&song, SINCE);
-        hearing.reach(1.0, 1.0, SINCE);
-        let stopped = Heard::Stopped(Duration::from_secs(1));
+        let (of_ada, of_bo) = (song(100), song_of("bo", 100));
         let of_drive = track(Song::default());
-        assert_eq!(hearing.start(&of_drive, SINCE), Some((song, stopped)));
+        let started = |song: &Track| (song.clone(), Heard::Started(SINCE));
+        let stopped = |song| (song, Heard::Stopped(Duration::from_secs(1)));
+        assert_eq!(hearing.start(&of_ada, SINCE), [started(&of_ada)]);
+        hearing.reach(1.0, 1.0, SINCE);
+        let heard = hearing.start(&of_bo, SINCE);
+        assert_eq!(heard, [stopped(of_ada), started(&of_bo)]);
+        hearing.reach(1.0, 1.0, SINCE);
+        assert_eq!(hearing.start(&of_drive, SINCE), [stopped(of_bo)]);
     }
 }

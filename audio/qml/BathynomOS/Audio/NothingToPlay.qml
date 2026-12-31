@@ -17,6 +17,8 @@ Column {
     function help(): string {
         if (trouble !== undefined)
             return qsTr("You can also plug in a USB drive with your music or your audiobooks.");
+        if (servers.length > 1)
+            return qsTr("Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.");
         if (servers.length > 0)
             return qsTr("Your server has no music. You can also plug in a USB drive with your music or your audiobooks.");
         return qsTr("Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.");

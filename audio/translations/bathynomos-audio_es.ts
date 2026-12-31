@@ -272,8 +272,8 @@
         <translation>Permitir</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>Tu música se queda en el servidor.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Tu música se queda en el servidor. Las descargas se eliminan.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -312,8 +312,8 @@
         <translation>¿Reproducir lo que hay en esta memoria USB?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>La reproducción se detendrá. Tu música se queda en el servidor.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>La reproducción se detendrá. Tu música se queda en el servidor. Las descargas se eliminan.</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -369,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Tu servidor no tiene música. También puedes conectar una memoria USB con tu música o tus audiolibros.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Tus servidores no tienen música. También puedes conectar una memoria USB con tu música o tus audiolibros.</translation>
     </message>
 </context>
 <context>

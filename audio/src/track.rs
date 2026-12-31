@@ -66,6 +66,14 @@ impl Track {
         }
     }
 
+    /// Whether it plays without the server that has it.
+    pub fn is_copied(&self) -> bool {
+        match &self.0.source {
+            Source::Drive(_) => false,
+            Source::Server(_, copies, _) => copies.of(&self.song().id).is_some(),
+        }
+    }
+
     /// What the player opens. That of a server can let anyone in: it must not be
     /// written down.
     pub fn address(&self) -> String {

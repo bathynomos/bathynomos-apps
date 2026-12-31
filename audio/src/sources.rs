@@ -60,6 +60,8 @@ struct Shelves {
     servers: Vec<Served>,
     /// The songs of the drives that the listener put in their list.
     list: Vec<String>,
+    /// The songs that are played from another server, with what it calls them.
+    twins: Vec<(String, String)>,
 }
 
 /// A server that is read.
@@ -236,7 +238,7 @@ impl Shared {
     fn change_if(&self, change: impl FnOnce(&mut Shelves) -> bool) {
         let mut shelves = self.lock();
         if change(&mut shelves) {
-            self.tell_of(&shelves);
+            self.tell_of(&mut shelves);
         }
     }
 
@@ -286,7 +288,10 @@ impl Shared {
 
     fn follow_copies(&self) {
         self.change_if(|shelves| {
-            let mut is_new = false;
+            let is_copied = |song: &str| self.copies.of(song).is_some();
+            let mut twins = shelves.twins.iter();
+            // It is to be played from where it was copied.
+            let mut is_new = twins.any(|(song, twin)| is_copied(song) && !is_copied(twin));
             for served in &mut shelves.servers {
                 let kept = served.kept(&self.copies);
                 is_new |= served.shelf.kept != kept;
@@ -328,12 +333,14 @@ impl Shared {
     }
 
     /// Under the lock, so that what is told last is what there is.
-    fn tell_of(&self, shelves: &Shelves) {
+    fn tell_of(&self, shelves: &mut Shelves) {
         // A server may answer before the drives are read, which takes less time.
         if let Some(drives) = &shelves.drives {
             let servers: Vec<_> = shelves.servers.iter().map(|it| &it.shelf).collect();
+            let records = Records::join(drives, &servers, &shelves.list);
+            shelves.twins = records.twins_on_servers();
             (self.tell)(Told::Records {
-                records: Box::new(Records::join(drives, &servers, &shelves.list)),
+                records: Box::new(records),
                 awaits_server: shelves.servers.iter().any(|it| it.is_awaited),
             });
         }

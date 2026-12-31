@@ -272,8 +272,8 @@
         <translation>Tillåt</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>Din musik finns kvar på servern.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Din musik finns kvar på servern. Nedladdningarna tas bort.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -312,8 +312,8 @@
         <translation>Spela upp det som finns på USB-enheten?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Uppspelningen stoppas. Din musik finns kvar på servern.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Uppspelningen stoppas. Din musik finns kvar på servern. Nedladdningarna tas bort.</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -369,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Servern har ingen musik. Du kan också ansluta en USB-enhet med din musik eller dina ljudböcker.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Servrarna har ingen musik. Du kan också ansluta en USB-enhet med din musik eller dina ljudböcker.</translation>
     </message>
 </context>
 <context>

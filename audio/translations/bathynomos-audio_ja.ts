@@ -271,8 +271,8 @@
         <translation>許可</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>音楽はサーバーに残ります。</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>音楽はサーバーに残ります。ダウンロードは削除されます。</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -310,8 +310,8 @@
         <translation>このUSBメモリーの中身を再生しますか？</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>再生が停止します。音楽はサーバーに残ります。</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>再生が停止します。音楽はサーバーに残ります。ダウンロードは削除されます。</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -367,6 +367,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>サーバーに音楽がありません。音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>どのサーバーにも音楽がありません。音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
     </message>
 </context>
 <context>

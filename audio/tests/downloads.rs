@@ -131,8 +131,12 @@ fn reply(mut stream: TcpStream, shelf: &SharedShelf) -> std::io::Result<()> {
             give(&mut stream, "application/json", &words)
         }
         "/rest/search3" => {
-            let songs = ["one", "two"]
-                .map(|id| json!({ "id": id, "title": id, "album": "Tides", "albumId": "tides" }));
+            let songs = [("one", 1), ("two", 2)].map(|(id, track)| {
+                json!({
+                    "id": id, "title": id, "track": track,
+                    "album": "Tides", "albumId": "tides", "displayAlbumArtist": "Ada"
+                })
+            });
             let is_first = query.contains("songOffset=0");
             let songs = if is_first { &songs[..] } else { &[] };
             let songs = answer("ok", "searchResult3", json!({ "song": songs }));
@@ -538,6 +542,10 @@ fn each_listener_has_their_own_downloads() -> TestResult {
     };
     let copies = of_ada.downloads.copies();
     copies.keep_playlists(&ada.owner(), vec![night.clone()]);
+    // Signed in again, with another token.
+    of_ada.downloads.be([&account_of("ada", &address)?, &bo]);
+    wait(|| is_done(&of_ada, "one"));
+    wait(|| copies.playlists(&ada.owner()) == [night.clone()]);
     of_ada.downloads.be([&bo]);
     assert!(of_ada.of("one").is_none() && of_ada.songs().is_empty());
     of_bo.add(vec![song("other")]);
@@ -547,12 +555,15 @@ fn each_listener_has_their_own_downloads() -> TestResult {
     assert!(of_bo.songs().is_empty() && of_bo.cover("cover-other").is_none());
     of_bo.add(vec![song("third")]);
     assert_eq!(progress(&of_bo, "third"), None);
-    // Signed in again, with another token.
-    of_ada.downloads.be([&account_of("ada", &address)?]);
-    wait(|| is_done(&of_ada, "one"));
-    assert_eq!(of_ada.songs(), ["one"]);
-    assert_eq!(copies.playlists(&ada.owner()), [night]);
-    assert_eq!(copies.playlists(&bo.owner()), []);
+    // Nothing is left of those who have left.
+    let downloads = directory.path();
+    let left = || fs::read_dir(downloads).map_or(0, Iterator::count);
+    wait(|| left() == 0);
+    of_ada.downloads.be([&ada]);
+    of_ada.add(vec![song("other")]);
+    wait(|| is_done(&of_ada, "other"));
+    assert_eq!(of_ada.songs(), ["other"]);
+    assert_eq!(copies.playlists(&ada.owner()), []);
     Ok(())
 }
 
@@ -941,5 +952,39 @@ fn a_server_that_refuses_the_listener_is_left_without_the_others() -> TestResult
     assert_eq!(stage.browsing.setting(), Setting::Server(0));
     until(&mut stage, &news, |stage| !stage.awaits_server())?;
     assert!(is_all_done(&stage));
+    Ok(())
+}
+
+#[test]
+fn an_album_that_two_servers_have_is_the_one_that_was_copied() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let shelves = [shelf(sound(3)), shelf(sound(7))];
+    let ada = account(&serve(&shelves[0])?)?;
+    let bo = account_of("Bo", &serve(&shelves[1])?)?;
+    let (mut stage, news) = at_the_album(directory.path(), &bo)?;
+    touch(&mut stage, BUTTON);
+    until(&mut stage, &news, is_all_done)?;
+    drop(stage);
+    // To have them in the other order.
+    fs::remove_file(directory.path().join("kept").join(KEPT))?;
+
+    let (mut stage, news) = start(directory.path(), &[&ada, &bo])?;
+    until(&mut stage, &news, is_all_done)?;
+    assert_eq!(stage.browsing.records().albums().len(), 1);
+    let song = named(&bo, "one");
+    assert!(stage.browsing.records().find(&song).is_some());
+    let copies = directory.path().join("downloads");
+    let listeners = || fs::read_dir(&copies).map_or(0, Iterator::count);
+    assert_eq!(listeners(), 1);
+
+    touch(&mut stage, Target::Entry(Section::Settings));
+    touch(&mut stage, Target::Setting(Setting::Server(1)));
+    stage.press(Button::Right);
+    stage.press(Button::Confirm);
+    until(&mut stage, &news, |stage| {
+        stage.browsing.records().find(&song).is_none()
+    })?;
+    assert_eq!(stage.browsing.records().albums().len(), 1);
+    wait(|| listeners() == 0);
     Ok(())
 }

@@ -272,8 +272,8 @@
         <translation>Toestaan</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>Je muziek blijft op de server.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Je muziek blijft op de server. De downloads worden verwijderd.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -312,8 +312,8 @@
         <translation>Afspelen wat er op deze USB-stick staat?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Het afspelen stopt. Je muziek blijft op de server.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Het afspelen stopt. Je muziek blijft op de server. De downloads worden verwijderd.</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -369,6 +369,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Je server heeft geen muziek. Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Je servers hebben geen muziek. Je kunt ook een USB-stick met je muziek of luisterboeken aansluiten.</translation>
     </message>
 </context>
 <context>

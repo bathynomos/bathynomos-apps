@@ -273,8 +273,8 @@
         <translation>Разрешить</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>Ваша музыка останется на сервере.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Ваша музыка останется на сервере. Загрузки будут удалены.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +314,8 @@
         <translation>Воспроизвести то, что есть на этом USB-накопителе?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Воспроизведение остановится. Ваша музыка останется на сервере.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Воспроизведение остановится. Ваша музыка останется на сервере. Загрузки будут удалены.</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -371,6 +371,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>На сервере нет музыки. Можно также подключить USB-накопитель с музыкой или аудиокнигами.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>На серверах нет музыки. Можно также подключить USB-накопитель с музыкой или аудиокнигами.</translation>
     </message>
 </context>
 <context>

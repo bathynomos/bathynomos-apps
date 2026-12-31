@@ -431,12 +431,20 @@ impl Downloads {
     }
 
     /// Tells of the downloads of these listeners, once they are read, and goes on with
-    /// those that are not whole.
+    /// those that are not whole. Those of the others are removed.
     pub fn be<'a>(&self, accounts: impl IntoIterator<Item = &'a Account>) {
         let accounts: Vec<_> = accounts.into_iter().map(|it| (it.owner(), it)).collect();
         for (owner, songs) in &*lock(&self.each) {
-            if accounts.iter().all(|(it, _)| it != owner) {
+            let has_left = accounts.iter().all(|(it, _)| it != owner);
+            if has_left && songs.copies().read(|state| state.owner().is_some()) {
                 songs.be(None);
+                let home = self.copies.place_of(owner).home();
+                songs
+                    .copies()
+                    .write(move || match fs::remove_dir_all(home) {
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                        removed => removed,
+                    });
             }
         }
         for (owner, account) in accounts {

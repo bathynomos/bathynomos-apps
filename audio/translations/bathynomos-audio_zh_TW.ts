@@ -271,8 +271,8 @@
         <translation>允許</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>您的音樂仍在伺服器上。</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>您的音樂仍在伺服器上。下載內容會移除。</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -310,8 +310,8 @@
         <translation>要播放此 USB 隨身碟中的內容嗎？</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>播放會停止。您的音樂仍在伺服器上。</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>播放會停止。您的音樂仍在伺服器上。下載內容會移除。</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -367,6 +367,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>伺服器上沒有音樂。也可以插入存有音樂或有聲書的 USB 隨身碟。</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>各伺服器上都沒有音樂。也可以插入存有音樂或有聲書的 USB 隨身碟。</translation>
     </message>
 </context>
 <context>

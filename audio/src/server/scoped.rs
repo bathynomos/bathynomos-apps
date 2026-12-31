@@ -31,6 +31,7 @@ impl<S: Server> Scoped<S> {
         let name_in = name
             .strip_prefix(&*self.scope)
             .and_then(|it| it.strip_prefix('/'));
+        debug_assert!(name_in.is_some(), "it is of another server");
         name_in.unwrap_or(name)
     }
 
@@ -119,8 +120,6 @@ mod tests {
         assert_eq!(name, "ada/al/42");
         assert_eq!(scope_of(&name), Some("ada"));
         assert_eq!(server.inside(&name), "al/42");
-        // Not one of its own.
-        assert_eq!(server.inside("adam/42"), "adam/42");
         assert_eq!(scope_of("42"), None);
     }
 }

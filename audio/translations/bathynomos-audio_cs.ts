@@ -273,8 +273,8 @@
         <translation>Povolit</translation>
     </message>
     <message>
-        <source>Your music stays on the server.</source>
-        <translation>Vaše hudba zůstane na serveru.</translation>
+        <source>Your music stays on the server. The downloads are removed.</source>
+        <translation>Vaše hudba zůstane na serveru. Stažené soubory se odeberou.</translation>
     </message>
     <message>
         <source>Sign out</source>
@@ -314,8 +314,8 @@
         <translation>Přehrát obsah tohoto USB disku?</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server.</source>
-        <translation>Přehrávání se zastaví. Vaše hudba zůstane na serveru.</translation>
+        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
+        <translation>Přehrávání se zastaví. Vaše hudba zůstane na serveru. Stažené soubory se odeberou.</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -371,6 +371,10 @@
     <message>
         <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
         <translation>Na vašem serveru žádná hudba není. Můžete také připojit USB disk se svou hudbou nebo audioknihami.</translation>
+    </message>
+    <message>
+        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
+        <translation>Na vašich serverech žádná hudba není. Můžete také připojit USB disk se svou hudbou nebo audioknihami.</translation>
     </message>
 </context>
 <context>

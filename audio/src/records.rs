@@ -177,15 +177,24 @@ const FACES: usize = 4;
 
 impl Records {
     /// What the drives and the servers have, together. A song that several have is
-    /// played from a drive, or else from the first server. `list` has the songs of the
-    /// drives that the listener put in their list.
+    /// played from a drive, or else from the server that it was copied from, or from the
+    /// first one. `list` has the songs of the drives that the listener put in their list.
     pub fn join(drives: &Shelf, servers: &[&Shelf], list: &[String]) -> Self {
         let mut tracks = drives.tracks.clone();
         let mut twins = Twins::default();
-        for server in servers {
-            let theirs = || server.tracks.iter().chain(&server.kept);
-            let found = twins_in(&tracks, theirs());
-            let alone = theirs().filter(|track| !found.songs.contains_key(&track.song().id));
+        let all_of = |server: &Shelf, are_copied: bool| {
+            let all = server.tracks.iter().chain(&server.kept);
+            let theirs = all.filter(|track| track.is_copied() == are_copied);
+            theirs.cloned().collect::<Vec<_>>()
+        };
+        let turns = [true, false].into_iter();
+        let turns = turns.flat_map(|are_copied| servers.iter().map(move |it| (it, are_copied)));
+        for (server, are_copied) in turns {
+            let theirs = all_of(server, are_copied);
+            let found = twins_in(&tracks, theirs.iter());
+            let alone = theirs
+                .iter()
+                .filter(|track| !found.songs.contains_key(&track.song().id));
             tracks.extend(alone.cloned());
             twins.songs.extend(found.songs);
             twins.shelves.extend(found.shelves);
@@ -412,6 +421,15 @@ impl Records {
             songs.insert(0, id.clone());
         }
         songs
+    }
+
+    /// The songs of a server that are played from another one, with what that one
+    /// calls them.
+    pub fn twins_on_servers(&self) -> Vec<(String, String)> {
+        let is_on_server = |song: &str| self.find(song).is_some_and(|it| it.server().is_some());
+        let twins = self.twins.iter().filter(|(_, twin)| is_on_server(twin));
+        let twins = twins.map(|(song, twin)| (song.clone(), twin.clone()));
+        twins.collect()
     }
 
     /// Whether the listener put this song in their list.
