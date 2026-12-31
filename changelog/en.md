@@ -11,7 +11,7 @@ What a player notices in each version, the newest first.
 
 ### Audio
 
-- Music is now called Audio, and plays your audiobooks too. On Android it is a new application: install it, then uninstall Music.
+- Music is now called Audio, and plays your audiobooks too. It is a new application: install it, link your server and download your music again, then remove Music.
 - M4B files, and what is in a directory named “Audiobooks”, have a page of their own, with their chapters. Each book starts again where you stopped, at the speed you chose for it.
 - To fall asleep to a book: the timer lowers the sound, then stops, after 15 minutes to an hour, or at the end of the chapter.
 - Albums, artists and playlists are now together under Music, with a page of all your songs.
@@ -25,6 +25,7 @@ What a player notices in each version, the newest first.
 - A comic read from Komga, Kavita or a catalogue comes far ahead of you, several pages at once: a slow server no longer makes you wait at each page. On mobile data, only the pages near yours come.
 - Turning the pages of a comic fast, even one that you downloaded, no longer leaves you waiting: the pages that you pass are let go, and the one where you stop comes first.
 - Going back in a comic is as fast as going forward.
+- Your books are downloaded in the order in which you asked for them.
 - “Text”, over a novel, is now called “Font and size”.
 - Reader no longer has a version of its own for Kindle e-readers: BathynomOS Paper, a system for them, takes its place.
 - The libraries of Komga that are named after a kind are in the order novels, comics, manga.

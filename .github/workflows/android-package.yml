@@ -185,10 +185,9 @@ jobs:
         with:
           image: system-images;android-35;google_apis;x86_64
           device: pixel_6
-      - run: |
-          files=("$FILE")
-          [ ! -e released.apk ] || files=(released.apk "$FILE")
-          packaging/android/check-update.sh "io.github.bathynomos.${APPLICATION#bathynomos-}" pictures "${files[@]}"
+      - run: >-
+          packaging/android/check-update.sh "io.github.bathynomos.${APPLICATION#bathynomos-}"
+          pictures "$FILE" ${{ hashFiles('released.apk') && 'released.apk' }}
       - if: failure()
         run: cat "$RUNNER_TEMP/emulator.log"
       - if: always()

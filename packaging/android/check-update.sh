@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
-# Checks that files of an application open on a phone, each installed over the one
-# before, as its updates are.
-# Usage: check-update.sh <application> <directory for the pictures of the screen> <file>...
+# Checks that an application opens on a phone, installed over an earlier version
+# that was opened, as its updates are.
+# Usage: check-update.sh <application> <directory for the pictures of the screen> <file> [earlier file]
 set -euo pipefail
 
 application=$1
 pictures=$2
-shift 2
+file=$3
+earlier=${4-}
 launcher=LAUNCHER
 source "$(dirname "$0")/emulator.sh"
 
-for file in "$@"; do
-  adb install -r "$file"
-  version=$(adb shell dumpsys package "$application" | sed --quiet 's/^ *versionName=//p' | head -n 1)
+# start <file>
+start() {
+  adb install -r "$1"
   activity=$(adb shell cmd package resolve-activity --brief -c "android.intent.category.$launcher" "$application" | tail -n 1)
   activity=${activity#*/}
   open
-  runs 20 || fail "$version does not open"
-  picture "$version"
-  is_sound
-done
+}
+
+if [ -n "$earlier" ]; then
+  start "$earlier"
+  sleep 20
+  picture earlier
+  # What the earlier version does wrong, this one may repair.
+  adb logcat -b crash -c
+fi
+start "$file"
+runs 20 || fail 'it does not open'
+picture updated
+is_sound
