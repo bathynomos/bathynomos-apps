@@ -15,7 +15,7 @@ use url::form_urlencoded::Serializer;
 
 use super::{
     Error, Moment, Playlist, Result, Row, SONGS_PER_REQUEST, all_pages, is_picture, is_said,
-    picture,
+    picture, without_address,
 };
 use crate::library::{ALBUMS_PER_ROW, Clue, Song};
 use crate::lyrics::Lyrics;
@@ -136,14 +136,6 @@ fn unless_missing(error: http::Error) -> http::Error {
     match error {
         http::Error::Missing => http::Error::AnotherServer,
         error => error,
-    }
-}
-
-/// The error, unless it would write the address down, with the token in it.
-fn without_address(error: ureq::Error) -> http::Error {
-    match error {
-        ureq::Error::BadUri(_) => http::Error::AnotherServer,
-        error => error.into(),
     }
 }
 

@@ -9,6 +9,12 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 - Le rond des interrupteurs est bien centré.
 - Le clavier à l’écran propose plus de lettres accentuées quand vous en maintenez une. En allemand et en tchèque, il commence en QWERTZ.
 
+### Audio
+
+- Audio lit les podcasts. Cherchez-en un par son nom, ou tapez son adresse, et ses nouveaux épisodes arrivent tout seuls.
+- Ce qui est sorti depuis que vous suivez un podcast est sur sa page et à l’accueil tant que vous ne l’avez pas écouté. Vous reprenez chaque épisode là où vous vous étiez arrêté.
+- Les épisodes se téléchargent, pour les écouter partout.
+
 ## 0.4.9
 
 ### Audio

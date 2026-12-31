@@ -50,7 +50,7 @@ impl Books {
     /// These are the books that there are. What was read of them still holds.
     pub fn renew(&mut self, records: &Records) {
         let mut before = std::mem::take(&mut self.books);
-        let books = records.books().iter().map(|album| {
+        let books = records.readings().iter().map(|album| {
             let files = album.songs.iter().map(|song| &song.id);
             let known = before.remove(&album.id).filter(|known| {
                 let known = known.book.files().iter().map(|file| &file.id);
@@ -82,7 +82,7 @@ impl Books {
         if self.stops.is_empty() {
             return;
         }
-        for album in records.books() {
+        for album in records.readings() {
             let stop = album
                 .songs
                 .first()
@@ -204,10 +204,14 @@ impl Books {
 
     /// The places in the records of those that the listener is in, the last one first.
     pub fn under_way(&self, records: &Records) -> Vec<usize> {
-        let books = records.books().iter().enumerate();
-        let mut under_way: Vec<_> = books
-            .filter(|(_, album)| self.heard(album).is_some())
-            .filter_map(|(place, album)| Some((self.bookmark(album)?.place.heard, place)))
+        let bookmarks = self.bookmarks.iter();
+        let mut under_way: Vec<_> = bookmarks
+            .filter_map(|(id, bookmark)| {
+                let place = records.reading_of(id)?;
+                let album = records.readings().get(place).filter(|it| it.id == *id)?;
+                self.heard(album)?;
+                Some((bookmark.place.heard, place))
+            })
             .collect();
         under_way.sort_by(|one, other| other.cmp(one));
         under_way.into_iter().map(|(_, place)| place).collect()

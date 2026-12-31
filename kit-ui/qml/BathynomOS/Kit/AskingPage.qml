@@ -4,7 +4,8 @@ import BathynomOS.Kit
 
 // Asks for what a server needs: its "address", then the "name" and the "password" of
 // an account there, "their-name" for someone who is invited, the "server-name"
-// that it is to be given, or its second address, "away" from home.
+// that it is to be given, its second address, "away" from home, or
+// the name or the address of a "podcast".
 TypingView {
     id: root
 
@@ -36,6 +37,8 @@ TypingView {
             return whose !== "" ? qsTr("What is the password of %1?").arg(whose) : qsTr("What is the password?");
         case "server-name":
             return qsTr("What do you want to call this server?");
+        case "podcast":
+            return qsTr("Which podcast do you want to add?");
         case "away":
             return qsTr("What is the address of this server away from home?");
         default:
@@ -45,6 +48,8 @@ TypingView {
     help: {
         if (question === "address")
             return examples;
+        if (question === "podcast")
+            return qsTr("Its name, or the address of its feed.");
         if (question === "away")
             return qsTr("The one it has on Tailscale, for example. Leave it empty if there is none.");
         if (question !== "name" || server === "")

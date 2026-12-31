@@ -9,7 +9,8 @@ Usage: walk.py [cinema|reader|audio]...
 A line of a walk presses a button (up, down, left, right, a, b, y, menu), as many
 times as it says, or waits for a text to be on the screen (see), to have left it
 (gone), or to have nothing that scrolls go over it (clear). `size` changes the size of
-the window, such as 412x500, and `tap` puts a finger on a text. The last line leaves the application."""
+the window, such as 412x500, `tap` puts a finger on a text, and `type` has a keyboard
+type one, where `$FEED` is the address of a podcast. The last line leaves the application."""
 
 import json
 import os
@@ -79,7 +80,8 @@ def reader(directory, state):
 
 
 def audio(directory, state):
-    """With two albums of three songs, and a book of three chapters, on a drive."""
+    """With two albums of three songs, and a book of three chapters, on a drive. There is
+    a podcast of two episodes nearby."""
     (directory / "music").mkdir()
     marks = "".join(f"[CHAPTER]\nTIMEBASE=1/1\nSTART={at * 18000}\nEND={at * 18000 + 18000}\ntitle=Part {at + 1}\n"
                     for at in range(3))
@@ -91,7 +93,24 @@ def audio(directory, state):
             ffmpeg("-f", "lavfi", "-i", "sine=duration=120", "-metadata", f"title=Song {album}-{song}",
                    "-metadata", f"album=Album {album}", "-metadata", f"artist=Artist {album}",
                    "-metadata", f"track={song}", str(directory / "music" / f"{album}{song}.flac"))
-    return [str(directory / "music")], None
+    podcast = directory / "podcast"
+    podcast.mkdir()
+    # What is played as it comes tells what it has first.
+    ffmpeg("-i", str(directory / "music" / "lantern.m4b"), "-c", "copy", "-movflags", "+faststart",
+           str(podcast / "episode.m4a"))
+    server = subprocess.Popen([sys.executable, "-u", "-m", "http.server", "0", "--bind", "127.0.0.1",
+                               "--directory", str(podcast)],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    root = f"http://127.0.0.1:{server.stdout.readline().split()[5]}"
+    episodes = "".join(f"<item><title>Night {number}</title><guid>{number}</guid>"
+                       f"<pubDate>0{number} Dec 2025 10:00:00 +0000</pubDate>"
+                       f'<enclosure url="{root}/episode.m4a" type="audio/mp4" length="1"/>'
+                       "<itunes:duration>54000</itunes:duration></item>" for number in (2, 1))
+    (podcast / "feed.xml").write_text(
+        '<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>'
+        f"<title>Harbour</title><description>By the sea.</description>{episodes}</channel></rss>")
+    os.environ["FEED"] = f"{root}/feed.xml"
+    return [str(directory / "music")], server
 
 
 def walk(application, prepare, driver, libraries, display, directory):

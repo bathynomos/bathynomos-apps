@@ -25,7 +25,7 @@ Card {
 
     component Missing: PathShape {
         anchors.centerIn: parent
-        path: KitIcons.path(root.icon)
+        path: KitIcons.path(root.icon) || Icons.path(root.icon)
         drawingSize: Icons.viewBoxSize
         size: Math.min(root.metrics.emptyStateIcon, parent.width / 3)
         color: Tokens.textTertiary

@@ -8,10 +8,10 @@ use super::audio::ffi::Audio;
 use crate::options::{Choice, Deed, Subject};
 
 impl Audio {
-    /// What it is `about` (`artist`, `album`, `playlist` or `song`), its `title`, unless
-    /// it has none, the `artist` of a song, a `cover`, and how many songs it has
+    /// What it is `about` (`artist`, `album`, `playlist`, `song` or `episode`), its `title`, unless
+    /// it has none, the `artist` of a song, or the podcast of an episode, a `cover`, and how many songs it has
     /// (`count`); the `choices` (`next`, `queue`, `list`, `unlist`,
-    /// `download`, `cancel`, `remove`, `album` or `artist`), and the one that has the `focus`. Empty while they are not open.
+    /// `download`, `cancel`, `remove`, `mark`, `unmark`, `album`, `artist` or `podcast`), and the one that has the `focus`. Empty while they are not open.
     pub fn options(&self) -> Described {
         let browsing = &self.rust().stage.browsing;
         let Some(options) = browsing.options() else {
@@ -22,17 +22,20 @@ impl Audio {
             Subject::Album => "album",
             Subject::Playlist => "playlist",
             Subject::Song => "song",
+            Subject::Episode => "episode",
         };
         let first = options.tracks.first();
         let song = first.filter(|_| options.about == Subject::Song);
         let artist = song.and_then(|track| track.song().artist.as_deref());
+        let podcast = first.filter(|_| options.about == Subject::Episode);
+        let podcast = podcast.and_then(|track| track.song().album.as_deref());
         let cover = first.and_then(|track| browsing.records().face_of_song(track.song()));
         let cover = cover.map(cover_of);
         let choices: Vec<_> = options.choices.all().iter().map(name).collect();
         Described::default()
             .text("about", about)
             .text_if("title", options.title.as_deref())
-            .text_if("artist", artist)
+            .text_if("artist", artist.or(podcast))
             .text_if("cover", cover.as_deref())
             .number("count", options.tracks.len())
             .texts("choices", &choices)
@@ -51,6 +54,9 @@ fn name(choice: &Choice) -> String {
         Choice::Download(Deed::Remove) => "remove",
         Choice::Album => "album",
         Choice::Artist => "artist",
+        Choice::Mark(true) => "mark",
+        Choice::Mark(false) => "unmark",
+        Choice::Podcast => "podcast",
     };
     name.to_owned()
 }

@@ -2,9 +2,12 @@
 //! the music, and what is copied from those. Nothing here decodes a sound.
 
 pub mod book;
+pub mod directory;
 pub mod downloads;
+pub mod feed;
 pub mod library;
 pub mod listing;
 pub mod lyrics;
+pub mod podcasts;
 pub mod server;
 pub mod timer;

@@ -1,6 +1,6 @@
 //! What a name that is typed finds.
 
-use bathynomos_audio_core::library::{Artist, Library};
+use bathynomos_audio_core::library::{Album, Artist, Library};
 use bathynomos_kit::words::{has_word, words_of};
 
 /// The most of each that is found: past them, another letter is faster.
@@ -17,12 +17,20 @@ pub struct Names {
     songs: Vec<(usize, usize, String)>,
     /// The title of each, then its author.
     books: Vec<(String, String)>,
+    /// The title of each, then its podcast.
+    episodes: Vec<(String, String)>,
+    podcasts: Vec<(String, String)>,
 }
 
 impl Names {
-    pub fn of(library: &Library, books: &Library, artists: &[Artist]) -> Self {
+    pub fn of(library: &Library, artists: &[Artist], books: &[Album], episodes: &[Album]) -> Self {
         let albums = library.albums.iter();
         let words = |name: &Option<String>| words_of(name.as_deref().unwrap_or_default());
+        let works = |albums: &[Album]| {
+            let albums = albums.iter();
+            let names = albums.map(|it| (words(&it.title), words(&it.artist)));
+            names.collect()
+        };
         let songs = albums.clone().enumerate().flat_map(|(place, album)| {
             let songs = album.songs.iter().enumerate();
             songs.map(move |(song, it)| (place, song, words_of(&it.title)))
@@ -30,15 +38,18 @@ impl Names {
         Self {
             artists: artists.iter().map(|it| words_of(&it.name)).collect(),
             songs: songs.collect(),
-            albums: albums
-                .map(|it| (words(&it.title), words(&it.artist)))
-                .collect(),
-            books: books
-                .albums
-                .iter()
-                .map(|it| (words(&it.title), words(&it.artist)))
-                .collect(),
+            albums: works(&library.albums),
+            books: works(books),
+            episodes: works(episodes),
+            podcasts: Vec::new(),
         }
+    }
+
+    /// The titles and the authors of the podcasts, in their order.
+    pub fn learn_podcasts<'a>(&mut self, all: impl Iterator<Item = (&'a str, Option<&'a str>)>) {
+        let all =
+            all.map(|(title, author)| (words_of(title), words_of(author.unwrap_or_default())));
+        self.podcasts = all.collect();
     }
 
     /// Those whose name has a word that starts as `text`, which is as [`words_of`]
@@ -56,6 +67,17 @@ impl Names {
     /// The same among the books.
     pub fn books(&self, text: &str) -> Vec<usize> {
         works(&self.books, text)
+    }
+
+    pub fn podcasts(&self, text: &str) -> Vec<usize> {
+        works(&self.podcasts, text)
+    }
+
+    /// Those with such a title, by their places after the books.
+    pub fn episodes(&self, text: &str) -> Vec<usize> {
+        let ranks = self.episodes.iter().map(|(title, _)| rank(title, text));
+        let episodes = best(ranks.enumerate(), MOST_CARDS).into_iter();
+        episodes.map(|place| self.books.len() + place).collect()
     }
 
     pub fn songs(&self, text: &str) -> Vec<(usize, usize)> {

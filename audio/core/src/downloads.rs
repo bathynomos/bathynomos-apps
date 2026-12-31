@@ -22,6 +22,7 @@ use crate::library::Song;
 use crate::listing::Listing;
 use crate::lyrics::Lyrics;
 use crate::server::account::{Account, KEPT};
+use crate::server::feeds::{self, Feeds};
 use crate::server::keys::Keyring;
 use crate::server::scoped::scope_of;
 use crate::server::{Error, Server, Trouble};
@@ -29,6 +30,8 @@ use place::{Place, safe};
 
 /// The directory of the keys of the servers.
 const KEYS: &str = "keys";
+/// That of the podcasts which the listener follows.
+const PODCASTS: &str = "podcasts";
 
 /// What is remembered of a song.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -40,7 +43,8 @@ struct Copied {
 
 #[derive(Clone)]
 struct Listener {
-    account: Account,
+    /// `None` for the podcasts, which are of no server.
+    account: Option<Account>,
     place: Place,
     server: Arc<dyn Server>,
     /// The most that a cover is wide, in pixels.
@@ -335,9 +339,9 @@ impl Copies {
 
     /// Removes those of the listeners who have left. None of these is to be copied yet.
     fn remove_others<'a>(&self, accounts: impl Iterator<Item = &'a Account>) -> io::Result<()> {
-        let kept: Vec<_> = accounts
-            .map(|it| self.place_of(&it.owner()).home())
-            .collect();
+        let owners = accounts.map(|it| it.owner());
+        let owners = owners.chain([feeds::OWNER.to_owned()]);
+        let kept: Vec<_> = owners.map(|it| self.place_of(&it).home()).collect();
         let entries = match fs::read_dir(&self.directory) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
             entries => entries?,
@@ -399,6 +403,7 @@ pub struct Downloads {
     report: Mutex<Arc<dyn Fn() + Send + Sync>>,
     allows_metered: AtomicBool,
     keys: Keyring,
+    feeds: Arc<Feeds>,
     cover_width: u32,
 }
 
@@ -406,7 +411,8 @@ pub struct Downloads {
 /// keeps is in `state`, the servers too. No cover is wider than `cover_width`, in pixels.
 pub fn open(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Downloads> {
     let keys = Keyring::new(state.join(KEYS));
-    let downloads = Downloads::new(directory, cover_width, keys);
+    let feeds = Arc::new(Feeds::open(state.join(PODCASTS)));
+    let downloads = Downloads::new(directory, cover_width, keys, feeds);
     downloads.allow_metered(MobileData::new(state).is_allowed());
     let servers = Servers::<Account>::open(state.join(KEPT));
     let accounts = || servers.all().iter().map(|it| &it.account);
@@ -427,7 +433,7 @@ pub fn of_process(state: &Path, directory: PathBuf, cover_width: u32) -> Arc<Dow
 
 impl Downloads {
     /// Those of nobody yet. No cover is wider than `cover_width`, in pixels.
-    pub fn new(directory: PathBuf, cover_width: u32, keys: Keyring) -> Self {
+    pub fn new(directory: PathBuf, cover_width: u32, keys: Keyring, feeds: Arc<Feeds>) -> Self {
         Self {
             copies: Copies {
                 directory,
@@ -437,6 +443,7 @@ impl Downloads {
             report: Mutex::new(Arc::new(|| {})),
             allows_metered: AtomicBool::new(false),
             keys,
+            feeds,
             cover_width,
         }
     }
@@ -451,6 +458,11 @@ impl Downloads {
 
     pub fn copies(&self) -> &Copies {
         &self.copies
+    }
+
+    /// The podcasts, whose episodes are copied as the songs of a server.
+    pub fn feeds(&self) -> &Arc<Feeds> {
+        &self.feeds
     }
 
     /// The keys of the servers, for all those who open them.
@@ -469,21 +481,23 @@ impl Downloads {
         songs.map(|(_, songs)| Arc::clone(songs))
     }
 
-    /// Tells of the downloads of these listeners, once they are read, and goes on with
-    /// those that are not whole.
+    /// Tells of the downloads of these listeners, and of those of the podcasts, once they
+    /// are read, and goes on with those that are not whole.
     pub fn be<'a>(&self, accounts: impl IntoIterator<Item = &'a Account>) {
-        let accounts: Vec<_> = accounts.into_iter().map(|it| (it.owner(), it)).collect();
+        let accounts = accounts.into_iter().map(|it| (it.owner(), Some(it)));
+        let all: Vec<_> = accounts.chain([(feeds::OWNER.to_owned(), None)]).collect();
         for (owner, songs) in &*lock(&self.each) {
-            if accounts.iter().all(|(it, _)| it != owner) {
+            if all.iter().all(|(it, _)| it != owner) {
                 songs.be(None);
             }
         }
-        for (owner, account) in accounts {
+        for (owner, account) in all {
             match self.of_owner(&owner).map_or_else(|| self.start(&owner), Ok) {
                 Ok(songs) => songs.be(Some(Listener {
-                    account: account.clone(),
+                    account: account.cloned(),
                     place: self.copies.place_of(&owner),
-                    server: account.open(&self.keys),
+                    server: account
+                        .map_or_else(|| self.feeds.server(), |account| account.open(&self.keys)),
                     cover_width: self.cover_width,
                 })),
                 Err(error) => warn!(%error, "nothing is copied from a server"),

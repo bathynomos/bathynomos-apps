@@ -82,6 +82,14 @@
         <source>The server at this address doesn&apos;t know your account.</source>
         <translation>이 주소의 서버는 이 계정을 알지 못해요.</translation>
     </message>
+    <message>
+        <source>Which podcast do you want to add?</source>
+        <translation>어떤 팟캐스트를 추가할까요?</translation>
+    </message>
+    <message>
+        <source>Its name, or the address of its feed.</source>
+        <translation>이름이나 피드 주소를 입력하세요.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

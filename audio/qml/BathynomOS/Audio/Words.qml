@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-// What several pages say of an album, of a playlist, and of the server.
+// What several pages say of an album, of a playlist, of a podcast, and of the server.
 QtObject {
     function title(album: var): string {
         if (album.title !== undefined)
@@ -11,11 +11,52 @@ QtObject {
         return album.count > 0 ? qsTr("Other songs") : "";
     }
 
+    // What stands in place of the cover of something that can be listened to.
+    function icon(work: var): string {
+        if (work.podcast || work.episode)
+            return "microphone-fill";
+        return work.book ? "book-open-fill" : "music-notes-fill";
+    }
+
     function playlist(playlist: var): string {
         if (playlist.title !== undefined)
             return playlist.title;
         //: The songs that the listener added to their list.
         return playlist.count > 0 ? qsTr("My list") : "";
+    }
+
+    // A day, in seconds since 1970.
+    function day(seconds: real): string {
+        const date = new Date(seconds * 1000);
+        const today = new Date();
+        const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86400000);
+        if (days === 0)
+            return qsTr("Today");
+        if (days === 1)
+            return qsTr("Yesterday");
+        //: How a day is written, without its year: "December 24".
+        const near = qsTr("MMMM d");
+        //: The same with its year: "December 24, 2025".
+        const far = qsTr("MMMM d, yyyy");
+        return Qt.locale().toString(date, days > 0 && days < 300 ? near : far);
+    }
+
+    function episodes(count: int): string {
+        //: How many episodes a podcast has.
+        return count > 0 ? qsTr("%n episode(s)", "", count) : "";
+    }
+
+    // Those that the listener has not heard yet.
+    function unheard(podcast: var): string {
+        //: Under a podcast: how many new episodes it has.
+        return podcast.unheard > 0 ? qsTr("%n new", "", podcast.unheard) : "";
+    }
+
+    // When an episode came out, and what is left of it.
+    function aired(episode: var): string {
+        const time = episode.left !== undefined ? left(episode.left) : episode.length > 0 ? length(episode.length) : "";
+        const parts = [episode.published !== undefined ? day(episode.published) : "", time];
+        return parts.filter(Boolean).map(part => part.replace(/ /g, "\u00a0")).join("\u00a0· ");
     }
 
     function songs(count: int): string {
@@ -53,13 +94,21 @@ QtObject {
         return [artist(album), album.year, ...counts].filter(Boolean).join("\u00a0· ");
     }
 
-    // What there is to say of an album or of a book.
+    // What there is to say of what can be listened to.
     function facts(work: var): string {
+        if (work.adds)
+            return qsTr("By its name, or by the address of its feed.");
+        if (work.podcast)
+            return [work.artist, episodes(work.count)].filter(Boolean).join(" · ");
+        if (work.episode)
+            return [work.artist, aired(work)].filter(Boolean).join(" · ");
         return work.book ? place(work) : about(work);
     }
 
     // The same in a few words, beside a cover.
     function brief(work: var): string {
+        if (work.adds || work.podcast)
+            return facts(work);
         const left = work.left !== undefined ? this.left(work.left).replace(/ /g, "\u00a0") : "";
         return [artist(work), left].filter(Boolean).join("\u00a0· ");
     }
@@ -81,9 +130,9 @@ QtObject {
         return qsTr("Chapter %1").arg(number);
     }
 
-    // Goes on with an album or a book.
+    // Goes on with an album, a book or an episode.
     function resume(work: var): string {
-        if (work.chapter === undefined)
+        if (work.chapter === undefined || work.episode)
             return qsTr("Resume");
         //: %1 is "Chapter 9".
         return qsTr("Resume %1").arg(chapter(work.chapter));

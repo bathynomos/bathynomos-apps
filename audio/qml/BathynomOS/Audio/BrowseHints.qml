@@ -9,13 +9,26 @@ Hints {
 
     readonly property bool onMenu: audio.browse.leaf === Browse.Nothing && audio.browse.inMenu === true
 
+    // What the card that has the focus does.
+    function open(): string {
+        const browse = audio.browse;
+        if (browse.leaf === Browse.Suggestions)
+            return qsTr("Add");
+        if (browse.leaf === Browse.Nothing && (browse.section === Browse.Home || browse.section === Browse.Podcasts)) {
+            const card = audio.rowsOf(browse.section).featured;
+            if (card.episode || card.adds)
+                return card.adds ? qsTr("Add") : qsTr("Listen");
+        }
+        return qsTr("Open");
+    }
+
     // What the element that has the focus among what there is to play does.
     function choose(): string {
         if (!onMenu && audio.browse.section === Browse.Downloads && (audio.browse.leaf === Browse.Nothing || audio.browse.leaf === Browse.Kept)) {
             if (audio.keptOnAction)
                 return qsTr("Choose");
             const line = audio.keptEdition >= 0 ? audio.keptAt(audio.browse.leaf === Browse.Kept, audio.keptPlace) : {};
-            return line.count !== undefined ? qsTr("Open") : line.state === "done" ? qsTr("Listen") : "";
+            return line.count !== undefined || line.episodes !== undefined ? qsTr("Open") : line.state === "done" ? qsTr("Listen") : "";
         }
         if (onMenu || audio.browse.section === Browse.Home && audio.browse.pages === 0 || audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Settings)
             return qsTr("Choose");
@@ -26,7 +39,7 @@ Hints {
         if (audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Search) {
             if (!audio.search.found)
                 return qsTr("Choose");
-            if (audio.foundAt(audio.search.row).about === Found.Songs)
+            if ([Found.Songs, Found.Episodes].includes(audio.foundAt(audio.search.row).about))
                 return qsTr("Listen");
         }
         if (audio.browse.leaf === Browse.Book) {
@@ -39,8 +52,8 @@ Hints {
                 return qsTr("Listen");
             }
         }
-        if (audio.browse.leaf !== Browse.Album && audio.browse.leaf !== Browse.Playlist)
-            return qsTr("Open");
+        if (![Browse.Album, Browse.Playlist, Browse.Podcast].includes(audio.browse.leaf))
+            return open();
         switch (audio.browse.spot) {
         case Browse.Shuffle:
             return qsTr("Shuffle");
@@ -49,6 +62,8 @@ Hints {
                 return qsTr("Download");
             //: Removes the download.
             return audio.browse.state === "done" ? qsTr("Remove") : qsTr("Cancel");
+        case Browse.Leave:
+            return qsTr("Remove");
         case Browse.More:
             return qsTr("More");
         default:

@@ -27,6 +27,10 @@
         <source>There is no server of music or audiobooks at this address.</source>
         <translation>No hay ningún servidor de música ni audiolibros en esta dirección.</translation>
     </message>
+    <message>
+        <source>No podcast was found. Check its name, or type the address of its feed.</source>
+        <translation>No se ha encontrado ningún pódcast. Comprueba el nombre o escribe la dirección de su feed.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
@@ -113,6 +117,10 @@
     <message>
         <source>Restart</source>
         <translation>Desde el inicio</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Añadir</translation>
     </message>
 </context>
 <context>
@@ -225,6 +233,10 @@
         <source>Music</source>
         <translation>Música</translation>
     </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Pódcast</translation>
+    </message>
 </context>
 <context>
     <name>HomePage</name>
@@ -249,6 +261,22 @@
     <message>
         <source>Listen</source>
         <translation>Escuchar</translation>
+    </message>
+    <message>
+        <source>New episodes</source>
+        <translation>Episodios nuevos</translation>
+    </message>
+    <message>
+        <source>My podcasts</source>
+        <translation>Mis pódcast</translation>
+    </message>
+    <message>
+        <source>Add a podcast</source>
+        <translation>Añadir un pódcast</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Añadir</translation>
     </message>
 </context>
 <context>
@@ -281,13 +309,6 @@
     <message>
         <source>Sign out</source>
         <translation>Cerrar sesión</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove the download of %n song(s)?</source>
-        <translation>
-            <numerusform>¿Quitar la descarga de %n canción?</numerusform>
-            <numerusform>¿Quitar la descarga de %n canciones?</numerusform>
-        </translation>
     </message>
     <message>
         <source>To listen away from home, download again.</source>
@@ -326,6 +347,22 @@
     <message>
         <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
         <translation>Tu música y tus audiolibros se quedan en el servidor. Las descargas se eliminan.</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <extracomment>%1 is a podcast.</extracomment>
+        <translation>¿Quitar %1?</translation>
+    </message>
+    <message>
+        <source>Its downloads are removed too.</source>
+        <translation>Sus descargas también se quitan.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n download(s)?</source>
+        <translation>
+            <numerusform>¿Quitar %n descarga?</numerusform>
+            <numerusform>¿Quitar %n descargas?</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -404,6 +441,10 @@
         <source>Download cancelled</source>
         <translation>Descarga cancelada</translation>
     </message>
+    <message>
+        <source>This podcast isn&apos;t answering</source>
+        <translation>Este pódcast no responde</translation>
+    </message>
 </context>
 <context>
     <name>OptionsView</name>
@@ -444,6 +485,19 @@
     <message>
         <source>See the artist</source>
         <translation>Ver artista</translation>
+    </message>
+    <message>
+        <source>Mark listened</source>
+        <translation>Marcar escuchado</translation>
+    </message>
+    <message>
+        <source>Mark not listened</source>
+        <extracomment>Takes back that an episode was heard.</extracomment>
+        <translation>Marcar no escuchado</translation>
+    </message>
+    <message>
+        <source>See the podcast</source>
+        <translation>Ver el pódcast</translation>
     </message>
 </context>
 <context>
@@ -531,6 +585,28 @@
     </message>
 </context>
 <context>
+    <name>PodcastPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Escuchar</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <extracomment>Under a button: the podcast is among those of the listener.</extracomment>
+        <translation>Añadido</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of the new episodes of a podcast.</extracomment>
+        <translation>Descargados</translation>
+    </message>
+    <message>
+        <source>Download new</source>
+        <extracomment>Copies the new episodes of a podcast.</extracomment>
+        <translation>Descargar nuevos</translation>
+    </message>
+</context>
+<context>
     <name>QueueFace</name>
     <message>
         <source>Up next</source>
@@ -565,17 +641,25 @@
         <translation>Añadidos hace poco</translation>
     </message>
     <message>
-        <source>Audiobook, artist, album or song</source>
-        <extracomment>What can be looked for.</extracomment>
-        <translation>Audiolibro, artista, álbum o canción</translation>
-    </message>
-    <message>
         <source>Continue listening</source>
         <translation>Seguir escuchando</translation>
     </message>
     <message>
         <source>Audiobooks</source>
         <translation>Audiolibros</translation>
+    </message>
+    <message>
+        <source>Audiobook, podcast, artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Audiolibro, pódcast, artista, álbum o canción</translation>
+    </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Pódcast</translation>
+    </message>
+    <message>
+        <source>Episodes</source>
+        <translation>Episodios</translation>
     </message>
 </context>
 <context>
@@ -664,6 +748,18 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Más</translation>
+    </message>
+</context>
+<context>
+    <name>SuggestionsPage</name>
+    <message>
+        <source>Add a podcast</source>
+        <extracomment>A list of podcasts that were found.</extracomment>
+        <translation>Añadir un pódcast</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>Añadiendo…</translation>
     </message>
 </context>
 <context>
@@ -772,6 +868,44 @@
         <source>Resume %1</source>
         <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
         <translation>Reanudar %1</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>Hoy</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>Ayer</translation>
+    </message>
+    <message>
+        <source>MMMM d</source>
+        <extracomment>How a day is written, without its year: &quot;December 24&quot;.</extracomment>
+        <translation>d &apos;de&apos; MMMM</translation>
+    </message>
+    <message>
+        <source>MMMM d, yyyy</source>
+        <extracomment>The same with its year: &quot;December 24, 2025&quot;.</extracomment>
+        <translation>d &apos;de&apos; MMMM &apos;de&apos; yyyy</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s)</source>
+        <extracomment>How many episodes a podcast has.</extracomment>
+        <translation>
+            <numerusform>%n episodio</numerusform>
+            <numerusform>%n episodios</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new</source>
+        <extracomment>Under a podcast: how many new episodes it has.</extracomment>
+        <translation>
+            <numerusform>%n nuevo</numerusform>
+            <numerusform>%n nuevos</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>By its name, or by the address of its feed.</source>
+        <translation>Por su nombre o por la dirección de su feed.</translation>
     </message>
 </context>
 <context>

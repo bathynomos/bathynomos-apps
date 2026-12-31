@@ -42,6 +42,10 @@ Navigation {
             return "kept";
         case Browse.Book:
             return "book";
+        case Browse.Podcast:
+            return "podcast";
+        case Browse.Suggestions:
+            return "suggestions";
         default:
             return "playlist";
         }
@@ -53,7 +57,9 @@ Navigation {
             album: album,
             playlist: playlist,
             kept: kept,
-            book: book
+            book: book,
+            podcast: podcast,
+            suggestions: suggestions
         })
     onBackChosen: audio.goBack()
 
@@ -74,6 +80,19 @@ Navigation {
         page: Browse.Books
         content: BooksPage {
             footRoom: root.footOver(menu.footHeight)
+            audio: root.audio
+            metrics: root.metrics
+        }
+    }
+
+    Section {
+        id: podcasts
+
+        page: Browse.Podcasts
+        always: true
+        content: HomePage {
+            section: Browse.Podcasts
+            overHeight: root.footOver(menu.footHeight)
             audio: root.audio
             metrics: root.metrics
         }
@@ -192,7 +211,7 @@ Navigation {
         metrics: root.metrics
         audio: root.audio
         upright: root.metrics.upright
-        scrolled: [home, books].reduce((down, section) => Math.max(down, section.scrolled), 0)
+        scrolled: [home, books, podcasts].reduce((down, section) => Math.max(down, section.scrolled), 0)
     }
 
     component Section: MenuPage {
@@ -240,6 +259,26 @@ Navigation {
 
         BookPage {
             footHeight: root.footOver(0)
+            audio: root.audio
+            metrics: root.metrics
+        }
+    }
+
+    Component {
+        id: podcast
+
+        PodcastPage {
+            footHeight: root.footOver(0)
+            audio: root.audio
+            metrics: root.metrics
+        }
+    }
+
+    Component {
+        id: suggestions
+
+        SuggestionsPage {
+            footRoom: root.footOver(0)
             audio: root.audio
             metrics: root.metrics
         }

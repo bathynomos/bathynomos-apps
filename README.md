@@ -21,7 +21,7 @@ They are made for [BathynomOS](https://github.com/bathynomos/bathynomos), which 
 </tr>
 <tr>
 <td valign="top"><b><a href="reader/README.md">Reader</a>,</b> for comics, manga, webtoons and novels.</td>
-<td valign="top"><b><a href="audio/README.md">Audio</a>,</b> for audiobooks, albums and playlists.</td>
+<td valign="top"><b><a href="audio/README.md">Audio</a>,</b> for audiobooks, podcasts, albums and playlists.</td>
 </tr>
 </table>
 

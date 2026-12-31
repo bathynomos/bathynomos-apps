@@ -11,6 +11,8 @@ QtObject {
     required property var browse
     // Said of all of it once it is here, in the gender of what it is.
     required property string downloaded
+    //: Copies songs from the server, to listen to them without it.
+    property string start: qsTr("Download")
 
     readonly property var button: ({
             spot: Browse.Download,
@@ -35,8 +37,7 @@ QtObject {
 
     function label(): string {
         if (browse.state === undefined)
-            //: Copies songs from the server, to listen to them without it.
-            return qsTr("Download");
+            return start;
         if (browse.state === "done")
             return downloaded;
         return DownloadWords.going(browse.state) ? DownloadWords.progress(browse) : qsTr("Cancel");

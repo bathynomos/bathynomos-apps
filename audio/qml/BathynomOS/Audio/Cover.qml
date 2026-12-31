@@ -3,13 +3,14 @@ import QtQuick.Effects
 import BathynomOS.Design
 import BathynomOS.Audio
 
-// The cover of an album, whole, or notes in its place.
+// The cover of what plays, whole, or an icon in its place.
 Item {
     id: root
 
     required property Metrics metrics
     // Its address, without the width; empty for none.
     required property string cover
+    property string icon: "music-notes-fill"
 
     Rectangle {
         anchors.fill: parent
@@ -18,6 +19,7 @@ Item {
         color: Tokens.stroke
 
         NoCover {
+            icon: root.icon
             visible: picture.status === Image.Error || root.cover === ""
         }
     }

@@ -27,6 +27,12 @@ OptionsPanel {
             return Icons.path("x");
         case "remove":
             return Icons.path("trash");
+        case "mark":
+            return Icons.path("check");
+        case "unmark":
+            return KitIcons.path("arrow-counter-clockwise");
+        case "podcast":
+            return KitIcons.path("microphone");
         case "album":
             return Icons.path("disc");
         default:
@@ -52,6 +58,13 @@ OptionsPanel {
             return qsTr("Cancel the download");
         case "remove":
             return qsTr("Remove the download");
+        case "mark":
+            return qsTr("Mark listened");
+        case "unmark":
+            //: Takes back that an episode was heard.
+            return qsTr("Mark not listened");
+        case "podcast":
+            return qsTr("See the podcast");
         case "album":
             return qsTr("See the album");
         default:
@@ -74,18 +87,20 @@ OptionsPanel {
     confirmsRight: audio.confirmsRight
     about: options.choices === undefined ? undefined : {
         name: title(),
-        details: options.about === "song" ? options.artist ?? "" : Words.songs(options.count),
+        details: options.about === "song" || options.about === "episode" ? options.artist ?? "" : Words.songs(options.count),
         cover: options.cover,
         round: options.about === "artist",
         lines: options.choices.map(choice => ({
                     icon: icon(choice),
                     label: label(choice),
-                    leads: choice === "album" || choice === "artist"
+                    leads: ["album", "artist", "podcast"].includes(choice)
                 }))
     }
     focusIndex: options.focus ?? 0
     noCover: Item {
-        NoCover {}
+        NoCover {
+            icon: root.options.about === "episode" ? "microphone-fill" : "music-notes-fill"
+        }
     }
     onChosen: index => audio.touch(Touching.Choice, index, 0)
     onClosed: audio.goBack()

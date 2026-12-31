@@ -19,8 +19,8 @@ in_system() {
 reach() {
   local screen row
   screen=$(adb exec-out uiautomator dump /dev/tty | tr '>' '\n')
-  # It may be on it, when the screen could not be read.
-  [[ $screen == *'<hierarchy'* ]] || return 1
+  # It may be on it, when the screen could not be read, or while the focus moves.
+  [[ $screen == *'focused="true"'* ]] || return 1
   row=$(grep --after-context 10 'focused="true"' <<< "$screen" |
     grep --max-count 1 --only-matching ' text="[^"]\+"')
   [ "$row" != ' text="Cinema"' ] || return 0

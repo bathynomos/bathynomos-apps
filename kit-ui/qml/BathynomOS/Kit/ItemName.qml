@@ -45,7 +45,7 @@ Item {
         // Not for the time that the logo takes.
         visible: !root.hasLogo
         text: root.item.name ?? ""
-        wrapMode: Text.WordWrap
+        wrapMode: Text.Wrap
         maximumLineCount: root.narrow ? 3 : 2
         elide: Text.ElideRight
         metrics: root.metrics

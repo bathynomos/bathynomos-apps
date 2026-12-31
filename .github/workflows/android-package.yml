@@ -177,8 +177,8 @@ jobs:
         run: |
           released=$(gh release view --json assets --jq '.assets[].name')
           # A new application has none yet.
-          if grep --quiet --line-regexp --fixed-strings "$FILE" <<< "$released"; then
-            gh release download --pattern "$FILE" --output released.apk
+          if grep --quiet --line-regexp "$APPLICATION-.*-android\.apk" <<< "$released"; then
+            gh release download --pattern "$APPLICATION-*-android.apk" --output released.apk
           fi
       - name: Start the device
         uses: ./.github/actions/emulator

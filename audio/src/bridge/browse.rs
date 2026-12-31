@@ -15,14 +15,24 @@ use cxx_qt::CxxQtType;
 use super::audio::ffi::{self, Audio};
 use super::audio::{cover_of, index_or_none};
 use super::listening;
-use crate::browsing::{About, Action, BookAction, Browsing, Leaf, Of, Section, Setting, Spot, Tab};
+use crate::browsing::{
+    About, Action, BookAction, Browsing, Leaf, Of, PodcastAction, Section, Setting, Spot, Tab,
+};
 use crate::records::Card;
 use crate::track::Track;
+
+fn page(section: i32) -> Section {
+    match (ffi::Section { repr: section }) {
+        ffi::Section::Podcasts => Section::Podcasts,
+        _ => Section::Home,
+    }
+}
 
 fn section(section: Section) -> ffi::Section {
     match section {
         Section::Home => ffi::Section::Home,
         Section::Books => ffi::Section::Books,
+        Section::Podcasts => ffi::Section::Podcasts,
         Section::Music => ffi::Section::Music,
         Section::Downloads => ffi::Section::Downloads,
         Section::Search => ffi::Section::Search,
@@ -78,13 +88,15 @@ fn described(browsing: &Browsing, album: Option<&Album>) -> Described {
 /// from 0 to 1 (`heard`), what is `left`, in seconds, and the number of the `chapter` they
 /// are in.
 fn described_book(browsing: &Browsing, album: Option<&Album>) -> Described {
-    let Some(album) = album else {
-        return Described::default();
-    };
+    album.map_or_else(Described::default, |album| {
+        described_reading(browsing, album).with("book", &true)
+    })
+}
+
+fn described_reading(browsing: &Browsing, album: &Album) -> Described {
     let books = browsing.books();
     let cover = browsing.records().face_of(album).map(cover_of);
     let told = Described::default()
-        .with("book", &true)
         .text_if("title", album.title.as_deref())
         .text_if("artist", album.artist.as_deref())
         .text_if("cover", cover.as_deref())
@@ -98,6 +110,23 @@ fn described_book(browsing: &Browsing, album: Option<&Album>) -> Described {
     told.with("heard", &heard.div_duration_f64(book.length()))
         .with("left", &(book.length() - heard).as_secs_f64())
         .number("chapter", book.chapter_of(&place).unwrap_or_default() + 1)
+}
+
+/// What `described_reading` tells of an `episode`, whose `artist` is its podcast, when it
+/// came out, in seconds since 1970 (`published`), and whether it was `downloaded`.
+fn described_episode(browsing: &Browsing, album: Option<&Album>) -> Described {
+    let Some(album) = album else {
+        return Described::default();
+    };
+    let song = album.songs.first();
+    let mut told = described_reading(browsing, album)
+        .with("episode", &true)
+        .text_if("artist", song.and_then(|it| it.album.as_deref()))
+        .with("downloaded", &browsing.is_downloaded(&album.id));
+    if let Some(published) = song.and_then(|it| it.published) {
+        told.put("published", &(published.as_second() as f64));
+    }
+    told
 }
 
 impl Audio {
@@ -116,8 +145,68 @@ impl Audio {
             Some(Card::Book(place)) => described_book(browsing, records.books().get(place)),
             Some(Card::Album(place)) => self.album(Some(place)),
             Some(Card::Artist(place)) => self.artist_at(number(place)),
+            Some(Card::Episode(place)) => self.episode_at(number(place)),
+            Some(Card::Podcast(place)) => self.podcast_at(number(place)),
+            Some(Card::FindPodcast) => Described::default().with("adds", &true),
             None => Described::default(),
         }
+    }
+
+    /// A `podcast`: its `title`, its `artist`, who makes it, its `cover`, what it is
+    /// `about`, how many episodes it has (`count`), and how many of them are new
+    /// (`unheard`).
+    pub fn podcast_at(&self, place: i32) -> Described {
+        let browsing = self.browsing();
+        let Ok(place) = usize::try_from(place) else {
+            return Described::default();
+        };
+        let Some(podcast) = browsing.records().podcasts().get(place) else {
+            return Described::default();
+        };
+        let show = &podcast.show;
+        let cover = podcast.face.as_ref().map(cover_of);
+        Described::default()
+            .with("podcast", &true)
+            .text("title", &show.title)
+            .text_if("artist", show.author.as_deref())
+            .text_if("cover", cover.as_deref())
+            .text("about", &show.about)
+            .number("count", podcast.episodes.len())
+            .number("unheard", browsing.new_episodes(place).len())
+    }
+
+    pub fn episode_of(&self, podcast: i32, index: i32) -> Described {
+        let find = || {
+            let podcasts = self.browsing().records().podcasts();
+            let podcast = podcasts.get(usize::try_from(podcast).ok()?)?;
+            podcast.episodes.get(usize::try_from(index).ok()?).copied()
+        };
+        self.episode_at(index_or_none(find()))
+    }
+
+    /// What `described_episode` tells, and whether it is the one that plays (`playing`).
+    pub fn episode_at(&self, place: i32) -> Described {
+        let readings = self.browsing().records().readings();
+        let place = usize::try_from(place).ok();
+        let episode = place.and_then(|place| readings.get(place));
+        let listening = self.rust().stage.playing.listening();
+        let is_playing = listening.is_some_and(|it| episode.is_some_and(|ep| ep.id == it.id()));
+        described_episode(self.browsing(), episode).with("playing", &is_playing)
+    }
+
+    /// Its `title`, its `artist`, who makes it, its `cover`, and whether it is being added
+    /// (`waiting`).
+    pub fn suggested_at(&self, place: i32) -> Described {
+        let place = usize::try_from(place).unwrap_or_default();
+        let Some(suggested) = self.browsing().suggested().get(place) else {
+            return Described::default();
+        };
+        let suggestion = &suggested.suggestion;
+        Described::default()
+            .text("title", &suggestion.title)
+            .text_if("artist", suggestion.author.as_deref())
+            .text("cover", &cover_of(&suggested.face))
+            .with("waiting", &self.browsing().is_adding(place))
     }
 
     pub fn book_at(&self, place: i32) -> Described {
@@ -149,9 +238,7 @@ impl Audio {
 
     /// The page of the menu (`section`) and how many there are beside the search
     /// and the settings (`pages`); whether the focus is in the menu (`inMenu`), and on
-    /// which entry of it (`entry`, or -1); how many `rows` the
-    /// home has, the `row` that has the focus, and the album that it tells about
-    /// (`featured`); how many `books`, `albums`, `artists`, `songs` and `playlists`
+    /// which entry of it (`entry`, or -1); how many `books`, `albums`, `artists`, `songs` and `playlists`
     /// there are, and the one of the grid that has the focus (`focus`); what the page of the
     /// music shows, a `Browse.Tab` (`tab`), and whether the focus is on its tabs (`onTabs`); whether what has the focus has options
     /// (`hasOptions`); what stands over the page (`leaf`), how many do (`depth`), its
@@ -177,9 +264,6 @@ impl Audio {
             .with("inMenu", &browsing.entry().is_some())
             .with("entry", &entry)
             .number("pages", browsing.pages().len().saturating_sub(1))
-            .number("rows", browsing.rows().all().len())
-            .number("row", browsing.rows().row())
-            .with("featured", &self.card(browsing.featured()))
             .number("books", records.books().len())
             .number("albums", records.albums().len())
             .number("artists", records.artists().len())
@@ -229,6 +313,31 @@ impl Audio {
                 }
                 told
             }
+            Some(Leaf::Podcast { podcast, focus }) => {
+                let spot = match (focus.held(), focus.action()) {
+                    (Some(_), _) => ffi::Spot::Song,
+                    (None, PodcastAction::Listen) => ffi::Spot::Listen,
+                    (None, PodcastAction::Download) => ffi::Spot::Download,
+                    (None, PodcastAction::Leave) => ffi::Spot::Leave,
+                };
+                let next = browsing.next_episode(podcast);
+                let mut told = told
+                    .with("leaf", &ffi::Leaf::Podcast.repr)
+                    .number("podcast", podcast)
+                    .with("spot", &spot.repr)
+                    .with("song", &index_or_none(focus.held()))
+                    .number("place", focus.place())
+                    .with("next", &index_or_none(next))
+                    .with("downloadable", &browsing.has_new_download(podcast));
+                if let Some(progress) = browsing.progress_of_new(podcast) {
+                    put_progress(&mut told, progress);
+                }
+                told
+            }
+            Some(Leaf::Suggestions { focus }) => told
+                .with("leaf", &ffi::Leaf::Suggestions.repr)
+                .number("suggestions", browsing.suggested().len())
+                .number("card", focus),
             Some(Leaf::Kept) => told
                 .with("leaf", &ffi::Leaf::Kept.repr)
                 .text("kept", browsing.kept().open_album().unwrap_or_default()),
@@ -262,9 +371,19 @@ impl Audio {
         }
     }
 
-    pub fn row_at(&self, row: i32) -> Described {
+    pub fn rows_of(&self, section: i32) -> Described {
+        let (browsing, section) = (self.browsing(), page(section));
+        let rows = browsing.rows_of(section);
+        Described::default()
+            .number("rows", rows.all().len())
+            .number("row", rows.row())
+            .with("featured", &self.card(browsing.featured(section)))
+    }
+
+    pub fn row_at(&self, section: i32, row: i32) -> Described {
+        let rows = self.browsing().rows_of(page(section));
         let row = usize::try_from(row).ok();
-        let Some(row) = row.and_then(|row| self.browsing().rows().all().get(row)) else {
+        let Some(row) = row.and_then(|row| rows.all().get(row)) else {
             return Described::default();
         };
         let about = match row.about {
@@ -272,24 +391,24 @@ impl Audio {
             About::Added => ffi::About::Added,
             About::Artists => ffi::About::AlbumArtists,
             About::Downloaded => ffi::About::Downloaded,
+            About::New => ffi::About::NewEpisodes,
+            About::Podcasts => ffi::About::Followed,
         };
         Described::default()
             .with("about", &about.repr)
             .number("count", row.cards.len())
     }
 
-    pub fn column_of(&self, row: i32) -> i32 {
+    pub fn column_of(&self, section: i32, row: i32) -> i32 {
+        let rows = self.browsing().rows_of(page(section));
         let row = usize::try_from(row).ok();
-        number(row.map_or(0, |row| self.browsing().rows().column(row)))
+        number(row.map_or(0, |row| rows.column(row)))
     }
 
-    pub fn card_at(&self, row: i32, column: i32) -> Described {
+    pub fn card_at(&self, section: i32, row: i32, column: i32) -> Described {
+        let rows = self.browsing().rows_of(page(section));
         let place = || {
-            let row = self
-                .browsing()
-                .rows()
-                .all()
-                .get(usize::try_from(row).ok()?)?;
+            let row = rows.all().get(usize::try_from(row).ok()?)?;
             row.cards.get(usize::try_from(column).ok()?).copied()
         };
         self.card(place())
@@ -438,7 +557,7 @@ impl Audio {
     }
 
     /// A line of those: its `name`, its `artist` and its `picture`; and for an album how
-    /// many songs it has (`count`) and their `size`, for a book its `size`, or for a song its `number` in the
+    /// many songs it has (`count`) and their `size`, for a book its `size`, for a podcast how many `episodes` and their `size`, or for a song its `number` in the
     /// album that is open, and what `DownloadWords` tells.
     pub fn kept_at(&self, is_open: bool, place: i32) -> Described {
         let browsing = self.browsing();
@@ -463,10 +582,10 @@ impl Audio {
                     artist.or(first.song.artist.as_ref()).map(|it| &**it),
                 )
                 .with("size", &(size as f64));
-            return if first.song.kind == Kind::Book {
-                told
-            } else {
-                told.number("count", songs.len())
+            return match first.song.kind {
+                Kind::Book => told,
+                Kind::Episode => told.number("episodes", songs.len()),
+                Kind::Music => told.number("count", songs.len()),
             };
         }
         let track = first.song.track.filter(|_| is_open);

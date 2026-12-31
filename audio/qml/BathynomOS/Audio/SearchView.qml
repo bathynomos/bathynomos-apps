@@ -5,7 +5,7 @@ import BathynomOS.Design
 import BathynomOS.Kit
 import BathynomOS.Audio
 
-// The search, which finds the artists and the albums side by side, and the songs one
+// The search, which finds the artists, the albums and the like side by side, and the songs one
 // under the other.
 SearchPage {
     id: root
@@ -22,7 +22,7 @@ SearchPage {
     typing: !away && !search.found
     key: search.key
     //: What can be looked for.
-    placeholder: qsTr("Audiobook, artist, album or song")
+    placeholder: qsTr("Audiobook, podcast, artist, album or song")
     held: audio.browse.leaf !== Browse.Nothing || audio.onPlayer || audio.typing
     nothing: text !== "" && results.count === 0
     onRetyped: text => audio.lookFor(text)
@@ -39,12 +39,32 @@ SearchPage {
             return qsTr("Artists");
         case Found.Books:
             return qsTr("Audiobooks");
+        case Found.Podcasts:
+            return qsTr("Podcasts");
+        case Found.Episodes:
+            return qsTr("Episodes");
         case Found.Albums:
             return qsTr("Albums");
         case Found.Songs:
             return qsTr("Songs");
         default:
             return qsTr("Recently added");
+        }
+    }
+
+    // What is found at a place, by what it is.
+    function hitAt(about: int, place: int): var {
+        switch (about) {
+        case Found.Artists:
+            return audio.artistAt(place);
+        case Found.Books:
+            return audio.bookAt(place);
+        case Found.Podcasts:
+            return audio.podcastAt(place);
+        case Found.Episodes:
+            return audio.episodeAt(place);
+        default:
+            return audio.albumAt(place);
         }
     }
 
@@ -99,7 +119,6 @@ SearchPage {
                     id: found
 
                     readonly property bool round: line.row.about === Found.Artists
-                    readonly property bool read: line.row.about === Found.Books
 
                     height: results.cardsHeight
                     cardWidth: results.cardWidth
@@ -111,7 +130,7 @@ SearchPage {
                         required property int index
 
                         readonly property int place: root.search, root.audio.placeFound(line.index, index)
-                        readonly property var hit: root.audio.edition, found.read ? root.audio.bookAt(place) : found.round ? root.audio.artistAt(place) : root.audio.albumAt(place)
+                        readonly property var hit: root.audio.edition, root.hitAt(line.row.about, place)
 
                         width: results.cardWidth
                         metrics: root.metrics
@@ -121,7 +140,7 @@ SearchPage {
                         subtitle: found.round ? "" : Words.artist(hit)
                         downloaded: hit.downloaded === true
                         heard: hit.heard
-                        icon: found.read ? "book-open-fill" : "music-notes-fill"
+                        icon: Words.icon(hit)
                         focused: line.current && index === found.place
                         onChosen: root.audio.touch(Touching.Hit, line.index, index)
                         onHeld: root.audio.hold(Touching.Hit, line.index, index)

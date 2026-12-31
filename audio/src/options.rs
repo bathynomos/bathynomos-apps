@@ -14,8 +14,11 @@ pub enum Choice {
     /// Put it in the list of the listener, or take it out.
     List(bool),
     Download(Deed),
+    /// Tell that it was heard, or take that back.
+    Mark(bool),
     Album,
     Artist,
+    Podcast,
 }
 
 /// What is done to the downloads of some songs.
@@ -44,6 +47,7 @@ pub enum Subject {
     Album,
     Playlist,
     Song,
+    Episode,
 }
 
 pub struct Options {
@@ -56,14 +60,17 @@ pub struct Options {
 }
 
 impl Options {
-    /// `others` come after those that all have.
+    /// `others` come after those that all music has.
     pub fn new(
         about: Subject,
         title: Option<String>,
         tracks: Vec<Track>,
         others: impl IntoIterator<Item = Choice>,
     ) -> Self {
-        let choices = [Choice::Next, Choice::Queue].into_iter().chain(others);
+        // An episode goes on from its own place, and not among songs.
+        let is_music = about != Subject::Episode;
+        let choices = [Choice::Next, Choice::Queue].into_iter();
+        let choices = choices.filter(|_| is_music).chain(others);
         Self {
             about,
             title,

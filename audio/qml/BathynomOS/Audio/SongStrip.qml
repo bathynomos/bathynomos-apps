@@ -26,6 +26,7 @@ Item {
         address: root.audio.song.cover ?? ""
 
         NoCover {
+            icon: Words.icon(root.audio.song)
             visible: cover.address === "" || cover.status === Image.Error
         }
     }

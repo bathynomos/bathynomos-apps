@@ -14,6 +14,8 @@ RowFrame {
     required property string about
     // In seconds; zero when it is not known.
     required property real length
+    // In place of a cover that is missing.
+    property string icon: "music-notes-fill"
     property bool playing: false
     // It was copied from the server.
     property bool downloaded: false
@@ -51,6 +53,7 @@ RowFrame {
         dimmed: root.playing
 
         NoCover {
+            icon: root.icon
             visible: !root.playing && (root.cover === "" || thumb.status === Image.Error)
         }
 

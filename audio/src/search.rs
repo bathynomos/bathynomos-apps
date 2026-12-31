@@ -18,6 +18,8 @@ pub enum Kind {
     Artists,
     Albums,
     Books,
+    Podcasts,
+    Episodes,
 }
 
 /// Something found, by its place in the records.
@@ -26,6 +28,9 @@ pub enum Hit {
     Artist(usize),
     Album(usize),
     Book(usize),
+    Podcast(usize),
+    /// By its place among the readings.
+    Episode(usize),
     /// By the place of its album, and its own there.
     Song(usize, usize),
 }
@@ -214,7 +219,9 @@ impl Search {
             let mut rows = vec![
                 Row::cards(Kind::Artists, names.artists(&text)),
                 Row::cards(Kind::Books, names.books(&text)),
+                Row::cards(Kind::Podcasts, names.podcasts(&text)),
                 Row::cards(Kind::Albums, names.albums(&text)),
+                Row::cards(Kind::Episodes, names.episodes(&text)),
             ];
             rows.extend(songs.map(|(album, song)| Row::Song { album, song }));
             rows
@@ -268,6 +275,8 @@ impl Row {
                 Some(match kind {
                     Kind::Artists => Hit::Artist(place),
                     Kind::Books => Hit::Book(place),
+                    Kind::Podcasts => Hit::Podcast(place),
+                    Kind::Episodes => Hit::Episode(place),
                     Kind::Played | Kind::Downloaded | Kind::Added | Kind::Albums => {
                         Hit::Album(place)
                     }
@@ -283,7 +292,9 @@ fn same(hit: Hit, before: &Records, after: &Records) -> Option<Hit> {
     Some(match hit {
         Hit::Artist(place) => Hit::Artist(after.artist_as_in(before, place)?),
         Hit::Album(place) => Hit::Album(after.album_as_in(before, place)?),
-        Hit::Book(place) => Hit::Book(after.book_as_in(before, place)?),
+        Hit::Book(place) => Hit::Book(after.reading_as_in(before, place)?),
+        Hit::Episode(place) => Hit::Episode(after.reading_as_in(before, place)?),
+        Hit::Podcast(place) => Hit::Podcast(after.podcast_as_in(before, place)?),
         Hit::Song(album, song) => {
             let id = &before.albums().get(album)?.songs.get(song)?.id;
             let id = after.song_as_in(before, id)?;
@@ -350,7 +361,8 @@ mod tests {
             let hits = (0..row.len()).filter_map(|column| row.hit(column));
             let names = hits.filter_map(|hit| match hit {
                 Hit::Album(place) => records.albums()[place].title.clone(),
-                Hit::Book(place) => records.books()[place].title.clone(),
+                Hit::Book(place) | Hit::Episode(place) => records.readings()[place].title.clone(),
+                Hit::Podcast(place) => Some(records.podcasts()[place].show.title.clone()),
                 Hit::Artist(place) => Some(records.artists()[place].name.clone()),
                 Hit::Song(album, song) => Some(records.albums()[album].songs[song].title.clone()),
             });

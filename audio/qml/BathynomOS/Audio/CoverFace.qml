@@ -20,7 +20,7 @@ Item {
     readonly property real end: height - (Touch.used ? 0 : 100 * metrics.unit)
     readonly property real room: end - above - column.height - 2 * metrics.space6
     readonly property string chapter: {
-        if (!isBook)
+        if (!isBook || audio.reading.chapters < 2)
             return "";
         //: "Chapter 9 of 47".
         return qsTr("Chapter %1 of %2").arg(audio.reading.chapter).arg(audio.reading.chapters);
@@ -48,6 +48,7 @@ Item {
         height: width
         metrics: root.metrics
         cover: root.audio.song.cover ?? ""
+        icon: Words.icon(root.audio.song)
     }
 
     UiText {
@@ -321,6 +322,7 @@ Item {
             spacing: root.metrics.space4
 
             WayPill {
+                visible: root.audio.reading.chapters > 1
                 metrics: root.metrics
                 icon: KitIcons.path("list-bullets")
                 focused: root.audio.focus === Playing.ToChapters

@@ -9,6 +9,12 @@ What a player notices in each version, the newest first.
 - The knob of the switches is centred.
 - The keyboard on the screen offers more accented letters when you hold one. In German and Czech, it starts as QWERTZ.
 
+### Audio
+
+- Audio plays podcasts. Look for one by its name, or type its address, and its new episodes come by themselves.
+- What came out since you follow a podcast is on its page and on Home until you have listened to it. You go on in each episode where you stopped.
+- The episodes can be downloaded, to listen to them anywhere.
+
 ## 0.4.9
 
 ### Audio

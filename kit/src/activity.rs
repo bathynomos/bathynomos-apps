@@ -35,6 +35,8 @@ pub enum Kind {
     Channel,
     Book,
     Audiobook,
+    /// An episode of one, whose title is the series.
+    Podcast,
     Song,
 }
 

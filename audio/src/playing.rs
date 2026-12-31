@@ -322,8 +322,9 @@ impl Playing {
 
     /// Where the buttons beside the cover lead.
     pub fn ways(&self) -> &'static [Way] {
-        if self.listening.is_some() {
-            &BOOK_WAYS
+        if let Some(listening) = &self.listening {
+            let has_chapters = listening.book().chapters().len() > 1;
+            &BOOK_WAYS[usize::from(!has_chapters)..]
         } else if self.leads_to_words {
             &[Way::To(Face::Words), Way::To(Face::Queue)]
         } else {

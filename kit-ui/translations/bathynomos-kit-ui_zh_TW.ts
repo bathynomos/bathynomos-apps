@@ -82,6 +82,14 @@
         <source>The server at this address doesn&apos;t know your account.</source>
         <translation>此網址的伺服器沒有您的帳號。</translation>
     </message>
+    <message>
+        <source>Which podcast do you want to add?</source>
+        <translation>要加入哪個 Podcast？</translation>
+    </message>
+    <message>
+        <source>Its name, or the address of its feed.</source>
+        <translation>名稱或摘要的網址。</translation>
+    </message>
 </context>
 <context>
     <name>DownloadList</name>

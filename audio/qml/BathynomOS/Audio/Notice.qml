@@ -11,6 +11,7 @@ Rectangle {
     required property WindowMetrics metrics
 
     property string text
+    property string icon
 
     // It hides what plays, which has the same place.
     width: metrics.upright ? parent.width : 514 * metrics.unit
@@ -32,6 +33,7 @@ Rectangle {
         target: root.audio
 
         function onNoticed(notice) {
+            root.icon = notice === Playing.NoPodcast ? "warning-circle" : "check";
             switch (notice) {
             case Playing.Queued:
                 root.text = qsTr("Added to the queue");
@@ -45,6 +47,9 @@ Rectangle {
             case Playing.DownloadStarted:
                 root.text = qsTr("Download started");
                 break;
+            case Playing.NoPodcast:
+                root.text = qsTr("This podcast isn't answering");
+                break;
             default:
                 root.text = qsTr("Download cancelled");
             }
@@ -57,7 +62,7 @@ Rectangle {
 
         x: root.metrics.space4
         anchors.verticalCenter: parent.verticalCenter
-        name: "check"
+        name: root.icon
         size: root.metrics.iconRow
         color: Tokens.textPrimary
     }

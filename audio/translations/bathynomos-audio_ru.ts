@@ -27,6 +27,10 @@
         <source>There is no server of music or audiobooks at this address.</source>
         <translation>По этому адресу нет сервера музыки или аудиокниг.</translation>
     </message>
+    <message>
+        <source>No podcast was found. Check its name, or type the address of its feed.</source>
+        <translation>Подкаст не найден. Проверьте название или введите адрес его ленты.</translation>
+    </message>
 </context>
 <context>
     <name>BookPage</name>
@@ -113,6 +117,10 @@
     <message>
         <source>Restart</source>
         <translation>Сначала</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
     </message>
 </context>
 <context>
@@ -225,6 +233,10 @@
         <source>Music</source>
         <translation>Музыка</translation>
     </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Подкасты</translation>
+    </message>
 </context>
 <context>
     <name>HomePage</name>
@@ -249,6 +261,22 @@
     <message>
         <source>Listen</source>
         <translation>Слушать</translation>
+    </message>
+    <message>
+        <source>New episodes</source>
+        <translation>Новые выпуски</translation>
+    </message>
+    <message>
+        <source>My podcasts</source>
+        <translation>Мои подкасты</translation>
+    </message>
+    <message>
+        <source>Add a podcast</source>
+        <translation>Добавить подкаст</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
     </message>
 </context>
 <context>
@@ -281,14 +309,6 @@
     <message>
         <source>Sign out</source>
         <translation>Выйти</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove the download of %n song(s)?</source>
-        <translation>
-            <numerusform>Удалить загрузку %n песни?</numerusform>
-            <numerusform>Удалить загрузку %n песен?</numerusform>
-            <numerusform>Удалить загрузку %n песен?</numerusform>
-        </translation>
     </message>
     <message>
         <source>To listen away from home, download again.</source>
@@ -327,6 +347,23 @@
     <message>
         <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
         <translation>Ваша музыка и аудиокниги останутся на сервере. Загрузки будут удалены.</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <extracomment>%1 is a podcast.</extracomment>
+        <translation>Удалить %1?</translation>
+    </message>
+    <message>
+        <source>Its downloads are removed too.</source>
+        <translation>Загрузки тоже будут удалены.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n download(s)?</source>
+        <translation>
+            <numerusform>Удалить %n загрузку?</numerusform>
+            <numerusform>Удалить %n загрузки?</numerusform>
+            <numerusform>Удалить %n загрузок?</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -405,6 +442,10 @@
         <source>Download cancelled</source>
         <translation>Загрузка отменена</translation>
     </message>
+    <message>
+        <source>This podcast isn&apos;t answering</source>
+        <translation>Этот подкаст не отвечает</translation>
+    </message>
 </context>
 <context>
     <name>OptionsView</name>
@@ -445,6 +486,19 @@
     <message>
         <source>See the artist</source>
         <translation>К исполнителю</translation>
+    </message>
+    <message>
+        <source>Mark listened</source>
+        <translation>Отметить прослушанным</translation>
+    </message>
+    <message>
+        <source>Mark not listened</source>
+        <extracomment>Takes back that an episode was heard.</extracomment>
+        <translation>Отметить непрослушанным</translation>
+    </message>
+    <message>
+        <source>See the podcast</source>
+        <translation>К подкасту</translation>
     </message>
 </context>
 <context>
@@ -532,6 +586,28 @@
     </message>
 </context>
 <context>
+    <name>PodcastPage</name>
+    <message>
+        <source>Listen</source>
+        <translation>Слушать</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <extracomment>Under a button: the podcast is among those of the listener.</extracomment>
+        <translation>Добавлен</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of the new episodes of a podcast.</extracomment>
+        <translation>Загружены</translation>
+    </message>
+    <message>
+        <source>Download new</source>
+        <extracomment>Copies the new episodes of a podcast.</extracomment>
+        <translation>Загрузить новые</translation>
+    </message>
+</context>
+<context>
     <name>QueueFace</name>
     <message>
         <source>Up next</source>
@@ -566,17 +642,25 @@
         <translation>Недавно добавленные</translation>
     </message>
     <message>
-        <source>Audiobook, artist, album or song</source>
-        <extracomment>What can be looked for.</extracomment>
-        <translation>Аудиокнига, исполнитель, альбом или песня</translation>
-    </message>
-    <message>
         <source>Continue listening</source>
         <translation>Продолжить</translation>
     </message>
     <message>
         <source>Audiobooks</source>
         <translation>Аудиокниги</translation>
+    </message>
+    <message>
+        <source>Audiobook, podcast, artist, album or song</source>
+        <extracomment>What can be looked for.</extracomment>
+        <translation>Аудиокнига, подкаст, исполнитель, альбом или песня</translation>
+    </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Подкасты</translation>
+    </message>
+    <message>
+        <source>Episodes</source>
+        <translation>Выпуски</translation>
     </message>
 </context>
 <context>
@@ -665,6 +749,18 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>Еще</translation>
+    </message>
+</context>
+<context>
+    <name>SuggestionsPage</name>
+    <message>
+        <source>Add a podcast</source>
+        <extracomment>A list of podcasts that were found.</extracomment>
+        <translation>Добавить подкаст</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>Добавляется…</translation>
     </message>
 </context>
 <context>
@@ -775,6 +871,46 @@
         <source>Resume %1</source>
         <extracomment>%1 is &quot;Chapter 9&quot;.</extracomment>
         <translation>Продолжить: %1</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>Сегодня</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>Вчера</translation>
+    </message>
+    <message>
+        <source>MMMM d</source>
+        <extracomment>How a day is written, without its year: &quot;December 24&quot;.</extracomment>
+        <translation>d MMMM</translation>
+    </message>
+    <message>
+        <source>MMMM d, yyyy</source>
+        <extracomment>The same with its year: &quot;December 24, 2025&quot;.</extracomment>
+        <translation>d MMMM yyyy</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n episode(s)</source>
+        <extracomment>How many episodes a podcast has.</extracomment>
+        <translation>
+            <numerusform>%n выпуск</numerusform>
+            <numerusform>%n выпуска</numerusform>
+            <numerusform>%n выпусков</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new</source>
+        <extracomment>Under a podcast: how many new episodes it has.</extracomment>
+        <translation>
+            <numerusform>%n новый</numerusform>
+            <numerusform>%n новых</numerusform>
+            <numerusform>%n новых</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>By its name, or by the address of its feed.</source>
+        <translation>По названию или по адресу ленты.</translation>
     </message>
 </context>
 <context>

@@ -7,24 +7,35 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{io, mem, thread};
 
+use bathynomos_audio_core::directory::Suggestion;
 use bathynomos_audio_core::downloads::Copies;
+use bathynomos_audio_core::library::{Kind, Song};
 use bathynomos_audio_core::listing::Listing;
 use bathynomos_audio_core::server::account::Account;
+use bathynomos_audio_core::server::feeds::{self, Feeds};
 use bathynomos_audio_core::server::keys::Keyring;
+use bathynomos_audio_core::server::scoped::outside;
 use bathynomos_audio_core::server::{Server, Trouble};
 use bathynomos_kit::covers::Covers;
 use bathynomos_kit::mounts::Mounts;
 use bathynomos_kit::servers::Account as _;
 use bathynomos_kit::worker::Worker;
 use tracing::{error, warn};
+use uuid::Uuid;
 
-use crate::records::{Records, Shelf};
+use crate::records::{Followed, Records, Shelf};
 use crate::track::{Source, Track};
+
+/// How often the podcasts are read again.
+const PODCASTS_EVERY: Duration = Duration::from_secs(60 * 60);
+/// The same when some did not answer.
+const PODCASTS_AGAIN: Duration = Duration::from_secs(5 * 60);
 
 /// What the device keeps of the servers.
 pub struct Kept {
     pub copies: Copies,
     pub keys: Keyring,
+    pub feeds: Arc<Feeds>,
     /// `None` where no cover can be kept.
     pub covers: Option<Arc<Covers>>,
 }
@@ -60,6 +71,7 @@ struct Shelves {
     drives: Option<Shelf>,
     /// In the order in which they were linked.
     servers: Vec<Served>,
+    followed: Followed,
     /// The songs of the drives that the listener put in their list.
     list: Vec<String>,
     /// The songs that are played from another server, with what it calls them.
@@ -88,22 +100,38 @@ impl Served {
         let Some(source) = &self.source else {
             return Vec::new();
         };
-        let given = self.shelf.tracks.iter().map(|it| &*it.song().id);
-        let given: HashSet<_> = given.collect();
-        let songs = copies.songs(&self.owner).into_iter();
-        let songs = songs.filter(|song| !given.contains(&*song.id));
-        let kept = songs.map(|song| {
-            let mut before = self.shelf.kept.iter();
-            let same = before.find(|it| it.song().id == song.id).cloned();
-            same.unwrap_or_else(|| Track::new(song, source.clone()))
-        });
-        kept.collect()
+        kept(
+            copies,
+            &self.owner,
+            source,
+            &self.shelf.tracks,
+            &self.shelf.kept,
+        )
     }
 
     /// Remembers them, to have them without the server.
     fn keep_playlists(&self, copies: &Copies) {
         copies.keep_playlists(&self.owner, self.shelf.playlists.clone());
     }
+}
+
+/// The songs that were copied from the server of this owner, and that are not among those
+/// that it gives. Those that were there stay the same.
+fn kept(
+    copies: &Copies,
+    owner: &str,
+    source: &Source,
+    given: &[Track],
+    before: &[Track],
+) -> Vec<Track> {
+    let given: HashSet<_> = given.iter().map(|it| &*it.song().id).collect();
+    let songs = copies.songs(owner).into_iter();
+    let songs = songs.filter(|song| !given.contains(&*song.id));
+    let kept = songs.map(|song| {
+        let same = before.iter().find(|it| it.song().id == song.id).cloned();
+        same.unwrap_or_else(|| Track::new(song, source.clone()))
+    });
+    kept.collect()
 }
 
 /// The threads end with the application.
@@ -132,6 +160,7 @@ impl Sources {
             turns: Arc::default(),
             copies: kept.copies,
             keys: kept.keys,
+            feeds: kept.feeds,
             covers: kept.covers,
             retry_after,
             tell,
@@ -140,6 +169,9 @@ impl Sources {
             shared.read(server);
         }
         look_in(place, shared.clone())?;
+        let podcasts = shared.clone();
+        let following = thread::Builder::new().name("podcasts".to_owned());
+        following.spawn(move || follow_podcasts(&podcasts))?;
         Ok(Self {
             shared,
             worker: Worker::new("records")?,
@@ -174,6 +206,28 @@ impl Sources {
         self.worker.run(move || shared.follow_copies());
     }
 
+    /// Shows the podcasts as they now are.
+    pub fn show_podcasts(&self) {
+        let shared = self.shared.clone();
+        self.worker.run(move || shared.show_podcasts());
+    }
+
+    /// Has the cover of a podcast that the listener could follow.
+    pub fn face_of(&self, suggestion: &Suggestion) -> Track {
+        let face = Song {
+            title: suggestion.title.clone(),
+            kind: Kind::Episode,
+            cover: suggestion
+                .cover
+                .as_deref()
+                .map(|it| outside(feeds::OWNER, it)),
+            ..Song::default()
+        };
+        // Not kept with those that the listener follows.
+        let server = self.shared.feeds.server();
+        Track::new(face, Source::Server(server, Copies::default(), None))
+    }
+
     /// Shows these songs of the drives in the list of the listener, in place of those
     /// that were there.
     pub fn show_list(&self, list: Vec<String>) {
@@ -198,6 +252,7 @@ struct Shared {
     turns: Arc<AtomicU64>,
     copies: Copies,
     keys: Keyring,
+    feeds: Arc<Feeds>,
     covers: Option<Arc<Covers>>,
     retry_after: Duration,
     tell: Tell,
@@ -266,6 +321,31 @@ impl Shared {
         });
     }
 
+    fn podcasts(&self) -> Source {
+        let covers = self.covers.as_ref().map(|it| it.of(feeds::OWNER));
+        Source::Server(self.feeds.server(), self.copies.clone(), covers)
+    }
+
+    fn show_podcasts(&self) {
+        let source = self.podcasts();
+        self.change(|shelves| {
+            let songs = self.feeds.server().songs().unwrap_or_default().into_iter();
+            let episodes: Vec<_> = songs.map(|song| Track::new(song, source.clone())).collect();
+            shelves.followed = Followed {
+                shows: self.feeds.shows(),
+                kept: kept(
+                    &self.copies,
+                    feeds::OWNER,
+                    &source,
+                    &episodes,
+                    &shelves.followed.kept,
+                ),
+                episodes,
+                source: Some(source),
+            };
+        });
+    }
+
     fn put_songs(&self, turn: u64, shelf: Shelf) {
         self.change_server(turn, |served| {
             (self.tell)(Told::Server(served.owner.clone(), None));
@@ -300,6 +380,13 @@ impl Shared {
                 let kept = served.kept(&self.copies);
                 is_new |= served.shelf.kept != kept;
                 served.shelf.kept = kept;
+            }
+            let followed = &mut shelves.followed;
+            if let Some(source) = &followed.source {
+                let (episodes, before) = (&followed.episodes, &followed.kept);
+                let kept = kept(&self.copies, feeds::OWNER, source, episodes, before);
+                is_new |= followed.kept != kept;
+                followed.kept = kept;
             }
             is_new
         });
@@ -341,7 +428,7 @@ impl Shared {
         // A server may answer before the drives are read, which takes less time.
         if let Some(drives) = &shelves.drives {
             let servers: Vec<_> = shelves.servers.iter().map(|it| &it.shelf).collect();
-            let records = Records::join(drives, &servers, &shelves.list);
+            let records = Records::join(drives, &servers, &shelves.followed, &shelves.list);
             shelves.twins = records.twins_on_servers();
             (self.tell)(Told::Records {
                 records: Box::new(records),
@@ -366,12 +453,14 @@ fn put_all_in_list(playlists: &mut Vec<Listing>, listed: &[(String, bool)]) {
 fn look_in(place: Place, shared: Shared) -> io::Result<()> {
     let library = thread::Builder::new().name("library".to_owned());
     match place {
-        Place::Directories(directories) => {
-            library.spawn(move || shared.put_drives(&directories))?
-        }
+        Place::Directories(directories) => library.spawn(move || {
+            shared.show_podcasts();
+            shared.put_drives(&directories);
+        })?,
         Place::Drives => {
             let mut mounts = Mounts::open()?;
             library.spawn(move || {
+                shared.show_podcasts();
                 loop {
                     let drives = mounts.drives();
                     (shared.tell)(Told::Drives {
@@ -387,6 +476,28 @@ fn look_in(place: Place, shared: Shared) -> io::Result<()> {
         }
     };
     Ok(())
+}
+
+/// Reads the podcasts again, from time to time.
+fn follow_podcasts(shared: &Shared) {
+    let renew = |podcasts: &[Uuid]| {
+        let renewal = shared.feeds.renew(podcasts);
+        if renewal.is_new {
+            shared.show_podcasts();
+        }
+        renewal.absent
+    };
+    loop {
+        let mut absent = renew(&shared.feeds.ids());
+        let (mut left, mut pause) = (PODCASTS_EVERY, PODCASTS_AGAIN);
+        while !absent.is_empty() && pause < left {
+            thread::sleep(pause);
+            absent = renew(&absent);
+            left -= pause;
+            pause *= 2;
+        }
+        thread::sleep(left);
+    }
 }
 
 /// Reads the server, until it gives its music or the listener leaves it.
