@@ -17,6 +17,7 @@ use bathynomos_kit::files;
 use bathynomos_kit::jellyfin::Account;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
+use uuid::Uuid;
 
 use crate::artwork::{Art, Gallery};
 use crate::directories::Directories;
@@ -250,7 +251,8 @@ impl Downloads {
         }));
     }
 
-    /// Removes those of all the viewers but this one.
+    /// Removes those of all the viewers but this one, and nothing else that may be beside
+    /// them.
     fn remove_others(&self, account: Option<&Account>) {
         let directory = self.directory.clone();
         let kept = account.and_then(|it| within(&directory, &it.session.viewer));
@@ -261,8 +263,13 @@ impl Downloads {
             };
             for entry in entries {
                 let path = entry?.path();
-                if path.is_dir() && Some(&path) != kept.as_ref() {
-                    fs::remove_dir_all(path)?;
+                let name = path.file_name().and_then(|name| name.to_str());
+                let is_of_viewer = name.is_some_and(|name| Uuid::parse_str(name).is_ok());
+                if is_of_viewer
+                    && Some(&path) != kept.as_ref()
+                    && let Err(error) = fs::remove_dir_all(path)
+                {
+                    warn!(%error, "films that nobody can watch are left on this device");
                 }
             }
             Ok(())

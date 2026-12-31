@@ -16,13 +16,13 @@ What a player notices in each version, the newest first.
 
 - A series that you read with one page across the screen is shown a page at a time again, until you choose it again.
 - Servers that you linked before 0.4.6 have to be linked again, and books that you downloaded before 0.4.6 downloaded again.
-- How the text of novels is shown, chosen before 0.4.6, has to be chosen again.
+- The settings of Reader chosen before 0.4.6, such as how the text of novels is shown, have to be chosen again.
 
 ### Cinema
 
 - The voices and the subtitles that you chose for a film or a series before 0.2.2 may have to be chosen again.
 - Films and episodes that you downloaded before 0.2.4 have to be downloaded again.
-- When someone else signs in, the downloads of the one before no longer take room.
+- When someone else has signed in, the downloads of the one before are removed at the next start.
 
 ## 0.4.8
 

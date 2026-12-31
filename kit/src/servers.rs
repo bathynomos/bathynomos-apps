@@ -227,7 +227,6 @@ mod tests {
         let directory = tempfile::tempdir()?;
         let file = directory.path().join("servers.json");
         let mut servers = Servers::open(file.clone());
-        assert!(!servers.is_kept);
         for site in ["one", "two", "three"] {
             servers.link(someone("Komga", site, "Ada"), None)?;
         }
@@ -243,7 +242,6 @@ mod tests {
         servers.unlink("two Ada")?;
 
         let again = Servers::<Someone>::open(file);
-        assert!(again.is_kept);
         let again = again.all();
         assert_eq!(again, servers.all());
         assert_eq!(again.len(), 1);

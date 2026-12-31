@@ -1739,18 +1739,17 @@ fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
     assert_eq!(told.recv_timeout(Duration::from_secs(10))?, answers);
     drop(session);
 
-    // What was copied stays when the list of the servers is damaged.
+    // Nobody could see what was copied once the list of the servers is damaged. It stays
+    // when the list cannot be read this time: to read a directory fails, whoever runs this.
     let copy = file("books").join("copy");
     fs::create_dir_all(&copy)?;
-    fs::write(file("servers.json"), "[")?;
+    fs::remove_file(file("servers.json"))?;
+    fs::create_dir(file("servers.json"))?;
     assert!(session_in(state.path())?.state.servers().is_empty());
     assert!(copy.exists());
-    // Nor once the first of them is linked again.
-    fs::write(file("servers.json"), "[]")?;
-    session_in(state.path())?;
-    assert!(copy.exists());
-    fs::remove_file(file("servers.damaged"))?;
-    session_in(state.path())?;
+    fs::remove_dir(file("servers.json"))?;
+    fs::write(file("servers.json"), "[")?;
+    assert!(session_in(state.path())?.state.servers().is_empty());
     assert!(!copy.exists());
     Ok(())
 }

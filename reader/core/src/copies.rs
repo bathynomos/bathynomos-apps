@@ -920,9 +920,25 @@ impl Copies {
         details
     }
 
+    /// Has a book copied from its beginning.
+    fn ask_again(&self, book: &str) -> Result<()> {
+        self.change()?.change_books(|it| {
+            if it.id == book {
+                it.stage = Stage::Awaited;
+                it.size = None;
+            }
+        })
+    }
+
     pub fn pages(&self, book: &str) -> Option<Pages> {
         let place = self.whole(book)?;
-        bathynomos_kit::files::read(&place.join(PAGES)).ok()?
+        let pages = bathynomos_kit::files::read(&place.join(PAGES));
+        if pages.as_ref().is_err_and(bathynomos_kit::files::is_damage)
+            && let Err(error) = self.ask_again(book)
+        {
+            warn!(%error, "a book that cannot be read stays among the copies");
+        }
+        pages.ok()?
     }
 
     pub fn novel(&self, book: &str) -> Option<Box<dyn Source>> {
@@ -1002,6 +1018,45 @@ mod tests {
         fs::write(own.join(NOTES), "{\"series\":{}}")?;
         store.open("reader", 1)?;
         assert!(!book.exists() && read.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_read_is_asked_for_again()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let copies = Store::new(directory.path().to_owned()).open("reader", 1)?;
+        let book = KeptBook {
+            id: "book".to_owned(),
+            name: Name::default(),
+            is_novel: false,
+            pages: 1,
+            progress: Progress::default(),
+            mark: None,
+            stage: Stage::Whole,
+            turn: 0,
+            paused: None,
+            size: Some(1),
+        };
+        let series = KeptSeries {
+            title: String::new(),
+            authors: Vec::new(),
+            edition: None,
+            year: None,
+            genres: Vec::new(),
+            summary: String::new(),
+            flow: None,
+            kind: None,
+            books: vec![book],
+        };
+        copies.change()?.change(|all| all.keep("series", series))?;
+        let pages = copies.place("book").join(PAGES);
+        // To read a directory fails, whoever runs this.
+        fs::create_dir_all(&pages)?;
+        assert!(copies.pages("book").is_none() && copies.is_whole("book"));
+        fs::remove_dir(&pages)?;
+        fs::write(&pages, "{")?;
+        assert!(copies.pages("book").is_none() && copies.awaits("book"));
         Ok(())
     }
 

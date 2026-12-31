@@ -387,6 +387,7 @@ fn a_viewer_who_links_their_account_again_keeps_what_is_copied() -> TestResult {
 
 #[test]
 fn a_film_that_nobody_could_see_does_not_stay() -> TestResult {
+    const SAM: &str = "0123456789abcdef0123456789abcdef";
     let directory = tempfile::tempdir()?;
     let kept_in = Directories {
         state: directory.path().join("state"),
@@ -397,7 +398,7 @@ fn a_film_that_nobody_could_see_does_not_stay() -> TestResult {
         downloads.be(account);
         Ok(())
     };
-    let film = kept_in.downloads().join("sam/film");
+    let film = kept_in.downloads().join(SAM).join("film");
     let about = film.join("about.json");
     // To read a directory fails, whoever runs this.
     fs::create_dir_all(&about)?;
@@ -405,7 +406,7 @@ fn a_film_that_nobody_could_see_does_not_stay() -> TestResult {
     start(None)?;
     assert!(film.exists());
 
-    let sam = account(&serve(&shelf(Vec::new()))?)?;
+    let sam = account_of(SAM, &serve(&shelf(Vec::new()))?)?;
     fs::remove_dir(kept_in.account())?;
     files::keep(&kept_in.account(), &sam)?;
     start(Some(sam.clone()))?;
@@ -418,8 +419,10 @@ fn a_film_that_nobody_could_see_does_not_stay() -> TestResult {
     fs::create_dir(&film)?;
     let ada = account_of("ada", &serve(&shelf(Vec::new()))?)?;
     files::keep(&kept_in.account(), &ada)?;
+    let beside = kept_in.downloads().join("photos");
+    fs::create_dir(&beside)?;
     start(None)?;
-    assert!(!film.exists());
+    assert!(!film.exists() && beside.exists());
     Ok(())
 }
 
