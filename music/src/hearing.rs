@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use bathynomos_kit::activity::Spent;
 use jiff::Timestamp;
 
 use crate::track::Track;
@@ -30,11 +31,23 @@ struct Current {
     place: f64,
     heard: f64,
     is_counted: bool,
+    /// What of it is not written down yet.
+    spent: Spent,
+}
+
+/// What was heard of a song and not written down yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Listened {
+    pub track: Track,
+    pub spent: Spent,
+    /// Enough of it for it to count.
+    pub is_counted: bool,
 }
 
 #[derive(Default)]
 pub struct Hearing {
     current: Option<Current>,
+    listened: Option<Listened>,
 }
 
 impl Hearing {
@@ -53,6 +66,7 @@ impl Hearing {
             place: 0.0,
             heard: 0.0,
             is_counted: false,
+            spent: Spent::default(),
         });
         match track.server() {
             Some(_) => Some((track.clone(), Heard::Started(since))),
@@ -61,7 +75,7 @@ impl Hearing {
     }
 
     /// The song is at this place, in seconds.
-    pub fn reach(&mut self, place: f64) -> Option<(Track, Heard)> {
+    pub fn reach(&mut self, place: f64, now: Timestamp) -> Option<(Track, Heard)> {
         let Some(current) = &mut self.current else {
             return None;
         };
@@ -69,6 +83,7 @@ impl Hearing {
         current.place = place;
         if (0.0..LEAP).contains(&step) {
             current.heard += step;
+            current.spent.add(now, Duration::from_secs_f64(step));
         }
         let length = current.track.song().length.as_secs_f64();
         let enough = if length > 0.0 {
@@ -83,10 +98,33 @@ impl Hearing {
         Some((current.track.clone(), Heard::Enough(current.since)))
     }
 
+    /// The song stands still, and the application may be ended before it goes on.
+    pub fn set_down(&mut self) {
+        if let Some(current) = &mut self.current
+            && current.spent != Spent::default()
+        {
+            self.listened = Some(Listened {
+                track: current.track.clone(),
+                spent: std::mem::take(&mut current.spent),
+                is_counted: current.is_counted,
+            });
+        }
+    }
+
+    /// What is to be written down, once.
+    pub fn take_listened(&mut self) -> Option<Listened> {
+        self.listened.take()
+    }
+
     /// Nothing plays any more.
     pub fn stop(&mut self) -> Option<(Track, Heard)> {
         let current = self.current.take()?;
         let place = Duration::try_from_secs_f64(current.place).unwrap_or_default();
+        self.listened = Some(Listened {
+            track: current.track.clone(),
+            spent: current.spent,
+            is_counted: current.is_counted,
+        });
         Some((current.track, Heard::Stopped(place)))
     }
 }
@@ -113,7 +151,7 @@ mod tests {
 
     /// What is told of a song that is heard from one second to another.
     fn hear(hearing: &mut Hearing, from: u32, to: u32) -> Vec<Heard> {
-        let told = (from..=to).filter_map(|second| hearing.reach(f64::from(second)));
+        let told = (from..=to).filter_map(|second| hearing.reach(f64::from(second), SINCE));
         told.map(|(_, heard)| heard).collect()
     }
 
@@ -147,10 +185,24 @@ mod tests {
         let song = song(100);
         hearing.start(&song, SINCE);
         assert_eq!(hearing.start(&song, SINCE), None);
-        hearing.reach(1.0);
+        hearing.reach(1.0, SINCE);
         let stopped = Heard::Stopped(Duration::from_secs(1));
         assert_eq!(hearing.stop(), Some((song, stopped)));
         assert_eq!(hearing.stop(), None);
+    }
+
+    #[test]
+    fn what_was_heard_of_a_song_is_told_once_it_is_left() {
+        let mut hearing = Hearing::default();
+        let song = song(100);
+        hearing.start(&song, SINCE);
+        hear(&mut hearing, 0, 60);
+        assert_eq!(hearing.take_listened(), None);
+        hearing.stop();
+        let listened = hearing.take_listened();
+        let listened = listened.map(|it| (it.track, it.spent.seconds(), it.is_counted));
+        assert_eq!(listened, Some((song, 60, true)));
+        assert_eq!(hearing.take_listened(), None);
     }
 
     #[test]
@@ -158,7 +210,7 @@ mod tests {
         let mut hearing = Hearing::default();
         let song = song(100);
         hearing.start(&song, SINCE);
-        hearing.reach(1.0);
+        hearing.reach(1.0, SINCE);
         let stopped = Heard::Stopped(Duration::from_secs(1));
         let of_drive = track(Song::default());
         assert_eq!(hearing.start(&of_drive, SINCE), Some((song, stopped)));

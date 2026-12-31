@@ -25,6 +25,7 @@ use std::{fs, io, mem, thread};
 
 use bathynomos_controller::Change;
 use bathynomos_controller::buttons::{Button, Device};
+use bathynomos_kit::activity::{Item, Kind as ActivityKind};
 use bathynomos_kit::files;
 use bathynomos_kit::jellyfin::Account;
 use bathynomos_kit::notes::Notes;
@@ -421,6 +422,22 @@ impl BrowserRust {
         let name = title.map(|title| title.name.clone());
         let episode = started.episode.as_ref().map(name_of_episode);
         name_of([name.as_ref(), episode.as_ref()])
+    }
+
+    /// What the activity knows a video by.
+    fn item_of(&self, started: &Started) -> Item {
+        let title = self.browse.library().title(&started.title);
+        let name = title.map(|title| title.name.clone()).unwrap_or_default();
+        let (kind, title, series) = match &started.episode {
+            Some(episode) => (ActivityKind::Episode, name_of_episode(episode), Some(name)),
+            None => (ActivityKind::Film, name, None),
+        };
+        Item {
+            kind,
+            key: Item::key(&[&started.video]),
+            title,
+            series,
+        }
     }
 
     /// What the viewer chose for a title or a channel.
@@ -856,6 +873,7 @@ impl Browser {
         let is_on_server = title.is_some_and(|title| !title.on_drive);
         let account = state.account.clone().filter(|_| is_on_server);
         let video = Video {
+            item: state.item_of(started),
             title: state.name_of(started),
             start: started.position,
             wishes: state.wishes(&started.title),

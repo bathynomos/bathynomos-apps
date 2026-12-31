@@ -14,12 +14,14 @@ use bathynomos_controller::buttons::Button;
 use bathynomos_controller::{Hand, Heard};
 use bathynomos_design::navigation::Direction;
 use bathynomos_design::text_entry::{Arrangement, Input};
+use bathynomos_kit::activity::{Item, Journal, Kind};
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::network::MobileData;
 use bathynomos_kit::worker::Worker;
 use bathynomos_kit::{files, http};
 use bathynomos_kit_ui::keyboard::{self, Letters};
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{error, info, warn};
@@ -51,6 +53,8 @@ const PLAYED: &str = "played.json";
 const LETTERS: &str = "letters.json";
 /// The songs of the drives in the list of the listener.
 const LIST: &str = "list.json";
+/// The directory of what was heard.
+const ACTIVITY: &str = "activity";
 /// What the server is still to be told.
 const OWED: &str = "owed.json";
 
@@ -109,6 +113,7 @@ struct Threads {
     /// Writes the files that are kept.
     keeper: Worker,
     teller: Teller,
+    journal: Journal,
     covers: Arc<Covers>,
     /// The number of the song that plays: the words of the others are not looked
     /// for any more.
@@ -197,6 +202,7 @@ impl Stage {
         let covers = Arc::new(Covers::open()?);
         let teller = Teller::open(kept_in.join(OWED))?;
         let listed = teller.listed();
+        let journal = Journal::open(kept_in.join(ACTIVITY))?;
         let reports = Arc::clone(&tell);
         downloads.watch(move || reports(News::Downloads));
         downloads.be(self.account.as_ref());
@@ -223,6 +229,7 @@ impl Stage {
             reader: Worker::new("songs")?,
             keeper: Worker::new("files")?,
             teller,
+            journal,
             covers: Arc::clone(&covers),
             current: Arc::default(),
             kept_in,
@@ -355,7 +362,7 @@ impl Stage {
                 self.playing.take(report);
                 let heard = match report {
                     Report::Reached(ticket, place) if self.playing.is_at(ticket) => {
-                        self.hearing.reach(place)
+                        self.hearing.reach(place, Timestamp::now())
                     }
                     _ if self.playing.has_ended() => self.hearing.stop(),
                     _ => None,
@@ -813,8 +820,17 @@ impl Stage {
         }
     }
 
-    /// Tells the server that has the song.
-    fn tell(&self, heard: Option<(Track, hearing::Heard)>) {
+    /// Tells the server that has the song, and writes down the song that was left.
+    fn tell(&mut self, heard: Option<(Track, hearing::Heard)>) {
+        if let (Some(listened), Some(threads)) = (self.hearing.take_listened(), &self.threads) {
+            let server = listened.track.server();
+            let account = server.and(self.account.as_ref());
+            let listener = account.map(Account::listener).unwrap_or_default();
+            let item = item(&listener, listened.track.song());
+            let (zone, spent) = (TimeZone::system(), listened.spent);
+            let journal = &threads.journal;
+            journal.record(item, spent, &zone, listened.is_counted);
+        }
         if let (Some((track, heard)), Some(threads)) = (heard, &self.threads) {
             threads.teller.tell(&track, heard);
         }
@@ -951,6 +967,11 @@ impl Stage {
             self.question = Some((Question::Drives, false));
         }
         self.session.follow(&self.playing, Instant::now());
+        if !self.playing.is_playing() {
+            // The application may be ended while the song stands still.
+            self.hearing.set_down();
+            self.tell(None);
+        }
         let errands = self.playing.take_errands();
         let Some(threads) = &self.threads else {
             return;
@@ -961,6 +982,17 @@ impl Stage {
                 Errand::FindWords(track) => threads.find_words(track),
             }
         }
+    }
+}
+
+/// What the activity knows a song by. `listener` is that of its server, if it is
+/// of one.
+fn item(listener: &str, song: &Song) -> Item {
+    Item {
+        kind: Kind::Song,
+        key: Item::key(&[listener, &song.id]),
+        title: song.title.clone(),
+        series: song.album.clone(),
     }
 }
 

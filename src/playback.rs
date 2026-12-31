@@ -306,6 +306,8 @@ pub struct Playback {
     kept: f64,
     /// The seconds watched since the last jump.
     watched: f64,
+    /// The seconds watched since they were last taken.
+    played: f64,
     /// The place watched before the last jumps.
     anchor: Option<f64>,
     buttons: Buttons,
@@ -443,6 +445,7 @@ impl Playback {
         let watched = position - self.position;
         if (0.0..LONGEST_REPORT_GAP).contains(&watched) {
             self.watched += watched;
+            self.played += watched;
         }
         self.position = position.max(0.0);
         if self.missed.is_some_and(|it| !it.is_near(position)) {
@@ -481,6 +484,11 @@ impl Playback {
         let last = (self.length > 2.0 * offered).then_some(self.length - offered);
         let ending = self.course.credits.or(last);
         self.shown && ending.is_some_and(|ending| self.position() >= ending)
+    }
+
+    /// What was watched and not taken before.
+    pub fn take_played(&mut self) -> Duration {
+        Duration::from_secs_f64(std::mem::take(&mut self.played))
     }
 
     /// Whether the viewer has seen all but the credits.

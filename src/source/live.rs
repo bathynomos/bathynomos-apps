@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use bathynomos_kit::activity::{Item, Kind};
 use bathynomos_kit::worker::Worker;
 use tracing::warn;
 
@@ -169,6 +170,12 @@ impl Source {
         let (here, is_here) = mpsc::channel();
         let (coming, id) = (Arc::clone(&attendance), channel.id);
         Self {
+            item: Item {
+                kind: Kind::Channel,
+                key: Item::key(&[&id]),
+                title: channel.title.clone(),
+                series: None,
+            },
             reading: None,
             find_reading: Some(Box::new(move || {
                 let location = coming.come(id)?;

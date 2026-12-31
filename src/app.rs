@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, anyhow};
 use bathynomos_controller::buttons::Button;
+use bathynomos_kit::activity::Journal;
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::mounts::Access;
 use bathynomos_kit::notes::Notes;
@@ -57,6 +58,8 @@ const PREFERENCES: &str = "preferences.json";
 const COMPANIONS: &str = "companions.json";
 /// What the viewer chose for the updates.
 const UPDATES: &str = "updates.json";
+/// The directory of what was watched.
+const ACTIVITY: &str = "activity";
 
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -210,8 +213,13 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     let console = languages.first().and_then(|code| Language::read(code));
     let film = Film::new().context("cannot start libmpv")?;
     let names = Names::of(interface);
-    let player = PlayerRust::new(film, names.clone());
     let kept_in = Directories::of_the_user();
+    let journal = kept_in
+        .as_ref()
+        .map(|kept_in| Journal::open(kept_in.state.join(ACTIVITY)))
+        .transpose()
+        .context("cannot start a thread")?;
+    let player = PlayerRust::new(film, names.clone(), journal);
     let confirm_file = kept_in.as_ref().map(|kept_in| kept_in.state.join(CONFIRM));
     // `None` where the system decides it.
     let confirm_button = (!swaps_confirm()).then(|| {

@@ -8,6 +8,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QLoggingCategory>
 #include <QtGui/QCursor>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QScreen>
 #include <QtQml/QQmlEngine>
 #include <QtQml/QQmlError>
@@ -65,6 +66,15 @@ bool Window::open()
     });
     connect(&m_attention, &QTimer::timeout, this, &Window::stayAwake);
     connect(&m_reader, &Reader::left, qApp, &QCoreApplication::quit);
+    // The application may be ended before it is shown again.
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, &m_reader,
+            [this](Qt::ApplicationState state) {
+                if (state == Qt::ApplicationSuspended) {
+                    m_reader.setDown();
+                } else if (state == Qt::ApplicationActive) {
+                    m_reader.pickUp();
+                }
+            });
     kit::takeStage(*this, m_scene);
     return true;
 }
