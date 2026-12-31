@@ -46,7 +46,7 @@ pub struct Chapter {
 }
 
 /// Where a chapter starts, as a file marks it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mark {
     pub title: Option<String>,
     pub start: Duration,
@@ -93,17 +93,36 @@ impl File {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Book {
     files: Vec<File>,
+    /// Where each of them starts in the book.
+    starts: Vec<Duration>,
+    length: Duration,
     chapters: Vec<Chapter>,
 }
 
 impl Book {
     /// `files` are in the order of the book.
     pub fn new(files: Vec<File>) -> Self {
+        let mut length = Duration::ZERO;
+        let files = files.into_iter().map(|file| {
+            let start = length;
+            length += file.length;
+            (start, file)
+        });
+        let files = files.collect();
+        Self::within(files, length)
+    }
+
+    /// Those of its files that are there, each after where it starts in the book, which
+    /// has this length with the others.
+    pub fn within(files: Vec<(Duration, File)>, length: Duration) -> Self {
+        let (starts, files): (_, Vec<_>) = files.into_iter().unzip();
         let chapters = files.iter().enumerate();
         let chapters = chapters.flat_map(|(place, file)| file.chapters(place));
         Self {
             chapters: chapters.collect(),
             files,
+            starts,
+            length,
         }
     }
 
@@ -121,7 +140,7 @@ impl Book {
     }
 
     pub fn length(&self) -> Duration {
-        self.files.iter().map(|file| file.length).sum()
+        self.length
     }
 
     /// The place of the chapter that is heard there, among those of the book.
@@ -139,17 +158,29 @@ impl Book {
             let to = at.as_secs_f64() + distance;
             return (file, Duration::try_from_secs_f64(to).unwrap_or_default());
         }
-        let before: Duration = self.files.iter().take(file).map(|it| it.length).sum();
+        let before = self.starts.get(file).copied().unwrap_or_default();
         let to = (before + at).as_secs_f64() + distance;
-        let mut to = Duration::try_from_secs_f64(to).unwrap_or_default();
+        self.near(Duration::try_from_secs_f64(to).unwrap_or_default())
+    }
+
+    /// The file, and the place in it, that are heard this far in the book, or right after
+    /// when that file is not there.
+    fn near(&self, to: Duration) -> (usize, Duration) {
         let last = self.files.len().saturating_sub(1);
-        for (place, file) in self.files.iter().enumerate() {
-            if to < file.length || place == last {
-                return (place, to.min(file.length));
-            }
-            to -= file.length;
-        }
-        (0, Duration::ZERO)
+        let mut files = self.starts.iter().zip(&self.files).enumerate();
+        let found =
+            files.find(|(place, (start, file))| to < **start + file.length || *place == last);
+        found.map_or((0, Duration::ZERO), |(place, (start, file))| {
+            (place, to.saturating_sub(*start).min(file.length))
+        })
+    }
+
+    /// The place this far in the book, or `None` when its file is not there.
+    pub fn place_at(&self, to: Duration, heard: Timestamp) -> Option<Place> {
+        let (file, at) = self.near(to);
+        let place = self.place(file, at, heard)?;
+        let found = self.starts[file] + at;
+        (found.abs_diff(to) <= RECALL).then_some(place)
     }
 
     /// How much of the book comes before this place. `None` when its file is gone.
@@ -158,8 +189,7 @@ impl Book {
             return Some(self.length());
         }
         let file = self.file(place)?;
-        let before: Duration = self.files[..file].iter().map(|it| it.length).sum();
-        Some(before + place.at.min(self.files[file].length))
+        Some(self.starts[file] + place.at.min(self.files[file].length))
     }
 
     /// Whether it has the same files, whatever is known of them.
@@ -183,13 +213,20 @@ impl Book {
         let is_last = file + 1 == self.files.len();
         let it = self.files.get(file)?;
         // A file whose length is not known, or that goes on past it, tells no end.
-        let is_near_end = !it.length.is_zero() && it.length.abs_diff(at) <= CREDITS;
+        let is_near_end =
+            !it.length.is_zero() && self.length.abs_diff(self.starts[file] + at) <= CREDITS;
         Some(Place {
             file: it.id.clone(),
             at,
             is_finished: is_last && is_near_end,
             heard,
         })
+    }
+
+    /// Whether nothing of it comes after its last file.
+    pub fn ends_here(&self) -> bool {
+        let last = self.starts.last().zip(self.files.last());
+        last.is_some_and(|(start, file)| *start + file.length + RECALL >= self.length)
     }
 
     fn file(&self, place: &Place) -> Option<usize> {
@@ -280,6 +317,22 @@ mod tests {
         assert_eq!(book.away_from(0, second, -15.0), (0, Duration::ZERO));
         let end = (1, minutes(20));
         assert_eq!(book.away_from(1, minutes(20) - second, 30.0), end);
+    }
+
+    #[test]
+    fn a_book_whose_files_are_not_all_there_keeps_its_places() {
+        let part = |id| file(id, minutes(20), vec![]);
+        let files = vec![(minutes(0), part("a")), (minutes(40), part("c"))];
+        let book = Book::within(files, minutes(80));
+        let heard = Timestamp::UNIX_EPOCH;
+        let place = book.place_at(minutes(45), heard);
+        assert_eq!(place, book.place(1, minutes(5), heard));
+        assert_eq!(place.and_then(|it| book.heard(&it)), Some(minutes(45)));
+        assert_eq!(book.place_at(minutes(30), heard), None);
+        // More comes after the last one.
+        let end = book.place(1, minutes(20), heard);
+        assert!(end.is_some_and(|it| !it.is_finished));
+        assert!(!book.ends_here());
     }
 
     #[test]

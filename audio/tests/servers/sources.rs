@@ -8,6 +8,7 @@ use std::time::Duration;
 use bathynomos_audio::downloads::Copies;
 use bathynomos_audio::linking::Trouble;
 use bathynomos_audio::server::account::{Account, Password, find, sign_in};
+use bathynomos_audio::server::keys::Keyring;
 use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
 use bathynomos_kit::servers::Account as _;
 use serde_json::{Value, json};
@@ -82,6 +83,7 @@ fn open(accounts: impl IntoIterator<Item = Account>) -> std::io::Result<(Sources
         Vec::new(),
         Kept {
             copies: Copies::default(),
+            keys: Keyring::default(),
             covers: None,
         },
         SHORTLY,

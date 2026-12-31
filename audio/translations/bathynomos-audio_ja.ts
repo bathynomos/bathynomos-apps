@@ -22,20 +22,20 @@
 <context>
     <name>AskingView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, such as 192.168.1.5 or music.example.org</source>
-        <translation>Navidrome、Jellyfinなどの音楽サーバー（例：192.168.1.5、music.example.org）</translation>
-    </message>
-    <message>
-        <source>There is no music server at this address.</source>
-        <translation>このアドレスに音楽サーバーはありません。</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, such as 192.168.1.5 or music.example.org</source>
+        <translation>Navidrome、Jellyfin、Audiobookshelfなどのサーバー（例：192.168.1.5、music.example.org）</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>このアドレスに音楽やオーディオブックのサーバーはありません。</translation>
     </message>
 </context>
 <context>
@@ -61,6 +61,11 @@
     <message>
         <source>Mark listened</source>
         <translation>聴取済みにする</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of an audiobook.</extracomment>
+        <translation>ダウンロード済み</translation>
     </message>
 </context>
 <context>
@@ -189,6 +194,18 @@
     </message>
 </context>
 <context>
+    <name>DownloadButton</name>
+    <message>
+        <source>Download</source>
+        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
+        <translation>ダウンロード</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
     <name>DownloadsView</name>
     <message>
         <source>%1. %2</source>
@@ -271,10 +288,6 @@
         <translation>許可</translation>
     </message>
     <message>
-        <source>Your music stays on the server. The downloads are removed.</source>
-        <translation>音楽はサーバーに残ります。ダウンロードは削除されます。</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>サインアウト</translation>
     </message>
@@ -310,13 +323,17 @@
         <translation>このUSBメモリーの中身を再生しますか？</translation>
     </message>
     <message>
-        <source>Playback stops. Your music stays on the server. The downloads are removed.</source>
-        <translation>再生が停止します。音楽はサーバーに残ります。ダウンロードは削除されます。</translation>
-    </message>
-    <message>
         <source>Sign out of %1?</source>
         <extracomment>%1 is a server.</extracomment>
         <translation>%1からサインアウトしますか？</translation>
+    </message>
+    <message>
+        <source>Playback stops. Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>再生が停止します。音楽とオーディオブックはサーバーに残ります。ダウンロードは削除されます。</translation>
+    </message>
+    <message>
+        <source>Your music and your audiobooks stay on the server. The downloads are removed.</source>
+        <translation>音楽とオーディオブックはサーバーに残ります。ダウンロードは削除されます。</translation>
     </message>
 </context>
 <context>
@@ -341,10 +358,6 @@
 <context>
     <name>NothingToPlay</name>
     <message>
-        <source>Link a music server</source>
-        <translation>音楽サーバーを登録</translation>
-    </message>
-    <message>
         <source>Sign in</source>
         <translation>サインイン</translation>
     </message>
@@ -357,20 +370,24 @@
         <translation>音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
     </message>
     <message>
-        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.</source>
-        <translation>音楽やオーディオブックが入ったUSBメモリーを接続するか、NavidromeまたはJellyfinのサーバーを登録してください。</translation>
-    </message>
-    <message>
         <source>There is nothing to listen to here yet.</source>
         <translation>ここにはまだ聴くものがありません。</translation>
     </message>
     <message>
-        <source>Your server has no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>サーバーに音楽がありません。音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
+        <source>Your servers have no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>どのサーバーにも音楽やオーディオブックがありません。お持ちのものが入ったUSBメモリーを接続することもできます。</translation>
     </message>
     <message>
-        <source>Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.</source>
-        <translation>どのサーバーにも音楽がありません。音楽やオーディオブックが入ったUSBメモリーを接続することもできます。</translation>
+        <source>Your server has no music or audiobooks. You can also plug in a USB drive with yours.</source>
+        <translation>サーバーに音楽もオーディオブックもありません。お持ちのものが入ったUSBメモリーを接続することもできます。</translation>
+    </message>
+    <message>
+        <source>Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.</source>
+        <translation>音楽やオーディオブックが入ったUSBメモリーを接続するか、Navidrome、JellyfinまたはAudiobookshelfのサーバーを登録してください。</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>サーバーを登録</translation>
     </message>
 </context>
 <context>
@@ -564,10 +581,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <source>Navidrome, Jellyfin or another music server, on a computer of your home or elsewhere.</source>
-        <translation>自宅などのパソコンで動く、Navidrome、Jellyfinなどの音楽サーバーです。</translation>
-    </message>
-    <message>
         <source>Signed in as %1, at %2.</source>
         <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
         <translation>%1でサインイン中（%2）</translation>
@@ -629,8 +642,12 @@
         <translation>サインアウト</translation>
     </message>
     <message>
-        <source>Link a music server</source>
-        <translation>音楽サーバーを登録</translation>
+        <source>Link a server</source>
+        <translation>サーバーを登録</translation>
+    </message>
+    <message>
+        <source>Navidrome, Jellyfin, Audiobookshelf or another server, on a computer of your home or elsewhere.</source>
+        <translation>自宅などのパソコンで動く、Navidrome、Jellyfin、Audiobookshelfなどのサーバーです。</translation>
     </message>
 </context>
 <context>
@@ -647,15 +664,6 @@
         <source>More</source>
         <extracomment>Opens what else can be done with an album.</extracomment>
         <translation>その他</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <extracomment>Copies songs from the server, to listen to them without it.</extracomment>
-        <translation>ダウンロード</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
     </message>
 </context>
 <context>
@@ -699,24 +707,12 @@
         <translation>サーバーを起動中です。しばらくしてからやり直してください。</translation>
     </message>
     <message>
-        <source>There is no music server at this address.</source>
-        <translation>このアドレスに音楽サーバーはありません。</translation>
-    </message>
-    <message>
-        <source>The music server asks you to sign in again.</source>
-        <translation>音楽サーバーへの再サインインが必要です。</translation>
-    </message>
-    <message>
         <source>The server doesn&apos;t let applications in with this account.</source>
         <translation>このアカウントでは、サーバーがアプリの接続を許可していません。</translation>
     </message>
     <message>
         <source>Something went wrong on the server. Try again.</source>
         <translation>サーバーで問題が発生しました。やり直してください。</translation>
-    </message>
-    <message>
-        <source>The music server isn&apos;t answering.</source>
-        <translation>音楽サーバーが応答しません。</translation>
     </message>
     <message>
         <source>Chapter %1</source>
@@ -746,6 +742,18 @@
         <source>%1 h</source>
         <extracomment>How long a timer is, in hours.</extracomment>
         <translation>%1時間</translation>
+    </message>
+    <message>
+        <source>There is no server of music or audiobooks at this address.</source>
+        <translation>このアドレスに音楽やオーディオブックのサーバーはありません。</translation>
+    </message>
+    <message>
+        <source>The server asks you to sign in again.</source>
+        <translation>サーバーへの再サインインが必要です。</translation>
+    </message>
+    <message>
+        <source>The server isn&apos;t answering.</source>
+        <translation>サーバーが応答しません。</translation>
     </message>
 </context>
 <context>

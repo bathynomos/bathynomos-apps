@@ -2,6 +2,13 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.9
+
+### Audio
+
+- Audio lit les livres audio de votre serveur Audiobookshelf, avec leurs chapitres. Vous reprenez là où vous vous étiez arrêté sur n’importe quel appareil, et ce que vous écoutez sans connexion est dit au serveur plus tard.
+- Un livre d’un serveur se télécharge depuis sa page, pour l’écouter partout. Ceux qui sont téléchargés sont aussi à l’accueil.
+
 ## 0.4.8
 
 ### Audio

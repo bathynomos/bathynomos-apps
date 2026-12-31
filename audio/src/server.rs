@@ -1,7 +1,9 @@
 //! The music of a server at home, whichever kind it is.
 
 pub mod account;
+pub mod audiobookshelf;
 pub mod jellyfin;
+pub mod keys;
 pub mod scoped;
 pub mod subsonic;
 
@@ -12,7 +14,7 @@ use bathynomos_kit::copying::{Halt, Part};
 use bathynomos_kit::http::{self, LARGEST_ANSWER};
 use jiff::Timestamp;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use tracing::warn;
 use ureq::http::Response;
@@ -73,6 +75,19 @@ pub enum Moment {
     },
 }
 
+/// Where the listener stopped in a book.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stop {
+    /// The [shelf](Song::shelf) of its files.
+    pub shelf: String,
+    /// In the whole book.
+    pub at: Duration,
+    /// That of the book; zero when the server does not tell it.
+    pub length: Duration,
+    pub is_finished: bool,
+    pub heard: Timestamp,
+}
+
 /// A server where a listener is signed in. Its calls block.
 pub trait Server: Send + Sync {
     /// All that the listener may play.
@@ -98,9 +113,19 @@ pub trait Server: Send + Sync {
 
     fn tell_of(&self, song: &str, moment: Moment) -> Result<()>;
 
-    /// Where the file of a song is, as the server has it. It can let anyone in:
-    /// it must not be written down.
-    fn address_of(&self, song: &str) -> String;
+    /// Where the listener stopped in their books, if the server keeps it.
+    fn stops(&self) -> Result<Vec<Stop>> {
+        Ok(Vec::new())
+    }
+
+    /// Keeps that they stopped there, unless they went on elsewhere since.
+    fn stop_at(&self, _: &Stop) -> Result<()> {
+        Ok(())
+    }
+
+    /// Where the file of a song is, as the server has it; `None` when it is only read
+    /// [in parts](Self::part). It can let anyone in: it must not be written down.
+    fn address_of(&self, song: &str) -> Option<String>;
 
     /// The same file from `start` on, as [`Part::request`] asks for it.
     fn part(&self, song: &str, start: u64, length: u64, version: Option<&str>) -> Result<Part>;
@@ -262,8 +287,8 @@ pub mod test {
             Ok(())
         }
 
-        fn address_of(&self, _: &str) -> String {
-            String::new()
+        fn address_of(&self, _: &str) -> Option<String> {
+            None
         }
 
         fn part(&self, _: &str, _: u64, _: u64, _: Option<&str>) -> Result<Part> {

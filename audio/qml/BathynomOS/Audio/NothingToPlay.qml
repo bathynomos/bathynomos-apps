@@ -18,10 +18,10 @@ Column {
         if (trouble !== undefined)
             return qsTr("You can also plug in a USB drive with your music or your audiobooks.");
         if (servers.length > 1)
-            return qsTr("Your servers have no music. You can also plug in a USB drive with your music or your audiobooks.");
+            return qsTr("Your servers have no music or audiobooks. You can also plug in a USB drive with yours.");
         if (servers.length > 0)
-            return qsTr("Your server has no music. You can also plug in a USB drive with your music or your audiobooks.");
-        return qsTr("Plug in a USB drive with your music or your audiobooks, or link your Navidrome or Jellyfin server.");
+            return qsTr("Your server has no music or audiobooks. You can also plug in a USB drive with yours.");
+        return qsTr("Plug in a USB drive with your music or your audiobooks, or link your Navidrome, Jellyfin or Audiobookshelf server.");
     }
 
     spacing: metrics.space4
@@ -73,7 +73,7 @@ Column {
 
         text: {
             if (root.servers.length === 0)
-                return qsTr("Link a music server");
+                return qsTr("Link a server");
             return root.trouble === "refused" ? qsTr("Sign in") : qsTr("Try again");
         }
     }

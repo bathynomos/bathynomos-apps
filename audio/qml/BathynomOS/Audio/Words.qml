@@ -97,7 +97,7 @@ QtObject {
         return minutes % 60 === 0 ? qsTr("%1 h").arg(minutes / 60) : qsTr("%1 min").arg(minutes);
     }
 
-    // Why the server that is linked does not give its music.
+    // Why the server that is linked gives nothing.
     function trouble(trouble: string): string {
         switch (trouble) {
         case "untrusted":
@@ -105,16 +105,16 @@ QtObject {
         case "starting":
             return qsTr("The server is starting. Try again in a moment.");
         case "no-server":
-            return qsTr("There is no music server at this address.");
+            return qsTr("There is no server of music or audiobooks at this address.");
         case "refused":
-            return qsTr("The music server asks you to sign in again.");
+            return qsTr("The server asks you to sign in again.");
         case "forbidden":
         case "no-tokens":
             return qsTr("The server doesn't let applications in with this account.");
         case "failed":
             return qsTr("Something went wrong on the server. Try again.");
         default:
-            return qsTr("The music server isn't answering.");
+            return qsTr("The server isn't answering.");
         }
     }
 }

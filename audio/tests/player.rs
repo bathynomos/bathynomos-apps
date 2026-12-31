@@ -4,18 +4,29 @@ mod common;
 
 use std::error::Error;
 use std::fs;
+use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
+use bathynomos_audio::library::{Clue, Song};
+use bathynomos_audio::lyrics::Lyrics;
 use bathynomos_audio::playback::{Order, Playback};
 use bathynomos_audio::player::{self, Player, Report};
 use bathynomos_audio::queue::{Queue, Repeat};
+use bathynomos_audio::server::{self, Moment, Playlist, Row, Server};
+use bathynomos_audio::track::Location;
+use bathynomos_kit::copying::Part;
+use bathynomos_kit::http;
 use common::make;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
 const PATIENCE: Duration = Duration::from_secs(20);
+const SOON: Duration = Duration::from_secs(5);
 /// The size, in bytes, of the start of a WAV file.
 const HEADER: usize = 44;
 
@@ -34,6 +45,10 @@ fn player(output: &Path) -> Result<(Player, Receiver<Report>), Box<dyn Error>> {
         let _ = report.send(it);
     })?;
     Ok((player, reports))
+}
+
+fn at(address: &str) -> Location {
+    Location::Address(address.to_owned())
 }
 
 /// What happened until the music ended, but for the time that went by.
@@ -73,8 +88,8 @@ fn nothing_is_heard_between_two_songs() -> Outcome {
     let (player, reports) = player(&heard)?;
     let [first, second] = halves.each_ref().map(|it| it.to_string_lossy());
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&first, 1, 0.0))?;
-    player.obey(Order::FollowWith(Some((&second, 2))))?;
+    player.obey(Order::Open(at(&first), 1, 0.0))?;
+    player.obey(Order::FollowWith(Some((at(&second), 2))))?;
     player.obey(Order::Play)?;
     let expected = [Report::Started(1), Report::Started(2), Report::Ended(2)];
     assert_eq!(until_the_end(&reports)?, expected);
@@ -91,8 +106,8 @@ fn a_song_that_does_not_play_is_told() -> Outcome {
     let (_, [song, _]) = one_take(directory.path())?;
     let (player, reports) = player(&directory.path().join("heard"))?;
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
-    player.obey(Order::FollowWith(Some(("/nowhere.flac", 2))))?;
+    player.obey(Order::Open(at(&song.to_string_lossy()), 1, 0.0))?;
+    player.obey(Order::FollowWith(Some((at("/nowhere.flac"), 2))))?;
     player.obey(Order::Play)?;
     let expected = [
         Report::Started(1),
@@ -114,8 +129,8 @@ fn a_song_that_is_cut_before_its_end_is_told() -> Outcome {
     fs::write(&song, &file[..file.len() / 2])?;
     let (player, reports) = player(&directory.path().join("heard"))?;
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
-    player.obey(Order::FollowWith(Some((&next.to_string_lossy(), 2))))?;
+    player.obey(Order::Open(at(&song.to_string_lossy()), 1, 0.0))?;
+    player.obey(Order::FollowWith(Some((at(&next.to_string_lossy()), 2))))?;
     player.obey(Order::Play)?;
     let expected = [
         Report::Started(1),
@@ -134,9 +149,9 @@ fn what_follows_can_change_while_a_song_plays() -> Outcome {
     let [first, second] = halves.each_ref().map(|it| it.to_string_lossy());
     let (player, reports) = player(&directory.path().join("heard"))?;
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&first, 1, 0.0))?;
-    player.obey(Order::FollowWith(Some((&second, 2))))?;
-    player.obey(Order::FollowWith(Some((&first, 3))))?;
+    player.obey(Order::Open(at(&first), 1, 0.0))?;
+    player.obey(Order::FollowWith(Some((at(&second), 2))))?;
+    player.obey(Order::FollowWith(Some((at(&first), 3))))?;
     player.obey(Order::Play)?;
     let expected = [Report::Started(1), Report::Started(3), Report::Ended(3)];
     assert_eq!(until_the_end(&reports)?, expected);
@@ -144,7 +159,9 @@ fn what_follows_can_change_while_a_song_plays() -> Outcome {
 }
 
 fn obey(player: &Player, orders: Vec<Order<&str>>) -> Result<(), player::Error> {
-    orders.into_iter().try_for_each(|order| player.obey(order))
+    orders
+        .into_iter()
+        .try_for_each(|order| player.obey(order.map(at)))
 }
 
 /// Plays these songs until the music stops, and gives the one it stopped on, if
@@ -197,7 +214,7 @@ fn a_song_can_start_again_while_it_opens() -> Outcome {
     let directory = tempfile::tempdir()?;
     let (_, [song, _]) = one_take(directory.path())?;
     let (player, reports) = player(&directory.path().join("heard"))?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
+    player.obey(Order::Open(at(&song.to_string_lossy()), 1, 0.0))?;
     player.obey(Order::Seek(0.0))?;
     assert_eq!(until_the_end(&reports)?.last(), Some(&Report::Ended(1)));
     Ok(())
@@ -208,7 +225,7 @@ fn the_end_is_told_however_fast_a_song_fails() -> Outcome {
     let directory = tempfile::tempdir()?;
     let (player, reports) = player(&directory.path().join("heard"))?;
     for ticket in 0..2000 {
-        player.obey(Order::Open("/nowhere.flac", ticket, 0.0))?;
+        player.obey(Order::Open(at("/nowhere.flac"), ticket, 0.0))?;
         assert_eq!(
             until_the_end(&reports)?.last(),
             Some(&Report::Ended(ticket))
@@ -260,8 +277,8 @@ fn a_song_starts_from_a_place_and_the_next_one_from_its_beginning() -> Outcome {
     let (player, reports) = player(&heard)?;
     let [first, second] = halves.each_ref().map(|it| it.to_string_lossy());
     player.obey(Order::Pause)?;
-    player.obey(Order::Open(&first, 1, 0.5))?;
-    player.obey(Order::FollowWith(Some((&second, 2))))?;
+    player.obey(Order::Open(at(&first), 1, 0.5))?;
+    player.obey(Order::FollowWith(Some((at(&second), 2))))?;
     player.obey(Order::Play)?;
     until_the_end(&reports)?;
     drop(player);
@@ -284,7 +301,7 @@ fn a_faster_song_is_shorter() -> Outcome {
     let heard = directory.path().join("heard");
     let (player, reports) = player(&heard)?;
     player.obey(Order::Speed(2.0))?;
-    player.obey(Order::Open(&song.to_string_lossy(), 1, 0.0))?;
+    player.obey(Order::Open(at(&song.to_string_lossy()), 1, 0.0))?;
     until_the_end(&reports)?;
     drop(player);
     let heard = fs::read(heard)?;
@@ -293,5 +310,138 @@ fn a_faster_song_is_shorter() -> Outcome {
         "{}",
         heard.len()
     );
+    Ok(())
+}
+
+/// Gives its only file in parts, and is lost now and then.
+struct Parts {
+    file: Vec<u8>,
+    asked: AtomicU32,
+}
+
+/// The connection is cut there.
+struct Cut;
+
+impl Read for Cut {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::ConnectionReset.into())
+    }
+}
+
+impl Server for Parts {
+    fn songs(&self) -> server::Result<Vec<Song>> {
+        Ok(Vec::new())
+    }
+
+    fn row(&self, _: Row) -> server::Result<Vec<Clue>> {
+        Ok(Vec::new())
+    }
+
+    fn playlists(&self) -> server::Result<Vec<Playlist>> {
+        Ok(Vec::new())
+    }
+
+    fn playlist(&self, _: &str) -> server::Result<Vec<Song>> {
+        Ok(Vec::new())
+    }
+
+    fn list(&self) -> server::Result<Vec<Song>> {
+        Ok(Vec::new())
+    }
+
+    fn put_in_list(&self, _: &str, _: bool) -> server::Result<()> {
+        Ok(())
+    }
+
+    fn lyrics(&self, _: &str) -> server::Result<Option<Lyrics>> {
+        Ok(None)
+    }
+
+    fn cover(&self, _: &str, _: u32) -> server::Result<Option<Vec<u8>>> {
+        Ok(None)
+    }
+
+    fn tell_of(&self, _: &str, _: Moment) -> server::Result<()> {
+        Ok(())
+    }
+
+    fn address_of(&self, _: &str) -> Option<String> {
+        None
+    }
+
+    fn part(&self, song: &str, start: u64, length: u64, _: Option<&str>) -> server::Result<Part> {
+        match song {
+            "song" => {}
+            "silent" => thread::sleep(3 * SOON),
+            _ => return Err(http::Error::Missing.into()),
+        }
+        let size = self.file.len();
+        let from = usize::try_from(start).unwrap_or(size).min(size);
+        let count = usize::try_from(length).unwrap_or(size).min(size - from);
+        let content = self.file[from..from + count].to_vec();
+        let content: Box<dyn Read + Send> = match self.asked.fetch_add(1, Ordering::Relaxed) {
+            0 => return Err(http::Error::Starting.into()),
+            1 => Box::new(Cursor::new(content).take(100_000).chain(Cut)),
+            _ => Box::new(Cursor::new(content)),
+        };
+        Ok(Part {
+            start,
+            size: size as u64,
+            version: None,
+            content,
+        })
+    }
+}
+
+#[test]
+fn a_file_that_a_server_gives_in_parts_plays_whole_and_from_a_place() -> Outcome {
+    let directory = tempfile::tempdir()?;
+    let song = directory.path().join("long.wav");
+    let sound = "-f lavfi -i sine=r=44100:d=40 -ac 2 -bitexact -map_metadata -1";
+    make(sound, &["-c:a", "pcm_s16le"], &song)?;
+    let file = fs::read(&song)?;
+    let sound = file[HEADER..].to_vec();
+    let server: Arc<dyn Server> = Arc::new(Parts {
+        file,
+        asked: AtomicU32::new(0),
+    });
+    let of_server = |song: &str| Location::Server(Arc::clone(&server), song.to_owned());
+    for (start, left) in [(0.0, sound.len()), (30.0, sound.len() / 4)] {
+        let heard = directory.path().join("heard");
+        let (player, reports) = player(&heard)?;
+        player.obey(Order::Pause)?;
+        player.obey(Order::Open(of_server("song"), 1, start))?;
+        player.obey(Order::FollowWith(Some((of_server("another"), 2))))?;
+        player.obey(Order::Play)?;
+        until_the_end(&reports)?;
+        drop(player);
+        let heard = fs::read(heard)?;
+        // In samples of two channels: one more may be heard before the place.
+        assert!(heard.len().abs_diff(left) <= 4);
+        assert!(sound.ends_with(&heard));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_server_that_does_not_answer_holds_nothing_back() -> Outcome {
+    let directory = tempfile::tempdir()?;
+    let song = directory.path().join("song.wav");
+    make("-f lavfi -i sine=d=1", &[], &song)?;
+    let server: Arc<dyn Server> = Arc::new(Parts {
+        file: Vec::new(),
+        asked: AtomicU32::new(0),
+    });
+    let silent = || Location::Server(Arc::clone(&server), "silent".to_owned());
+    let (player, reports) = player(&directory.path().join("heard"))?;
+    player.obey(Order::Open(silent(), 1, 0.0))?;
+    thread::sleep(SOON / 10);
+    let since = Instant::now();
+    player.obey(Order::Open(at(&song.to_string_lossy()), 2, 0.0))?;
+    until_the_end(&reports)?;
+    player.obey(Order::Open(silent(), 3, 0.0))?;
+    thread::sleep(SOON / 10);
+    drop(player);
+    assert!(since.elapsed() < SOON);
     Ok(())
 }

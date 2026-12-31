@@ -21,6 +21,7 @@ use crate::playing::{beside, direction_of};
 use crate::queue::Queue;
 use crate::records::{Card, Records};
 use crate::search::{self, Hit, Kind, Search, Step as Found};
+use crate::server::Stop;
 use crate::track::Track;
 
 /// The most albums that are remembered as played.
@@ -104,6 +105,8 @@ pub enum Sign {
     EraseHistory,
     /// They want some music, as there is none.
     Fill,
+    /// The page of the book at this place.
+    Opened(usize),
     /// The chapters of this book are to be read in its files.
     Chapters(usize),
     /// The listener marked the book at this place, as heard or not.
@@ -152,6 +155,8 @@ pub enum BookAction {
     Listen,
     /// From its start.
     Restart,
+    /// As [`Action::Download`].
+    Download,
     /// Tells that they heard it all, or takes that back.
     Mark,
 }
@@ -370,7 +375,7 @@ impl Browsing {
     pub fn learn_book(&mut self, id: String, book: Arc<Book>, is_whole: bool) {
         self.books.learn(id, book, is_whole);
         if let Some(Leaf::Book { book, mut focus }) = self.leaf() {
-            focus.keep_within(&self.book_layout(book));
+            focus.keep_within(&self.book_layout(book, &self.book_actions(book)));
             self.turn(Leaf::Book { book, focus });
         }
     }
@@ -379,6 +384,18 @@ impl Browsing {
     pub fn keep_book(&mut self, id: &str, bookmark: Bookmark) {
         self.books.keep(id, bookmark);
         self.arrange();
+    }
+
+    /// A server tells where the listener stopped in its books.
+    pub fn learn_stops(&mut self, stops: Vec<Stop>) {
+        self.books.learn_stops(stops);
+        self.books.follow_stops(&self.records);
+        self.arrange();
+    }
+
+    /// The identifiers of the books where the listener went on, on another device.
+    pub fn take_moved(&mut self) -> Vec<String> {
+        self.books.take_moved()
     }
 
     pub fn section(&self) -> Section {
@@ -657,7 +674,7 @@ impl Browsing {
                     mut focus,
                 } => {
                     let book = book(it)?;
-                    focus.keep_within(&self.book_layout(book));
+                    focus.keep_within(&self.book_layout(book, &self.book_actions(book)));
                     Some(Leaf::Book { book, focus })
                 }
                 Leaf::Kept => Some(leaf),
@@ -741,7 +758,7 @@ impl Browsing {
     fn actions(&self, of: Of) -> Vec<Action> {
         let mut actions = vec![Action::Listen, Action::Shuffle, Action::More];
         if self.has_download(of) {
-            actions.insert(2, Action::Download);
+            actions.insert(1, Action::Download);
         }
         actions
     }
@@ -757,21 +774,24 @@ impl Browsing {
     }
 
     /// The buttons of the page of a book.
-    pub fn book_actions(&self, book: usize) -> &'static [BookAction] {
+    fn book_actions(&self, book: usize) -> Vec<BookAction> {
         let album = self.records.books().get(book);
-        if album.is_some_and(|album| self.books.heard(album).is_some()) {
-            &[BookAction::Listen, BookAction::Restart, BookAction::Mark]
-        } else {
-            &[BookAction::Listen, BookAction::Mark]
-        }
+        let is_started = album.is_some_and(|album| self.books.heard(album).is_some());
+        let actions = [
+            Some(BookAction::Listen),
+            self.has_book_download(book).then_some(BookAction::Download),
+            is_started.then_some(BookAction::Restart),
+            Some(BookAction::Mark),
+        ];
+        actions.into_iter().flatten().collect()
     }
 
     /// The page of a book, whose chapters are one under the other.
-    fn book_layout(&self, book: usize) -> Layout<'static, BookAction> {
+    fn book_layout<'a>(&self, book: usize, actions: &'a [BookAction]) -> Layout<'a, BookAction> {
         let album = self.records.books().get(book);
         let known = album.and_then(|album| self.books.of(album));
         Layout {
-            actions: self.book_actions(book),
+            actions,
             held: known.map_or(0, |book| book.chapters().len()),
             columns: 1,
             is_upright: self.menu.is_upright,
@@ -786,6 +806,21 @@ impl Browsing {
     /// How far these songs are, as [`Self::progress`].
     pub fn progress_of(&self, of: Of) -> Option<Progress> {
         self.progress(&songs_of(&self.records, of))
+    }
+
+    fn tracks_of_book(&self, book: usize) -> Vec<Track> {
+        let book = self.records.books().get(book);
+        book.map_or_else(Vec::new, |book| self.records.tracks_of(book))
+    }
+
+    /// Whether some of the files of this book can be copied.
+    pub fn has_book_download(&self, book: usize) -> bool {
+        of_server(&self.tracks_of_book(book)).next().is_some()
+    }
+
+    /// How far they are, as [`Self::progress`].
+    pub fn progress_of_book(&self, book: usize) -> Option<Progress> {
+        self.progress(&self.tracks_of_book(book))
     }
 
     /// The downloads went on: what can be done to them may have changed.
@@ -846,10 +881,7 @@ impl Browsing {
         let played = albums(self.records.played(&self.played));
         let rows = [
             (About::Played, books.map(Card::Book).chain(played).collect()),
-            (
-                About::Downloaded,
-                albums(self.records.albums_of(&self.downloaded)).collect(),
-            ),
+            (About::Downloaded, self.records.cards_with(&self.downloaded)),
             (About::Added, self.records.added().to_vec()),
         ];
         let rows = rows.into_iter().filter(|(_, cards)| !cards.is_empty());
@@ -906,14 +938,18 @@ impl Browsing {
                 self.turn(Leaf::Songs { of, focus });
             }
             (Target::Spot(Spot::Song(chapter)), Some(Leaf::Book { book, mut focus })) => {
-                if chapter >= self.book_layout(book).held {
+                if chapter >= self.book_layout(book, &[]).held {
                     return false;
                 }
                 focus.point_at_held(chapter);
                 self.turn(Leaf::Book { book, focus });
             }
-            (Target::Spot(Spot::Action(Action::Listen)), Some(Leaf::Book { .. })) => {
-                return self.point(Target::BookAction(BookAction::Listen));
+            (Target::Spot(Spot::Action(action)), Some(Leaf::Book { .. })) => {
+                return match action {
+                    Action::Listen => self.point(Target::BookAction(BookAction::Listen)),
+                    Action::Download => self.point(Target::BookAction(BookAction::Download)),
+                    Action::Shuffle | Action::More => false,
+                };
             }
             (Target::BookAction(action), Some(Leaf::Book { book, mut focus })) => {
                 if !self.book_actions(book).contains(&action) {
@@ -1323,7 +1359,20 @@ impl Browsing {
         }
     }
 
+    /// The book that the focus would open among what was downloaded.
+    fn kept_book(&self) -> Option<usize> {
+        let shelf = self.kept.shelf();
+        let line = shelf.lines().get(shelf.place())?;
+        if shelf.on_action() {
+            return None;
+        }
+        self.records.book_of(&self.kept.of(line).first()?.song.id)
+    }
+
     fn choose_kept(&mut self) {
+        if let Some(book) = self.kept_book() {
+            return self.open_book(book);
+        }
         match self.kept.confirm() {
             Some(Wish::Play(songs, start)) => {
                 let tracks = songs.iter().filter_map(|it| self.records.find(it));
@@ -1384,8 +1433,7 @@ impl Browsing {
                 self.play(of, |tracks| Queue::mixed(tracks, &mut rand::rng()));
             }
             (Button::Confirm, Spot::Action(Action::Download)) => {
-                let tracks = songs_of(&self.records, of);
-                self.asked = self.deed_on(&tracks).map(|deed| (deed, theirs(&tracks)));
+                self.ask_for(&songs_of(&self.records, of));
             }
             (Button::Confirm, Spot::Action(Action::More)) => self.open_options(button),
             (Button::Confirm, Spot::Song(song)) => {
@@ -1399,6 +1447,11 @@ impl Browsing {
                 }
             }
         }
+    }
+
+    /// Has these songs copied from the server, or that undone.
+    fn ask_for(&mut self, tracks: &[Track]) {
+        self.asked = self.deed_on(tracks).map(|deed| (deed, theirs(tracks)));
     }
 
     fn press_on_book(
@@ -1418,6 +1471,7 @@ impl Browsing {
             (Button::Confirm, None) => match focus.action() {
                 BookAction::Listen => self.reading = Some((book, Start::Resume)),
                 BookAction::Restart => self.reading = Some((book, Start::Beginning)),
+                BookAction::Download => self.ask_for(&self.tracks_of_book(book)),
                 BookAction::Mark => {
                     if let Some(album) = self.records.books().get(book) {
                         let is_finished = self.books.is_finished(album);
@@ -1433,7 +1487,8 @@ impl Browsing {
                 }
             },
             _ => {
-                if focus.press(button, repeats, &self.book_layout(book)) {
+                let actions = self.book_actions(book);
+                if focus.press(button, repeats, &self.book_layout(book, &actions)) {
                     self.turn(Leaf::Book { book, focus });
                 } else {
                     self.nudge(button);
@@ -1447,6 +1502,7 @@ impl Browsing {
     fn open_book(&mut self, book: usize) {
         let focus = Focus::new(BookAction::Listen);
         self.leaves.push(Leaf::Book { book, focus });
+        self.signs.push(Sign::Opened(book));
         if self.await_chapters(book) {
             self.signs.push(Sign::Chapters(book));
         }
@@ -1989,7 +2045,7 @@ mod tests {
         let mut browsing = Browsing::default();
         browsing.renew(records(vec![song(&server, "a")]));
         browsing.open(Of::Album(0));
-        press(&mut browsing, &[Button::Right, Button::Right]);
+        press(&mut browsing, &[Button::Right]);
         assert_eq!(browsing.leaf(), at(Action::Download));
         press(&mut browsing, &[Button::Confirm]);
         let asked = browsing
@@ -2001,7 +2057,7 @@ mod tests {
         browsing.set_upright(true);
         press(&mut browsing, &[Button::Up]);
         assert_eq!(browsing.leaf(), at(Action::Listen));
-        press(&mut browsing, &[Button::Down, Button::Right]);
+        press(&mut browsing, &[Button::Down]);
         assert_eq!(browsing.leaf(), at(Action::Download));
 
         // A drive has it too.
@@ -2024,7 +2080,7 @@ mod tests {
         let mut browsing = Browsing::default();
         browsing.renew(Records::new(vec![server], &[]));
         browsing.open(Of::Album(0));
-        press(&mut browsing, &[Button::Right, Button::Right, Button::Menu]);
+        press(&mut browsing, &[Button::Right, Button::Menu]);
         let place = choices(&browsing)
             .iter()
             .position(|it| *it == Choice::Artist);
@@ -2223,7 +2279,7 @@ mod tests {
         assert_eq!(browsing.featured(), Some(Card::Book(0)));
         press(&mut browsing, &[Button::Confirm]);
         assert!(matches!(browsing.leaf(), Some(Leaf::Book { book: 0, .. })));
-        assert_eq!(browsing.take_signs(), [Sign::Chapters(0)]);
+        assert_eq!(browsing.take_signs(), [Sign::Opened(0), Sign::Chapters(0)]);
         press(&mut browsing, &[Button::Confirm]);
         assert_eq!(browsing.take_reading(), Some((0, Start::Resume)));
         press(
@@ -2253,6 +2309,40 @@ mod tests {
         assert!(browsing.point(Target::Spot(Spot::Action(Action::Listen))));
         press(&mut browsing, &[Button::Confirm]);
         assert_eq!(browsing.take_reading(), Some((0, Start::Resume)));
+        // It is on a drive.
+        assert!(!browsing.point(Target::Spot(Spot::Action(Action::Download))));
+    }
+
+    #[test]
+    fn a_book_of_the_server_can_be_copied_and_opens_from_the_downloads() {
+        let server = song(&Arc::new(Noting::default()), "a");
+        let file = Song {
+            kind: crate::library::Kind::Book,
+            album: Some("Reef".into()),
+            ..server.song().clone()
+        };
+        let source = Source::Server(Arc::new(Noting::default()), Copies::default(), None);
+        let mut browsing = Browsing::default();
+        browsing.renew(Records::new(vec![Track::new(file.clone(), source)], &[]));
+        browsing.open_book(0);
+        assert!(browsing.point(Target::Spot(Spot::Action(Action::Download))));
+        press(&mut browsing, &[Button::Confirm]);
+        assert_eq!(
+            browsing.take_asked(),
+            Some((Deed::Start, vec![file.clone()]))
+        );
+
+        press(&mut browsing, &[Button::Back]);
+        browsing.show_kept(vec![Download {
+            song: file,
+            progress: Progress::Done,
+            size: None,
+        }]);
+        browsing.show_downloaded(vec!["a".to_owned()]);
+        assert_eq!(browsing.featured(), Some(Card::Book(0)));
+        assert!(browsing.point(Target::Entry(Section::Downloads)));
+        press(&mut browsing, &[Button::Confirm, Button::Confirm]);
+        assert!(matches!(browsing.leaf(), Some(Leaf::Book { book: 0, .. })));
     }
 
     #[test]

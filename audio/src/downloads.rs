@@ -24,9 +24,13 @@ use crate::linking::Trouble;
 use crate::lyrics::Lyrics;
 use crate::records::Listing;
 use crate::server::account::{Account, KEPT};
+use crate::server::keys::Keyring;
 use crate::server::scoped::scope_of;
 use crate::server::{Error, Server};
 use place::{Place, safe};
+
+/// The directory of the keys of the servers.
+const KEYS: &str = "keys";
 
 /// What is remembered of a song.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -381,6 +385,7 @@ pub struct Downloads {
     each: Mutex<Vec<(String, Arc<downloads::Downloads<Songs>>)>>,
     report: Mutex<Arc<dyn Fn() + Send + Sync>>,
     allows_metered: AtomicBool,
+    keys: Keyring,
 }
 
 /// Those of the application, which may use mobile data as its owner chose. What it
@@ -394,6 +399,7 @@ pub fn open(state: &Path, directory: PathBuf) -> Arc<Downloads> {
         each: Mutex::default(),
         report: Mutex::new(Arc::new(|| {})),
         allows_metered: AtomicBool::new(MobileData::new(state).is_allowed()),
+        keys: Keyring::new(state.join(KEYS)),
     };
     let servers = Servers::<Account>::open(state.join(KEPT));
     let accounts = || servers.all().iter().map(|it| &it.account);
@@ -417,6 +423,11 @@ pub fn of_process(state: &Path, directory: PathBuf) -> Arc<Downloads> {
 impl Downloads {
     pub fn copies(&self) -> &Copies {
         &self.copies
+    }
+
+    /// The keys of the servers, for all those who open them.
+    pub fn keys(&self) -> &Keyring {
+        &self.keys
     }
 
     fn each(&self) -> Vec<Arc<downloads::Downloads<Songs>>> {
@@ -444,7 +455,7 @@ impl Downloads {
                 Ok(songs) => songs.be(Some(Listener {
                     account: account.clone(),
                     place: self.copies.place_of(&owner),
-                    server: account.open(),
+                    server: account.open(&self.keys),
                 })),
                 Err(error) => warn!(%error, "nothing is copied from a server"),
             }
