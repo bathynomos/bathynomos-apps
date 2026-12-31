@@ -13,7 +13,7 @@ use tracing::warn;
 use crate::copier::{Copier, Step};
 use crate::copies::{Copies, Store};
 use crate::drive::Drives;
-use crate::server::Tunnel;
+use crate::server::{Guest, Tunnel};
 use crate::shelf::ShelfId;
 use crate::shelves::Shelves;
 use crate::worker::Kept;
@@ -53,10 +53,11 @@ impl Library {
         store: Store,
         covers: Option<Arc<Covers>>,
         tunnel: Option<Arc<dyn Tunnel>>,
+        guest: Option<Arc<dyn Guest>>,
         drives: Arc<Drives>,
     ) -> io::Result<Arc<Self>> {
         let shelves = Shelves::new(Arc::clone(&drives), store, kept.read()?);
-        let shelves = Arc::new(shelves.keeping(covers).through(tunnel));
+        let shelves = Arc::new(shelves.keeping(covers).through(tunnel).with(guest));
         let servers = kept.servers();
         for server in servers.all() {
             shelves.link(&server.account)?;

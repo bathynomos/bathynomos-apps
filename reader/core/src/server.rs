@@ -2,6 +2,7 @@
 //! speaks to a server, nor reads its vocabulary.
 
 mod file;
+mod guest;
 pub mod jellyfin;
 pub mod kavita;
 pub mod komga;
@@ -20,6 +21,7 @@ use bathynomos_kit::notes::Notes;
 use bathynomos_kit::servers;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use ureq::config::ConfigBuilder;
 use ureq::http::Response;
 use ureq::http::header::CONTENT_TYPE;
@@ -27,6 +29,7 @@ use ureq::typestate::{AgentScope, WithoutBody};
 use ureq::{Agent, Body, RequestBuilder, ResponseExt};
 use url::form_urlencoded::byte_serialize;
 
+pub use self::guest::Guest;
 pub use self::route::{Hold, Passage, Route, Side, Tunnel};
 pub(crate) use self::route::{Path, agent_of};
 use crate::shelf::{self, Shelf, ShelfId};
@@ -116,13 +119,28 @@ pub enum Kind {
     Komga,
     Kavita,
     Jellyfin,
+    /// Has no books, but what is listened to: only an application that brings what speaks
+    /// to it links one.
+    Audiobookshelf,
     /// Any server that has a catalogue.
     Opds,
 }
 
 impl Kind {
     /// The most able first: some have a catalogue too.
-    const ALL: [Self; 4] = [Self::Komga, Self::Kavita, Self::Jellyfin, Self::Opds];
+    const ALL: [Self; 5] = [
+        Self::Komga,
+        Self::Kavita,
+        Self::Jellyfin,
+        Self::Audiobookshelf,
+        Self::Opds,
+    ];
+
+    /// Those that can be linked, with a guest or without.
+    fn all(guest: Option<&dyn Guest>) -> impl Iterator<Item = Self> {
+        let all = Self::ALL.into_iter();
+        all.filter(move |it| it.has_books() || guest.is_some())
+    }
 
     /// As its readers know it.
     pub fn name(self) -> &'static str {
@@ -130,6 +148,7 @@ impl Kind {
             Self::Komga => "Komga",
             Self::Kavita => "Kavita",
             Self::Jellyfin => "Jellyfin",
+            Self::Audiobookshelf => "Audiobookshelf",
             Self::Opds => "OPDS",
         }
     }
@@ -137,6 +156,10 @@ impl Kind {
     /// Whether its readers sign in with their email address.
     pub fn is_by_mail(self) -> bool {
         self == Self::Komga
+    }
+
+    pub fn has_books(self) -> bool {
+        self != Self::Audiobookshelf
     }
 
     /// Whether it can be told where the reader is.
@@ -161,16 +184,21 @@ impl Kind {
             Self::Komga => Some(25600),
             Self::Kavita => Some(5000),
             Self::Jellyfin => Some(8096),
+            Self::Audiobookshelf => Some(13378),
             Self::Opds => None,
         }
     }
 
     /// The server of this kind that answers there, if any does.
-    fn answers(self, site: &Site) -> Result<Option<Found>> {
+    fn answers(self, site: &Site, guest: Option<&dyn Guest>) -> Result<Option<Found>> {
         let address = match self {
             Self::Komga => komga::answers(site)?,
             Self::Kavita => kavita::answers(site)?,
             Self::Jellyfin => jellyfin::answers(site)?,
+            Self::Audiobookshelf => match guest {
+                Some(guest) => guest.answers(&site.address, &site.agent)?,
+                None => None,
+            },
             Self::Opds => return opds::answers(&site.address),
         };
         Ok(address.map(|address| Found {
@@ -255,6 +283,8 @@ pub struct Account {
 enum Secret {
     Key(String),
     Jellyfin(bathynomos_kit::jellyfin::Account),
+    /// What a [`Guest`] gave.
+    Other(Value),
 }
 
 impl Account {
@@ -267,7 +297,15 @@ impl Account {
     pub fn jellyfin(&self) -> Option<&bathynomos_kit::jellyfin::Account> {
         match &self.key {
             Secret::Jellyfin(account) => Some(account),
-            Secret::Key(_) => None,
+            Secret::Key(_) | Secret::Other(_) => None,
+        }
+    }
+
+    /// What the [`Guest`] gave for a server that has no books.
+    pub fn key_of_guest(&self) -> Option<&Value> {
+        match &self.key {
+            Secret::Other(key) => Some(key),
+            Secret::Key(_) | Secret::Jellyfin(_) => None,
         }
     }
 }
@@ -315,17 +353,22 @@ impl fmt::Debug for Account {
 /// password, which is found by [`sign_in`].
 ///
 /// One that the tunnel leads to is only reached away from home.
-pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>) -> Result<Found> {
+pub fn find(typed: &str, tunnel: Option<&dyn Tunnel>, guest: Option<&dyn Guest>) -> Result<Found> {
     let typed = without_name(typed.trim().trim_end_matches('/'));
     let Some(passage) = route::open(tunnel, &typed).map_err(closed)? else {
-        let found = find_one(&typed, &Kind::ALL, &agent(MOST_REDIRECTS))?;
+        let found = find_one(
+            &typed,
+            &Kind::all(guest).collect::<Vec<_>>(),
+            guest,
+            &agent(MOST_REDIRECTS),
+        )?;
         let router = router::here();
         return Ok(Found { router, ..found });
     };
     let _hold = passage.hold();
     let looker = route::looker(MOST_REDIRECTS, None, Some(&*passage))?;
-    let kinds = Kind::ALL.into_iter().filter(|kind| kind.has_two_sides());
-    let found = find_one(&typed, &kinds.collect::<Vec<_>>(), &looker)?;
+    let kinds = Kind::all(guest).filter(|kind| kind.has_two_sides());
+    let found = find_one(&typed, &kinds.collect::<Vec<_>>(), guest, &looker)?;
     let is_away = route::open(tunnel, &found.address)
         .map_err(closed)?
         .is_some();
@@ -347,16 +390,13 @@ fn closed(error: io::Error) -> Error {
 }
 
 /// The same, for a server of these kinds only.
-fn find_one(typed: &str, of: &[Kind], agent: &Agent) -> Result<Found> {
+fn find_one(typed: &str, of: &[Kind], guest: Option<&dyn Guest>, agent: &Agent) -> Result<Found> {
     let mut failure = None;
     let mut is_something_there = false;
-    for (kinds, address) in candidates(typed) {
+    for (kinds, address) in candidates(typed, of) {
         let site = Site::asked_by(agent.clone(), &address);
         for kind in kinds {
-            if !of.contains(&kind) {
-                continue;
-            }
-            match kind.answers(&site) {
+            match kind.answers(&site, guest) {
                 Ok(Some(found)) => return Ok(found),
                 Ok(None) => is_something_there = true,
                 // The addresses that are left are less safe.
@@ -380,6 +420,7 @@ pub(crate) fn find_other(
     account: &Account,
     typed: &str,
     tunnel: Option<Arc<dyn Tunnel>>,
+    guest: Option<&Arc<dyn Guest>>,
     places: &Places,
 ) -> Result<Account> {
     let side = account.side.other();
@@ -389,7 +430,7 @@ pub(crate) fn find_other(
     let passage = route::open(leads, &typed).map_err(closed)?;
     let _hold = passage.as_ref().map(|it| it.hold());
     let looker = route::looker(MOST_REDIRECTS, None, passage.as_deref())?;
-    let found = find_one(&typed, &[account.kind], &looker)?;
+    let found = find_one(&typed, &[account.kind], guest.map(|it| &**it), &looker)?;
     let passage = route::open(leads, &found.address).map_err(closed)?;
     let account = Account {
         router: match side {
@@ -400,7 +441,7 @@ pub(crate) fn find_other(
         ..account.clone()
     };
     let route = Route::only(&Found::from(&account), side, passage);
-    let shelf = open(&account, 0, places, Some(&route)).map_err(closed)?;
+    let shelf = open(&account, 0, places, guest, Some(&route)).map_err(closed)?;
     match shelf.libraries() {
         Ok(_) => Ok(account),
         Err(shelf::Error::Server(Error::Refused)) => Err(Error::Another),
@@ -421,9 +462,9 @@ fn without_name(typed: &str) -> String {
     format!("{scheme}{}", &rest[name..])
 }
 
-/// The addresses to try, and the kinds to look for at each.
-fn candidates(typed: &str) -> Vec<(Vec<Kind>, String)> {
-    let all = || Kind::ALL.to_vec();
+/// The addresses to try, and which of these kinds to look for at each.
+fn candidates(typed: &str, of: &[Kind]) -> Vec<(Vec<Kind>, String)> {
+    let all = || of.to_vec();
     if typed.contains("://") {
         return vec![(all(), typed.to_owned())];
     }
@@ -439,9 +480,8 @@ fn candidates(typed: &str) -> Vec<(Vec<Kind>, String)> {
         ];
     }
     let path = &typed[host.len()..];
-    Kind::ALL
-        .into_iter()
-        .filter_map(|kind| Some((vec![kind], format!("http://{host}:{}{path}", kind.port()?))))
+    of.iter()
+        .filter_map(|kind| Some((vec![*kind], format!("http://{host}:{}{path}", kind.port()?))))
         .chain([
             (all(), format!("https://{typed}")),
             (all(), format!("http://{typed}")),
@@ -455,8 +495,9 @@ pub fn sign_in(
     name: &str,
     password: &str,
     tunnel: Option<Arc<dyn Tunnel>>,
+    guest: Option<Arc<dyn Guest>>,
 ) -> Result<Account> {
-    let route = Route::to(found, tunnel);
+    let route = Route::to(found, tunnel, guest.clone());
     let site = &Site::asked_by(asker(route.as_ref()), &found.address);
     let address = found.address.clone();
     let (address, key) = match found.kind {
@@ -465,6 +506,11 @@ pub fn sign_in(
         Kind::Jellyfin => {
             let account = jellyfin::sign_in(site, name, password)?;
             (address, Secret::Jellyfin(account))
+        }
+        Kind::Audiobookshelf => {
+            let guest = guest.ok_or(Error::Unknown)?;
+            let key = guest.sign_in(&address, name, password, &site.agent)?;
+            (address, Secret::Other(key))
         }
         Kind::Opds => {
             let (address, key) = opds::sign_in(found, name, password)?;
@@ -510,6 +556,7 @@ pub fn open(
     account: &Account,
     shelf: ShelfId,
     places: &Places,
+    guest: Option<&Arc<dyn Guest>>,
     route: Option<&Arc<Route>>,
 ) -> io::Result<Arc<dyn Shelf>> {
     let agent = asker(route);
@@ -523,6 +570,11 @@ pub fn open(
         (Kind::Jellyfin, Secret::Jellyfin(account)) => {
             Arc::new(jellyfin::Jellyfin::new(account, agent, shelf))
         }
+        (Kind::Audiobookshelf, Secret::Other(key)) => Arc::new(guest::Bare {
+            guest: Arc::clone(guest.ok_or(io::ErrorKind::Unsupported)?),
+            key: key.clone(),
+            agent,
+        }),
         (Kind::Opds, Secret::Key(key)) => {
             let catalogue = opds::Opds::new(account, key, shelf, places.clone());
             Arc::new(catalogue.map_err(io::Error::other)?)
@@ -723,7 +775,7 @@ mod tests {
     #[test]
     fn an_address_may_lack_what_people_leave_out() {
         let addresses = |typed| {
-            let candidates = candidates(typed).into_iter();
+            let candidates = candidates(typed, &Kind::ALL).into_iter();
             candidates.map(|(_, address)| address).collect::<Vec<_>>()
         };
         assert_eq!(
@@ -740,6 +792,7 @@ mod tests {
                 "http://[fe80::1]:25600",
                 "http://[fe80::1]:5000",
                 "http://[fe80::1]:8096",
+                "http://[fe80::1]:13378",
                 "https://[fe80::1]",
                 "http://[fe80::1]"
             ]
