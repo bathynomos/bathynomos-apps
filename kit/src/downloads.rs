@@ -114,6 +114,8 @@ enum Stage {
 struct Download<W> {
     about: About<W>,
     stage: Stage,
+    /// Its owner has it wait until they say otherwise.
+    is_paused: bool,
     /// In bytes.
     received: u64,
     /// Since the copy last started.
@@ -125,6 +127,7 @@ impl<W> Download<W> {
         Self {
             about,
             stage,
+            is_paused: false,
             received: 0,
             has_progressed: false,
         }
@@ -151,6 +154,10 @@ enum Chore<C: Content> {
     Read(C::Owner),
     /// Remembers these.
     Note(C::Owner, Vec<About<C::What>>),
+    /// Remembers that these come before the others, in this order.
+    PutFirst(C::Owner, Vec<String>),
+    /// Remembers that these are paused, or not any more.
+    Pause(C::Owner, HashSet<String>, bool),
     /// Removes the files of these.
     Remove(C::Owner, HashSet<String>),
     Other(Box<dyn FnOnce() -> io::Result<()> + Send>),
@@ -383,6 +390,35 @@ impl<C: Content> Downloads<C> {
         });
     }
 
+    /// Has these wait until they are to go on, wherever they are.
+    pub fn pause(&self, all: HashSet<String>, is_paused: bool) {
+        self.change(|state| {
+            state.pause(&all, is_paused);
+            // Its owner may know that the server is back.
+            if !is_paused {
+                state.rest_until = None;
+            }
+            let owner = state.owner.clone();
+            let chore = owner.map(|owner| Chore::Pause(owner, all, is_paused));
+            state.chores.extend(chore);
+        });
+    }
+
+    /// Copies these before the others, in this order, once the one that has begun to come
+    /// is whole.
+    pub fn put_first(&self, order: Vec<String>) {
+        self.change(|state| {
+            let begun = state.due().next().filter(|it| it.received > 0);
+            let begun = begun.map(|it| C::id(&it.about.what).to_owned());
+            let others = order.into_iter().filter(|id| begun.as_ref() != Some(id));
+            let order: Vec<_> = begun.iter().cloned().chain(others).collect();
+            state.put_first(&order);
+            let owner = state.owner.clone();
+            let chore = owner.map(|owner| Chore::PutFirst(owner, order));
+            state.chores.extend(chore);
+        });
+    }
+
     /// Gives up all those that are not whole, but for what the server has no more.
     pub fn cancel(&self) {
         let pending = {
@@ -443,6 +479,36 @@ impl<C: Content> State<C> {
         download.is_some_and(|it| it.stage == Stage::Done)
     }
 
+    pub fn is_paused(&self, id: &str) -> bool {
+        self.downloads.get(id).is_some_and(|it| it.is_paused)
+    }
+
+    /// Those that are still to be copied, the paused ones too, in their order.
+    pub fn queue(&self) -> impl Iterator<Item = &C::What> {
+        let queue = self.waiting.iter().filter_map(|id| self.downloads.get(id));
+        queue.map(|it| &it.about.what)
+    }
+
+    fn pause(&mut self, all: &HashSet<String>, is_paused: bool) {
+        for id in all {
+            if let Some(download) = self.downloads.get_mut(id) {
+                download.is_paused = is_paused;
+            }
+        }
+    }
+
+    fn put_first(&mut self, order: &[String]) {
+        let places = places(order);
+        let place = |id: &String| places.get(&**id).copied().unwrap_or(places.len());
+        self.waiting.make_contiguous().sort_by_key(place);
+    }
+
+    /// Those that are to be copied now, in their order.
+    fn due(&self) -> impl Iterator<Item = &Download<C::What>> {
+        let queue = self.waiting.iter().filter_map(|id| self.downloads.get(id));
+        queue.filter(|it| !it.is_paused)
+    }
+
     /// All of them, in no order.
     pub fn any(&self) -> impl Iterator<Item = &C::What> {
         self.downloads.values().map(|it| &it.about.what)
@@ -501,7 +567,9 @@ impl<C: Content> State<C> {
 
     /// `None` when there is nothing left to copy, or nothing that can be.
     pub fn underway(&self, name: impl FnOnce(&C::What) -> &str) -> Option<Underway> {
-        let next = self.waiting.front().and_then(|id| self.downloads.get(id));
+        // Another may have been put first since this one was asked for.
+        let is_current = |it: &&Download<C::What>| self.is_current(it);
+        let next = self.due().find(is_current).or_else(|| self.due().next());
         let is_over = next.is_none() && !self.is_reading;
         if is_over || self.is_refused {
             return None;
@@ -509,7 +577,7 @@ impl<C: Content> State<C> {
         Some(Underway {
             progress: next.map_or(Progress::Waiting, |it| self.progress_of(it)),
             name: next.map(|it| name(&it.about.what).to_owned()),
-            left: self.waiting.len(),
+            left: self.due().count(),
         })
     }
 
@@ -602,4 +670,10 @@ impl<C: Content> State<C> {
         self.waiting.retain(|it| it != id);
         self.waiting.push_back(id.to_owned());
     }
+}
+
+/// Where each is in this order.
+fn places(order: &[String]) -> HashMap<&str, usize> {
+    let places = order.iter().enumerate();
+    places.map(|(place, id)| (&**id, place)).collect()
 }

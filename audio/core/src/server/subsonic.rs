@@ -36,8 +36,7 @@ pub struct Found {
 }
 
 /// The server at an address as someone types it.
-pub fn at(typed: &str) -> http::Result<Found> {
-    let agent = http::agent();
+pub fn at(typed: &str, agent: &Agent) -> http::Result<Found> {
     first(addresses(typed, USUAL_PORT).iter().map(|address| {
         let ping = agent.get(format!("{address}{PING}"));
         let ping = ping.query_pairs([("v", PROTOCOL), ("c", CLIENT), ("f", "json")]);
@@ -82,11 +81,8 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(account: Account) -> Self {
-        Self {
-            agent: http::agent(),
-            account,
-        }
+    pub fn new(account: Account, agent: Agent) -> Self {
+        Self { agent, account }
     }
 
     pub fn account(&self) -> &Account {

@@ -128,9 +128,14 @@ fn progress(book: &str, episode: Option<&str>) -> Value {
 
 fn signed_in(shelf: &Shelf) -> Result<Account, Box<dyn std::error::Error>> {
     let here = shelf.clone();
-    let found = find(&serve(move |request| here.answer(request))?)?;
+    let found = find(&serve(move |request| here.answer(request))?, &http::agent())?;
     assert_eq!(found.name(), "Audiobookshelf");
-    Ok(sign_in(&found, "Ada", &Password("secret".to_owned()))?)
+    Ok(sign_in(
+        &found,
+        "Ada",
+        &Password("secret".to_owned()),
+        &http::agent(),
+    )?)
 }
 
 fn named(account: &Account, name: &str) -> String {
@@ -240,12 +245,20 @@ fn where_the_listener_stopped_goes_both_ways() -> Outcome {
 
 #[test]
 fn a_server_that_takes_no_password_says_so() -> Outcome {
-    let found = find(&serve(|_| (200, status(&["openid"])))?)?;
-    let refused = sign_in(&found, "Ada", &Password("secret".to_owned()));
+    let found = find(&serve(|_| (200, status(&["openid"])))?, &http::agent())?;
+    let refused = sign_in(
+        &found,
+        "Ada",
+        &Password("secret".to_owned()),
+        &http::agent(),
+    );
     assert!(matches!(refused, Err(Error::NoTokens)));
     let wrong = Shelf::default();
-    let found = find(&serve(move |request| wrong.answer(request))?)?;
-    let refused = sign_in(&found, "Ada", &Password("wrong".to_owned()));
+    let found = find(
+        &serve(move |request| wrong.answer(request))?,
+        &http::agent(),
+    )?;
+    let refused = sign_in(&found, "Ada", &Password("wrong".to_owned()), &http::agent());
     assert!(matches!(refused, Err(Error::Http(http::Error::Refused))));
     Ok(())
 }

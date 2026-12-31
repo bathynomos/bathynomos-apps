@@ -203,6 +203,7 @@ impl Found {
             year: tags.year,
             length: tags.length,
             title,
+            added: None,
             cover: None,
             shelf: shelf.join("/"),
             in_book: None,

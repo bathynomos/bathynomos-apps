@@ -115,6 +115,7 @@ mod tests {
                 ..Song::default()
             },
             progress,
+            is_paused: false,
             size: None,
         }
     }

@@ -23,6 +23,10 @@ impl Account {
         }
     }
 
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
     pub fn server(&self, application: Application) -> Server {
         Server::new(application, &self.address, &self.device)
     }
