@@ -263,6 +263,10 @@ pub mod ffi {
         #[qinvokable]
         fn tick(self: Pin<&mut Reader>);
 
+        /// The application is not shown any more.
+        #[cxx_name = "setDown"]
+        fn set_down(self: Pin<&mut Reader>);
+
         /// A finger touched a card or a button. On the page of a series, the row 0
         /// is that of the buttons, and among the downloads the row 1 is that of what
         /// their lines offer.
@@ -633,6 +637,10 @@ impl Reader {
     fn type_in(mut self: Pin<&mut Self>, input: Input) {
         let outcome = self.as_mut().rust_mut().table.type_in(input);
         self.show_after(outcome != Outcome::Nothing);
+    }
+
+    pub fn set_down(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().table.session.set_down();
     }
 
     pub fn tick(mut self: Pin<&mut Self>) {

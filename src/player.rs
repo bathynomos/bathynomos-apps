@@ -9,10 +9,12 @@ use bathynomos_controller::buttons::{Button, Device};
 use bathynomos_controller::labels::Labels;
 use bathynomos_controller::{Change, Hand};
 use bathynomos_design::bridge::ffi::ButtonLabels;
+use bathynomos_kit::activity::Journal;
 use bathynomos_kit_ui::described::{Describe, Described, number};
 use bathynomos_kit_ui::keys::Command;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString};
+use jiff::Zoned;
 use tracing::error;
 
 use crate::bridge::player::ffi::{Button as ViewButton, Control as ViewControl, Player};
@@ -51,6 +53,8 @@ pub struct PlayerRust {
     /// Those of the film that plays.
     thumbnails: Shelf,
     playback: Playback,
+    /// Where what is watched is written down.
+    journal: Option<Journal>,
     title: QString,
     /// The width of the picture over its height.
     shape: f64,
@@ -63,7 +67,7 @@ pub struct PlayerRust {
 
 impl PlayerRust {
     /// `names` are those of the languages.
-    pub fn new(film: Film, names: Names) -> Self {
+    pub fn new(film: Film, names: Names, journal: Option<Journal>) -> Self {
         Self {
             film,
             names,
@@ -76,6 +80,7 @@ impl PlayerRust {
             drawable: None,
             thumbnails: Shelf::default(),
             playback: Playback::default(),
+            journal,
             title: QString::default(),
             shape: WIDE,
             is_small: false,
@@ -101,8 +106,19 @@ impl PlayerRust {
         )
     }
 
+    /// Writes down what was watched of the film since the last time.
+    fn note(&mut self, is_over: bool) {
+        let seconds = self.playback.take_played();
+        let finished = is_over || self.playback.is_watched();
+        if let (Some(journal), Some(source)) = (&self.journal, &self.source) {
+            let now = Zoned::now().datetime();
+            journal.record(source.item.clone(), now, seconds, finished);
+        }
+    }
+
     /// Nothing plays any more.
     fn close(&mut self) {
+        self.note(false);
         self.source = None;
         self.next = None;
         self.tune = None;
@@ -148,6 +164,13 @@ impl PlayerRust {
 
     fn now(&self) -> Duration {
         clock::now()
+    }
+}
+
+/// However the window closes.
+impl Drop for PlayerRust {
+    fn drop(&mut self) {
+        self.note(false);
     }
 }
 
@@ -607,6 +630,7 @@ impl Player {
         let mut state = self.as_mut().rust_mut();
         let place = state.playback.place();
         state.keep(place);
+        state.note(false);
         if let Some(source) = &mut state.source {
             source.memory.fail();
         }
@@ -718,6 +742,7 @@ impl Player {
         self.as_mut().command(Command::Pause);
         let mut state = self.as_mut().rust_mut();
         // The application may be ended before it is shown again.
+        state.note(false);
         if !state.playback.is_watched() {
             let place = state.playback.place();
             state.keep(place);
@@ -958,6 +983,7 @@ impl Player {
                     if let Some(source) = &mut state.source {
                         source.memory.finish(end);
                     }
+                    state.note(true);
                     if state.playback.goes_on() {
                         self.as_mut().go_on();
                     } else {

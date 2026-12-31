@@ -53,6 +53,7 @@ const HABITS: &str = "habits.json";
 const MARKS: &str = "marks.json";
 const NOVELS: &str = "novels.json";
 const COUNTS: &str = "counts";
+const ACTIVITY: &str = "activity";
 
 /// Passes the news to the window; false once it has closed.
 pub type Tell = Arc<dyn Fn(News) -> bool + Send + Sync>;
@@ -118,6 +119,11 @@ impl Kept {
     /// What was counted of the novels.
     pub fn counts(&self) -> PathBuf {
         self.0.join(COUNTS)
+    }
+
+    /// What was read, day by day.
+    pub(crate) fn activity(&self) -> PathBuf {
+        self.0.join(ACTIVITY)
     }
 
     /// What the servers have not heard yet.

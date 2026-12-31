@@ -32,9 +32,19 @@ struct Current {
     is_counted: bool,
 }
 
+/// What was heard of a song that was left.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Listened {
+    pub track: Track,
+    pub seconds: u64,
+    /// Enough of it for it to count.
+    pub is_counted: bool,
+}
+
 #[derive(Default)]
 pub struct Hearing {
     current: Option<Current>,
+    listened: Option<Listened>,
 }
 
 impl Hearing {
@@ -83,10 +93,20 @@ impl Hearing {
         Some((current.track.clone(), Heard::Enough(current.since)))
     }
 
+    /// The song that was last left, once.
+    pub fn take_listened(&mut self) -> Option<Listened> {
+        self.listened.take()
+    }
+
     /// Nothing plays any more.
     pub fn stop(&mut self) -> Option<(Track, Heard)> {
         let current = self.current.take()?;
         let place = Duration::try_from_secs_f64(current.place).unwrap_or_default();
+        self.listened = Some(Listened {
+            track: current.track.clone(),
+            seconds: current.heard.round() as u64,
+            is_counted: current.is_counted,
+        });
         Some((current.track, Heard::Stopped(place)))
     }
 }
@@ -151,6 +171,23 @@ mod tests {
         let stopped = Heard::Stopped(Duration::from_secs(1));
         assert_eq!(hearing.stop(), Some((song, stopped)));
         assert_eq!(hearing.stop(), None);
+    }
+
+    #[test]
+    fn what_was_heard_of_a_song_is_told_once_it_is_left() {
+        let mut hearing = Hearing::default();
+        let song = song(100);
+        hearing.start(&song, SINCE);
+        hear(&mut hearing, 0, 60);
+        assert_eq!(hearing.take_listened(), None);
+        hearing.stop();
+        let listened = Listened {
+            track: song,
+            seconds: 60,
+            is_counted: true,
+        };
+        assert_eq!(hearing.take_listened(), Some(listened));
+        assert_eq!(hearing.take_listened(), None);
     }
 
     #[test]

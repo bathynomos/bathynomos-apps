@@ -7,16 +7,20 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bathynomos_design::text_entry::Input;
+use bathynomos_kit::activity::{Item, Journal, Kind};
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::servers::{Account as _, Servers};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use tracing::warn;
 
+use crate::attention::{Attention, Spent};
 use crate::gallery::{Gallery, Limits};
 use crate::library::Library;
 use crate::novel::Novels;
 use crate::reading::Habit;
 use crate::server::Account;
-use crate::shelf;
+use crate::shelf::{self, Book};
 use crate::state::{DRIVES, News, Page, Preferences, State};
 use crate::worker::{Kept, Tell, Workers};
 
@@ -35,6 +39,10 @@ pub struct Session {
     gallery: Option<Arc<Gallery>>,
     /// How many pixels of the screen there are in each of the view.
     pub density: f64,
+    /// That of the reader's clock.
+    pub zone: TimeZone,
+    journal: Journal,
+    attention: Attention,
     /// What the gallery was told to prepare last.
     prepared: Option<(shelf::Key, Vec<(usize, u32)>)>,
 }
@@ -59,6 +67,9 @@ impl Session {
         let linked = linked.collect();
         Ok(Self {
             state: State::new(linked, preferences),
+            journal: Journal::open(kept.activity())?,
+            attention: Attention::default(),
+            zone: TimeZone::system(),
             started: Instant::now(),
             novels: Arc::new(Novels::new(Arc::clone(library.shelves()), kept.counts())),
             library,
@@ -125,6 +136,35 @@ impl Session {
             }
         }
         self.prepare();
+        self.attend();
+    }
+
+    fn attend(&mut self) {
+        let novel = self.state.novel().map(|novel| &novel.book);
+        let book = novel.or_else(|| self.state.reading().map(|reading| &reading.book));
+        let shelves = self.library.shelves();
+        let item = |book: &Book| item(book, shelves.owner(book.key.shelf));
+        let spent = self.attention.follow(book, item, Instant::now());
+        self.note(spent);
+    }
+
+    /// Writes down the reading so far: the application may be ended, or the device
+    /// turned off, before the book is closed.
+    pub fn set_down(&mut self) {
+        let spent = self.attention.rest(Instant::now());
+        self.note(spent);
+    }
+
+    fn note(&self, spent: Option<Spent>) {
+        if let Some(spent) = spent {
+            let now = Timestamp::now().to_zoned(self.zone.clone()).datetime();
+            let Spent {
+                item,
+                seconds,
+                finished,
+            } = spent;
+            self.journal.record(item, now, seconds, finished);
+        }
     }
 
     /// Has the pages read that are seen and those that come next, before the view
@@ -186,5 +226,28 @@ impl Session {
     /// Since the start.
     pub fn now_ms(&self) -> u64 {
         u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+}
+
+/// However the window closes.
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.set_down();
+    }
+}
+
+/// What the activity knows a book by. `owner` is that of its server, if it is of
+/// one.
+fn item(book: &Book, owner: Option<String>) -> Item {
+    let title = match book.name.title.as_str() {
+        "" => format!("{} {}", book.series_title, book.name.number),
+        title => title.to_owned(),
+    };
+    let series = Some(book.series_title.clone()).filter(|series| !series.is_empty());
+    Item {
+        kind: Kind::Book,
+        key: Item::key(&[owner.as_deref().unwrap_or_default(), &book.key.id]),
+        title: title.trim().to_owned(),
+        series,
     }
 }

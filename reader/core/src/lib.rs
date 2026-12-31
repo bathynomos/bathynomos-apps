@@ -3,6 +3,7 @@
 
 mod ahead;
 pub mod archive;
+mod attention;
 pub mod backed;
 pub mod copier;
 pub mod copies;

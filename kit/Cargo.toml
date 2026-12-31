@@ -11,7 +11,7 @@ publish.workspace = true
 fs4 = { version = "0.13", default-features = false, features = ["sync"] }
 bathynomos-controller.workspace = true
 icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
-jiff = { version = "0.2", default-features = false, features = ["serde", "std"] }
+jiff = { version = "0.2", default-features = false, features = ["serde", "std", "tz-system"] }
 # The bytes that ureq logs at the trace level hold the viewer's password.
 log = { version = "0.4", features = ["max_level_debug"] }
 rustls.workspace = true
@@ -27,12 +27,14 @@ uuid = { version = "1", features = ["v5"] }
 ureq = { workspace = true, features = ["platform-verifier"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+jiff = { version = "0.2", default-features = false, features = ["tzdb-concatenated"] }
 openssl-probe.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1", default-features = false, features = ["event", "std"] }
 
 [target.'cfg(windows)'.dependencies]
+jiff = { version = "0.2", default-features = false, features = ["tzdb-bundle-platform"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",

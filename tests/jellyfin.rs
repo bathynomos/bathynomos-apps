@@ -19,6 +19,7 @@ use bathynomos_cinema::playback::Dial;
 use bathynomos_cinema::preferences::{Change, Size};
 use bathynomos_cinema::source::{ChoiceOf, Left, LiveChannel, OnServer, Source, Tuner, Video};
 use bathynomos_cinema::tracks::{Choice, List, Purpose, Row, TastedSubtitles, Tracks, Wishes};
+use bathynomos_kit::activity::{Item, Kind as ActivityKind};
 use bathynomos_kit::jellyfin::Account;
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::worker::Worker;
@@ -423,6 +424,12 @@ type Report = (String, f64, bool);
 
 fn video(start: f64, choices: Option<ChoiceOf>) -> Video {
     Video {
+        item: Item {
+            kind: ActivityKind::Film,
+            key: Item::key(&["film"]),
+            title: "Film".to_owned(),
+            series: None,
+        },
         title: "A film".to_owned(),
         start,
         wishes: Wishes::default(),

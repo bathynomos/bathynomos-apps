@@ -5,6 +5,7 @@ mod live;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use bathynomos_kit::activity::{Item, Kind};
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::worker::Worker;
 use tracing::warn;
@@ -21,6 +22,8 @@ use crate::tracks::{Choice, SubtitlesFile, Wishes};
 pub use live::LiveChannel;
 
 pub struct Source {
+    /// What the activity knows it by.
+    pub item: Item,
     /// `None` until it is found.
     pub reading: Option<Reading>,
     /// Finds it, which may take a while.
@@ -174,6 +177,7 @@ pub enum Left {
 
 /// A video of the library.
 pub struct Video {
+    pub item: Item,
     pub title: String,
     pub start: f64,
     pub wishes: Wishes,
@@ -357,7 +361,14 @@ impl Source {
         let name = film.to_string_lossy().into_owned();
         let place = notebook.places.as_ref().and_then(|it| it.of(&name));
         let choice = notebook.choices.as_ref().and_then(|it| it.of(&name));
+        let stem = film.file_stem().unwrap_or(film.as_os_str());
         Self {
+            item: Item {
+                kind: Kind::Film,
+                key: Item::key(&[&name]),
+                title: stem.to_string_lossy().into_owned(),
+                series: None,
+            },
             reading: Some(Reading {
                 location: name.clone(),
                 subtitles: Vec::new(),
@@ -458,6 +469,7 @@ impl Source {
 
     fn of(video: Video, memory: Box<dyn Memory + Send>) -> Self {
         Self {
+            item: video.item,
             reading: None,
             find_reading: None,
             tuner: None,
