@@ -4,11 +4,11 @@
 use std::time::Duration;
 
 use bathynomos_audio_core::book::{Book, File, Mark};
+use bathynomos_audio_core::library::{Album, Song};
 use libmpv2::Mpv;
 use libmpv2::events::Event;
 use tracing::warn;
 
-use crate::library::{Album, Song};
 use crate::track::{Location, Track};
 
 /// A server that is slow to answer has given up by then, in seconds.

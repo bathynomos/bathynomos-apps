@@ -297,8 +297,8 @@ fn same(hit: Hit, before: &Records, after: &Records) -> Option<Hit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::Song;
     use crate::track::test::track;
+    use bathynomos_audio_core::library::Song;
     use bathynomos_kit::letter_pad::Key;
 
     const ALL: [(&str, &str, &str); 5] = [

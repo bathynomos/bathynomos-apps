@@ -8,13 +8,15 @@ use std::iter;
 use std::mem;
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use bathynomos_audio_core::library::{
+    ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song, sort_key,
+};
+use bathynomos_audio_core::listing::Listing;
+use bathynomos_audio_core::server::{self, Row, Server, unless_absent};
 use tracing::warn;
 
 use crate::drive::{self, Found};
-use crate::library::{ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song, sort_key};
 use crate::names::Names;
-use crate::server::{self, Row, Server};
 use crate::track::{Source, Track};
 
 /// What one place has: the drives, or a server.
@@ -27,16 +29,6 @@ pub struct Shelf {
     pub added: Vec<Clue>,
     pub played: Vec<Clue>,
     pub playlists: Vec<Listing>,
-}
-
-/// Songs that the listener put together, by their identifiers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Listing {
-    /// As the server knows it; `None` with the title.
-    pub id: Option<String>,
-    /// `None` for those that they added to their list.
-    pub title: Option<String>,
-    pub songs: Vec<String>,
 }
 
 impl Shelf {
@@ -67,71 +59,6 @@ impl Shelf {
             tracks: songs.map(|song| Track::new(song, source.clone())).collect(),
             ..Self::default()
         })
-    }
-}
-
-impl Listing {
-    /// Those that have songs. It asks for one after the other, as long as
-    /// `is_wanted`: a server can have many.
-    pub fn all_of_server(
-        server: &dyn Server,
-        is_wanted: impl Fn() -> bool,
-    ) -> server::Result<Vec<Self>> {
-        let ids = |songs: Vec<Song>| songs.into_iter().map(|song| song.id).collect();
-        let mut all = vec![Self {
-            id: None,
-            title: None,
-            songs: ids(unless_absent(server.list())?),
-        }];
-        for playlist in unless_absent(server.playlists())? {
-            if !is_wanted() {
-                break;
-            }
-            all.push(Self {
-                songs: ids(unless_absent(server.playlist(&playlist.id))?),
-                id: Some(playlist.id),
-                title: Some(playlist.title),
-            });
-        }
-        all.retain(|listing| !listing.songs.is_empty());
-        Ok(all)
-    }
-
-    /// Puts a song at the start of the list of the listener, or takes it out.
-    pub fn put_in_list(playlists: &mut Vec<Self>, song: &str, is_in: bool) {
-        let place = playlists.iter().position(|it| it.title.is_none());
-        let mut songs = place.map_or_else(Vec::new, |place| playlists.remove(place).songs);
-        put_in(&mut songs, song, is_in);
-        if !songs.is_empty() {
-            let list = Self {
-                id: None,
-                title: None,
-                songs,
-            };
-            playlists.insert(0, list);
-        }
-    }
-}
-
-/// Puts a song at the start of a list, unless it is there, or takes it out.
-pub fn put_in(list: &mut Vec<String>, song: &str, is_in: bool) {
-    if !is_in {
-        list.retain(|it| it != song);
-    } else if !list.iter().any(|it| it == song) {
-        list.insert(0, song.to_owned());
-    }
-}
-
-/// Nothing in place of what the server fails to give, as the rest can do without it,
-/// unless it gives nothing at all for now.
-fn unless_absent<T>(given: server::Result<Vec<T>>) -> server::Result<Vec<T>> {
-    match given {
-        Err(server::Error::Http(error)) if error.is_absence() => Err(error.into()),
-        Err(error) => {
-            warn!(%error, "a part of what the server has is not read");
-            Ok(Vec::new())
-        }
-        given => given,
     }
 }
 
@@ -674,7 +601,7 @@ mod tests {
     use bathynomos_kit::http;
 
     use super::*;
-    use crate::server::test::{Noting, song};
+    use crate::noting::{Noting, song};
     use crate::track::test::track;
 
     #[test]

@@ -47,6 +47,52 @@ impl From<Error> for Halt {
     }
 }
 
+/// What keeps the listener out of a server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trouble {
+    Unreachable,
+    Untrusted,
+    Starting,
+    /// Something else answers at this address.
+    NoServer,
+    Refused,
+    Forbidden,
+    /// The server does not let applications in with this account.
+    NoTokens,
+    Failed,
+}
+
+impl Trouble {
+    /// Whether the server answers, and does not let this account in.
+    pub fn is_of_account(self) -> bool {
+        matches!(self, Self::Refused | Self::Forbidden | Self::NoTokens)
+    }
+}
+
+impl From<&http::Error> for Trouble {
+    fn from(error: &http::Error) -> Self {
+        match error {
+            http::Error::Unreachable(_) => Self::Unreachable,
+            http::Error::Untrusted(_) => Self::Untrusted,
+            http::Error::Starting => Self::Starting,
+            http::Error::AnotherServer => Self::NoServer,
+            http::Error::Refused => Self::Refused,
+            http::Error::Forbidden => Self::Forbidden,
+            http::Error::Missing | http::Error::Failed(_) => Self::Failed,
+        }
+    }
+}
+
+impl From<&Error> for Trouble {
+    fn from(error: &Error) -> Self {
+        match error {
+            Error::Http(error) => error.into(),
+            Error::NoTokens => Self::NoTokens,
+            Error::Failed { .. } => Self::Failed,
+        }
+    }
+}
+
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -191,121 +237,15 @@ fn whole<'a, T: DeserializeOwned, D: Deserializer<'a>>(
     Ok(read.collect())
 }
 
-#[cfg(test)]
-pub mod test {
-    use super::*;
-    use crate::downloads::Copies;
-    use crate::track::{Source, Track};
-    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-
-    type Failure = fn() -> http::Error;
-
-    /// Notes what it is told, unless it fails.
-    #[derive(Default)]
-    pub struct Noting {
-        /// Their titles, which are their identifiers too, and why one fails. The
-        /// others have one song.
-        playlists: Vec<(&'static str, Option<Failure>)>,
-        pub failure: Mutex<Option<Failure>>,
-        told: Mutex<Vec<(String, Moment)>>,
-        listed: Mutex<Vec<(String, bool)>>,
-    }
-
-    impl Noting {
-        pub fn with_playlists(playlists: impl Into<Vec<(&'static str, Option<Failure>)>>) -> Self {
-            Self {
-                playlists: playlists.into(),
-                ..Self::default()
-            }
-        }
-
-        pub fn fail_with(&self, failure: Option<Failure>) {
-            *lock(&self.failure) = failure;
-        }
-
-        pub fn take_listed(&self) -> Vec<(String, bool)> {
-            std::mem::take(&mut lock(&self.listed))
-        }
-
-        pub fn take(&self) -> Vec<(String, Moment)> {
-            std::mem::take(&mut lock(&self.told))
-        }
-    }
-
-    impl Server for Noting {
-        fn songs(&self) -> Result<Vec<Song>> {
+/// Nothing in place of what the server fails to give, as the rest can do without it,
+/// unless it gives nothing at all for now.
+pub fn unless_absent<T>(given: Result<Vec<T>>) -> Result<Vec<T>> {
+    match given {
+        Err(Error::Http(error)) if error.is_absence() => Err(error.into()),
+        Err(error) => {
+            warn!(%error, "a part of what the server has is not read");
             Ok(Vec::new())
         }
-
-        fn row(&self, _: Row) -> Result<Vec<Clue>> {
-            Ok(Vec::new())
-        }
-
-        fn playlists(&self) -> Result<Vec<Playlist>> {
-            let playlists = self.playlists.iter().map(|(title, _)| Playlist {
-                id: (*title).to_owned(),
-                title: (*title).to_owned(),
-            });
-            Ok(playlists.collect())
-        }
-
-        fn playlist(&self, id: &str) -> Result<Vec<Song>> {
-            let mut playlists = self.playlists.iter();
-            match playlists.find(|(title, _)| *title == id) {
-                Some((_, None)) => Ok(vec![Song::default()]),
-                Some((_, Some(failure))) => Err(failure().into()),
-                None => Err(http::Error::Missing.into()),
-            }
-        }
-
-        fn list(&self) -> Result<Vec<Song>> {
-            Ok(Vec::new())
-        }
-
-        fn put_in_list(&self, song: &str, is_in: bool) -> Result<()> {
-            if let Some(failure) = *lock(&self.failure) {
-                return Err(failure().into());
-            }
-            lock(&self.listed).push((song.to_owned(), is_in));
-            Ok(())
-        }
-
-        fn lyrics(&self, _: &str) -> Result<Option<Lyrics>> {
-            Ok(None)
-        }
-
-        fn cover(&self, _: &str, _: u32) -> Result<Option<Vec<u8>>> {
-            Ok(None)
-        }
-
-        fn tell_of(&self, song: &str, moment: Moment) -> Result<()> {
-            if let Some(failure) = *lock(&self.failure) {
-                return Err(failure().into());
-            }
-            let mut told = lock(&self.told);
-            told.push((song.to_owned(), moment));
-            Ok(())
-        }
-
-        fn address_of(&self, _: &str) -> Option<String> {
-            None
-        }
-
-        fn part(&self, _: &str, _: u64, _: u64, _: Option<&str>) -> Result<Part> {
-            Err(http::Error::Missing.into())
-        }
-    }
-
-    fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
-        shared.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub fn song(server: &Arc<Noting>, id: &str) -> Track {
-        let song = Song {
-            id: id.to_owned(),
-            ..Song::default()
-        };
-        let server = Arc::clone(server) as Arc<dyn Server>;
-        Track::new(song, Source::Server(server, Copies::default(), None))
+        given => given,
     }
 }

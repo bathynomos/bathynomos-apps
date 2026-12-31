@@ -3,14 +3,13 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use bathynomos_audio_core::server::account::{Account, Found, Password};
+use bathynomos_audio_core::server::{Result, Trouble};
 use bathynomos_design::navigation::Direction;
 use bathynomos_design::text_entry::{
     Arrangement, Button as Key, Charset, Input, Kind, Limit, Reply, Request, TextEntry,
 };
 use bathynomos_kit::http;
-
-use crate::server::account::{Account, Found, Password};
-use crate::server::{Error, Result};
 
 /// Longer than any address, name or password, in characters.
 const LONGEST: usize = 256;
@@ -20,52 +19,6 @@ pub enum Question {
     Address,
     Name,
     Password,
-}
-
-/// Why what was typed did not do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Trouble {
-    Unreachable,
-    Untrusted,
-    Starting,
-    /// Something else answers at this address.
-    NoServer,
-    Refused,
-    Forbidden,
-    /// The server does not let applications in with this account.
-    NoTokens,
-    Failed,
-}
-
-impl Trouble {
-    /// Whether the server answers, and does not let this account in.
-    pub fn is_of_account(self) -> bool {
-        matches!(self, Self::Refused | Self::Forbidden | Self::NoTokens)
-    }
-}
-
-impl From<&http::Error> for Trouble {
-    fn from(error: &http::Error) -> Self {
-        match error {
-            http::Error::Unreachable(_) => Self::Unreachable,
-            http::Error::Untrusted(_) => Self::Untrusted,
-            http::Error::Starting => Self::Starting,
-            http::Error::AnotherServer => Self::NoServer,
-            http::Error::Refused => Self::Refused,
-            http::Error::Forbidden => Self::Forbidden,
-            http::Error::Missing | http::Error::Failed(_) => Self::Failed,
-        }
-    }
-}
-
-impl From<&Error> for Trouble {
-    fn from(error: &Error) -> Self {
-        match error {
-            Error::Http(error) => error.into(),
-            Error::NoTokens => Self::NoTokens,
-            Error::Failed { .. } => Self::Failed,
-        }
-    }
 }
 
 /// Tells what is asked of a server apart from all the rest, as long as the
@@ -285,7 +238,7 @@ fn entry(question: Question, text: &str, arrangement: Arrangement) -> TextEntry 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::subsonic;
+    use bathynomos_audio_core::server::subsonic;
 
     fn say(linking: &mut Linking, text: &str) -> Option<Wish> {
         for letter in text.chars() {

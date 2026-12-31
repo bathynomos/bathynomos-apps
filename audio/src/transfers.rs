@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
+use bathynomos_audio_core::downloads::{self, Downloads};
 use bathynomos_kit::downloads::Underway;
 use bathynomos_kit::files;
 use bathynomos_kit_ui::transfers::{self, Transfers};
 use tracing::error;
 
-use crate::downloads::{self, Downloads};
+use crate::covers::WIDEST;
 
 struct Songs(Arc<Downloads>);
 
@@ -31,5 +32,5 @@ pub fn prepare() {
         error!("there is no home directory");
         return;
     };
-    transfers::provide(Songs(downloads::of_process(&state, data)));
+    transfers::provide(Songs(downloads::of_process(&state, data, WIDEST)));
 }

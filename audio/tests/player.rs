@@ -12,13 +12,13 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use bathynomos_audio::library::{Clue, Song};
-use bathynomos_audio::lyrics::Lyrics;
 use bathynomos_audio::playback::{Order, Playback};
 use bathynomos_audio::player::{self, Player, Report};
 use bathynomos_audio::queue::{Queue, Repeat};
-use bathynomos_audio::server::{self, Moment, Playlist, Row, Server};
 use bathynomos_audio::track::Location;
+use bathynomos_audio_core::library::{Clue, Song};
+use bathynomos_audio_core::lyrics::Lyrics;
+use bathynomos_audio_core::server::{self, Moment, Playlist, Row, Server};
 use bathynomos_kit::copying::Part;
 use bathynomos_kit::http;
 use common::make;

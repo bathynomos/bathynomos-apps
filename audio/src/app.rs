@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use anyhow::Context;
+use bathynomos_audio_core::downloads;
 #[cfg(not(target_os = "android"))]
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::covers::{self, Covers};
@@ -22,7 +23,7 @@ use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 
 use crate::bridge::{self, window::Window};
-use crate::downloads;
+use crate::covers::WIDEST;
 use crate::sources::Place;
 use crate::stage::Stage;
 
@@ -160,9 +161,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     #[cfg(target_os = "android")]
     stage.offer_mobile_data(MobileData::new(&kept_in).is_allowed());
     #[cfg(target_os = "android")]
-    let downloads = downloads::of_process(&kept_in, downloaded_in);
+    let downloads = downloads::of_process(&kept_in, downloaded_in, WIDEST);
     #[cfg(not(target_os = "android"))]
-    let downloads = downloads::open(&kept_in, downloaded_in);
+    let downloads = downloads::open(&kept_in, downloaded_in, WIDEST);
     let window = Window::open(stage, place, kept_in, downloads, language)?;
     info!("the window is open");
     listen(&window)?;

@@ -11,12 +11,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use std::{slice, thread};
 
+use bathynomos_audio_core::server::{Error, Server};
 use bathynomos_kit::http;
 use libmpv2::{Mpv, mpv_error};
 use libmpv2_sys as sys;
 use tracing::{error, warn};
-
-use crate::server::{Error, Server};
 
 const SCHEME: &CStr = c"parts";
 /// In bytes. An answer that waits for a listener who is slower would be cut.

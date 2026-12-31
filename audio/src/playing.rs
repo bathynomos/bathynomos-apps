@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bathynomos_audio_core::book::{Book, Bookmark, File, SPEEDS};
+use bathynomos_audio_core::lyrics::Lyrics;
 use bathynomos_audio_core::timer::{self, Step, Until};
 use bathynomos_controller::buttons::{Button, Repeat as Held};
 use bathynomos_design::navigation::Direction;
@@ -12,7 +13,6 @@ use jiff::Timestamp;
 
 use crate::browsing::Rank;
 use crate::listening::Listening;
-use crate::lyrics::Lyrics;
 use crate::playback::{Order, Playback, Ticket};
 use crate::player::Report;
 use crate::queue::{Queue, Repeat};
@@ -1025,11 +1025,10 @@ pub(crate) fn direction_of(button: Button) -> Option<Direction> {
 
 #[cfg(test)]
 mod tests {
-    use bathynomos_audio_core::book::Mark;
-
     use super::*;
-    use crate::library::Song;
     use crate::track;
+    use bathynomos_audio_core::book::Mark;
+    use bathynomos_audio_core::library::Song;
 
     const TIMED: &str = "[00:10]One\n[00:20]\n[00:30]Three";
 

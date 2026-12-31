@@ -12,17 +12,19 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use bathynomos_audio::browsing::{About, Action, Of, Section, Setting, Spot, Target};
-use bathynomos_audio::downloads::{self, Copies, Copy, Downloads, Progress};
-use bathynomos_audio::library::Song;
-use bathynomos_audio::linking::Trouble;
+use bathynomos_audio::covers::WIDEST;
 use bathynomos_audio::options::{Choice, Deed};
-use bathynomos_audio::records::{Listing, Records};
-use bathynomos_audio::server::account::{Account, KEPT};
-use bathynomos_audio::server::keys::Keyring;
-use bathynomos_audio::server::subsonic;
+use bathynomos_audio::records::Records;
 use bathynomos_audio::sources::{Kept, Place, Sources, ToRead, Told};
 use bathynomos_audio::stage::{self, News, Notice, Question, Stage};
 use bathynomos_audio::track::{Location, Track};
+use bathynomos_audio_core::downloads::{self, Copies, Copy, Downloads, Progress};
+use bathynomos_audio_core::library::Song;
+use bathynomos_audio_core::listing::Listing;
+use bathynomos_audio_core::server::Trouble;
+use bathynomos_audio_core::server::account::{Account, KEPT};
+use bathynomos_audio_core::server::keys::Keyring;
+use bathynomos_audio_core::server::subsonic;
 use bathynomos_controller::buttons::Button;
 use bathynomos_kit::servers::{Account as _, Servers};
 use serde_json::{Value, json};
@@ -262,7 +264,7 @@ fn open(directory: &Path, account: &Account) -> Opened {
     let state = directory.join("state");
     let linked = Servers::open(state.join(KEPT)).link(account.clone(), None);
     assert!(linked.is_ok(), "{linked:?}");
-    let downloads = downloads::open(&state, directory.to_owned());
+    let downloads = downloads::open(&state, directory.to_owned(), WIDEST);
     downloads.be([account]);
     Opened {
         downloads,
@@ -786,7 +788,7 @@ fn start(
     for &account in accounts {
         servers.link(account.clone(), None)?;
     }
-    let downloads = downloads::open(&kept_in, directory.join("downloads"));
+    let downloads = downloads::open(&kept_in, directory.join("downloads"), WIDEST);
     let (tell, news) = mpsc::channel();
     let tell = Mutex::new(tell);
     let tell = move |told| {

@@ -3,7 +3,6 @@
 use std::path::Path;
 use std::time::Duration;
 
-use bathynomos_audio_core::book::Mark;
 use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -11,6 +10,7 @@ use serde_json::{Value, json};
 use super::super::keys::Tokens;
 use super::super::{lenient, whole};
 use super::Stop;
+use crate::book::Mark;
 use crate::library::{InBook, Kind, Song};
 
 /// Chapters and files that are this near start together: the server rounds some of them.

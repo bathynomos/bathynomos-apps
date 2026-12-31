@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Context;
+use bathynomos_audio_core::downloads::Downloads;
 use bathynomos_controller::Heard;
 use bathynomos_kit_ui::pictures::{self, Reply};
 use cxx::UniquePtr;
@@ -11,7 +12,6 @@ use cxx_qt::Threading;
 
 use crate::bridge::audio::{self, ffi::Audio};
 use crate::covers;
-use crate::downloads::Downloads;
 use crate::sources::Place;
 use crate::stage::Stage;
 

@@ -3,9 +3,9 @@
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
-use bathynomos_audio::library::Clue;
-use bathynomos_audio::server::jellyfin::{APPLICATION, Server};
-use bathynomos_audio::server::{Error, Moment, Row, Server as _};
+use bathynomos_audio_core::library::Clue;
+use bathynomos_audio_core::server::jellyfin::{APPLICATION, Server};
+use bathynomos_audio_core::server::{Error, Moment, Row, Server as _};
 use bathynomos_kit::http;
 use bathynomos_kit::jellyfin::Server as Link;
 use jiff::Timestamp;

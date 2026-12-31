@@ -8,7 +8,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use bathynomos_audio::drive::{self, Found};
-use bathynomos_audio::library::{Library, Song};
+use bathynomos_audio_core::library::{Library, Song};
 use common::make;
 
 const TONE: &str = "-f lavfi -i sine=d=1";

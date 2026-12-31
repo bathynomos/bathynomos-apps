@@ -1,5 +1,9 @@
 //! A song that can play, wherever it is kept.
 
+use bathynomos_audio_core::downloads::Copies;
+use bathynomos_audio_core::library::Song;
+use bathynomos_audio_core::lyrics::Lyrics;
+use bathynomos_audio_core::server::{self, Server};
 use bathynomos_kit::covers::AccountCovers;
 use std::fmt::{self, Debug, Formatter};
 use std::fs;
@@ -8,11 +12,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::downloads::Copies;
 use crate::drive::Found;
-use crate::library::Song;
-use crate::lyrics::Lyrics;
-use crate::server::{self, Server};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

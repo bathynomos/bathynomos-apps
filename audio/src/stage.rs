@@ -11,6 +11,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use bathynomos_audio_core::book::{Book, Bookmark};
+use bathynomos_audio_core::downloads::{Downloads, Progress};
+use bathynomos_audio_core::library::{Album, Kind, Song};
+use bathynomos_audio_core::listing;
+use bathynomos_audio_core::lyrics::Lyrics;
+use bathynomos_audio_core::server::account::{self, Account, Found};
+use bathynomos_audio_core::server::scoped::scope_of;
+use bathynomos_audio_core::server::{self, Error, Stop, Trouble};
 use bathynomos_controller::buttons::Button;
 use bathynomos_controller::{Hand, Heard};
 use bathynomos_design::navigation::Direction;
@@ -32,23 +39,17 @@ use tracing::{error, info, warn};
 use crate::books::Books;
 use crate::browsing::{self, Browsing, Leaf, Section, Start};
 use crate::covers::Covers;
-use crate::downloads::{Downloads, Progress};
 use crate::hearing::{self, Hearing};
 use crate::held::{Act, Held};
-use crate::library::{Album, Kind, Song};
-use crate::linking::{Linking, Number, Trouble, Wish};
+use crate::linking::{Linking, Number, Wish};
 use crate::listening::{HASTE, Listening};
-use crate::lyrics::Lyrics;
 use crate::marks;
 use crate::options::Deed;
 use crate::playback::Order;
 use crate::player::{Player, Report};
 use crate::playing::{self, Errand, Playing, Sign, direction_of};
 use crate::queue::Queue;
-use crate::records::{self, Card};
-use crate::server::account::{self, Account, Found};
-use crate::server::scoped::scope_of;
-use crate::server::{self, Error, Stop};
+use crate::records::Card;
 use crate::session::{Command, Session};
 use crate::sources::{Kept, Place, Sources, ToRead, Told};
 use crate::teller::Teller;
@@ -737,7 +738,7 @@ impl Stage {
                 true => self.first_to_list(&songs).into_iter().collect(),
                 false => songs,
             };
-            records::put_in(&mut self.list, id, is_in && songs.is_empty());
+            listing::put_in(&mut self.list, id, is_in && songs.is_empty());
             told.extend(songs);
         }
         for linked in self.servers.iter().flat_map(Servers::all) {
@@ -1654,17 +1655,17 @@ fn kept<T: DeserializeOwned>(file: &Path) -> Option<T> {
 
 #[cfg(test)]
 mod tests {
+    use bathynomos_audio_core::downloads::Copies;
+    use bathynomos_audio_core::library::{Clue, InBook, Song};
+    use bathynomos_audio_core::server::keys::Keyring;
+    use bathynomos_audio_core::server::subsonic;
     use bathynomos_controller::Change;
     use bathynomos_controller::buttons::Device;
     use serde_json::json;
 
     use super::*;
     use crate::browsing::Setting;
-    use crate::downloads::Copies;
-    use crate::library::{Clue, InBook, Song};
     use crate::records::{Records, Shelf};
-    use crate::server::keys::Keyring;
-    use crate::server::subsonic;
     use crate::track::Source;
     use crate::track::test::track;
 
