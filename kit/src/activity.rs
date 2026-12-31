@@ -1,5 +1,5 @@
-//! What the user watched, read or heard, day by day, in the format of BathynomOS's
-//! ADR 0108. It stays on the device.
+//! What the user watched, read or heard, session by session, in the format of
+//! BathynomOS's ADR 0109. It stays on the device.
 
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
@@ -21,10 +20,9 @@ use crate::worker::Worker;
 /// The file that tells that nothing is to be kept.
 const OFF: &str = "off";
 
-const DAY: i64 = 24 * 60 * 60;
-
-/// Each day has four parts of six hours, the first from midnight.
-const PART: i64 = DAY / 4;
+/// A stretch that starts this soon after the last one of the same item goes on with
+/// its session.
+const SAME_SESSION: i64 = 15 * 60;
 
 /// A shorter break than this does not end a stretch.
 const BREAK: Duration = Duration::from_secs(60);
@@ -43,11 +41,102 @@ pub enum Kind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
     pub kind: Kind,
-    #[serde(rename = "item")]
     pub key: String,
     pub title: String,
+    #[serde(default)]
+    pub details: ItemDetails,
+}
+
+/// What is known of an item. What is not is left out.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ItemDetails {
     /// The series or the album that it belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub series: Option<String>,
+    /// Those who sing a song or wrote a book.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub makers: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub genres: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub year: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub season: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episode: Option<u32>,
+    /// How long it lasts, in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub length: Option<u64>,
+    /// How many it has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pages: Option<usize>,
+}
+
+impl ItemDetails {
+    /// Not every way to an item tells all of it: what `newer` does not know stays.
+    fn learn(&mut self, newer: Self) {
+        fn known<T>(old: &mut Option<T>, new: Option<T>) {
+            if new.is_some() {
+                *old = new;
+            }
+        }
+        fn listed(old: &mut Vec<String>, new: Vec<String>) {
+            if !new.is_empty() {
+                *old = new;
+            }
+        }
+        known(&mut self.series, newer.series);
+        listed(&mut self.makers, newer.makers);
+        listed(&mut self.genres, newer.genres);
+        known(&mut self.year, newer.year);
+        known(&mut self.season, newer.season);
+        known(&mut self.episode, newer.episode);
+        known(&mut self.length, newer.length);
+        known(&mut self.pages, newer.pages);
+    }
+}
+
+/// What happened during a session, besides the time.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SessionDetails {
+    /// How many times the item was finished.
+    #[serde(skip_serializing_if = "is_none_of")]
+    pub finished: u32,
+    #[serde(skip_serializing_if = "is_none_of")]
+    pub pages: u32,
+    /// How many times it was started.
+    #[serde(skip_serializing_if = "is_none_of")]
+    pub plays: u32,
+    /// How many times it was left for another before it counted.
+    #[serde(skip_serializing_if = "is_none_of")]
+    pub skipped: u32,
+    /// Where in a book the session began and ended, from 0 to 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<f64>,
+}
+
+fn is_none_of(count: &u32) -> bool {
+    *count == 0
+}
+
+impl SessionDetails {
+    fn counts_something(&self) -> bool {
+        self.finished + self.pages + self.plays + self.skipped > 0
+    }
+
+    /// Adds what happened next.
+    pub fn follow(&mut self, next: Self) {
+        self.finished += next.finished;
+        self.pages += next.pages;
+        self.plays += next.plays;
+        self.skipped += next.skipped;
+        self.from = self.from.or(next.from);
+        self.to = next.to.or(self.to);
+    }
 }
 
 impl Item {
@@ -65,6 +154,7 @@ pub struct Spent(Vec<Stretch>);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Stretch {
+    started: Timestamp,
     ended: Timestamp,
     lasted: Duration,
 }
@@ -81,7 +171,11 @@ impl Spent {
                 last.ended = ended;
                 last.lasted += lasted;
             }
-            _ => self.0.push(Stretch { ended, lasted }),
+            _ => self.0.push(Stretch {
+                started: ended - lasted,
+                ended,
+                lasted,
+            }),
         }
     }
 
@@ -91,42 +185,47 @@ impl Spent {
     }
 }
 
-/// The time spent on an item within one part of one day.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Row {
+/// A time over an item, from its start to its end.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Session {
     kind: Kind,
-    item: String,
-    /// Days since 1 January 1970.
-    day: i64,
-    part: i64,
-    seconds: i64,
-    finished: bool,
+    key: String,
+    /// Seconds since 1970, UTC, as `ended`.
+    started: i64,
+    ended: i64,
+    /// Those that were spent on it, without the pauses.
+    seconds: u64,
+    /// By how many seconds the user's clock was ahead of UTC at the start.
+    ahead: i32,
+    #[serde(default)]
+    details: SessionDetails,
 }
 
 /// What a file holds: a month, so that what is written again each time stays small.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Month {
     items: Vec<Item>,
-    rows: Vec<Row>,
+    sessions: Vec<Session>,
 }
 
 impl Month {
-    fn add(&mut self, item: &Item, row: Row) {
+    fn describe(&mut self, item: &Item) {
         let is_item = |it: &&mut Item| it.kind == item.kind && it.key == item.key;
         match self.items.iter_mut().find(is_item) {
-            Some(known) => known.clone_from(item),
+            Some(known) => {
+                known.title.clone_from(&item.title);
+                known.details.learn(item.details.clone());
+            }
             None => self.items.push(item.clone()),
         }
-        let is_row = |it: &&mut Row| {
-            (it.kind, &it.item, it.day, it.part) == (row.kind, &row.item, row.day, row.part)
-        };
-        match self.rows.iter_mut().find(is_row) {
-            Some(known) => {
-                known.seconds += row.seconds;
-                known.finished |= row.finished;
-            }
-            None => self.rows.push(row),
-        }
+    }
+
+    /// The session that `next` goes on with, if any.
+    fn gone_on_by(&mut self, next: &Session) -> Option<&mut Session> {
+        let same = |it: &&mut Session| (it.kind, &it.key) == (next.kind, &next.key);
+        let last = self.sessions.iter_mut().rev().find(same);
+        // Far before it too, the clock was set back.
+        last.filter(|last| next.started.abs_diff(last.ended) <= SAME_SESSION.unsigned_abs())
     }
 }
 
@@ -176,26 +275,49 @@ impl Journal {
         });
     }
 
-    /// Writes down what was `spent` on `item`, by the clock of `zone`, and whether
-    /// the user finished it at the end of that.
-    pub fn record(&self, item: Item, spent: Spent, zone: &TimeZone, finished: bool) {
+    /// Writes down what was `spent` on `item`, by the clock of `zone`, and what
+    /// happened meanwhile.
+    pub fn record(&self, item: Item, spent: Spent, zone: &TimeZone, details: SessionDetails) {
         if !bathynomos::allows_history() {
             return;
         }
-        let count = spent.0.len();
-        for (index, stretch) in spent.0.into_iter().enumerate() {
+        let mut stretches = spent.0;
+        // A song can be left before any of its time is told.
+        if stretches.is_empty() && details.counts_something() {
+            let now = Timestamp::now();
+            stretches.push(Stretch {
+                started: now,
+                ended: now,
+                lasted: Duration::ZERO,
+            });
+        }
+        let count = stretches.len();
+        for (index, stretch) in stretches.into_iter().enumerate() {
+            // What happened is told with the last of the time.
+            let details = if index + 1 == count {
+                details
+            } else {
+                SessionDetails::default()
+            };
             let seconds = stretch.lasted.as_secs();
-            if seconds == 0 {
+            if seconds == 0 && !details.counts_something() {
                 continue;
             }
-            let ended = stretch.ended.to_zoned(zone.clone()).datetime();
-            let finished = finished && index + 1 == count;
+            let session = Session {
+                kind: item.kind,
+                key: item.key.clone(),
+                started: stretch.started.as_second(),
+                ended: stretch.ended.as_second(),
+                seconds,
+                ahead: zone.to_offset(stretch.started).seconds(),
+                details,
+            };
             let (directory, item) = (self.directory.clone(), item.clone());
             self.worker.run(move || {
                 if directory.join(OFF).exists() {
                     return;
                 }
-                if let Err(error) = add(&directory, &item, ended, seconds, finished) {
+                if let Err(error) = add(&directory, &item, session) {
                     warn!(%error, "the activity is not kept");
                 }
             });
@@ -203,8 +325,8 @@ impl Journal {
     }
 
     /// The same, and `spent` starts again from nothing.
-    pub fn take(&self, item: Item, spent: &mut Spent, zone: &TimeZone, finished: bool) {
-        self.record(item, mem::take(spent), zone, finished);
+    pub fn take(&self, item: Item, spent: &mut Spent, zone: &TimeZone, details: SessionDetails) {
+        self.record(item, mem::take(spent), zone, details);
     }
 }
 
@@ -223,51 +345,48 @@ fn erase(directory: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn add(
-    directory: &Path,
-    item: &Item,
-    ended: DateTime,
-    seconds: u64,
-    finished: bool,
-) -> io::Result<()> {
-    // The seconds that the user's clock would have counted since 1970.
-    let ended = ended
-        .to_zoned(TimeZone::UTC)
-        .map_err(io::Error::other)?
-        .timestamp()
-        .as_second();
-    let mut from = ended.saturating_sub_unsigned(seconds);
-    while from < ended {
-        let to = ((from.div_euclid(PART) + 1) * PART).min(ended);
-        let day = from.div_euclid(DAY);
-        let file = directory.join(month(day)?);
-        let mut kept: Month = files::read_undamaged(&file)?.unwrap_or_default();
-        let row = Row {
-            kind: item.kind,
-            item: item.key.clone(),
-            day,
-            part: from.rem_euclid(DAY) / PART,
-            seconds: to - from,
-            // Finished at the end, not in the parts before.
-            finished: finished && to == ended,
+/// A session is in the file of the month of its start on the user's clock, and
+/// stays there when it goes on into the next one.
+fn add(directory: &Path, item: &Item, session: Session) -> io::Result<()> {
+    let start = session.started + i64::from(session.ahead);
+    // What goes on since the month before is still in its file.
+    for at in [start, last_of_month_before(start)?] {
+        let file = directory.join(month(at)?);
+        let Some(mut kept) = files::read_undamaged::<Month>(&file)? else {
+            continue;
         };
-        kept.add(item, row);
-        files::keep(&file, &kept)?;
-        from = to;
+        if let Some(last) = kept.gone_on_by(&session) {
+            last.ended = last.ended.max(session.ended);
+            last.seconds += session.seconds;
+            last.details.follow(session.details);
+            kept.describe(item);
+            return files::keep(&file, &kept);
+        }
     }
-    Ok(())
+    let file = directory.join(month(start)?);
+    let mut kept: Month = files::read_undamaged(&file)?.unwrap_or_default();
+    kept.describe(item);
+    kept.sessions.push(session);
+    files::keep(&file, &kept)
 }
 
-/// The name of the file that holds a day.
-fn month(day: i64) -> io::Result<String> {
-    let midnight = jiff::Timestamp::from_second(day * DAY).map_err(io::Error::other)?;
-    let date = midnight.to_zoned(TimeZone::UTC).date();
+fn last_of_month_before(second: i64) -> io::Result<i64> {
+    let moment = Timestamp::from_second(second).map_err(io::Error::other)?;
+    let first = moment.to_zoned(TimeZone::UTC).date().first_of_month();
+    let midnight = first.to_zoned(TimeZone::UTC).map_err(io::Error::other)?;
+    Ok(midnight.timestamp().as_second() - 1)
+}
+
+/// The name of the file that holds what starts at `second` of the user's clock.
+fn month(second: i64) -> io::Result<String> {
+    let moment = Timestamp::from_second(second).map_err(io::Error::other)?;
+    let date = moment.to_zoned(TimeZone::UTC).date();
     Ok(format!("{:04}-{:02}.json", date.year(), date.month()))
 }
 
 #[cfg(test)]
 mod tests {
-    use jiff::civil::date;
+    use jiff::civil::{DateTime, date};
 
     use super::*;
 
@@ -278,7 +397,7 @@ mod tests {
             kind: Kind::Film,
             key: Item::key(&["server", "one"]),
             title: title.to_owned(),
-            series: None,
+            details: ItemDetails::default(),
         }
     }
 
@@ -295,48 +414,90 @@ mod tests {
         Ok(files::read(&directory.join(month))?.unwrap_or_default())
     }
 
-    fn seen(month: &Month) -> Vec<(i64, i64, bool)> {
-        let rows = month.rows.iter();
-        rows.map(|row| (row.part, row.seconds, row.finished))
+    /// The seconds of each session, from its start to its end, and how often it
+    /// finished the item.
+    fn seen(month: &Month) -> Vec<(u64, i64, u32)> {
+        let sessions = month.sessions.iter();
+        sessions
+            .map(|it| (it.seconds, it.ended - it.started, it.details.finished))
             .collect()
     }
 
+    fn finished() -> SessionDetails {
+        SessionDetails {
+            finished: 1,
+            ..SessionDetails::default()
+        }
+    }
+
     #[test]
-    fn time_adds_up_in_its_part_of_the_day() -> TestResult {
+    fn a_session_goes_on_after_a_short_break_and_not_after_a_long_one() -> TestResult {
         let directory = tempfile::tempdir()?;
         let journal = Journal::open(directory.path().to_owned())?;
-        let evening = date(2026, 12, 31).at(20, 0, 0, 0);
-        journal.record(
-            film("Draft"),
-            spent(&[(evening, 60)])?,
-            &TimeZone::UTC,
-            false,
-        );
-        journal.record(
-            film("Title"),
-            spent(&[(evening, 40)])?,
-            &TimeZone::UTC,
-            true,
-        );
-        journal.record(film("Title"), Spent::default(), &TimeZone::UTC, true);
+        let at = |hour, minute| date(2026, 12, 31).at(hour, minute, 0, 0);
+        let mut described = film("Draft");
+        described.details.year = Some(1999);
+        let watch = |item, stretches: &[(DateTime, u64)], details| -> TestResult {
+            journal.record(item, spent(stretches)?, &TimeZone::UTC, details);
+            Ok(())
+        };
+        watch(described, &[(at(8, 10), 600)], SessionDetails::default())?;
+        watch(film("Title"), &[(at(8, 20), 60)], finished())?;
+        watch(film("Title"), &[(at(20, 0), 30)], finished())?;
         drop(journal);
         let month = kept(directory.path(), "2026-12.json")?;
-        assert_eq!(seen(&month), [(3, 100, true)]);
-        assert_eq!(month.items, [film("Title")]);
+        assert_eq!(seen(&month), [(660, 1200, 1), (30, 30, 1)]);
+        assert_eq!(month.items.len(), 1);
+        assert_eq!(month.items[0].title, "Title");
+        assert_eq!(month.items[0].details.year, Some(1999));
         Ok(())
     }
 
     #[test]
-    fn time_is_kept_at_the_hour_when_it_was_spent() -> TestResult {
+    fn a_session_stays_in_the_month_where_it_started() -> TestResult {
         let directory = tempfile::tempdir()?;
         let journal = Journal::open(directory.path().to_owned())?;
-        let at = |hour, minute| date(2026, 12, 31).at(hour, minute, 0, 0);
-        // A film paused in the morning, and seen to its end in the evening.
-        let spent = spent(&[(at(8, 0), 600), (at(20, 0), 30), (at(20, 1), 30)])?;
-        journal.record(film("Title"), spent, &TimeZone::UTC, true);
+        let before = date(2026, 12, 31).at(23, 59, 0, 0);
+        let after = date(2027, 1, 1).at(0, 5, 0, 0);
+        let later = date(2027, 1, 1).at(0, 20, 0, 0);
+        for ended in [before, after, later] {
+            let spent = spent(&[(ended, 60)])?;
+            journal.record(film("Title"), spent, &TimeZone::UTC, finished());
+        }
         drop(journal);
         let month = kept(directory.path(), "2026-12.json")?;
-        assert_eq!(seen(&month), [(1, 600, false), (3, 60, true)]);
+        assert_eq!(seen(&month), [(180, 1320, 3)]);
+        assert!(!directory.path().join("2027-01.json").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_skip_is_kept_even_without_any_time() -> TestResult {
+        let directory = tempfile::tempdir()?;
+        let journal = Journal::open(directory.path().to_owned())?;
+        let skipped = SessionDetails {
+            plays: 1,
+            skipped: 1,
+            ..SessionDetails::default()
+        };
+        journal.record(film("Title"), Spent::default(), &TimeZone::UTC, skipped);
+        drop(journal);
+        let kept: Vec<_> = fs::read_dir(directory.path())?.collect();
+        assert_eq!(kept.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn a_clock_that_was_set_back_starts_another_session() -> TestResult {
+        let directory = tempfile::tempdir()?;
+        let journal = Journal::open(directory.path().to_owned())?;
+        for day in [20, 10] {
+            let spent = spent(&[(date(2026, 12, day).at(20, 0, 0, 0), 60)])?;
+            journal.record(film("Title"), spent, &TimeZone::UTC, finished());
+        }
+        drop(journal);
+        let month = kept(directory.path(), "2026-12.json")?;
+        assert_eq!(seen(&month), [(60, 60, 1), (60, 60, 1)]);
         Ok(())
     }
 
@@ -347,7 +508,12 @@ mod tests {
         let at = |hour| date(2026, 12, 31).at(hour, 0, 0, 0);
         let watch = |hour| -> TestResult {
             let spent = spent(&[(at(hour), 60)])?;
-            journal.record(film("Title"), spent, &TimeZone::UTC, false);
+            journal.record(
+                film("Title"),
+                spent,
+                &TimeZone::UTC,
+                SessionDetails::default(),
+            );
             Ok(())
         };
         watch(8)?;
@@ -359,26 +525,8 @@ mod tests {
         journal.set_kept(false);
         drop(journal);
         let kept_in = directory.path().join("activity");
-        assert_eq!(seen(&kept(&kept_in, "2026-12.json")?), [(3, 60, false)]);
+        assert_eq!(seen(&kept(&kept_in, "2026-12.json")?), [(60, 60, 0)]);
         assert!(!Journal::open(kept_in)?.is_kept());
-        Ok(())
-    }
-
-    #[test]
-    fn a_session_is_cut_at_midnight_between_two_months() -> TestResult {
-        let directory = tempfile::tempdir()?;
-        let journal = Journal::open(directory.path().to_owned())?;
-        let after = date(2027, 1, 1).at(0, 0, 50, 0);
-        journal.record(film("Title"), spent(&[(after, 80)])?, &TimeZone::UTC, true);
-        drop(journal);
-        assert_eq!(
-            seen(&kept(directory.path(), "2026-12.json")?),
-            [(3, 30, false)]
-        );
-        assert_eq!(
-            seen(&kept(directory.path(), "2027-01.json")?),
-            [(0, 50, true)]
-        );
         Ok(())
     }
 }

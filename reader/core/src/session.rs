@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bathynomos_design::text_entry::Input;
-use bathynomos_kit::activity::{Item, Journal, Kind};
+use bathynomos_kit::activity::{Item, ItemDetails, Journal, Kind};
 use bathynomos_kit::bathynomos;
 use bathynomos_kit::notes::Notes;
 use bathynomos_kit::servers::{Account as _, Servers};
@@ -153,7 +153,10 @@ impl Session {
         let novel = self.state.novel().map(|novel| &novel.book);
         let book = novel.or_else(|| self.state.reading().map(|reading| &reading.book));
         let shelves = self.library.shelves();
-        let item = |book: &Book| item(book, shelves.owner(book.key.shelf));
+        let item = |book: &Book| {
+            let owner = shelves.owner(book.key.shelf);
+            item(book, owner, self.state.about(book))
+        };
         let read = self.attention.follow(book, item, Now::get());
         self.note(read);
     }
@@ -173,7 +176,7 @@ impl Session {
     fn note(&self, read: Option<Read>) {
         if let Some(read) = read {
             let (spent, zone) = (read.spent, &self.zone);
-            self.journal.record(read.item, spent, zone, read.finished);
+            self.journal.record(read.item, spent, zone, read.details);
         }
     }
 
@@ -248,7 +251,7 @@ impl Drop for Session {
 
 /// What the activity knows a book by. `owner` is that of its server, if it is of
 /// one.
-fn item(book: &Book, owner: Option<String>) -> Item {
+fn item(book: &Book, owner: Option<String>, about: ItemDetails) -> Item {
     let title = match book.name.title.as_str() {
         "" => format!("{} {}", book.series_title, book.name.number),
         title => title.to_owned(),
@@ -258,6 +261,11 @@ fn item(book: &Book, owner: Option<String>) -> Item {
         kind: Kind::Book,
         key: Item::key(&[owner.as_deref().unwrap_or_default(), &book.key.id]),
         title: title.trim().to_owned(),
-        series,
+        details: ItemDetails {
+            series,
+            // Those of a novel are where its places are counted, not on paper.
+            pages: (!book.is_novel).then_some(book.pages),
+            ..about
+        },
     }
 }
