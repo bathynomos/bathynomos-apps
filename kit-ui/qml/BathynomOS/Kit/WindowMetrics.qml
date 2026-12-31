@@ -4,8 +4,6 @@ import BathynomOS.Kit
 // The sizes of a window of any shape. Upright, as a phone or a tablet that one
 // holds, its width makes them, and they stay large enough to read and to touch.
 Metrics {
-    required property real viewWidth
-
     readonly property bool upright: viewHeight > viewWidth
     // The least of them, for a page that has the room for it.
     property real least: upright ? 0.47 : 0
@@ -27,7 +25,10 @@ Metrics {
     // What a finger needs to touch one thing and not the next, whatever the window.
     readonly property real touchTarget: 48
 
-    uiScale: scaled * 1080 / Math.max(1, viewHeight)
+    panelHeight: 0
+    uiScale: 1
+    unit: scaled
+    narrow: false
 
     // The width of the cards of a row, as near to `wanted` as it can be while the
     // edge of an upright window cuts the last one through its middle part: one that

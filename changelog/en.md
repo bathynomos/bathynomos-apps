@@ -2,6 +2,13 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.10
+
+### For all three
+
+- The knob of the switches is centred.
+- The keyboard on the screen offers more accented letters when you hold one. In German and Czech, it starts as QWERTZ.
+
 ## 0.4.9
 
 ### Audio

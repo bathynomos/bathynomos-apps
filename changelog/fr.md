@@ -2,6 +2,13 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.10
+
+### Pour les trois
+
+- Le rond des interrupteurs est bien centré.
+- Le clavier à l’écran propose plus de lettres accentuées quand vous en maintenez une. En allemand et en tchèque, il commence en QWERTZ.
+
 ## 0.4.9
 
 ### Audio
