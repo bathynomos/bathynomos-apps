@@ -130,6 +130,8 @@ pub struct Records {
     playlists: Vec<Playlist>,
     /// The songs that are played from elsewhere, by what a server calls them.
     twins: HashMap<String, String>,
+    /// Those of them that were played on their server, with the one that is played here.
+    twins_heard: Vec<(String, Track)>,
 }
 
 /// As many as a square of them shows.
@@ -197,6 +199,15 @@ impl Records {
                 records.places.insert(song.clone(), place);
             }
         }
+        let theirs = servers
+            .iter()
+            .flat_map(|it| it.tracks.iter().chain(&it.kept));
+        let heard = theirs.filter(|track| track.song().played.is_some());
+        let heard = heard.filter_map(|track| {
+            let played = twins.songs.get(&track.song().id)?;
+            Some((played.clone(), track.clone()))
+        });
+        records.twins_heard = heard.collect();
         records.twins = twins.songs;
         records
     }
@@ -244,6 +255,7 @@ impl Records {
             played: Vec::new(),
             playlists: Vec::new(),
             twins: HashMap::new(),
+            twins_heard: Vec::new(),
             tracks: tracks
                 .into_iter()
                 .map(|track| (track.song().id.clone(), track))
@@ -467,6 +479,12 @@ impl Records {
     /// The same, also by what a server calls a song that is played from elsewhere.
     pub fn find_twin(&self, song: &str) -> Option<&Track> {
         self.find(self.twins.get(song).map_or(song, String::as_str))
+    }
+
+    /// The songs of the servers that are played from elsewhere and were played there,
+    /// with what the one that is played is called.
+    pub fn twins_heard(&self) -> &[(String, Track)] {
+        &self.twins_heard
     }
 
     /// Those of an album, in its order.
@@ -755,9 +773,11 @@ mod tests {
     use std::time::{Duration, SystemTime};
 
     use bathynomos_kit::http;
+    use jiff::Timestamp;
 
     use super::*;
     use crate::noting::{Noting, song};
+    use crate::plays::Plays;
     use crate::track::test::track;
 
     #[test]
@@ -973,6 +993,29 @@ mod tests {
         let songs = records.all();
         assert_eq!(songs.len(), 4);
         assert!(songs.iter().all(|it| it.song().id.starts_with("drive")));
+    }
+
+    #[test]
+    fn what_was_played_under_the_name_of_a_twin_counts() {
+        let at = |second| Timestamp::from_second(second).unwrap_or_default();
+        let drives = shelf("drive", "Tides", &["Low", "High"]);
+        let mut server = shelf("server", "Tides", &["Low", "High"]);
+        let heard = server.tracks[1].song().clone();
+        server.tracks[1] = track(Song {
+            plays: 5,
+            played: Some(at(30)),
+            ..heard
+        });
+        let records = Records::join(&drives, &[&server], &Followed::default(), &[]);
+        let mut plays = Plays::default();
+        plays.add("drive Tides 1", at(10));
+        plays.add("server Tides 1", at(20));
+        plays.add("gone", at(20));
+        let plays = plays.as_in(&records);
+        let told = records.all();
+        let told = told.iter().map(Track::song);
+        let told: Vec<_> = told.map(|it| (plays.times(it), plays.last(it))).collect();
+        assert_eq!(told, [(2, Some(at(20))), (5, Some(at(30)))]);
     }
 
     #[test]

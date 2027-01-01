@@ -487,13 +487,12 @@ impl Audio {
         };
         let covers: Vec<_> = records.faces_of_genre(genre).iter().map(cover_of).collect();
         let songs = genre.songs.iter().filter_map(|song| records.find(song));
-        let songs: Vec<_> = songs.cloned().collect();
         Described::default()
             .text("name", &genre.name)
             .texts("covers", &covers)
             .number("count", genre.albums.len())
-            .number("songs", songs.len())
-            .with("downloaded", &browsing.are_downloaded(&songs))
+            .number("songs", genre.songs.len())
+            .with("downloaded", &browsing.are_downloaded(songs))
     }
 
     pub fn album_of_genre(&self, genre: i32, index: i32) -> Described {

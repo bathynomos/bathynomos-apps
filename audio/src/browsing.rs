@@ -8,7 +8,7 @@ use std::sync::Arc;
 use bathynomos_audio_core::book::{Book, Bookmark};
 use bathynomos_audio_core::directory::Suggestion;
 use bathynomos_audio_core::downloads::{Copies, Download, Progress};
-use bathynomos_audio_core::library::{ALBUMS_PER_ROW, Song};
+use bathynomos_audio_core::library::{self, ALBUMS_PER_ROW, Song};
 use bathynomos_audio_core::server::Stop;
 use bathynomos_controller::buttons::Button;
 use bathynomos_design::navigation::Direction;
@@ -65,6 +65,16 @@ pub enum Tab {
     Songs,
     Genres,
     Playlists,
+}
+
+impl Tab {
+    const ALL: [Self; 5] = [
+        Self::Albums,
+        Self::Artists,
+        Self::Songs,
+        Self::Genres,
+        Self::Playlists,
+    ];
 }
 
 /// What is over the cards of a page of the music, beside its tabs.
@@ -486,6 +496,12 @@ impl Browsing {
         self.sort();
     }
 
+    /// Keeps nothing of what was played from the server of this owner.
+    pub fn forget_plays_of(&mut self, owner: &str) {
+        self.plays.forget(owner);
+        self.sort();
+    }
+
     pub fn looks(&self) -> &Looks {
         &self.looks
     }
@@ -509,8 +525,12 @@ impl Browsing {
         self.orders.of(tab)
     }
 
+    /// Those of the music, as the records call them.
     fn downloaded_songs(&self) -> HashSet<&str> {
-        self.downloaded.iter().map(String::as_str).collect()
+        let songs = self.downloaded.iter();
+        let songs = songs.filter_map(|song| self.records.find_twin(song).map(Track::song));
+        let songs = songs.filter(|song| song.kind == library::Kind::Music);
+        songs.map(|song| &*song.id).collect()
     }
 
     fn known<'a>(&'a self, downloaded: &'a HashSet<&'a str>) -> Known<'a> {
@@ -521,8 +541,16 @@ impl Browsing {
         }
     }
 
-    /// Puts the pages of the music in the order that the listener chose.
+    /// Puts the pages of the music in the order that the listener chose. What takes the
+    /// place of an item that is left out gets its focus.
     fn sort(&mut self) {
+        let spots = Tab::ALL.map(|tab| (tab, Some(self.held_on(tab)), self.place_on(tab)));
+        self.sort_around(spots);
+    }
+
+    /// The same, where each page had the focus on this item if it is still there, at this
+    /// place.
+    fn sort_around(&mut self, spots: [(Tab, Option<usize>, usize); 5]) {
         let downloaded = self.downloaded_songs();
         let known = self.known(&downloaded);
         let orders = Orders::new(&self.looks, known);
@@ -530,6 +558,12 @@ impl Browsing {
         let panel = panel.map(|panel| panel.renewed(&self.looks, known));
         self.orders = orders;
         self.panel = panel;
+        for (tab, held, place) in spots {
+            let shown = self.shown(tab);
+            let nearest = || shown.get(place).or(shown.last()).copied();
+            let held = held.filter(|held| shown.contains(held)).or_else(nearest);
+            self.hold_on(tab, held.unwrap_or_default());
+        }
     }
 
     fn open_panel(&mut self, sheet: Sheet) {
@@ -780,19 +814,21 @@ impl Browsing {
     fn grid(&self) -> Option<(usize, usize)> {
         match self.section() {
             Section::Books => Some((self.book, self.records.books().len())),
-            Section::Music => {
-                let shown = self.shown(self.tab);
-                let held = self.held_in_grid();
-                let focus = shown.iter().position(|it| *it == held);
-                Some((focus.unwrap_or_default(), shown.len()))
-            }
+            Section::Music => Some((self.place_on(self.tab), self.shown(self.tab).len())),
             _ => None,
         }
     }
 
-    /// What has the focus on the page of the music, by its place in the records.
-    fn held_in_grid(&self) -> usize {
-        match self.tab {
+    /// Where the focus is among what this page of the music shows.
+    fn place_on(&self, tab: Tab) -> usize {
+        let held = self.held_on(tab);
+        let place = self.shown(tab).iter().position(|it| *it == held);
+        place.unwrap_or_default()
+    }
+
+    /// What has the focus there, by its place in the records.
+    fn held_on(&self, tab: Tab) -> usize {
+        match tab {
             Tab::Albums => self.album,
             Tab::Artists => self.artist,
             Tab::Songs => self.song,
@@ -960,13 +996,16 @@ impl Browsing {
             let held = after.song_as_in(&before, song)?;
             after.songs().iter().position(|it| it == held)
         });
-        let held = [
-            (Tab::Albums, album(self.album)),
-            (Tab::Artists, artist(self.artist)),
-            (Tab::Songs, song),
-            (Tab::Genres, genre(self.genre)),
-            (Tab::Playlists, playlist(self.playlist)),
-        ];
+        let spots = Tab::ALL.map(|tab| {
+            let held = match tab {
+                Tab::Albums => album(self.album),
+                Tab::Artists => artist(self.artist),
+                Tab::Songs => song,
+                Tab::Genres => genre(self.genre),
+                Tab::Playlists => playlist(self.playlist),
+            };
+            (tab, held, self.place_on(tab))
+        });
         self.books.renew(after);
         self.book = book(self.book).unwrap_or_default();
         let card = |card: &Card| match *card {
@@ -1061,11 +1100,7 @@ impl Browsing {
                 Leaf::Suggestions { .. } | Leaf::Kept => Some(leaf),
             })
             .collect();
-        self.sort();
-        for (tab, held) in held {
-            let first = || self.shown(tab).first().copied();
-            self.hold_on(tab, held.or_else(first).unwrap_or_default());
-        }
+        self.sort_around(spots);
         self.keep_to_entries();
         self.arrange();
         self.search.renew(self.offered(), &before, &self.records);
@@ -1087,6 +1122,11 @@ impl Browsing {
         if !self.tabs().contains(&self.tab) {
             self.tab = Tab::default();
         }
+        let is_music = self.section() == Section::Music;
+        self.panel = self
+            .panel
+            .take()
+            .filter(|it| is_music && it.tab() == self.tab);
     }
 
     /// These are all the downloads, the last asked for at the end.
@@ -1116,13 +1156,13 @@ impl Browsing {
     }
 
     /// The same, about all those that the server has among these, one at least.
-    pub fn are_downloaded(&self, tracks: &[Track]) -> bool {
+    pub fn are_downloaded<'a>(&self, tracks: impl IntoIterator<Item = &'a Track>) -> bool {
         self.progress(tracks) == Some(Progress::Done)
     }
 
     /// How far those that the server has among these are, together; `None` unless all
     /// were asked for.
-    fn progress(&self, tracks: &[Track]) -> Option<Progress> {
+    fn progress<'a>(&self, tracks: impl IntoIterator<Item = &'a Track>) -> Option<Progress> {
         self.copies.progress(of_server(tracks))
     }
 
@@ -2002,11 +2042,11 @@ impl Browsing {
             (Button::Confirm, _) => self.open_in_grid(),
             (_, Some(place)) => self.go_in_grid(place),
             (Button::Up, None) if is_music => {
-                self.zone = if self.tools().is_empty() {
-                    Zone::Tabs
+                if self.tools().is_empty() {
+                    self.zone = Zone::Tabs;
                 } else {
-                    Zone::Tools
-                };
+                    self.go_to_tools();
+                }
             }
             _ => self.leave_page(button),
         }
@@ -2023,15 +2063,14 @@ impl Browsing {
                     None => match self.tools().first() {
                         Some(&tool) if button == Button::Right && !self.menu.is_upright => {
                             self.tool = tool;
-                            self.zone = Zone::Tools;
+                            self.go_to_tools();
                         }
                         _ => self.nudge(button),
                     },
                 }
             }
             Button::Down if self.menu.is_upright && !self.tools().is_empty() => {
-                self.keep_tool();
-                self.zone = Zone::Tools;
+                self.go_to_tools();
             }
             Button::Confirm | Button::Down => self.zone = Zone::Cards,
             _ => self.leave_page(button),
@@ -2039,14 +2078,14 @@ impl Browsing {
     }
 
     /// The page that was seen before may have had more of them.
-    fn keep_tool(&mut self) {
+    fn go_to_tools(&mut self) {
+        self.zone = Zone::Tools;
         if !self.tools().contains(&self.tool) {
             self.tool = Tool::default();
         }
     }
 
     fn press_on_tools(&mut self, button: Button) {
-        self.keep_tool();
         match button {
             Button::Left | Button::Right => {
                 match beside(self.tools(), &self.tool, button == Button::Right) {
@@ -2366,8 +2405,8 @@ fn count_of(records: &Records, of: Of) -> usize {
     count.unwrap_or_default()
 }
 
-fn of_server(tracks: &[Track]) -> impl Iterator<Item = &str> {
-    let theirs = tracks.iter().filter(|track| track.server().is_some());
+fn of_server<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> impl Iterator<Item = &'a str> {
+    let theirs = tracks.into_iter().filter(|track| track.server().is_some());
     theirs.map(|track| &*track.song().id)
 }
 
@@ -2432,7 +2471,7 @@ mod tests {
     use crate::records::{Followed, Shelf};
     use crate::track::Source;
     use crate::track::test::track;
-    use bathynomos_audio_core::library::{self, Clue, Song};
+    use bathynomos_audio_core::library::{Clue, Song};
     use bathynomos_audio_core::listing::Listing;
     use bathynomos_audio_core::server::feeds::Show;
     use jiff::Timestamp;
@@ -2786,6 +2825,20 @@ mod tests {
             panic!("{genre:?} is closed");
         };
         assert_eq!((of, focus.held()), (Of::Genre(0), Some(1)));
+    }
+
+    #[test]
+    fn the_focus_goes_to_what_takes_the_place_of_a_song_that_is_left_out() {
+        let mut browsing = browsing();
+        browsing.looks.choose_never_played(Tab::Songs);
+        browsing.sort();
+        let songs = browsing.shown(Tab::Songs).to_vec();
+        browsing.hold_on(Tab::Songs, songs[1]);
+        let id = browsing.records().songs()[songs[1]].clone();
+        let song = browsing.records().find(&id).map(|it| it.song().clone());
+        browsing.count(&song.unwrap_or_default(), Timestamp::UNIX_EPOCH);
+        assert!(!browsing.shown(Tab::Songs).contains(&songs[1]));
+        assert_eq!(browsing.held_on(Tab::Songs), songs[2]);
     }
 
     #[test]

@@ -159,6 +159,13 @@ impl Looks {
         }
     }
 
+    #[cfg(test)]
+    pub fn choose_never_played(&mut self, tab: Tab) {
+        if let Some(look) = self.of_mut(tab) {
+            look.filter.never_played = true;
+        }
+    }
+
     fn of_mut(&mut self, tab: Tab) -> Option<&mut Look> {
         match tab {
             Tab::Albums => Some(&mut self.albums),
@@ -193,6 +200,7 @@ impl Orders {
     pub fn new(looks: &Looks, known: Known) -> Self {
         let records = known.records;
         let listed = records.listed();
+        let plays = known.plays.as_in(records);
         let albums = records.albums().iter().map(|album| Item {
             artist: album.artist.as_deref(),
             albums: 1,
@@ -220,7 +228,10 @@ impl Orders {
         });
         let sieve = |look| Sieve {
             look,
-            known,
+            genre: look.filter.genre.as_deref().map(sort_key),
+            artist: look.filter.artist.as_deref().map(sort_key),
+            plays: &plays,
+            downloaded: known.downloaded,
             listed: &listed,
         };
         Self {
@@ -253,7 +264,11 @@ struct Item<'a> {
 /// Lets through what the listener looks for, in the order that they chose.
 struct Sieve<'a> {
     look: &'a Look,
-    known: Known<'a>,
+    /// The names that are wanted, as they are compared.
+    genre: Option<String>,
+    artist: Option<String>,
+    plays: &'a Plays,
+    downloaded: &'a HashSet<&'a str>,
     listed: &'a HashSet<&'a str>,
 }
 
@@ -279,7 +294,7 @@ impl Sieve<'_> {
     }
 
     fn rank(&self, place: usize, item: &Item) -> Option<Rank> {
-        let plays = self.known.plays;
+        let plays = self.plays;
         let songs = || item.songs.iter().copied();
         let time = |time: Option<Timestamp>| Some(Rank::Number(time?.as_nanosecond()));
         match self.look.sorting {
@@ -305,7 +320,7 @@ impl Sieve<'_> {
         if *filter == Filter::default() {
             return true;
         }
-        let is_new = |song: &&Song| self.known.plays.times(song) == 0;
+        let is_new = |song: &&Song| self.plays.times(song) == 0;
         item.songs.iter().any(|song| self.wants(song))
             && (!filter.never_played || item.songs.iter().all(is_new))
     }
@@ -316,15 +331,14 @@ impl Sieve<'_> {
         let is_of_decade = |decade| song.year.map(decade_of) == Some(decade);
         filter.decade.is_none_or(is_of_decade)
             && (!filter.listed || self.listed.contains(&*song.id))
-            && (!filter.downloaded || self.known.downloaded.contains(&*song.id))
-            && is_one_of(song.genres.iter(), filter.genre.as_deref())
-            && is_one_of(makers, filter.artist.as_deref())
+            && (!filter.downloaded || self.downloaded.contains(&*song.id))
+            && is_one_of(song.genres.iter(), self.genre.as_deref())
+            && is_one_of(makers, self.artist.as_deref())
     }
 }
 
 /// Any name will do when none is wanted.
 fn is_one_of<'a>(mut names: impl Iterator<Item = &'a String>, wanted: Option<&str>) -> bool {
-    let wanted = wanted.map(sort_key);
     wanted.is_none_or(|wanted| names.any(|name| sort_key(name) == wanted))
 }
 

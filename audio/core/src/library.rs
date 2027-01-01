@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::book::{Book, File, Mark};
 
@@ -30,7 +30,7 @@ pub struct Song {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "genre", deserialize_with = "names")]
     pub genres: Vec<String>,
     pub disc: Option<u32>,
     pub track: Option<u32>,
@@ -53,6 +53,20 @@ pub struct Song {
     pub shelf: String,
     /// What a server tells of a file of a book; `None` when it is to be read in the file.
     pub in_book: Option<InBook>,
+}
+
+/// A download that is older than version 0.5 has one name at most.
+fn names<'de, D: Deserializer<'de>>(names: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Names {
+        All(Vec<String>),
+        One(Option<String>),
+    }
+    Ok(match Names::deserialize(names)? {
+        Names::All(names) => names,
+        Names::One(name) => name.into_iter().collect(),
+    })
 }
 
 /// A file among the others of its book, which may not all be there.
@@ -326,6 +340,25 @@ mod tests {
 
     fn titles(album: &Album) -> Vec<&str> {
         album.songs.iter().map(|song| &*song.title).collect()
+    }
+
+    #[test]
+    fn a_song_that_was_copied_by_an_older_version_keeps_its_genre() -> serde_json::Result<()> {
+        let new = Song {
+            genres: vec!["Jazz".into()],
+            ..song("Dawn", "Ada", "Sea", 1)
+        };
+        let mut kept = serde_json::to_value(&new)?;
+        assert_eq!(serde_json::from_value::<Song>(kept.clone())?, new);
+        for (genre, genres) in [(Some("Jazz"), &new.genres[..]), (None, &[])] {
+            let fields = kept.as_object_mut().into_iter();
+            for fields in fields {
+                fields.remove("genres");
+                fields.insert("genre".into(), genre.into());
+            }
+            assert_eq!(serde_json::from_value::<Song>(kept.clone())?.genres, genres);
+        }
+        Ok(())
     }
 
     #[test]

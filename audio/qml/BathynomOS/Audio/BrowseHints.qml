@@ -7,11 +7,11 @@ import BathynomOS.Audio
 Hints {
     id: root
 
-    readonly property bool onMenu: audio.browse.leaf === Browse.Nothing && audio.browse.inMenu === true
+    readonly property var browse: audio.browse
+    readonly property bool onMenu: browse.leaf === Browse.Nothing && browse.inMenu === true
 
     // What the card that has the focus does.
     function open(): string {
-        const browse = audio.browse;
         if (browse.leaf === Browse.Suggestions)
             return qsTr("Add");
         if (browse.leaf === Browse.Nothing && (browse.section === Browse.Home || browse.section === Browse.Podcasts)) {
@@ -24,28 +24,28 @@ Hints {
 
     // What the element that has the focus among what there is to play does.
     function choose(): string {
-        if (!onMenu && audio.browse.section === Browse.Downloads && (audio.browse.leaf === Browse.Nothing || audio.browse.leaf === Browse.Kept)) {
+        if (!onMenu && browse.section === Browse.Downloads && (browse.leaf === Browse.Nothing || browse.leaf === Browse.Kept)) {
             if (audio.keptOnAction)
                 return qsTr("Choose");
-            const line = audio.keptEdition >= 0 ? audio.keptAt(audio.browse.leaf === Browse.Kept, audio.keptPlace) : {};
+            const line = audio.keptEdition >= 0 ? audio.keptAt(browse.leaf === Browse.Kept, audio.keptPlace) : {};
             return line.count !== undefined || line.episodes !== undefined ? qsTr("Open") : line.state === "done" ? qsTr("Listen") : "";
         }
-        if (onMenu || audio.browse.section === Browse.Home && audio.browse.pages === 0 || audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Settings)
+        if (onMenu || browse.section === Browse.Home && browse.pages === 0 || browse.leaf === Browse.Nothing && browse.section === Browse.Settings)
             return qsTr("Choose");
-        if (audio.browse.tool === Browse.Mix)
+        if (browse.tool === Browse.Mix)
             return qsTr("Shuffle");
-        if (audio.browse.onTabs || audio.browse.tool !== Browse.NoTool)
+        if (browse.onTabs || browse.tool !== Browse.NoTool)
             return qsTr("Choose");
-        if (audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Music && audio.browse.tab === Browse.Songs)
+        if (browse.leaf === Browse.Nothing && browse.section === Browse.Music && browse.tab === Browse.Songs)
             return qsTr("Listen");
-        if (audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Search) {
+        if (browse.leaf === Browse.Nothing && browse.section === Browse.Search) {
             if (!audio.search.found)
                 return qsTr("Choose");
             if ([Found.Songs, Found.Episodes].includes(audio.foundAt(audio.search.row).about))
                 return qsTr("Listen");
         }
-        if (audio.browse.leaf === Browse.Book) {
-            switch (audio.browse.spot) {
+        if (browse.leaf === Browse.Book) {
+            switch (browse.spot) {
             case Browse.Restart:
                 return qsTr("Restart");
             case Browse.Mark:
@@ -54,18 +54,18 @@ Hints {
                 return qsTr("Listen");
             }
         }
-        if (audio.browse.leaf === Browse.Genre && audio.browse.spot === Browse.Song)
+        if (browse.leaf === Browse.Genre && browse.spot === Browse.Song)
             return open();
-        if (![Browse.Album, Browse.Genre, Browse.Playlist, Browse.Podcast].includes(audio.browse.leaf))
+        if (![Browse.Album, Browse.Genre, Browse.Playlist, Browse.Podcast].includes(browse.leaf))
             return open();
-        switch (audio.browse.spot) {
+        switch (browse.spot) {
         case Browse.Shuffle:
             return qsTr("Shuffle");
         case Browse.Download:
-            if (audio.browse.state === undefined)
+            if (browse.state === undefined)
                 return qsTr("Download");
             //: Removes the download.
-            return audio.browse.state === "done" ? qsTr("Remove") : qsTr("Cancel");
+            return browse.state === "done" ? qsTr("Remove") : qsTr("Cancel");
         case Browse.Leave:
             return qsTr("Remove");
         case Browse.More:
@@ -77,7 +77,6 @@ Hints {
 
     // Where the listener goes from there.
     function leave(): string {
-        const browse = audio.browse;
         if (browse.leaf !== Browse.Nothing)
             return qsTr("Back");
         if (browse.section === Browse.Home && (onMenu || browse.pages === 0))
@@ -89,7 +88,6 @@ Hints {
     }
 
     hints: {
-        const browse = audio.browse;
         const waits = browse.pages === 0 && browse.section === Browse.Home && !onMenu && (audio.awaitingServer || !audio.ready);
         const out = hint(HintBar.Back, leave());
         if (waits)

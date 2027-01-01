@@ -1422,18 +1422,23 @@ impl Stage {
         for (track, heard) in heard {
             if let hearing::Heard::Enough(since) = heard
                 && track.song().kind == Kind::Music
-                && !self.keeps_no_history
+                && self.keeps_history()
+                && bathynomos::allows_history()
             {
                 self.browsing.count(track.song(), since);
                 self.edition += 1;
-                if let Some(threads) = &self.threads {
-                    threads.keep(PLAYS, Some(self.browsing.plays().clone()));
-                }
+                self.keep_plays();
             }
             let owner = scope_of(&track.song().id);
             if let Some(teller) = owner.and_then(|owner| tellers?.get(owner)) {
                 teller.tell(&track, heard);
             }
+        }
+    }
+
+    fn keep_plays(&self) {
+        if let Some(threads) = &self.threads {
+            threads.keep(PLAYS, Some(self.browsing.plays().clone()));
         }
     }
 
@@ -1632,6 +1637,8 @@ impl Stage {
         {
             warn!(%error, "covers that nobody sees are left on this device");
         }
+        self.browsing.forget_plays_of(owner);
+        self.keep_plays();
         let count = self.list.len();
         self.list.retain(|song| scope_of(song) != Some(owner));
         if self.list.len() != count {
