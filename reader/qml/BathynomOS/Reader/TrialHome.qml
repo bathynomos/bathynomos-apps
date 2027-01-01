@@ -56,7 +56,7 @@ FocusList {
                 }
 
                 // The covers keep their shape, and have one height.
-                FocusList {
+                CardRow {
                     id: strip
 
                     readonly property var row: parent.row
@@ -64,10 +64,8 @@ FocusList {
 
                     width: parent.width
                     height: tall + root.metrics.space3 + 2 * root.metrics.captionLine
-                    orientation: ListView.Horizontal
-                    spacing: root.metrics.homeTileGap
-                    leftMargin: root.metrics.marginX
-                    rightMargin: root.metrics.marginX
+                    metrics: root.metrics
+                    cardWidth: tall
                     entries: row.entries.length
                     place: 0
 
@@ -77,6 +75,7 @@ FocusList {
                         entry: strip.row.entries[index]
                         width: Math.round(strip.tall / entry.shape)
                         coverHeight: strip.tall
+                        share: 0.46 / entry.shape
                         metrics: root.metrics
                     }
                 }

@@ -10,6 +10,9 @@ Item {
     // `name`, `by`, `picture`, `shape` (its height for its width) and `reached`.
     required property var entry
     property real coverHeight: width * entry.shape
+    // How wide its picture is read, as a part of the short side of the screen: the same
+    // whichever way the screen is turned, so that turning it reads nothing again.
+    property real share: 0.3
 
     height: coverHeight + metrics.space3 + 2 * metrics.captionLine
 
@@ -28,7 +31,7 @@ Item {
 
             anchors.fill: parent
             source: `qrc:/qt/qml/BathynomOS/Reader/trial/${root.entry.picture}.jpg#${root.entry.key}`
-            sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio)
+            sourceSize.width: Math.ceil(root.share * Math.min(Screen.width, Screen.height) * Screen.devicePixelRatio)
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             opacity: status === Image.Ready ? 1 : 0

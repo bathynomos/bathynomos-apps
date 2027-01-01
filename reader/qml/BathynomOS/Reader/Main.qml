@@ -51,10 +51,21 @@ Rectangle {
         if (medium >= 0)
             shown = medium;
     }
-    Keys.onPressed: event => {
-        if (medium >= 0 && (event.key === Qt.Key_Back || event.key === Qt.Key_Escape)) {
+    Keys.onEscapePressed: goBack()
+
+    function goBack(): void {
+        if (medium >= 0)
             medium = -1;
-            event.accepted = true;
+        else
+            Window.window.close();
+    }
+
+    Connections {
+        target: root.reader
+
+        // The gesture of the system.
+        function onNudged(): void {
+            root.goBack();
         }
     }
 

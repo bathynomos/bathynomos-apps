@@ -14,6 +14,10 @@ CardGrid {
     coverShape: held[0]?.shape ?? 1
     topMargin: 170 * metrics.unit
 
+    // The sizes follow the window a moment after it has turned.
+    onCellHeightChanged: Qt.callLater(settle)
+    onTopMarginChanged: Qt.callLater(settle)
+
     delegate: Item {
         id: cell
 

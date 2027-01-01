@@ -681,11 +681,8 @@ impl Reader {
     /// For the gesture of the system.
     #[cfg(target_os = "android")]
     pub fn go_back_or_leave(self: Pin<&mut Self>) {
-        if self.typing() {
-            self.cancel_typing();
-        } else {
-            self.adapt(State::go_back_or_leave);
-        }
+        // The trial pages have no state of their own in Rust.
+        self.nudged(-1);
     }
 
     pub fn go_aside(self: Pin<&mut Self>, right: bool) {

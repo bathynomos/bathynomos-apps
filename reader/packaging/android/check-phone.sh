@@ -37,6 +37,11 @@ picture films-lying-down
 hold 0
 sleep 3
 picture films-upright-again
+hold 1
+sleep 1
+picture films-just-turned
+hold 0
+sleep 2
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 picture home-again
