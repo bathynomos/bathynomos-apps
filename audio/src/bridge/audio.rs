@@ -922,8 +922,9 @@ impl Audio {
     }
 
     /// What changes along a book beside the place in it: its chapter, the minutes that are
-    /// left of it and before the timer ends, and whether it still plays.
-    fn beat(&self) -> (Option<usize>, [Option<u64>; 2], bool) {
+    /// left of it and before the timer ends, whether it still plays, and the records, where
+    /// the place is kept at times.
+    fn beat(&self) -> (Option<usize>, [Option<u64>; 2], bool, i32) {
         let playing = &self.stage.playing;
         let listening = playing.listening();
         let left = [
@@ -934,6 +935,7 @@ impl Audio {
             listening.map(Listening::chapter),
             left.map(|left| Some(left?.as_secs().div_ceil(60))),
             playing.is_playing(),
+            self.stage.edition(),
         )
     }
 

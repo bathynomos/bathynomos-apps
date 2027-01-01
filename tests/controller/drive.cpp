@@ -188,8 +188,9 @@ void walk()
         if (verb == "drag" && touch(rest.section(' ', 1), rest.section(' ', 0, 0).toInt()))
             continue;
         const bool isKnown = verb == "see" || verb == "gone" || verb == "clear";
+        // Longer than the ten seconds that Audio lets pass before it keeps a place again.
         bool found = false;
-        for (int tries = 0; isKnown && tries < 100 && !found; ++tries, nap(100))
+        for (int tries = 0; isKnown && tries < 150 && !found; ++tries, nap(100))
             found = verb == "clear" ? isClear(rest) : texts().contains(rest) == (verb == "see");
         if (!found) {
             std::fprintf(stderr, "walk: failed at \"%s\", with on the screen: %s\n", qPrintable(line),

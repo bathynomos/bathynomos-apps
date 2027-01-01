@@ -699,7 +699,11 @@ impl Playing {
                 }
             },
             Button::Action if self.ways().contains(&Way::To(Face::Words)) => self.show(Face::Words),
-            Button::Back => self.signs.push(Sign::Leave),
+            Button::Back => {
+                // The page behind shows where the listener is in the book.
+                self.keep_place();
+                self.signs.push(Sign::Leave);
+            }
             _ => self.nudge(None),
         }
     }
@@ -1333,6 +1337,20 @@ mod tests {
             (Face::Cover, Some((1, 0)))
         );
         assert_eq!(playing.length(), 100.0);
+    }
+
+    #[test]
+    fn the_place_in_a_book_is_kept_as_the_listener_leaves_the_player() {
+        let mut playing = reading();
+        playing.take_errands();
+        hear(&mut playing, 1, 21.0);
+        assert!(playing.take_errands().is_empty());
+        press(&mut playing, &[Button::Back]);
+        let errands = playing.take_errands();
+        let Some(Errand::Keep(_, bookmark)) = errands.first() else {
+            panic!("the place is not kept");
+        };
+        assert_eq!(bookmark.place.at, Duration::from_secs(21));
     }
 
     #[test]
