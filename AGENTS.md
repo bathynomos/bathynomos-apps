@@ -2,6 +2,7 @@
 
 Working rules for agents and humans. Those of [BathynomOS](https://github.com/bathynomos/bathynomos/blob/main/AGENTS.md) apply; these are specific to this repository.
 
+- One application is to take the place of Cinema, Reader and Audio. It is written in the [repository of BathynomOS](https://github.com/bathynomos/bathynomos), and already has there, in `media/`, its copy of `kit/`, `reader/core`, `reader/novel`, `reader/pdf` and `audio/core`. Until it does all that they do, these three only get repairs of serious faults. A repair of one of those crates is made there too.
 - A pull request names its issue and ticks its list, as [there](https://github.com/bathynomos/bathynomos/blob/main/AGENTS.md#conventions). Most of the issues of the [roadmap](https://github.com/bathynomos/bathynomos/issues/540) are in the repository of BathynomOS: `Part of bathynomos/bathynomos#N`.
 - `kit/` holds what the applications of BathynomOS have in common. A part enters it when a second application needs it, in a pull request that only moves it, and it never knows what an application is for. It does not tie playing to a window, nor take a hidden window for one that has stopped.
 - `kit-ui/` holds what their interfaces have in common, under the same rules: the `BathynomOS.Kit` QML module, and what stands behind it. `kit/` never depends on Qt nor on `bathynomos-design`, for the programs that have neither.
