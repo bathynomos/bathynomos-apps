@@ -45,34 +45,40 @@ void read(const QQuickItem *item, qreal opacity, QStringList &into)
         read(child, opacity, into);
 }
 
-// Where this text is; nothing when it is not on the screen.
-QRectF place(const QQuickItem *item, qreal opacity, const QString &text)
+// Where this is on the screen.
+QRectF place(const QQuickItem *item)
+{
+    return item->mapRectToScene(item->boundingRect()) & QRectF({}, item->window()->size());
+}
+
+// What shows this text on the screen.
+const QQuickItem *shower(const QQuickItem *item, qreal opacity, const QString &text)
 {
     opacity *= item->opacity();
     if (!item->isVisible() || opacity < 0.05)
-        return {};
+        return nullptr;
     if (item->inherits("QQuickText") && item->property("text").toString() == text)
-        return item->mapRectToScene(item->boundingRect()) & QRectF({}, item->window()->size());
+        return place(item).isEmpty() ? nullptr : item;
     for (const QQuickItem *child : item->childItems()) {
-        if (const QRectF at = place(child, opacity, text); !at.isEmpty())
-            return at;
+        if (const QQuickItem *found = shower(child, opacity, text))
+            return found;
     }
-    return {};
+    return nullptr;
 }
 
-// The first thing that scrolls with a page and is drawn there, inside `seen`.
-const QQuickItem *scrolled(const QQuickItem *item, const QRectF &there, QRectF seen, bool scrolls)
+// The first thing that scrolls with a page and is drawn over this text, inside `seen`.
+const QQuickItem *scrolled(const QQuickItem *item, const QQuickItem *text, QRectF seen, bool scrolls)
 {
     if (!item->isVisible() || item->opacity() < 0.05)
         return nullptr;
     const QRectF at = item->mapRectToScene(item->boundingRect()) & seen;
-    if (scrolls && (item->flags() & QQuickItem::ItemHasContents) && at.intersects(there))
+    if (scrolls && (item->flags() & QQuickItem::ItemHasContents) && at.intersects(place(text)))
         return item;
     if (item->clip())
         seen = at;
-    const bool moves = scrolls || item->inherits("QQuickFlickable");
+    const bool moves = scrolls || (item->inherits("QQuickFlickable") && !item->isAncestorOf(text));
     for (const QQuickItem *child : item->childItems()) {
-        if (const QQuickItem *found = scrolled(child, there, seen, moves))
+        if (const QQuickItem *found = scrolled(child, text, seen, moves))
             return found;
     }
     return nullptr;
@@ -84,8 +90,8 @@ bool isClear(const QString &text)
     bool clear = false;
     there([&] {
         const QQuickItem *all = window()->contentItem();
-        const QRectF at = place(all, 1, text);
-        clear = !at.isEmpty() && !scrolled(all, at, QRectF({}, window()->size()), false);
+        const QQuickItem *shown = shower(all, 1, text);
+        clear = shown && !scrolled(all, shown, QRectF({}, window()->size()), false);
     });
     return clear;
 }
@@ -124,7 +130,10 @@ bool tap(const QString &text)
 {
     static QPointingDevice *const screen = QTest::createTouchDevice();
     QRectF at;
-    there([&] { at = place(window()->contentItem(), 1, text); });
+    there([&] {
+        if (const QQuickItem *shown = shower(window()->contentItem(), 1, text))
+            at = place(shown);
+    });
     if (at.isEmpty())
         return false;
     const QPoint point = at.center().toPoint();

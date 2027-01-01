@@ -205,6 +205,14 @@
     </message>
 </context>
 <context>
+    <name>GenrePage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a genre.</extracomment>
+        <translation>Загруженные</translation>
+    </message>
+</context>
+<context>
     <name>Hints</name>
     <message>
         <source>Pause</source>
@@ -277,6 +285,44 @@
     <message>
         <source>Add</source>
         <translation>Добавить</translation>
+    </message>
+</context>
+<context>
+    <name>LooksPanel</name>
+    <message>
+        <source>Sort by</source>
+        <extracomment>Over what the albums can be sorted by.</extracomment>
+        <translation>Сортировать по</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Фильтр</translation>
+    </message>
+    <message>
+        <source>Genre</source>
+        <translation>Жанр</translation>
+    </message>
+    <message>
+        <source>Decade</source>
+        <translation>Десятилетие</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Исполнитель</translation>
+    </message>
+    <message>
+        <source>Reverse order</source>
+        <translation>Обратный порядок</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <extracomment>Any genre, decade or artist.</extracomment>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>Clear all</source>
+        <extracomment>Takes back all that the filter leaves out.</extracomment>
+        <translation>Сбросить всё</translation>
     </message>
 </context>
 <context>
@@ -383,6 +429,19 @@
     <message>
         <source>Playlists</source>
         <translation>Плейлисты</translation>
+    </message>
+    <message>
+        <source>Genres</source>
+        <translation>Жанры</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <extracomment>The button that opens what a page can leave out.</extracomment>
+        <translation>Фильтр</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Вперемешку</translation>
     </message>
 </context>
 <context>
@@ -499,6 +558,13 @@
     <message>
         <source>See the podcast</source>
         <translation>К подкасту</translation>
+    </message>
+</context>
+<context>
+    <name>Pages</name>
+    <message>
+        <source>Nothing matches this filter</source>
+        <translation>Ничего не подходит под этот фильтр</translation>
     </message>
 </context>
 <context>
@@ -911,6 +977,50 @@
     <message>
         <source>By its name, or by the address of its feed.</source>
         <translation>По названию или по адресу ленты.</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Исполнитель</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Недавно добавленные</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Недавно прослушанные</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>Самые прослушиваемые</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>Год</translation>
+    </message>
+    <message>
+        <source>Number of albums</source>
+        <extracomment>What the genres are sorted by.</extracomment>
+        <translation>Количество альбомов</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <extracomment>What the albums are sorted by: in alphabetical order.</extracomment>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Never played</source>
+        <extracomment>Albums or songs that the listener never played.</extracomment>
+        <translation>Ни разу не прослушанные</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Загруженные</translation>
+    </message>
+    <message>
+        <source>%1s</source>
+        <extracomment>Ten years, by the first of them: &quot;1990s&quot;.</extracomment>
+        <translation>%1-е</translation>
     </message>
 </context>
 <context>

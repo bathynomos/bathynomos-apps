@@ -566,7 +566,7 @@ impl Browsing {
             self.sort();
             // What comes first now is what they look for.
             if let Some(&first) = self.shown(panel.tab()).first() {
-                self.hold_in_grid(first);
+                self.hold_on(panel.tab(), first);
             }
             self.looked += 1;
             self.signs.push(Sign::Looked);
@@ -801,8 +801,8 @@ impl Browsing {
         }
     }
 
-    fn hold_in_grid(&mut self, held: usize) {
-        match self.tab {
+    fn hold_on(&mut self, tab: Tab, held: usize) {
+        match tab {
             Tab::Albums => self.album = held,
             Tab::Artists => self.artist = held,
             Tab::Songs => self.song = held,
@@ -816,7 +816,7 @@ impl Browsing {
             Section::Books => self.book = place,
             Section::Music => {
                 if let Some(&held) = self.shown(self.tab).get(place) {
-                    self.hold_in_grid(held);
+                    self.hold_on(self.tab, held);
                 }
             }
             _ => {}
@@ -960,13 +960,15 @@ impl Browsing {
             let held = after.song_as_in(&before, song)?;
             after.songs().iter().position(|it| it == held)
         });
-        self.song = song.unwrap_or_default();
+        let held = [
+            (Tab::Albums, album(self.album)),
+            (Tab::Artists, artist(self.artist)),
+            (Tab::Songs, song),
+            (Tab::Genres, genre(self.genre)),
+            (Tab::Playlists, playlist(self.playlist)),
+        ];
         self.books.renew(after);
         self.book = book(self.book).unwrap_or_default();
-        self.album = album(self.album).unwrap_or_default();
-        self.artist = artist(self.artist).unwrap_or_default();
-        self.genre = genre(self.genre).unwrap_or_default();
-        self.playlist = playlist(self.playlist).unwrap_or_default();
         let card = |card: &Card| match *card {
             Card::Album(place) => album(place).map(Card::Album),
             Card::Book(place) => book(place).map(Card::Book),
@@ -1060,6 +1062,10 @@ impl Browsing {
             })
             .collect();
         self.sort();
+        for (tab, held) in held {
+            let first = || self.shown(tab).first().copied();
+            self.hold_on(tab, held.or_else(first).unwrap_or_default());
+        }
         self.keep_to_entries();
         self.arrange();
         self.search.renew(self.offered(), &before, &self.records);
@@ -1996,21 +2002,19 @@ impl Browsing {
             (Button::Confirm, _) => self.open_in_grid(),
             (_, Some(place)) => self.go_in_grid(place),
             (Button::Up, None) if is_music => {
-                self.zone = if self.has_line_of_tools() {
-                    Zone::Tools
-                } else {
+                self.zone = if self.tools().is_empty() {
                     Zone::Tabs
+                } else {
+                    Zone::Tools
                 };
             }
             _ => self.leave_page(button),
         }
     }
 
-    /// The tools are under the tabs of an upright window, and beside them in another one.
-    fn has_line_of_tools(&self) -> bool {
-        self.menu.is_upright && !self.tools().is_empty()
-    }
-
+    /// The tools are under the tabs of an upright window, and beside them in another one,
+    /// where they are still between the tabs and the cards: a tab opens as soon as it has
+    /// the focus.
     fn press_on_tabs(&mut self, button: Button) {
         match button {
             Button::Left | Button::Right => {
@@ -2025,7 +2029,7 @@ impl Browsing {
                     },
                 }
             }
-            Button::Down if self.has_line_of_tools() => {
+            Button::Down if self.menu.is_upright && !self.tools().is_empty() => {
                 self.keep_tool();
                 self.zone = Zone::Tools;
             }
@@ -2053,7 +2057,7 @@ impl Browsing {
                     None => self.nudge(button),
                 }
             }
-            Button::Up if self.menu.is_upright => self.zone = Zone::Tabs,
+            Button::Up => self.zone = Zone::Tabs,
             Button::Down => self.zone = Zone::Cards,
             Button::Confirm => match self.tool {
                 Tool::Sort => self.open_panel(Sheet::Sorting),
@@ -2584,6 +2588,8 @@ mod tests {
         let down = Sign::Nudge(direction_of(Button::Down));
         assert_eq!(browsing.take_signs(), [down]);
         press(&mut browsing, &[Button::Up, Button::Up]);
+        assert_eq!(browsing.tool(), Some(Tool::Sort));
+        press(&mut browsing, &[Button::Up]);
         assert!(browsing.is_on_tabs());
         press(&mut browsing, &[Button::Up]);
         assert_eq!(browsing.entry(), Some(Section::Music));
@@ -2593,11 +2599,12 @@ mod tests {
     }
 
     /// From the home.
-    const TO_ARTISTS: [Button; 7] = [
+    const TO_ARTISTS: [Button; 8] = [
         Button::Up,
         Button::Right,
         Button::Right,
         Button::Confirm,
+        Button::Up,
         Button::Up,
         Button::Right,
         Button::Down,
@@ -2607,7 +2614,8 @@ mod tests {
     fn all_the_songs_play_from_the_one_that_is_chosen() {
         let mut browsing = browsing();
         press(&mut browsing, &TO_ARTISTS);
-        press(&mut browsing, &[Button::Up, Button::Right, Button::Down]);
+        press(&mut browsing, &[Button::Up; 2]);
+        press(&mut browsing, &[Button::Right, Button::Down]);
         assert_eq!(browsing.tab(), Tab::Songs);
         let songs = browsing.records().songs().to_vec();
         assert!(songs.is_sorted());
@@ -2619,6 +2627,165 @@ mod tests {
             browsing.options().map(|options| options.about),
             Some(Subject::Song)
         );
+    }
+
+    /// The titles of the albums that the page shows, in its order.
+    fn shown(browsing: &Browsing) -> Vec<&str> {
+        let albums = browsing.records().albums();
+        let shown = browsing.shown(Tab::Albums).iter();
+        let titles = shown.filter_map(|&it| albums[it].title.as_deref());
+        titles.collect()
+    }
+
+    /// The albums, with the focus on what sorts them.
+    fn on_sort() -> Browsing {
+        let mut browsing = browsing();
+        press(&mut browsing, &TO_ARTISTS[..5]);
+        assert_eq!(browsing.tool(), Some(Tool::Sort));
+        browsing
+    }
+
+    #[test]
+    fn the_albums_are_sorted_as_the_listener_chooses() {
+        use Button::{Confirm, Down, Up};
+        let mut browsing = on_sort();
+        // The year is before the order.
+        press(
+            &mut browsing,
+            &[Confirm, Down, Down, Down, Down, Down, Confirm],
+        );
+        assert!(browsing.panel().is_none());
+        assert_eq!(shown(&browsing), ["Sea", "Night", "Moon", "Dawn"]);
+        assert_eq!(browsing.take_signs(), [Sign::Looked]);
+        // The focus goes to the first one, which opens.
+        press(&mut browsing, &[Down, Confirm]);
+        assert_eq!(chosen_album(&browsing), Some("Sea"));
+        press(&mut browsing, &[Button::Back, Up, Confirm, Down, Confirm]);
+        assert_eq!(shown(&browsing), ["Dawn", "Moon", "Night", "Sea"]);
+        assert!(browsing.panel().is_some());
+        press(&mut browsing, &[Button::Back]);
+        assert!(browsing.panel().is_none() && browsing.leaf().is_none());
+        // It stays as the music changes, with the focus on the same album.
+        press(&mut browsing, &[Down, Button::Right]);
+        browsing.renew(records(&[ALL[1], ALL[3]]));
+        assert_eq!(shown(&browsing), ["Moon", "Sea"]);
+        assert_eq!(browsing.grid_focus(), 0);
+    }
+
+    fn chosen_album(browsing: &Browsing) -> Option<&str> {
+        match browsing.leaf()? {
+            Leaf::Songs {
+                of: Of::Album(album),
+                ..
+            } => browsing.records().albums()[album].title.as_deref(),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn what_was_played_the_most_comes_first() {
+        let mut browsing = on_sort();
+        let heard = |browsing: &mut Browsing, id: &str, second| {
+            let track = browsing.records().find(id).cloned();
+            let at = Timestamp::from_second(second).unwrap_or_default();
+            browsing.count(track.as_ref().unwrap_or(&track_of(id)).song(), at);
+        };
+        for (id, second) in [("Moon 1", 1), ("Moon 2", 2), ("Night 1", 3)] {
+            heard(&mut browsing, id, second);
+        }
+        let sort_by = |browsing: &mut Browsing, steps: usize| {
+            press(browsing, &[Button::Confirm]);
+            press(browsing, &[Button::Up; 6]);
+            press(browsing, &vec![Button::Down; steps]);
+            press(browsing, &[Button::Confirm]);
+        };
+        sort_by(&mut browsing, 4);
+        assert_eq!(shown(&browsing), ["Moon", "Night", "Dawn", "Sea"]);
+        sort_by(&mut browsing, 3);
+        assert_eq!(shown(&browsing), ["Night", "Moon", "Dawn", "Sea"]);
+        browsing.forget_plays();
+        assert_eq!(shown(&browsing), ["Dawn", "Moon", "Night", "Sea"]);
+    }
+
+    #[test]
+    fn a_page_leaves_out_what_the_listener_does_not_look_for() {
+        use Button::{Back, Confirm, Down, Right};
+        let mut browsing = on_sort();
+        // Among their decades, the artists: the first is Ada.
+        press(
+            &mut browsing,
+            &[Right, Confirm, Down, Confirm, Down, Confirm],
+        );
+        assert_eq!(shown(&browsing), ["Dawn", "Night"]);
+        let filter = browsing.look().map(|look| look.filter.clone());
+        let artist = filter.and_then(|it| it.artist);
+        assert_eq!(artist.as_deref(), Some("Ada"));
+        // Then what was never played.
+        let dawn = browsing.records().find("Dawn 1").cloned();
+        if let Some(dawn) = dawn {
+            browsing.count(dawn.song(), Timestamp::UNIX_EPOCH);
+        }
+        press(&mut browsing, &[Down, Confirm]);
+        assert_eq!(shown(&browsing), ["Night"]);
+        // What is mixed is what is shown.
+        press(&mut browsing, &[Back, Right, Confirm]);
+        let mut mixed = chosen(&mut browsing);
+        mixed.sort_unstable();
+        assert_eq!(mixed, ["Night 1", "Night 2"]);
+        press(
+            &mut browsing,
+            &[Button::Left, Confirm, Down, Down, Down, Confirm],
+        );
+        assert_eq!(shown(&browsing).len(), 4);
+    }
+
+    #[test]
+    fn a_page_without_anything_to_show_can_still_be_left() {
+        use Button::{Back, Confirm, Down, Menu, Right, Up};
+        let mut browsing = on_sort();
+        for song in ALL.map(|(_, album)| format!("{album} 1")) {
+            browsing.count(track_of(&song).song(), Timestamp::UNIX_EPOCH);
+        }
+        press(&mut browsing, &[Right, Confirm, Down, Down, Confirm, Back]);
+        assert!(shown(&browsing).is_empty());
+        press(&mut browsing, &[Down, Confirm, Menu]);
+        assert!(browsing.leaf().is_none() && browsing.options().is_none());
+        assert!(!browsing.has_options());
+        press(&mut browsing, &[Up]);
+        assert_eq!(browsing.tool(), Some(Tool::Filter));
+    }
+
+    #[test]
+    fn a_genre_has_a_page_with_its_albums() {
+        use Button::{Back, Confirm, Down, Right, Up};
+        let song = |genre: &str, album: &str| {
+            track(Song {
+                id: album.into(),
+                title: album.into(),
+                album: Some(album.into()),
+                genres: vec![genre.into()],
+                ..Song::default()
+            })
+        };
+        let jazz = || [song("Jazz", "Dawn"), song("Jazz", "Moon")];
+        let mut browsing = Browsing::default();
+        let folk = [song("Folk", "Sea")];
+        browsing.renew(Records::new(jazz().into_iter().chain(folk).collect(), &[]));
+        press(&mut browsing, &TO_ARTISTS[..3]);
+        press(&mut browsing, &[Confirm, Up, Up, Right, Right, Down]);
+        assert_eq!(browsing.tab(), Tab::Genres);
+        // The one that has the most albums comes first.
+        press(&mut browsing, &[Confirm, Confirm]);
+        assert_eq!(chosen(&mut browsing).len(), 2);
+        press(&mut browsing, &[Down, Down, Confirm]);
+        assert_eq!(chosen_album(&browsing), Some("Moon"));
+        press(&mut browsing, &[Back]);
+        let genre = browsing.leaf();
+        browsing.renew(Records::new(jazz().to_vec(), &[]));
+        let Some(Leaf::Songs { of, focus }) = browsing.leaf() else {
+            panic!("{genre:?} is closed");
+        };
+        assert_eq!((of, focus.held()), (Of::Genre(0), Some(1)));
     }
 
     #[test]
@@ -2761,7 +2928,10 @@ mod tests {
             &[],
         ));
         press(&mut browsing, &TO_ARTISTS[..4]);
-        press(&mut browsing, &[Button::Up, Button::Right, Button::Right]);
+        press(
+            &mut browsing,
+            &[Button::Up, Button::Up, Button::Right, Button::Right],
+        );
         assert_eq!(browsing.tab(), Tab::Playlists);
         press(&mut browsing, &[Button::Confirm, Button::Confirm]);
         press(&mut browsing, &[Button::Down; 3]);

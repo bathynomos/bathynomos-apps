@@ -205,6 +205,14 @@
     </message>
 </context>
 <context>
+    <name>GenrePage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a genre.</extracomment>
+        <translation>İndirilenler</translation>
+    </message>
+</context>
+<context>
     <name>Hints</name>
     <message>
         <source>Pause</source>
@@ -277,6 +285,44 @@
     <message>
         <source>Add</source>
         <translation>Ekle</translation>
+    </message>
+</context>
+<context>
+    <name>LooksPanel</name>
+    <message>
+        <source>Sort by</source>
+        <extracomment>Over what the albums can be sorted by.</extracomment>
+        <translation>Sıralama ölçütü</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtrele</translation>
+    </message>
+    <message>
+        <source>Genre</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Decade</source>
+        <translation>On yıl</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Sanatçı</translation>
+    </message>
+    <message>
+        <source>Reverse order</source>
+        <translation>Ters sıra</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <extracomment>Any genre, decade or artist.</extracomment>
+        <translation>Tümü</translation>
+    </message>
+    <message>
+        <source>Clear all</source>
+        <extracomment>Takes back all that the filter leaves out.</extracomment>
+        <translation>Tümünü temizle</translation>
     </message>
 </context>
 <context>
@@ -381,6 +427,19 @@
     <message>
         <source>Playlists</source>
         <translation>Çalma listeleri</translation>
+    </message>
+    <message>
+        <source>Genres</source>
+        <translation>Türler</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <extracomment>The button that opens what a page can leave out.</extracomment>
+        <translation>Filtrele</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Karıştır</translation>
     </message>
 </context>
 <context>
@@ -497,6 +556,13 @@
     <message>
         <source>See the podcast</source>
         <translation>Podcast’e git</translation>
+    </message>
+</context>
+<context>
+    <name>Pages</name>
+    <message>
+        <source>Nothing matches this filter</source>
+        <translation>Bu filtreyle eşleşen bir şey yok</translation>
     </message>
 </context>
 <context>
@@ -901,6 +967,50 @@
     <message>
         <source>By its name, or by the address of its feed.</source>
         <translation>Adıyla ya da akışının adresiyle.</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Sanatçı</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Son eklenenler</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Son çalınanlar</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>En çok çalınanlar</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>Yıl</translation>
+    </message>
+    <message>
+        <source>Number of albums</source>
+        <extracomment>What the genres are sorted by.</extracomment>
+        <translation>Albüm sayısı</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <extracomment>What the albums are sorted by: in alphabetical order.</extracomment>
+        <translation>Ad</translation>
+    </message>
+    <message>
+        <source>Never played</source>
+        <extracomment>Albums or songs that the listener never played.</extracomment>
+        <translation>Hiç çalınmayanlar</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>İndirilenler</translation>
+    </message>
+    <message>
+        <source>%1s</source>
+        <extracomment>Ten years, by the first of them: &quot;1990s&quot;.</extracomment>
+        <translation>%1 dönemi</translation>
     </message>
 </context>
 <context>

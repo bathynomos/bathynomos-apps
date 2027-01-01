@@ -205,6 +205,14 @@
     </message>
 </context>
 <context>
+    <name>GenrePage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a genre.</extracomment>
+        <translation>Scaricati</translation>
+    </message>
+</context>
+<context>
     <name>Hints</name>
     <message>
         <source>Pause</source>
@@ -277,6 +285,44 @@
     <message>
         <source>Add</source>
         <translation>Aggiungi</translation>
+    </message>
+</context>
+<context>
+    <name>LooksPanel</name>
+    <message>
+        <source>Sort by</source>
+        <extracomment>Over what the albums can be sorted by.</extracomment>
+        <translation>Ordina per</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtra</translation>
+    </message>
+    <message>
+        <source>Genre</source>
+        <translation>Genere</translation>
+    </message>
+    <message>
+        <source>Decade</source>
+        <translation>Decennio</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Artista</translation>
+    </message>
+    <message>
+        <source>Reverse order</source>
+        <translation>Ordine inverso</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <extracomment>Any genre, decade or artist.</extracomment>
+        <translation>Tutti</translation>
+    </message>
+    <message>
+        <source>Clear all</source>
+        <extracomment>Takes back all that the filter leaves out.</extracomment>
+        <translation>Cancella tutto</translation>
     </message>
 </context>
 <context>
@@ -382,6 +428,19 @@
     <message>
         <source>Playlists</source>
         <translation>Playlist</translation>
+    </message>
+    <message>
+        <source>Genres</source>
+        <translation>Generi</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <extracomment>The button that opens what a page can leave out.</extracomment>
+        <translation>Filtra</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Casuale</translation>
     </message>
 </context>
 <context>
@@ -498,6 +557,13 @@
     <message>
         <source>See the podcast</source>
         <translation>Vai al podcast</translation>
+    </message>
+</context>
+<context>
+    <name>Pages</name>
+    <message>
+        <source>Nothing matches this filter</source>
+        <translation>Nessun risultato per questo filtro</translation>
     </message>
 </context>
 <context>
@@ -906,6 +972,50 @@
     <message>
         <source>By its name, or by the address of its feed.</source>
         <translation>Con il nome o con l’indirizzo del feed.</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Artista</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Aggiunti di recente</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Ascoltati di recente</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>Più ascoltati</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>Anno</translation>
+    </message>
+    <message>
+        <source>Number of albums</source>
+        <extracomment>What the genres are sorted by.</extracomment>
+        <translation>Numero di album</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <extracomment>What the albums are sorted by: in alphabetical order.</extracomment>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Never played</source>
+        <extracomment>Albums or songs that the listener never played.</extracomment>
+        <translation>Mai ascoltati</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Scaricati</translation>
+    </message>
+    <message>
+        <source>%1s</source>
+        <extracomment>Ten years, by the first of them: &quot;1990s&quot;.</extracomment>
+        <translation>Anni %1</translation>
     </message>
 </context>
 <context>

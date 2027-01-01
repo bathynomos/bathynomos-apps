@@ -16,7 +16,7 @@ Rectangle {
     // It opens a list.
     property bool opens: false
 
-    readonly property bool lit: focused && !Touch.used
+    readonly property bool lit: Touch.used ? on : focused
     readonly property color ink: lit ? Tokens.textOnFocus : Tokens.textPrimary
 
     signal chosen

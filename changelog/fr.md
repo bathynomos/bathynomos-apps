@@ -2,6 +2,14 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.5.0
+
+### Audio
+
+- La musique se trie : par nom, par artiste, par année, selon les derniers ajouts, ce que vous écoutez le plus, et plus encore.
+- Elle se filtre aussi : par genre, par décennie, par artiste, ce qui est dans votre liste, ce que vous n’avez jamais écouté et ce qui est téléchargé.
+- Les genres ont leur propre page, et chacun s’ouvre sur ses albums et se lance en lecture aléatoire.
+
 ## 0.4.11
 
 ### Audio

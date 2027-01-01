@@ -205,6 +205,14 @@
     </message>
 </context>
 <context>
+    <name>GenrePage</name>
+    <message>
+        <source>Downloaded</source>
+        <extracomment>Said of a genre.</extracomment>
+        <translation>已下載</translation>
+    </message>
+</context>
+<context>
     <name>Hints</name>
     <message>
         <source>Pause</source>
@@ -277,6 +285,44 @@
     <message>
         <source>Add</source>
         <translation>加入</translation>
+    </message>
+</context>
+<context>
+    <name>LooksPanel</name>
+    <message>
+        <source>Sort by</source>
+        <extracomment>Over what the albums can be sorted by.</extracomment>
+        <translation>排序方式</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>篩選</translation>
+    </message>
+    <message>
+        <source>Genre</source>
+        <translation>曲風</translation>
+    </message>
+    <message>
+        <source>Decade</source>
+        <translation>年代</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>藝人</translation>
+    </message>
+    <message>
+        <source>Reverse order</source>
+        <translation>反向排序</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <extracomment>Any genre, decade or artist.</extracomment>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Clear all</source>
+        <extracomment>Takes back all that the filter leaves out.</extracomment>
+        <translation>全部清除</translation>
     </message>
 </context>
 <context>
@@ -381,6 +427,19 @@
     <message>
         <source>Playlists</source>
         <translation>播放清單</translation>
+    </message>
+    <message>
+        <source>Genres</source>
+        <translation>曲風</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <extracomment>The button that opens what a page can leave out.</extracomment>
+        <translation>篩選</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>隨機播放</translation>
     </message>
 </context>
 <context>
@@ -497,6 +556,13 @@
     <message>
         <source>See the podcast</source>
         <translation>查看 Podcast</translation>
+    </message>
+</context>
+<context>
+    <name>Pages</name>
+    <message>
+        <source>Nothing matches this filter</source>
+        <translation>沒有符合篩選條件的內容</translation>
     </message>
 </context>
 <context>
@@ -901,6 +967,50 @@
     <message>
         <source>By its name, or by the address of its feed.</source>
         <translation>透過名稱或摘要的網址。</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>藝人</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>最近加入</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>最近播放</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>最常播放</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>年份</translation>
+    </message>
+    <message>
+        <source>Number of albums</source>
+        <extracomment>What the genres are sorted by.</extracomment>
+        <translation>專輯數量</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <extracomment>What the albums are sorted by: in alphabetical order.</extracomment>
+        <translation>名稱</translation>
+    </message>
+    <message>
+        <source>Never played</source>
+        <extracomment>Albums or songs that the listener never played.</extracomment>
+        <translation>從未播放</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>已下載</translation>
+    </message>
+    <message>
+        <source>%1s</source>
+        <extracomment>Ten years, by the first of them: &quot;1990s&quot;.</extracomment>
+        <translation>%1年代</translation>
     </message>
 </context>
 <context>

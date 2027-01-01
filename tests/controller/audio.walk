@@ -124,6 +124,16 @@ right
 a
 see Artists
 up
+a
+see Sort by
+b
+gone Sort by
+right
+a
+see Never played
+b
+gone Never played
+up
 right 2
 see Song 2-3
 down
@@ -137,7 +147,7 @@ see Audiobooks
 # In a small upright window, the tabs stay readable over what scrolls.
 size 412x500
 a
-down 5
+down 6
 clear Songs
 b
 see Audiobooks

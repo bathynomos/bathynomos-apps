@@ -2,6 +2,14 @@
 
 What a player notices in each version, the newest first.
 
+## 0.5.0
+
+### Audio
+
+- The music can be sorted: by name, artist, year, what was added last, what you play most and more.
+- It can be filtered too: by genre, by decade, by artist, what is in your list, what you never played and what is downloaded.
+- The genres have a page of their own, and each of them opens on its albums and plays shuffled.
+
 ## 0.4.11
 
 ### Audio
