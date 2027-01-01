@@ -33,9 +33,13 @@ public final class Stage {
     /** To call as the activity is created, before Qt. */
     public static void prepare(Activity activity) {
         turn(activity, PAGES);
-        activity.getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
-            tell(view, insets);
-            return view.onApplyWindowInsets(insets);
+        // Qt listens to the insets of this view itself, and it has one listener only.
+        final View window = activity.getWindow().getDecorView();
+        window.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            final WindowInsets insets = window.getRootWindowInsets();
+            if (insets != null) {
+                tell(window, insets);
+            }
         });
         // A phone that unfolds becomes a tablet.
         activity.registerComponentCallbacks(new ComponentCallbacks() {

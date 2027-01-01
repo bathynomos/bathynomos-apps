@@ -18,6 +18,8 @@ picture home
 hold 1
 sleep 3
 picture home-lying-down
+sleep 5
+picture home-lying-down-later
 hold 0
 sleep 3
 adb shell input swipe 900 600 300 600 200

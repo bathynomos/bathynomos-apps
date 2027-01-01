@@ -10,6 +10,7 @@
 #include <QtGui/QCursor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QScreen>
+#include <QtGui/QStyleHints>
 #include <QtQml/QQmlEngine>
 #include <QtQml/QQmlError>
 #include <QtQuick/QQuickItem>
@@ -37,6 +38,8 @@ Window::Window(Reader &reader)
     : m_reader(reader)
 {
     setColor(Qt::black);
+    // The bars of the system have light icons over the pages.
+    QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
     setCursor(Qt::BlankCursor);
     setResizeMode(QQuickView::SizeRootObjectToView);
     kit::watchTouch(*this);

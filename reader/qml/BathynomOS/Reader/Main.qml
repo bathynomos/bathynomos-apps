@@ -43,6 +43,7 @@ Rectangle {
     property int medium: -1
     // The page that was open last is seen until it is out of sight.
     property int shown: 0
+    property Loader front: null
     property real over: medium < 0 ? 0 : 1
     // How many pages were made and drawn once out of sight, so that the graphics have
     // their letters and their covers; and the one that is, or -1.
@@ -145,8 +146,6 @@ Rectangle {
             color: Tokens.bgBase
 
             Repeater {
-                id: pages
-
                 model: root.media.length
 
                 // Each page is made before it is asked for, one after the other and a
@@ -157,6 +156,10 @@ Rectangle {
                     required property int index
                     readonly property bool wanted: root.shown === index && root.over > 0
 
+                    onWantedChanged: {
+                        if (wanted)
+                            root.front = page;
+                    }
                     width: parent.width
                     height: parent.height
                     visible: wanted || root.warming === index
@@ -171,7 +174,7 @@ Rectangle {
 
             TopShade {
                 metrics: root.metrics
-                scrolled: ((pages.itemAt(root.shown) as Loader)?.item as TrialPage)?.scrolled ?? 0
+                scrolled: (root.front?.item as TrialPage)?.scrolled ?? 0
             }
 
             BackButton {
