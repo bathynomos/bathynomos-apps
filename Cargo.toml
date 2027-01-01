@@ -2,7 +2,7 @@
 members = ["android", "kit", "kit-ui", "audio", "audio/android", "audio/core", "reader", "reader/android", "reader/core", "reader/novel", "reader/pdf", "xtask"]
 
 [workspace.package]
-version = "0.4.10"
+version = "0.4.11"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-or-later"
