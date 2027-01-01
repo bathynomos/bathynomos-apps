@@ -96,6 +96,7 @@ Item {
                 visible: root.episode.watched === true
                 name: "check"
                 size: root.metrics.captionSize
+                asynchronous: true
                 color: Tokens.textSecondary
             }
 

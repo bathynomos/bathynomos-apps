@@ -108,6 +108,20 @@ b
 b
 see Continue watching
 
+# On a phone, an episode that went under the seasons does not take their taps.
+size 411x923
+tap A Series
+see Resume S1 E1
+tap Episodes
+see 5. Episode 5
+drag -90 5. Episode 5
+tap Season 2
+see 9. Episode 9
+b
+b
+b
+see Continue watching
+
 # Leaving.
 b
 see Quit Cinema?

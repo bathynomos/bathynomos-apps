@@ -2,6 +2,16 @@
 
 Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 
+## 0.4.12
+
+### Pour les trois
+
+- Des icônes ne disparaissent plus par moments, comme celles des boutons de téléchargement.
+
+### Cinema
+
+- Quand vous faites défiler les épisodes, toucher une autre saison ne lance plus un épisode caché dessous.
+
 ## 0.4.11
 
 ### Audio

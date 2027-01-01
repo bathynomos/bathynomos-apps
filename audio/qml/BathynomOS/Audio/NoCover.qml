@@ -10,5 +10,6 @@ PathShape {
     path: KitIcons.path(icon)
     drawingSize: Icons.viewBoxSize
     size: parent.width / 3
+    asynchronous: true
     color: Tokens.textTertiary
 }

@@ -238,6 +238,7 @@ Item {
                         anchors.centerIn: parent
                         name: "x"
                         size: root.metrics.chevronSize
+                        asynchronous: true
                         color: removal.focused ? Tokens.textOnFocus : Tokens.textSecondary
                     }
                 }

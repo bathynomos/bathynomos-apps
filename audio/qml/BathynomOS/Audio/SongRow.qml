@@ -62,6 +62,7 @@ RowFrame {
             visible: root.playing
             name: "speaker-high"
             size: root.metrics.iconRow
+            asynchronous: true
             color: Tokens.textPrimary
         }
     }
@@ -102,6 +103,7 @@ RowFrame {
         visible: root.downloaded
         name: "download-simple"
         size: root.metrics.chevronSize
+        asynchronous: true
         color: Tokens.textSecondary
     }
 

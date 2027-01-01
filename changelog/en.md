@@ -2,6 +2,16 @@
 
 What a player notices in each version, the newest first.
 
+## 0.4.12
+
+### For all three
+
+- Icons no longer go missing now and then, such as those of the download buttons.
+
+### Cinema
+
+- While you scroll through the episodes, a tap on another season no longer plays an episode hidden under it.
+
 ## 0.4.11
 
 ### Audio

@@ -172,6 +172,7 @@ Fading {
             }
 
             Spinner {
+                asynchronous: true
                 anchors.right: row.right
                 anchors.rightMargin: root.metrics.rowPadding
                 anchors.verticalCenter: row.verticalCenter

@@ -158,6 +158,8 @@ Item {
 
                 anchors.fill: parent
                 anchors.topMargin: seasonDownload.y + seasonDownload.height
+                // A finger does not reach the episodes that went under the seasons.
+                clip: true
                 layer.enabled: true
                 layer.effect: MultiEffect {
                     maskEnabled: true

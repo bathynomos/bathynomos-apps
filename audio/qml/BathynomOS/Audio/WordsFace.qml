@@ -156,6 +156,7 @@ Item {
                 path: KitIcons.path("music-notes-fill")
                 drawingSize: Icons.viewBoxSize
                 size: root.metrics.iconSize
+                asynchronous: true
                 color: Tokens.textPrimary
             }
 

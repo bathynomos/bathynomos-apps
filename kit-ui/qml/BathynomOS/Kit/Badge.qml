@@ -28,6 +28,7 @@ Rectangle {
         visible: root.icon !== ""
         name: root.icon
         size: 26 * root.metrics.unit
+        asynchronous: true
         color: Tokens.textPrimary
     }
 }

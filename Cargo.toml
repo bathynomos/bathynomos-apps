@@ -2,7 +2,7 @@
 members = ["android", "kit", "kit-ui", "audio", "audio/android", "audio/core", "reader", "reader/android", "reader/core", "reader/novel", "reader/pdf", "xtask"]
 
 [workspace.package]
-version = "0.4.11"
+version = "0.4.12"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-or-later"
@@ -12,12 +12,12 @@ publish = false
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 bathynomos-book-files = { git = "https://github.com/bathynomos/bathynomos", rev = "6d7e79d8a3c8c2418ad1a234a0254875898504a3" }
-bathynomos-controller = { git = "https://github.com/bathynomos/bathynomos", rev = "3503d200094465de1072f70734956633d6209fdf", default-features = false }
-bathynomos-design = { git = "https://github.com/bathynomos/bathynomos", rev = "3503d200094465de1072f70734956633d6209fdf", default-features = false }
+bathynomos-controller = { git = "https://github.com/bathynomos/bathynomos", rev = "fe97c5691b5604762542bd4f1496909c3eaf0ace", default-features = false }
+bathynomos-design = { git = "https://github.com/bathynomos/bathynomos", rev = "fe97c5691b5604762542bd4f1496909c3eaf0ace", default-features = false }
 bathynomos-kit = { path = "kit" }
 bathynomos-kit-ui = { path = "kit-ui" }
-bathynomos-linguist = { git = "https://github.com/bathynomos/bathynomos", rev = "3503d200094465de1072f70734956633d6209fdf" }
-bathynomos-qt-build = { git = "https://github.com/bathynomos/bathynomos", rev = "3503d200094465de1072f70734956633d6209fdf" }
+bathynomos-linguist = { git = "https://github.com/bathynomos/bathynomos", rev = "fe97c5691b5604762542bd4f1496909c3eaf0ace" }
+bathynomos-qt-build = { git = "https://github.com/bathynomos/bathynomos", rev = "fe97c5691b5604762542bd4f1496909c3eaf0ace" }
 openssl-probe = "0.2"
 rustls = { version = "0.23", default-features = false }
 serde = { version = "1", features = ["derive"] }
