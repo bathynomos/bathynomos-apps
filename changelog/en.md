@@ -7,6 +7,7 @@ What a player notices in each version, the newest first.
 ### Audio
 
 - Looking for a podcast by its name finds many more of them.
+- The page of a book keeps up with what you hear.
 
 ## 0.4.10
 

@@ -7,6 +7,7 @@ Ce qu’un joueur remarque dans chaque version, la plus récente d’abord.
 ### Audio
 
 - La recherche d’un podcast par son nom en trouve beaucoup plus.
+- La page d’un livre suit ce que vous écoutez.
 
 ## 0.4.10
 
