@@ -22,7 +22,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         let is_singleton = fs::read_to_string(&path)?.starts_with("pragma Singleton");
         module = module.qml_file(QmlFile::from(path).singleton(is_singleton));
     }
+    let mut pictures = Vec::new();
+    for entry in fs::read_dir("trial")? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|it| it == "jpg") {
+            pictures.push(path);
+        }
+    }
     CxxQtBuilder::new_qml_module(module)
+        .qrc_resources(pictures)
         // Only the directory of the headers: cxx-qt-build watches it for changes, and
         // writes `.qmlls.ini` at the root, so the second build would start over.
         .crate_include_root(Some("cpp".to_owned()))

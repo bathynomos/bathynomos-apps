@@ -53,24 +53,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  package:
-    name: Package for Linux
-    # `packaging.yml` does for a pull request.
-    if: github.event_name != 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [x86_64, aarch64]
-    uses: ./.github/workflows/linux-package.yml
-    with:
-      application: bathynomos-reader
-      system: ${{ matrix.system }}
-
   android:
     name: Package for Android
     if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/android-package.yml
     with:
       application: bathynomos-reader
-      for: ${{ github.event_name == 'pull_request' && '["arm", "emulator"]' || '["devices", "emulator"]' }}
+      for: '["devices", "emulator"]'
     secrets: inherit

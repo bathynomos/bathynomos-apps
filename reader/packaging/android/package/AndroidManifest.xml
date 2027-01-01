@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.bathynomos.reader"
+    package="io.github.bathynomos.trial"
     android:versionCode="-- %%INSERT_VERSION_CODE%% --"
     android:versionName="-- %%INSERT_VERSION_NAME%% --">
     <uses-permission android:name="android.permission.INTERNET" />
@@ -28,7 +28,7 @@
     <!-- What it keeps signs the reader in to their server: it stays on the device. -->
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
-        android:label="Reader"
+        android:label="Multimedia trial"
         android:icon="@mipmap/icon"
         android:banner="@drawable/banner"
         android:theme="@style/BathynomOS"

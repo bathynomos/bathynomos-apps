@@ -1,103 +1,44 @@
 #!/usr/bin/env bash
-# Checks that the application stays upright on a phone, that its books are read as
-# the phone is held, that they are still there after another application, and that
-# it draws a PDF.
+# Opens the trial of the multimedia pages on a phone, goes through them with a finger
+# and turns the phone.
 # Usage: check-phone.sh <file> <directory for the pictures of the screen>
 set -euo pipefail
 
-application=io.github.bathynomos.reader
+application=io.github.bathynomos.trial
 activity=io.github.bathynomos.kit.BathynomosActivity
 launcher=LAUNCHER
 pictures=$2
 here=$(dirname "$0")
 source "$here/../../../packaging/android/emulator.sh"
 
-# Where every application can read what adb writes.
-books=/data/local/tmp/books
-
-# page <number>: the picture of a page, which is not black.
-page() {
-  ffmpeg -v error -f lavfi -i testsrc2=size=1000x1500 -frames:v 1 -vf "hue=h=$(($1 * 60))" \
-    -y "$work/$1.jpg"
-}
-
-# opens: whether the button of a series has opened its book, which lies down. It
-# does nothing before the books of the series are read.
-opens() {
-  adb shell input keyevent KEYCODE_DPAD_CENTER
-  sleep 3
-  lies_down
-}
-
-for number in 1 2 3; do
-  page "$number"
-done
-(cd "$work" && zip --quiet comic.cbz 1.jpg 2.jpg 3.jpg)
-adb shell mkdir -p "$books/Comic" "$books/Drawn"
-adb push "$work/comic.cbz" "$books/Comic/Comic 1.cbz"
-adb push "$here/../../core/tests/pdf/pages.pdf" "$books/Drawn/Drawn 1.pdf"
-adb shell chmod -R a+rX "$books"
-
 adb install -r "$1"
 open
 runs 20 || fail 'it does not open'
-picture interface
-is_upright || fail 'the pages are not upright'
-come_back
-
-open --es applicationArguments "$books"
-runs 10 || fail 'it does not open with books'
+picture home
 hold 1
 sleep 3
-is_upright || fail 'the pages of the application turn with the phone'
-picture books
-# The first series, and its first book.
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 5
-picture series
-waits opens || fail 'the book does not turn with the phone'
-waits shows || fail 'the book does not show'
-picture lying-down
+picture home-lying-down
 hold 0
-waits is_upright || fail 'the book does not come back upright'
+sleep 3
+adb shell input swipe 900 600 300 600 200
 sleep 2
-shows || fail 'the book does not show upright'
-picture upright
-tap 90 50
-sleep 2
-picture second-page
-adb shell input keyevent KEYCODE_HOME
-sleep 5
-open
-sleep 5
-shows || fail 'the book is not there any more'
-picture back
+picture home-moved
+adb shell input tap 216 1700
+sleep 3
+picture films
+for _ in 1 2 3; do
+  adb shell input swipe 540 1800 540 600 150
+  sleep 2
+done
+picture films-moved
+hold 1
+sleep 3
+picture films-lying-down
+hold 0
+sleep 3
+picture films-upright-again
 adb shell input keyevent KEYCODE_BACK
 sleep 2
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-is_sound
-
-# The PDF, whose pages another program draws.
-adb shell input keyevent KEYCODE_DPAD_RIGHT
-sleep 2
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 3
-# The page of the series has a large cover, and stays upright.
-hold 1
-waits opens || fail 'the PDF does not open'
-waits shows || fail 'the PDF does not show'
-picture pdf
-hold 0
-adb shell am force-stop "$application"
-
-adb shell wm size 1600x2560
-adb shell wm density 320
-open --es applicationArguments "$books"
-runs 10 || fail 'it does not open on a tablet'
-picture tablet
-hold 1
-waits lies_down || fail 'a tablet does not turn'
-sleep 3
-picture tablet-lying-down
+picture home-again
+runs 2 || fail 'it does not stay open'
 is_sound

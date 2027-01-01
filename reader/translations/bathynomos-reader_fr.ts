@@ -127,6 +127,34 @@
 <context>
     <name>Main</name>
     <message>
+        <source>Films</source>
+        <translation>Films</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <translation>Séries</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Musique</translation>
+    </message>
+    <message>
+        <source>Podcasts</source>
+        <translation>Podcasts</translation>
+    </message>
+    <message>
+        <source>Books and comics</source>
+        <translation>Livres et BD</translation>
+    </message>
+    <message>
+        <source>Multimedia</source>
+        <translation>Multimédia</translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation>Mesurer</translation>
+    </message>
+    <message>
         <source>Quit Reader?</source>
         <translation>Quitter Reader&#xa0;?</translation>
     </message>
@@ -821,6 +849,17 @@
     <message>
         <source>Unknown author</source>
         <translation>Auteur inconnu</translation>
+    </message>
+</context>
+<context>
+    <name>TrialHome</name>
+    <message>
+        <source>Resume</source>
+        <translation>Reprendre</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nouveau</translation>
     </message>
 </context>
 </TS>

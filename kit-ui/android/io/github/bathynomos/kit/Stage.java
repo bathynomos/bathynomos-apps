@@ -102,7 +102,7 @@ public final class Stage {
         }
         switch (scene) {
             case PAGES:
-                return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+                return ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
             case FILM:
                 return ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
             default:

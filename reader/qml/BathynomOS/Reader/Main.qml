@@ -3,336 +3,156 @@ import BathynomOS.Design
 import BathynomOS.Kit
 import BathynomOS.Reader
 
-// The page that is open, and what stands over it.
-Item {
+// The multimedia pages, to try how they move on a phone. Not for a release.
+Rectangle {
     id: root
 
     required property Reader reader
 
-    // Of what the bars of the system leave.
-    readonly property real roomX: width - SafeArea.left - SafeArea.right
-    readonly property real roomY: height - SafeArea.top - SafeArea.bottom
     readonly property WindowMetrics metrics: WindowMetrics {
-        viewWidth: root.roomX
-        viewHeight: root.roomY
+        viewWidth: root.width - SafeArea.left - SafeArea.right
+        viewHeight: root.height - SafeArea.top - SafeArea.bottom
     }
-    readonly property bool covered: reader.over !== Reading.NothingOver || reader.opening || Updates.open
+    readonly property var media: [
+        {
+            key: "films",
+            name: qsTr("Films"),
+            icon: "film-strip"
+        },
+        {
+            key: "series",
+            name: qsTr("Series"),
+            icon: "monitor-play"
+        },
+        {
+            key: "music",
+            name: qsTr("Music"),
+            icon: "music-notes"
+        },
+        {
+            key: "podcasts",
+            name: qsTr("Podcasts"),
+            icon: "microphone"
+        },
+        {
+            key: "books",
+            name: qsTr("Books and comics"),
+            icon: "book-open"
+        }]
+    // -1 on the home.
+    property int medium: -1
+    // The page that was open last is seen until it is out of sight.
+    property int shown: 0
+    property real over: medium < 0 ? 0 : 1
 
-    // The keys stand for the buttons of a controller.
-    function button(key: int): int {
-        switch (key) {
-        case Qt.Key_Up:
-            return Reading.Up;
-        case Qt.Key_Down:
-            return Reading.Down;
-        case Qt.Key_Left:
-            return Reading.Left;
-        case Qt.Key_Right:
-            return Reading.Right;
-        case Qt.Key_Return:
-            return Reading.Confirm;
-        case Qt.Key_Escape:
-            return Reading.Back;
-        case Qt.Key_Tab:
-            return Reading.Menu;
-        case Qt.Key_Space:
-            return Reading.Action;
-        case Qt.Key_PageUp:
-            return Reading.Previous;
-        case Qt.Key_PageDown:
-            return Reading.Next;
-        case Qt.Key_Minus:
-            return Reading.Smaller;
-        case Qt.Key_Plus:
-        case Qt.Key_Equal:
-            return Reading.Larger;
-        default:
-            return -1;
-        }
-    }
-
-    function resize() {
-        if (roomX > 0 && roomY > 0)
-            reader.resize(roomX, roomY, Screen.devicePixelRatio);
-    }
-
-    // Both sides change when the window is turned: no page is made for one of them.
-    onRoomXChanged: Qt.callLater(resize)
-    onRoomYChanged: Qt.callLater(resize)
-
-    // Whether the key is for the text of the search.
-    function search(event: var): bool {
-        if (reader.root !== Reading.Search || reader.above !== "" || reader.over !== Reading.NothingOver)
-            return false;
-        const text = LetterKeys.after(reader.search.text, event.key, event.text);
-        if (text === reader.search.text)
-            return false;
-        reader.lookFor(text);
-        return true;
-    }
-
+    color: Tokens.bgBase
     focus: true
+    onMediumChanged: {
+        if (medium >= 0)
+            shown = medium;
+    }
     Keys.onPressed: event => {
-        if (Updates.open) {
-            if (!event.isAutoRepeat)
-                Updates.press(event.key);
-            return;
-        }
-        if (reader.typing) {
-            if (!event.isAutoRepeat)
-                reader.typeKey(event.key, event.text, true);
-            return;
-        }
-        if (search(event))
-            return;
-        const pressed = button(event.key);
-        if (pressed >= 0 && !event.isAutoRepeat)
-            reader.press(pressed);
-    }
-    Keys.onReleased: event => {
-        if (!event.isAutoRepeat)
-            reader.typeKey(event.key, event.text, false);
-        const released = button(event.key);
-        if (released >= 0 && !event.isAutoRepeat)
-            reader.release(released);
-    }
-
-    Window.onActiveChanged: {
-        if (!Window.active)
-            reader.letKeysGo();
-    }
-
-    Connections {
-        target: root.reader
-
-        function onConfirmed() {
-            Motion.pressed();
-        }
-
-        function onNudged(direction) {
-            if (root.reader.over === Reading.NothingOver && !root.reader.typing)
-                push.play(direction);
+        if (medium >= 0 && (event.key === Qt.Key_Back || event.key === Qt.Key_Escape)) {
+            medium = -1;
+            event.accepted = true;
         }
     }
 
-    FrameAnimation {
-        running: root.reader.ticking
-        onTriggered: root.reader.tick()
+    Behavior on over {
+        NumberAnimation {
+            duration: Tokens.durationSlow
+            easing.type: Tokens.easingMove
+        }
     }
 
     Item {
-        anchors.fill: parent
-        enabled: root.reader.over === Reading.NothingOver && !Updates.open
-        transform: Nudge {
-            id: push
+        id: room
 
-            metrics: root.metrics
-        }
-
-        Pages {
-            anchors.fill: parent
-            anchors.leftMargin: SafeArea.left
-            anchors.topMargin: SafeArea.top
-            anchors.rightMargin: SafeArea.right
-            anchors.bottomMargin: SafeArea.bottom
-            reader: root.reader
-            metrics: root.metrics
-            covered: root.covered
-        }
-    }
-
-    // A book that takes a while to open.
-    Rectangle {
-        anchors.fill: parent
-        visible: opening.visible
-        color: Tokens.scrim
-    }
-
-    Waiting {
-        id: opening
-
-        anchors.centerIn: parent
-        metrics: root.metrics
-        expected: root.reader.opening
-    }
-
-    component Question: QuestionDialog {
-        id: question
-
-        required property int about
-
-        metrics: root.metrics
-        buttonLabels: root.reader.buttonLabels
-        confirmsRight: root.reader.confirmsRight
-        shown: root.reader.over === about
-        focusIndex: root.reader.overFocus
-        onTapped: answer => root.reader.choose(0, answer)
-
-        Connections {
-            target: root.reader
-            enabled: question.shown
-
-            function onNudged(direction) {
-                question.nudge(direction);
-            }
-        }
-    }
-
-    // What is kept here of a server goes away.
-    component ServerLeft: Question {
-        // Kept while the dialog fades out.
-        property var server: ({})
-
-        onShownChanged: if (shown)
-            server = root.reader.servers.chosen
-        details: {
-            if (server.isToldPlaces)
-                return qsTr("Your comics stay on the server, and your place in each of them too. The downloads are removed.");
-            return qsTr("Your comics stay on the server. Your place in each of them and the downloads are removed.");
-        }
-    }
-
-    component Removal: Question {
-        details: qsTr("To read away from home, download again.")
-        answers: [
-            qsTr("Cancel"),
-            //: Removes the download.
-            qsTr("Remove")]
-    }
-
-    OptionsView {
-        anchors.fill: parent
-        reader: root.reader
-        metrics: root.metrics
-    }
-
-    Item {
         anchors.fill: parent
         anchors.leftMargin: SafeArea.left
         anchors.topMargin: SafeArea.top
         anchors.rightMargin: SafeArea.right
-        anchors.bottomMargin: SafeArea.bottom
 
-        Question {
-            about: Reading.Quitting
-            title: qsTr("Quit Reader?")
-            details: qsTr("Your place in each book is kept.")
-            answers: [qsTr("Cancel"), qsTr("Quit")]
+        Item {
+            width: parent.width
+            height: parent.height
+            x: -0.3 * width * root.over
+            visible: root.over < 1
+            enabled: root.medium < 0
+
+            TrialHome {
+                id: home
+
+                anchors.fill: parent
+                metrics: root.metrics
+                media: root.media
+                onChosen: medium => root.medium = medium
+            }
+
+            TopShade {
+                metrics: root.metrics
+                scrolled: home.contentY - home.originY + home.topMargin
+            }
+
+            UiText {
+                x: root.metrics.marginX
+                y: 52 * root.metrics.unit
+                metrics: root.metrics
+                textStyle: UiText.Title
+                text: qsTr("Multimedia")
+            }
+
+            ActionPill {
+                anchors.right: parent.right
+                anchors.rightMargin: root.metrics.marginX
+                y: 36 * root.metrics.unit
+                metrics: root.metrics
+                label: qsTr("Measure")
+                focused: false
+                current: true
+                onTapped: Touch.measure()
+            }
         }
 
-        Question {
-            about: Reading.AskingForDrives
-            title: qsTr("Show the books of this USB drive?")
-            details: qsTr("Then allow Reader to access files, in the settings that open.")
-            answers: [qsTr("Not now"),
-                //: Lets the application read the drive.
-                qsTr("Allow")]
-        }
+        Rectangle {
+            width: parent.width
+            height: parent.height
+            x: width * (1 - root.over)
+            visible: root.over > 0
+            enabled: root.medium >= 0
+            color: Tokens.bgBase
 
-        ServerLeft {
-            about: Reading.SigningOut
-            //: %1 is the name of a server.
-            title: qsTr("Sign out of “%1”?").arg(server.name ?? "")
-            answers: [qsTr("Cancel"), qsTr("Sign out")]
-        }
+            Loader {
+                id: page
 
-        ServerLeft {
-            about: Reading.Replacing
-            //: %1 is the name of a server.
-            title: qsTr("Change the account of “%1”?").arg(server.name ?? "")
-            answers: [qsTr("Cancel"), qsTr("Change account")]
-        }
+                anchors.fill: parent
+                active: root.over > 0 || root.medium >= 0
+                sourceComponent: TrialPage {
+                    metrics: root.metrics
+                    held: TrialShelf.held(root.media[root.shown].key)
+                }
+            }
 
-        Removal {
-            about: Reading.RemovingSeries
-            title: qsTr("Remove the download of %n book(s)?", "", root.reader.series.whole ?? 0)
-        }
+            TopShade {
+                metrics: root.metrics
+                scrolled: (page.item as TrialPage)?.scrolled ?? 0
+            }
 
-        Removal {
-            // Kept while the dialog fades out.
-            property var book: ({})
+            BackButton {
+                id: back
 
-            about: Reading.RemovingBook
-            //: %1 is a book: "Volume 3".
-            title: qsTr("Remove the download of “%1”?").arg(Words.shortly(book.name))
-            onShownChanged: if (shown)
-                book = root.reader.bookWithFocus()
-        }
+                wanted: root.medium >= 0
+                metrics: root.metrics
+                onChosen: root.medium = -1
+            }
 
-        Question {
-            id: choosingPlace
-
-            // Kept while the dialog fades out.
-            property var places: ({})
-
-            about: Reading.ChoosingPlace
-            onShownChanged: if (shown)
-                places = root.reader.places
-            stacked: true
-            title: qsTr("Where do you want to resume?")
-            details: qsTr("You have read this on another device too.")
-            answers: [qsTr("Cancel"),
-                //: %1 is a place in a book: "Page 12".
-                qsTr("%1, on this device").arg(Words.leftAt(places.here)),
-                //: %1 is a place in a book: "Page 12".
-                qsTr("%1, on another device").arg(Words.leftAt(places.elsewhere))]
-        }
-
-        Question {
-            about: Reading.Damaged
-            title: qsTr("This book is damaged")
-            details: qsTr("Its pages cannot be read.")
-            answers: [qsTr("Close")]
-        }
-
-        Question {
-            about: Reading.Unsupported
-            title: qsTr("This book cannot be opened")
-            details: qsTr("Its file is protected, or of a kind that is not supported.")
-            answers: [qsTr("Close")]
-        }
-
-        Question {
-            about: Reading.ErasingHistory
-            title: qsTr("Erase history?")
-            details: ""
-            answers: [qsTr("Cancel"), qsTr("Erase")]
-        }
-
-        Question {
-            about: Reading.Refused
-            title: qsTr("This book cannot be opened")
-            details: qsTr("The server doesn't let your account read it. Ask the person who runs the server, or sign in again in the settings.")
-            answers: [qsTr("Close")]
-        }
-
-        Question {
-            about: Reading.Unreachable
-            title: qsTr("The comic server isn't answering.")
-            details: qsTr("Check that it is turned on, and on the same network.")
-            answers: [qsTr("Close")]
-        }
-
-        Question {
-            about: Reading.Failed
-            title: qsTr("This book cannot be opened")
-            details: qsTr("Try again in a moment.")
-            answers: [qsTr("Close")]
-        }
-
-        UpdatesDialog {
-            application: "Reader"
-            metrics: root.metrics
-            buttonLabels: root.reader.buttonLabels
-            confirmsRight: root.reader.confirmsRight
-        }
-
-        UpdateNotice {
-            anchors.right: parent.right
-            anchors.rightMargin: root.metrics.marginX
-            y: 146 * root.metrics.unit
-            atHome: root.reader.root === Reading.Home && root.reader.above === "" && !root.covered
-            metrics: root.metrics
+            UiText {
+                x: root.metrics.marginX + back.width + root.metrics.space4
+                y: 52 * root.metrics.unit
+                metrics: root.metrics
+                textStyle: UiText.Title
+                text: root.media[root.shown].name
+            }
         }
     }
 }

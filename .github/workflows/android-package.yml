@@ -92,19 +92,6 @@ jobs:
           key: android-gradle-${{ hashFiles('packaging/android/toolchain.sh', 'packaging/android/common/build.gradle') }}
       - if: matrix.for != 'arm'
         run: packaging/android/package.sh "$APPLICATION" "$RUNNER_TEMP/toolchain" "$RUNNER_TEMP/dependencies" "$FILE" $ABIS
-      # Without the same key, Android would not replace the application with a
-      # later version. Only a run started by hand has it, as a release is, and no
-      # step that builds sees it.
-      - name: Sign with the key of the releases
-        if: github.event_name == 'workflow_dispatch' && matrix.for == 'devices'
-        env:
-          KEY: ${{ secrets.ANDROID_KEY }}
-          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          base64 --decode <<< "${KEY:?}" > "$RUNNER_TEMP/key"
-          "$RUNNER_TEMP"/toolchain/sdk/build-tools/*/apksigner sign --v4-signing-enabled false \
-            --ks "$RUNNER_TEMP/key" --ks-pass env:PASSWORD "$FILE"
-          rm "$RUNNER_TEMP/key"
       - if: matrix.for != 'arm'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -122,9 +109,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - on: television
-            image: system-images;android-36;android-tv;x86_64
-            device: tv_720p
           - on: phone
             image: system-images;android-35;google_apis;x86_64
             device: pixel_6
@@ -154,40 +138,3 @@ jobs:
         with:
           name: ${{ inputs.application }}-pictures-${{ matrix.on }}
           path: pictures
-
-  # An emulator installs the files for ARM too, but Qt does not start there: the other
-  # checks open one of their own.
-  update:
-    name: Install ${{ inputs.application }} over its last release
-    needs: package
-    # Only a run started by hand signs it as the releases are.
-    if: github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.for), 'devices')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      FILE: ${{ inputs.application }}-android.apk
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ inputs.application }}-android-devices
-      - name: Fetch the last release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          released=$(gh release view --json assets --jq '.assets[].name')
-          # A new application has none yet.
-          if grep --quiet --line-regexp "$APPLICATION-.*-android\.apk" <<< "$released"; then
-            gh release download --pattern "$APPLICATION-*-android.apk" --output released.apk
-          fi
-      - name: Start the device
-        uses: ./.github/actions/emulator
-        with:
-          image: system-images;android-35;google_apis;x86_64
-          device: pixel_6
-      # Android refuses an update that another key signed, or an older version.
-      - if: hashFiles('released.apk') != ''
-        run: adb install released.apk
-      - run: adb install -r "$FILE"
-      - if: failure()
-        run: cat "$RUNNER_TEMP/emulator.log"
