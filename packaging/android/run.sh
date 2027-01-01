@@ -29,10 +29,14 @@ for library in "$qt"/lib/libQt6*_"$abi".so; do
   ln --symbolic --force "$library" "$work/lib/${name%_"$abi".so}.so"
 done
 
+host=$(dirname "$(dirname "$qmake")")
 cat > "$work/qt.conf" <<CONF
 [Paths]
 Prefix = $qt
-HostPrefix = $(dirname "$(dirname "$qmake")")
+HostPrefix = $host
+HostBinaries = $host/bin
+HostLibraries = $host/lib
+HostLibraryExecutables = $host/libexec
 HostData = $qt
 HostSpec = linux-g++
 TargetSpec = android-clang

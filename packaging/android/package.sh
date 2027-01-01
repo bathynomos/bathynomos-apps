@@ -45,9 +45,9 @@ if [ -z "$KEYSTORE" ]; then
 fi
 qmake=${QMAKE:-$(command -v qmake6)}
 "$("$qmake" -query QT_HOST_BINS)/androiddeployqt" --input "$work/$application/settings.json" \
-  --output "$work/$application/package" --android-platform android-35 --gradle --release
+  --output "$work/$application/package" --android-platform android-37.0 --gradle --release
 unsigned="$work/$application/package/build/outputs/apk/release/package-release-unsigned.apk"
-tools="$toolchain/sdk/build-tools/35.0.0"
+tools="$toolchain/sdk/build-tools/36.0.0"
 mkdir --parents "$(dirname "$file")"
 "$tools/zipalign" -f -p 4 "$unsigned" "$work/aligned.apk"
 KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" "$tools/apksigner" sign \

@@ -21,30 +21,25 @@ unzip -q "$work/archive" -d "$work"
 manager=("$work/cmdline-tools/bin/sdkmanager" "--sdk_root=$directory/sdk")
 # It closes the pipe once all is accepted.
 (yes || true) | "${manager[@]}" --licenses > "$work/log"
-"${manager[@]}" "platforms;android-35" "build-tools;35.0.0" "platform-tools" \
-  "ndk;26.1.10909125" > "$work/log"
+"${manager[@]}" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" \
+  "ndk;30.0.16248370" > "$work/log"
 
-qt=https://download.qt.io/online/qtsdkrepository/all_os/android/qt6_683
+qt=https://download.qt.io/online/qtsdkrepository/all_os/android/qt6_6121
 for abi in "$@"; do
   # The system that built it is in the name, and does not matter.
   case $abi in
     arm64-v8a)
-      name=arm64_v8a built=MacOS-MacOS_13-Clang-Android-Android_ANY-ARM64
-      base=83b195dc06e8543011c7a0abe4442789027bf110ba37d28dc2574d3401e537c1
-      declarative=fb69160afade9386dd5a93eabdf5c95e67fecfeb766b258be3fe360a725a0937
-      ;;
-    armeabi-v7a)
-      name=armv7 built=Windows-Windows_10_22H2-Clang-Android-Android_ANY-ARMv7
-      base=6df0243dd4850c942ed13a62e01680eb0ce7ea68f1ed58a5e384cfb239e41905
-      declarative=a2d9d7631dc1f6615049eb3747ab0130ef8cee7e311b6b92c2adfc1999ed3b3a
+      name=arm64_v8a built=MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64
+      base=143bc567c75539ac2e0bbe1030eb30ae124ee49ca5f4e61708d21f8fce47c0c6
+      declarative=eb02abcb7819a99c14eb2126b64a9ae13ecef8950dd43f659841f81cae41e94b
       ;;
     x86_64)
-      name=x86_64 built=Linux-RHEL_8_10-Clang-Android-Android_ANY-X86_64
-      base=15daf309da20896f59f66dd8e3eff6d94c678609081de0aa3ac5342dfa94a64c
-      declarative=8dab231f15f4bf0223606cd116b8217e9075a2f664b3d1ac25ce5d9d094165ac
+      name=x86_64 built=Linux-RHEL_9_6-Clang-Android-Android_ANY-X86_64
+      base=0df4dca9c41ecb720cac5822baa26d008acaf838ccc4e63ecb3221efbcc71740
+      declarative=4c1a521bd1a43c432af41ef1731810e20538b67b9e05f77980db63f49605a2af
       ;;
   esac
-  archives="$qt/qt6_683_$name/qt.qt6.683.android_$name/6.8.3-0-202503201334"
+  archives="$qt/qt6_6121_$name/qt.qt6.6121.android_$name/6.12.1-0-202611180426"
   fetch "${archives}qtbase-$built.7z" "$base"
   7z x -y -bd -bso0 "-o$directory/qt/$abi" "$work/archive"
   fetch "${archives}qtdeclarative-$built.7z" "$declarative"

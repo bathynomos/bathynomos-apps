@@ -28,8 +28,8 @@ jobs:
         for: ${{ fromJSON(inputs.for) }}
     env:
       # The same for arm as for devices, which share what is kept.
-      ABIS: ${{ matrix.for == 'emulator' && 'x86_64' || 'arm64-v8a armeabi-v7a' }}
-      TARGETS: ${{ matrix.for == 'emulator' && 'x86_64-linux-android' || 'aarch64-linux-android armv7-linux-androideabi' }}
+      ABIS: ${{ matrix.for == 'emulator' && 'x86_64' || 'arm64-v8a' }}
+      TARGETS: ${{ matrix.for == 'emulator' && 'x86_64-linux-android' || 'aarch64-linux-android' }}
       KEPT: ${{ matrix.for == 'emulator' && 'emulator' || 'devices' }}
       FILE: ${{ matrix.for == 'devices' && format('{0}-android.apk', inputs.application) || 'emulator.apk' }}
     steps:
@@ -43,7 +43,7 @@ jobs:
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           aqtversion: ==3.3.0
-          version: "6.8.3"
+          version: "6.12.1"
           host: linux
           target: desktop
           arch: linux_gcc_64

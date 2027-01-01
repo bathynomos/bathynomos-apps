@@ -51,7 +51,7 @@ source "$(dirname "$0")/../sources.sh"
 # The library of C++ of the NDK goes in the package.
 mkdir --parents "$prefix/share/licenses/ndk"
 cp "$ANDROID_NDK_ROOT/NOTICE.toolchain" "$prefix/share/licenses/ndk"
-echo "ndk https://android.googlesource.com/platform/ndk/+/refs/tags/ndk-r26b" >> "$sources"
+echo "ndk https://android.googlesource.com/platform/ndk/+/refs/tags/ndk-r30" >> "$sources"
 
 if [ "$application" != bathynomos-reader ]; then
   fetch openssl https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz \

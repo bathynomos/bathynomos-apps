@@ -44,6 +44,10 @@ Rectangle {
     // The page that was open last is seen until it is out of sight.
     property int shown: 0
     property real over: medium < 0 ? 0 : 1
+    // How many pages were made and drawn once out of sight, so that the graphics have
+    // their letters and their covers; and the one that is, or -1.
+    property int warmed: -1
+    readonly property int warming: over === 0 && warmed < media.length ? warmed : -1
 
     color: Tokens.bgBase
     focus: true
@@ -67,6 +71,13 @@ Rectangle {
         function onNudged(): void {
             root.goBack();
         }
+    }
+
+    Timer {
+        interval: 600
+        repeat: true
+        running: root.over === 0 && root.warmed < root.media.length
+        onTriggered: root.warmed += 1
     }
 
     Behavior on over {
@@ -129,24 +140,38 @@ Rectangle {
             width: parent.width
             height: parent.height
             x: width * (1 - root.over)
-            visible: root.over > 0
+            visible: root.over > 0 || root.warming >= 0
             enabled: root.medium >= 0
             color: Tokens.bgBase
 
-            Loader {
-                id: page
+            Repeater {
+                id: pages
 
-                anchors.fill: parent
-                active: root.over > 0 || root.medium >= 0
-                sourceComponent: TrialPage {
-                    metrics: root.metrics
-                    held: TrialShelf.held(root.media[root.shown].key)
+                model: root.media.length
+
+                // Each page is made before it is asked for, one after the other and a
+                // little at each picture, and is kept.
+                Loader {
+                    id: page
+
+                    required property int index
+                    readonly property bool wanted: root.shown === index && root.over > 0
+
+                    width: parent.width
+                    height: parent.height
+                    visible: wanted || root.warming === index
+                    active: wanted || root.warmed >= index
+                    asynchronous: !wanted
+                    sourceComponent: TrialPage {
+                        metrics: root.metrics
+                        held: TrialShelf.held(root.media[page.index].key)
+                    }
                 }
             }
 
             TopShade {
                 metrics: root.metrics
-                scrolled: (page.item as TrialPage)?.scrolled ?? 0
+                scrolled: ((pages.itemAt(root.shown) as Loader)?.item as TrialPage)?.scrolled ?? 0
             }
 
             BackButton {

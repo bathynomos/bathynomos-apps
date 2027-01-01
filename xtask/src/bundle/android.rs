@@ -126,7 +126,7 @@ pub fn make(
     let number = version(root, application, system)?;
     let mut settings = json!({
         "sdk": toolchain.join("sdk"),
-        "sdkBuildToolsRevision": "35.0.0",
+        "sdkBuildToolsRevision": "36.0.0",
         "ndk": ndk,
         "ndk-host": "linux-x86_64",
         "toolchain-prefix": "llvm",

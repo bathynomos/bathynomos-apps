@@ -46,7 +46,7 @@ with_configure() {
   )
 }
 
-qt=https://download.qt.io/archive/qt/6.8/6.8.3/submodules
+qt=https://download.qt.io/archive/qt/6.12/6.12.1/submodules
 
 # get <name>
 # Fetches one of those that several systems need.
@@ -98,12 +98,12 @@ get() {
       echo "mpv https://github.com/mpv-player/mpv/commit/72d43dc9c999a21d867cdc0f934f3e4cd2195aa9" >> "$sources"
       ;;
     qtbase)
-      fetch qtbase "$qt/qtbase-everywhere-src-6.8.3.tar.xz" \
-        56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80
+      fetch qtbase "$qt/qtbase-everywhere-src-6.12.1.tar.xz" \
+        cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53
       ;;
     qtdeclarative)
-      fetch qtdeclarative "$qt/qtdeclarative-everywhere-src-6.8.3.tar.xz" \
-        1f03a2b8f5588b4face7da87926e9b2c1372b3a32157c52df07a75067a9db1af
+      fetch qtdeclarative "$qt/qtdeclarative-everywhere-src-6.12.1.tar.xz" \
+        91853e52d7ba958bfd85ea46b5efcf4a3b28b02e7bcd0e7c97a7b797ed6d1ecc
       ;;
   esac
 }
