@@ -8,7 +8,7 @@ use super::audio::ffi::Audio;
 use crate::options::{Choice, Deed, Subject};
 
 impl Audio {
-    /// What it is `about` (`artist`, `album`, `playlist`, `song` or `episode`), its `title`, unless
+    /// What it is `about` (`artist`, `album`, `genre`, `playlist`, `song` or `episode`), its `title`, unless
     /// it has none, the `artist` of a song, or the podcast of an episode, a `cover`, and how many songs it has
     /// (`count`); the `choices` (`next`, `queue`, `list`, `unlist`,
     /// `download`, `cancel`, `remove`, `mark`, `unmark`, `album`, `artist` or `podcast`), and the one that has the `focus`. Empty while they are not open.
@@ -20,6 +20,7 @@ impl Audio {
         let about = match options.about {
             Subject::Artist => "artist",
             Subject::Album => "album",
+            Subject::Genre => "genre",
             Subject::Playlist => "playlist",
             Subject::Song => "song",
             Subject::Episode => "episode",

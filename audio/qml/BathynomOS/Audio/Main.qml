@@ -19,7 +19,7 @@ Item {
     readonly property bool upright: metrics.upright
     readonly property var browse: audio.browse
     // Something stands over the pages.
-    readonly property bool covered: audio.question !== Playing.Nothing || options.shown || choice.shown || Updates.open
+    readonly property bool covered: audio.question !== Playing.Nothing || options.shown || looks.shown || choice.shown || Updates.open
 
     // The keys stand for the buttons of a controller.
     function button(key: int): int {
@@ -244,6 +244,14 @@ Item {
 
     OptionsView {
         id: options
+
+        anchors.fill: parent
+        audio: root.audio
+        metrics: root.metrics
+    }
+
+    LooksPanel {
+        id: looks
 
         anchors.fill: parent
         audio: root.audio

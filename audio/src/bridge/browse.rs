@@ -15,8 +15,10 @@ use cxx_qt::CxxQtType;
 use super::audio::ffi::{self, Audio};
 use super::audio::{cover_of, index_or_none};
 use super::listening;
+use super::looks::described_look;
+use super::touch;
 use crate::browsing::{
-    About, Action, BookAction, Browsing, Leaf, Of, PodcastAction, Section, Setting, Spot, Tab,
+    About, Action, BookAction, Browsing, Leaf, Of, PodcastAction, Section, Setting, Spot, Tab, Tool,
 };
 use crate::records::Card;
 use crate::track::Track;
@@ -40,12 +42,22 @@ fn section(section: Section) -> ffi::Section {
     }
 }
 
-fn tab(tab: Tab) -> ffi::Tab {
+pub(super) fn tab(tab: Tab) -> ffi::Tab {
     match tab {
         Tab::Albums => ffi::Tab::Albums,
         Tab::Artists => ffi::Tab::Artists,
         Tab::Songs => ffi::Tab::Songs,
+        Tab::Genres => ffi::Tab::Genres,
         Tab::Playlists => ffi::Tab::Playlists,
+    }
+}
+
+fn tool(tool: Option<Tool>) -> ffi::Tool {
+    match tool {
+        None => ffi::Tool::NoTool,
+        Some(Tool::Sort) => ffi::Tool::Sort,
+        Some(Tool::Filter) => ffi::Tool::Filter,
+        Some(Tool::Shuffle) => ffi::Tool::Mix,
     }
 }
 
@@ -238,9 +250,11 @@ impl Audio {
 
     /// The page of the menu (`section`) and how many there are beside the search
     /// and the settings (`pages`); whether the focus is in the menu (`inMenu`), and on
-    /// which entry of it (`entry`, or -1); how many `books`, `albums`, `artists`, `songs` and `playlists`
+    /// which entry of it (`entry`, or -1); how many `books`, `albums`, `artists`, `songs`, `genres` and `playlists`
     /// there are, and the one of the grid that has the focus (`focus`); what the page of the
-    /// music shows, a `Browse.Tab` (`tab`), and whether the focus is on its tabs (`onTabs`); whether what has the focus has options
+    /// music shows, a `Browse.Tab` (`tab`), how many of them as they are looked through
+    /// (`shown`), how many times that changed (`looked`), how many `tools` it has, whether the focus is on its tabs (`onTabs`), or on which `Browse.Tool`
+    /// (`tool`), and how it is looked through (`look`, as `described_look` tells); whether what has the focus has options
     /// (`hasOptions`); what stands over the page (`leaf`), how many do (`depth`), its
     /// `artist`, with the `card` that has the focus, `album` or `playlist`, and on the
     /// page of songs, the `spot` and the
@@ -268,7 +282,18 @@ impl Audio {
             .number("albums", records.albums().len())
             .number("artists", records.artists().len())
             .number("songs", records.songs().len())
+            .number("genres", records.genres().len())
             .number("playlists", records.playlists().len())
+            .number("shown", browsing.shown(browsing.tab()).len())
+            .number("looked", browsing.looked())
+            .number("tools", browsing.tools().len())
+            .with("tool", &tool(browsing.tool()).repr)
+            .with(
+                "look",
+                &browsing
+                    .look()
+                    .map_or_else(Described::default, described_look),
+            )
             .with("tab", &tab(browsing.tab()).repr)
             .with("onTabs", &browsing.is_on_tabs())
             .with("downloads", &!browsing.kept().shelf().is_empty())
@@ -353,6 +378,9 @@ impl Audio {
                     Of::Album(album) => told
                         .with("leaf", &ffi::Leaf::Album.repr)
                         .number("album", album),
+                    Of::Genre(genre) => told
+                        .with("leaf", &ffi::Leaf::Genre.repr)
+                        .number("genre", genre),
                     Of::Playlist(playlist) => told
                         .with("leaf", &ffi::Leaf::Playlist.repr)
                         .number("playlist", playlist),
@@ -440,6 +468,41 @@ impl Audio {
             .text_if("cover", cover.as_deref())
             .number("count", artist.albums.len())
             .with("downloaded", &browsing.are_downloaded(&tracks))
+    }
+
+    pub fn shown_at(&self, tab: i32, index: i32) -> i32 {
+        let shown = touch::tab(tab).map_or(&[][..], |tab| self.browsing().shown(tab));
+        let index = usize::try_from(index).ok();
+        index_or_none(index.and_then(|index| shown.get(index)).copied())
+    }
+
+    /// Its `name`, the `covers` of its first albums, how many it has (`count`), how many
+    /// `songs`, and whether they were all `downloaded` from the server.
+    pub fn genre_at(&self, place: i32) -> Described {
+        let browsing = self.browsing();
+        let records = browsing.records();
+        let place = usize::try_from(place).ok();
+        let Some(genre) = place.and_then(|place| records.genres().get(place)) else {
+            return Described::default();
+        };
+        let covers: Vec<_> = records.faces_of_genre(genre).iter().map(cover_of).collect();
+        let songs = genre.songs.iter().filter_map(|song| records.find(song));
+        let songs: Vec<_> = songs.cloned().collect();
+        Described::default()
+            .text("name", &genre.name)
+            .texts("covers", &covers)
+            .number("count", genre.albums.len())
+            .number("songs", songs.len())
+            .with("downloaded", &browsing.are_downloaded(&songs))
+    }
+
+    pub fn album_of_genre(&self, genre: i32, index: i32) -> Described {
+        let place = || {
+            let genres = self.browsing().records().genres();
+            let genre = genres.get(usize::try_from(genre).ok()?)?;
+            genre.albums.get(usize::try_from(index).ok()?).copied()
+        };
+        self.album(place())
     }
 
     pub fn album_of(&self, artist: i32, index: i32) -> Described {

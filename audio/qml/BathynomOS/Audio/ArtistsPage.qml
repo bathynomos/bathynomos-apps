@@ -8,13 +8,13 @@ import BathynomOS.Audio
 CoverGrid {
     id: root
 
-    entries: audio.browse.artists
+    entries: audio.browse.shown
     place: audio.browse.focus
 
     delegate: CoverCard {
         required property int index
 
-        readonly property var artist: root.audio.edition, root.audio.artistAt(index)
+        readonly property var artist: root.audio.edition, root.audio.artistAt(root.audio.shownAt(Browse.Artists, index))
 
         width: root.cardWidth
         metrics: root.metrics

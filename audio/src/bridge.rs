@@ -6,6 +6,7 @@ pub mod audio;
 mod browse;
 mod linking;
 mod listening;
+mod looks;
 mod options;
 mod search;
 #[cfg(target_os = "android")]

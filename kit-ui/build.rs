@@ -64,6 +64,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .qml_file("qml/BathynomOS/Kit/ServerList.qml")
         .qml_file("qml/BathynomOS/Kit/SettingRow.qml")
         .qml_file("qml/BathynomOS/Kit/SettingsPage.qml")
+        .qml_file("qml/BathynomOS/Kit/SidePanel.qml")
         .qml_file("qml/BathynomOS/Kit/Stretch.qml")
         .qml_file("qml/BathynomOS/Kit/SystemField.qml")
         .qml_file("qml/BathynomOS/Kit/Tap.qml")

@@ -9,7 +9,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 use super::audio::ffi::{self, Audio};
-use crate::browsing::{self, Action, BookAction, PodcastAction, Section, Setting, Spot, Tab};
+use crate::browsing::{self, Action, BookAction, PodcastAction, Section, Setting, Spot, Tab, Tool};
 use crate::playing::{self, Choice, Control, Face, Way};
 use crate::stage::Target;
 
@@ -27,12 +27,22 @@ fn page(section: i32) -> Option<Section> {
     }
 }
 
-fn tab(tab: i32) -> Option<Tab> {
+pub(super) fn tab(tab: i32) -> Option<Tab> {
     match (ffi::Tab { repr: tab }) {
         ffi::Tab::Albums => Some(Tab::Albums),
         ffi::Tab::Artists => Some(Tab::Artists),
         ffi::Tab::Songs => Some(Tab::Songs),
+        ffi::Tab::Genres => Some(Tab::Genres),
         ffi::Tab::Playlists => Some(Tab::Playlists),
+        _ => None,
+    }
+}
+
+fn tool(tool: i32) -> Option<Tool> {
+    match (ffi::Tool { repr: tool }) {
+        ffi::Tool::Sort => Some(Tool::Sort),
+        ffi::Tool::Filter => Some(Tool::Filter),
+        ffi::Tool::Mix => Some(Tool::Shuffle),
         _ => None,
     }
 }
@@ -80,6 +90,7 @@ fn target(touched: ffi::Touched, at: i32, column: i32) -> Option<Target> {
     Some(match touched {
         ffi::Touched::Page => Target::Browsing(Browsed::Entry(page(at)?)),
         ffi::Touched::Tab => Target::Browsing(Browsed::Tab(tab(at)?)),
+        ffi::Touched::Tool => Target::Browsing(Browsed::Tool(tool(at)?)),
         ffi::Touched::Card => Target::Browsing(Browsed::Card {
             row: place.ok()?,
             column: column.ok()?,

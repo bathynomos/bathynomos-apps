@@ -56,7 +56,7 @@ fn every_format_tells_the_same() -> io::Result<()> {
         assert_eq!(song.title, "Marée");
         assert_eq!(song.artist.as_deref(), Some("Ada et Bo"));
         assert_eq!(song.album_artist.as_deref(), Some("Ada"));
-        assert_eq!(song.genre.as_deref(), Some("Folk"));
+        assert_eq!(song.genres, ["Folk"]);
         assert_eq!((song.disc, song.track), (Some(2), Some(3)), "{song:?}");
         assert_eq!(song.year, Some(2004), "{song:?}");
         assert!(song.length.abs_diff(Duration::from_secs(1)) < Duration::from_millis(100));

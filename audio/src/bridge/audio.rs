@@ -170,7 +170,18 @@ pub mod ffi {
         Albums,
         Artists,
         Songs,
+        Genres,
         Playlists,
+    }
+
+    /// What is over the cards of a page of the music, beside its tabs.
+    #[qenum]
+    #[namespace = "bathynomos::Browse"]
+    enum Tool {
+        NoTool,
+        Sort,
+        Filter,
+        Mix,
     }
 
     /// What the albums of a row of the home have in common.
@@ -192,6 +203,7 @@ pub mod ffi {
         Nothing,
         Artist,
         Album,
+        Genre,
         Playlist,
         Kept,
         Book,
@@ -254,6 +266,7 @@ pub mod ffi {
     enum Touched {
         Page,
         Tab,
+        Tool,
         Card,
         Cell,
         Listen,
@@ -297,6 +310,9 @@ pub mod ffi {
         #[qproperty(QMap_QString_QVariant, search, READ = looked_for, NOTIFY = changed)]
         /// What can be done with what has the focus: see `src/bridge/options.rs`.
         #[qproperty(QMap_QString_QVariant, options, READ = options, NOTIFY = changed)]
+        /// What a page of the music can be sorted by, or leave out: see
+        /// `src/bridge/looks.rs`.
+        #[qproperty(QMap_QString_QVariant, panel, READ = panel, NOTIFY = changed)]
         /// Changes when `rowAt()` and those after it no longer answer the same.
         #[qproperty(i32, edition, READ = edition, NOTIFY = edition_changed)]
         /// Changes when `keptAt()` and those with it no longer answer the same.
@@ -376,6 +392,7 @@ pub mod ffi {
         #[cxx_name = "lookedFor"]
         fn looked_for(self: &Audio) -> QMap_QString_QVariant;
         fn options(self: &Audio) -> QMap_QString_QVariant;
+        fn panel(self: &Audio) -> QMap_QString_QVariant;
         fn edition(self: &Audio) -> i32;
         #[cxx_name = "keptEdition"]
         fn kept_edition(self: &Audio) -> i32;
@@ -479,6 +496,22 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "artistAt"]
         fn artist_at(self: &Audio, place: i32) -> QMap_QString_QVariant;
+        /// The place in the library of what is at this one on a page of the music, a
+        /// `Browse.Tab`.
+        #[qinvokable]
+        #[cxx_name = "shownAt"]
+        fn shown_at(self: &Audio, tab: i32, index: i32) -> i32;
+        /// The genre with this place, and one of its albums.
+        #[qinvokable]
+        #[cxx_name = "genreAt"]
+        fn genre_at(self: &Audio, place: i32) -> QMap_QString_QVariant;
+        #[qinvokable]
+        #[cxx_name = "albumOfGenre"]
+        fn album_of_genre(self: &Audio, genre: i32, index: i32) -> QMap_QString_QVariant;
+        /// A line of the panel over the page.
+        #[qinvokable]
+        #[cxx_name = "panelAt"]
+        fn panel_at(self: &Audio, index: i32) -> QMap_QString_QVariant;
         /// An album of an artist.
         #[qinvokable]
         #[cxx_name = "albumOf"]

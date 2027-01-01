@@ -11,6 +11,53 @@ QtObject {
         return album.count > 0 ? qsTr("Other songs") : "";
     }
 
+    // What a page of the music is sorted by.
+    function sorting(name: string): string {
+        switch (name) {
+        case "artist":
+            return qsTr("Artist");
+        case "added":
+            return qsTr("Recently added");
+        case "played":
+            return qsTr("Recently played");
+        case "plays":
+            return qsTr("Most played");
+        case "year":
+            return qsTr("Year");
+        case "albums":
+            //: What the genres are sorted by.
+            return qsTr("Number of albums");
+        default:
+            //: What the albums are sorted by: in alphabetical order.
+            return qsTr("Name");
+        }
+    }
+
+    // What a page shows alone.
+    function narrowing(name: string): string {
+        switch (name) {
+        case "listed":
+            return qsTr("My list");
+        case "neverPlayed":
+            //: Albums or songs that the listener never played.
+            return qsTr("Never played");
+        default:
+            return qsTr("Downloaded");
+        }
+    }
+
+    function decade(year: string): string {
+        //: Ten years, by the first of them: "1990s".
+        return qsTr("%1s").arg(year);
+    }
+
+    // All that a page is narrowed to; empty for nothing.
+    function filter(look: var): string {
+        const decades = look.decade !== undefined ? decade(look.decade) : "";
+        const switches = ["listed", "neverPlayed", "downloaded"].filter(name => look[name]).map(narrowing);
+        return [look.genre, decades, look.artist, ...switches].filter(Boolean).join(", ");
+    }
+
     // What stands in place of the cover of something that can be listened to.
     function icon(work: var): string {
         if (work.podcast || work.episode)

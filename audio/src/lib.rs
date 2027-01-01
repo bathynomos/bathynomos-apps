@@ -12,6 +12,7 @@ pub mod held;
 pub mod kept;
 pub mod linking;
 pub mod listening;
+pub mod looks;
 pub mod marks;
 pub mod names;
 #[cfg(test)]
@@ -20,6 +21,7 @@ pub mod options;
 pub mod playback;
 pub mod player;
 pub mod playing;
+pub mod plays;
 pub mod queue;
 pub mod records;
 pub mod search;

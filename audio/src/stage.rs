@@ -51,6 +51,7 @@ use crate::options::Deed;
 use crate::playback::Order;
 use crate::player::{Player, Report};
 use crate::playing::{self, Errand, Playing, Sign, direction_of};
+use crate::plays::Plays;
 use crate::queue::Queue;
 use crate::records::Card;
 use crate::session::{Command, Session};
@@ -66,6 +67,9 @@ const LETTERS: &str = "letters.json";
 const BOOKS: &str = "books.json";
 /// The songs of the drives in the list of the listener.
 const LIST: &str = "list.json";
+/// How many times each song was heard, and how the listener looks through the music.
+const PLAYS: &str = "plays.json";
+const LOOKS: &str = "looks.json";
 /// The directory of what was heard.
 const ACTIVITY: &str = "activity";
 /// What the server is still to be told.
@@ -239,6 +243,10 @@ impl Stage {
         self.browsing = Browsing::new(kept(&kept_in.join(PLAYED)).unwrap_or_default());
         self.browsing.offer_drives(self.may_read_drives().is_some());
         self.browsing.offer_updates(self.offers_updates());
+        self.browsing.open_music(
+            kept(&kept_in.join(PLAYS)).unwrap_or_default(),
+            kept(&kept_in.join(LOOKS)).unwrap_or_default(),
+        );
         self.browsing.offer_history(bathynomos::allows_history());
         self.browsing.offer_mobile_data(self.mobile_data.is_some());
         let servers = Servers::<Account>::open(kept_in.join(account::KEPT));
@@ -963,7 +971,9 @@ impl Stage {
                 (Act::Repeat(_), _) if self.linking.is_some() => {}
                 (Act::Repeat(_), Some(_)) => {}
                 (Act::Press(Button::Action), None)
-                    if !self.is_on_player && self.browsing.options().is_none() =>
+                    if !self.is_on_player
+                        && self.browsing.options().is_none()
+                        && self.browsing.panel().is_none() =>
                 {
                     if self.playing.song().is_some() {
                         self.is_on_player = true;
@@ -1013,6 +1023,12 @@ impl Stage {
                     browsing::Sign::History => self.toggle_history(),
                     browsing::Sign::EraseHistory => {
                         self.question = Some((Question::EraseHistory, false));
+                    }
+                    browsing::Sign::Looked => {
+                        self.edition += 1;
+                        if let Some(threads) = &self.threads {
+                            threads.keep(LOOKS, Some(self.browsing.looks().clone()));
+                        }
                     }
                     browsing::Sign::Fill => self.fill(),
                     browsing::Sign::Chapters(book) => self.read_chapters(book),
@@ -1132,6 +1148,9 @@ impl Stage {
         if let Some(threads) = &self.threads {
             self.hearing.forget_spent();
             threads.journal.erase();
+            threads.keep(PLAYS, None::<Plays>);
+            self.browsing.forget_plays();
+            self.edition += 1;
         }
     }
 
@@ -1401,6 +1420,16 @@ impl Stage {
         }
         let tellers = self.threads.as_ref().map(|threads| &threads.tellers);
         for (track, heard) in heard {
+            if let hearing::Heard::Enough(since) = heard
+                && track.song().kind == Kind::Music
+                && !self.keeps_no_history
+            {
+                self.browsing.count(track.song(), since);
+                self.edition += 1;
+                if let Some(threads) = &self.threads {
+                    threads.keep(PLAYS, Some(self.browsing.plays().clone()));
+                }
+            }
             let owner = scope_of(&track.song().id);
             if let Some(teller) = owner.and_then(|owner| tellers?.get(owner)) {
                 teller.tell(&track, heard);
@@ -1676,7 +1705,7 @@ fn item(song: &Song) -> Item {
         details: ItemDetails {
             series: song.album.clone(),
             makers: song.artist.clone().into_iter().collect(),
-            genres: song.genre.clone().into_iter().collect(),
+            genres: song.genres.clone(),
             year: song.year.and_then(|year| year.try_into().ok()),
             length: Some(song.length.as_secs()).filter(|seconds| *seconds > 0),
             ..ItemDetails::default()

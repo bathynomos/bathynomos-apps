@@ -54,7 +54,8 @@ fn song(number: usize) -> Value {
         "Album": "Tides", "AlbumId": "tides", "AlbumPrimaryImageTag": "red",
         "AlbumArtist": "Ada", "Genres": ["Jazz"], "IndexNumber": number,
         "ProductionYear": 2004, "RunTimeTicks": 1_850_000_000_u64, "ImageTags": {},
-        "DateCreated": "2026-01-31T10:00:00.0000000Z"
+        "DateCreated": "2026-01-31T10:00:00.0000000Z",
+        "UserData": { "PlayCount": 3, "LastPlayedDate": "2026-05-01T20:00:00.0000000Z" }
     })
 }
 
@@ -73,9 +74,11 @@ fn the_songs_are_read_a_page_at_a_time() -> Outcome {
     assert_eq!(last.artist.as_deref(), Some("Ada, Bo"));
     assert_eq!(last.album.as_deref(), Some("Tides"));
     assert_eq!(last.album_artist.as_deref(), Some("Ada"));
-    assert_eq!(last.genre.as_deref(), Some("Jazz"));
+    assert_eq!(last.genres, ["Jazz"]);
     assert_eq!((last.track, last.year), (Some(602), Some(2004)));
     assert_eq!(last.added, Some("2026-01-31T10:00:00Z".parse()?));
+    assert_eq!(last.plays, 3);
+    assert_eq!(last.played, Some("2026-05-01T20:00:00Z".parse()?));
     assert_eq!(last.length, Duration::from_secs(185));
     assert_eq!(last.shelf, "tides");
     assert_eq!(last.cover.as_deref(), Some("tides/red"));

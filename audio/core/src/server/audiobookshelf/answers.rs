@@ -216,7 +216,7 @@ fn songs_of(book: Item) -> impl Iterator<Item = Song> {
         artist: authors.clone(),
         album: Some(title),
         album_artist: authors,
-        genre: genres.into_iter().next(),
+        genres,
         year: published_year.and_then(|it| it.get(..4)?.parse().ok()),
         added: book
             .added_at

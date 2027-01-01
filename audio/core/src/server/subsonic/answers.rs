@@ -112,6 +112,13 @@ pub struct Song {
     display_album_artist: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
     genre: Option<String>,
+    /// All of them, where the server tells more than one.
+    #[serde(default, deserialize_with = "whole")]
+    genres: Vec<Genre>,
+    #[serde(default, deserialize_with = "lenient")]
+    play_count: u32,
+    #[serde(default, deserialize_with = "lenient")]
+    played: Option<Timestamp>,
     #[serde(default, deserialize_with = "lenient")]
     disc_number: Option<u32>,
     #[serde(default, deserialize_with = "lenient")]
@@ -126,17 +133,29 @@ pub struct Song {
     created: Option<Timestamp>,
 }
 
+#[derive(Deserialize)]
+struct Genre {
+    name: String,
+}
+
 impl From<Song> for library::Song {
     fn from(song: Song) -> Self {
         let text = |text: Option<String>| text.filter(|it| !it.is_empty());
         let number = |number: Option<u32>| number.filter(|&it| it > 0);
+        let genres = song.genres.into_iter().map(|genre| genre.name);
+        let mut genres: Vec<_> = genres.filter(|name| !name.is_empty()).collect();
+        if genres.is_empty() {
+            genres.extend(text(song.genre));
+        }
         Self {
             id: song.id,
             title: song.title,
             artist: text(song.artist),
             album: text(song.album),
             album_artist: text(song.display_album_artist),
-            genre: text(song.genre),
+            genres,
+            plays: song.play_count,
+            played: song.played,
             disc: number(song.disc_number),
             track: number(song.track),
             year: number(song.year),

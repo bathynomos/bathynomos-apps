@@ -11,7 +11,11 @@ PageGrid {
     required property real footRoom
 
     // The focus is on a card.
-    readonly property bool lit: !audio.browse.inMenu && !audio.browse.onTabs
+    readonly property bool lit: !audio.browse.inMenu && !audio.browse.onTabs && audio.browse.tool === Browse.NoTool
+    // Another order starts from its first card.
+    readonly property int looked: audio.browse.looked
+
+    onLookedChanged: Qt.callLater(reset)
 
     footHeight: metrics.upright ? 0 : footRoom
     overHeight: metrics.upright ? footRoom + SafeArea.bottom : 0

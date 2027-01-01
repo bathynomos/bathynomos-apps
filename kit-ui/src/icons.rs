@@ -30,7 +30,7 @@ pub mod ffi {
 use cxx_qt_lib::QString;
 
 /// An icon in both styles names its other one, as those of `BathynomOS.Design` do.
-const ICONS: [(&str, &str); 46] = [
+const ICONS: [(&str, &str); 49] = [
     (
         "arrow-counter-clockwise",
         include_str!("../assets/phosphor/arrow-counter-clockwise-bold.svg"),
@@ -73,6 +73,10 @@ const ICONS: [(&str, &str); 46] = [
         include_str!("../assets/phosphor/cards-three-bold.svg"),
     ),
     (
+        "caret-down",
+        include_str!("../assets/phosphor/caret-down-bold.svg"),
+    ),
+    (
         "dots-three",
         include_str!("../assets/phosphor/dots-three-bold.svg"),
     ),
@@ -84,6 +88,10 @@ const ICONS: [(&str, &str); 46] = [
     (
         "film-strip-fill",
         include_str!("../assets/phosphor/film-strip-fill.svg"),
+    ),
+    (
+        "funnel-simple",
+        include_str!("../assets/phosphor/funnel-simple-bold.svg"),
     ),
     ("gauge", include_str!("../assets/phosphor/gauge-bold.svg")),
     ("house", include_str!("../assets/phosphor/house-bold.svg")),
@@ -129,6 +137,10 @@ const ICONS: [(&str, &str); 46] = [
         include_str!("../assets/phosphor/music-notes-fill.svg"),
     ),
     ("pause", include_str!("../assets/phosphor/pause-fill.svg")),
+    (
+        "picture-in-picture",
+        include_str!("../assets/phosphor/picture-in-picture-bold.svg"),
+    ),
     ("queue", include_str!("../assets/phosphor/queue-bold.svg")),
     ("repeat", include_str!("../assets/phosphor/repeat-bold.svg")),
     (
@@ -153,16 +165,16 @@ const ICONS: [(&str, &str); 46] = [
         include_str!("../assets/phosphor/skip-back-fill.svg"),
     ),
     (
-        "picture-in-picture",
-        include_str!("../assets/phosphor/picture-in-picture-bold.svg"),
-    ),
-    (
         "skip-forward",
         include_str!("../assets/phosphor/skip-forward-fill.svg"),
     ),
     (
         "skip-forward-bold",
         include_str!("../assets/phosphor/skip-forward-bold.svg"),
+    ),
+    (
+        "sort-ascending",
+        include_str!("../assets/phosphor/sort-ascending-bold.svg"),
     ),
     (
         "subtitles",

@@ -8,7 +8,7 @@ import BathynomOS.Audio
 CoverGrid {
     id: root
 
-    entries: audio.browse.songs
+    entries: audio.browse.shown
     place: audio.browse.focus
     lineHeight: 104 * metrics.unit
 
@@ -27,7 +27,7 @@ CoverGrid {
             height: parent.height
             metrics: root.metrics
             focused: root.lit && cell.index === root.place
-            song: (root.audio.edition, root.audio.song, root.audio.songAt(cell.index))
+            song: (root.audio.edition, root.audio.song, root.audio.songAt(root.audio.shownAt(Browse.Songs, cell.index)))
             onChosen: root.audio.touch(Touching.Cell, cell.index, 0)
             onAsked: root.audio.hold(Touching.Cell, cell.index, 0)
         }

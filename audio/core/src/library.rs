@@ -30,13 +30,19 @@ pub struct Song {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
-    pub genre: Option<String>,
+    #[serde(default)]
+    pub genres: Vec<String>,
     pub disc: Option<u32>,
     pub track: Option<u32>,
     pub year: Option<u32>,
     pub length: Duration,
     /// When its server first had it, where it tells.
     pub added: Option<Timestamp>,
+    /// How many times its server saw the listener play it, and when they last did.
+    #[serde(default)]
+    pub plays: u32,
+    #[serde(default)]
+    pub played: Option<Timestamp>,
     /// When an episode came out.
     pub published: Option<Timestamp>,
     /// What the server calls its cover. That of a song of a drive is looked for
@@ -129,6 +135,15 @@ pub struct Artist {
     pub albums: Vec<usize>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Genre {
+    pub name: String,
+    /// The places in the library of the albums that have some of it.
+    pub albums: Vec<usize>,
+    /// Its songs, album after album.
+    pub songs: Vec<String>,
+}
+
 impl Library {
     pub fn new(songs: impl IntoIterator<Item = Song>) -> Self {
         let mut albums = BTreeMap::<_, Vec<Song>>::new();
@@ -174,6 +189,29 @@ impl Library {
                 .sort_by_key(|index| std::cmp::Reverse(year(index)));
         }
         artists
+    }
+
+    /// Those that some songs have, sorted by name.
+    pub fn genres(&self) -> Vec<Genre> {
+        let mut genres = BTreeMap::<_, Genre>::new();
+        for (index, album) in self.albums.iter().enumerate() {
+            for song in &album.songs {
+                for name in &song.genres {
+                    let genre = genres.entry(sort_key(name)).or_insert_with(|| Genre {
+                        name: name.clone(),
+                        albums: Vec::new(),
+                        songs: Vec::new(),
+                    });
+                    if genre.albums.last() != Some(&index) {
+                        genre.albums.push(index);
+                    }
+                    if genre.songs.last() != Some(&song.id) {
+                        genre.songs.push(song.id.clone());
+                    }
+                }
+            }
+        }
+        genres.into_values().collect()
     }
 
     /// The places of the albums that these clues lead to, each once and in the
@@ -401,6 +439,26 @@ mod tests {
         ]);
         assert_eq!(library.artists().len(), 1);
         assert_eq!(library.albums[0].artist.as_deref(), Some("Ada"));
+    }
+
+    #[test]
+    fn a_genre_has_the_albums_and_the_songs_that_tell_it() {
+        let of = |genres: &[&str], song| Song {
+            genres: genres.iter().map(|it| (*it).to_owned()).collect(),
+            ..song
+        };
+        let library = Library::new([
+            of(&["Jazz", "Folk"], song("A", "Ada", "Dawn", 1)),
+            of(&["jazz"], song("B", "Ada", "Dawn", 2)),
+            of(&["Jazz"], song("C", "Bo", "Moon", 1)),
+            song("D", "Bo", "Moon", 2),
+        ]);
+        let genres = library.genres();
+        let told = genres
+            .iter()
+            .map(|it| (&*it.name, &*it.albums, it.songs.len()));
+        let expected = [("Folk", &[0][..], 1), ("Jazz", &[0, 1], 3)];
+        assert_eq!(told.collect::<Vec<_>>(), expected);
     }
 
     #[test]

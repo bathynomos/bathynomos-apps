@@ -8,6 +8,7 @@ use std::time::SystemTime;
 
 use bathynomos_audio_core::library::{Kind, Song};
 use bathynomos_audio_core::lyrics::Lyrics;
+use jiff::Timestamp;
 use tracing::warn;
 use uuid::Uuid;
 
@@ -165,7 +166,7 @@ impl Found {
 
     fn song(&self, tags: Tags) -> Song {
         let mut directories = self.directories();
-        let kind = self.kind(tags.genre.as_deref(), &directories);
+        let kind = self.kind(&tags.genres, &directories);
         if let Some(books) = directories.iter().rposition(|it| is_of_books(it)) {
             directories.drain(..=books);
         }
@@ -198,13 +199,15 @@ impl Found {
             album: album.or_else(|| (kind == Kind::Book).then(|| title.clone())),
             artist: or_from_name(tags.artist, artist),
             album_artist: tags.album_artist,
-            genre: tags.genre,
+            genres: tags.genres,
+            plays: 0,
+            played: None,
             disc: tags.disc.or(disc),
             track: tags.track.or(track.filter(|_| !is_told)),
             year: tags.year,
             length: tags.length,
             title,
-            added: None,
+            added: self.written.and_then(|it| Timestamp::try_from(it).ok()),
             cover: None,
             shelf: shelf.join("/"),
             in_book: None,
@@ -213,8 +216,8 @@ impl Found {
 
     /// A file does not always tell that it is of a book: its name or the directory that
     /// the listener put it in can.
-    fn kind(&self, genre: Option<&str>, directories: &[String]) -> Kind {
-        let names = directories.iter().map(String::as_str).chain(genre);
+    fn kind(&self, genres: &[String], directories: &[String]) -> Kind {
+        let names = directories.iter().chain(genres).map(String::as_str);
         if has_extension(&self.place, &[BOOK]) || names.into_iter().any(is_of_books) {
             Kind::Book
         } else {
@@ -339,7 +342,7 @@ mod tests {
     #[test]
     fn a_book_is_told_by_its_genre_its_directory_or_its_format() {
         let of_genre = |genre: &str| Tags {
-            genre: Some(genre.into()),
+            genres: vec![genre.into()],
             ..Tags::default()
         };
         let kind = |place, tags| song_at(place, tags).kind;

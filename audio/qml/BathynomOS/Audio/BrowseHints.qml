@@ -32,7 +32,9 @@ Hints {
         }
         if (onMenu || audio.browse.section === Browse.Home && audio.browse.pages === 0 || audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Settings)
             return qsTr("Choose");
-        if (audio.browse.onTabs)
+        if (audio.browse.tool === Browse.Mix)
+            return qsTr("Shuffle");
+        if (audio.browse.onTabs || audio.browse.tool !== Browse.NoTool)
             return qsTr("Choose");
         if (audio.browse.leaf === Browse.Nothing && audio.browse.section === Browse.Music && audio.browse.tab === Browse.Songs)
             return qsTr("Listen");
@@ -52,7 +54,9 @@ Hints {
                 return qsTr("Listen");
             }
         }
-        if (![Browse.Album, Browse.Playlist, Browse.Podcast].includes(audio.browse.leaf))
+        if (audio.browse.leaf === Browse.Genre && audio.browse.spot === Browse.Song)
+            return open();
+        if (![Browse.Album, Browse.Genre, Browse.Playlist, Browse.Podcast].includes(audio.browse.leaf))
             return open();
         switch (audio.browse.spot) {
         case Browse.Shuffle:

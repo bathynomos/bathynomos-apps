@@ -9,7 +9,7 @@ use std::mem;
 use std::path::PathBuf;
 
 use bathynomos_audio_core::library::{
-    ALBUMS_PER_ROW, Album, Artist, Clue, Kind, Library, Song, sort_key,
+    ALBUMS_PER_ROW, Album, Artist, Clue, Genre, Kind, Library, Song, sort_key,
 };
 use bathynomos_audio_core::listing::Listing;
 use bathynomos_audio_core::server::feeds::Show;
@@ -115,6 +115,7 @@ pub struct Records {
     books: usize,
     podcasts: Vec<Podcast>,
     artists: Vec<Artist>,
+    genres: Vec<Genre>,
     names: Names,
     /// The album of each song and the book of each file, by their identifiers.
     places: HashMap<String, Card>,
@@ -237,6 +238,7 @@ impl Records {
             songs,
             names,
             artists,
+            genres: library.genres(),
             places: places.collect(),
             added: Vec::new(),
             played: Vec::new(),
@@ -342,6 +344,17 @@ impl Records {
         &self.artists
     }
 
+    pub fn genres(&self) -> &[Genre] {
+        &self.genres
+    }
+
+    /// Those that have the covers of its first albums, as of a [`Playlist`].
+    pub fn faces_of_genre(&self, genre: &Genre) -> Vec<Track> {
+        let albums = genre.albums.iter().take(FACES);
+        let faces = albums.filter_map(|&album| self.face_of(self.albums().get(album)?));
+        faces.cloned().collect()
+    }
+
     pub fn playlists(&self) -> &[Playlist] {
         &self.playlists
     }
@@ -423,6 +436,12 @@ impl Records {
         self.artists.iter().position(|it| it.name == *name)
     }
 
+    pub fn genre_as_in(&self, before: &Self, place: usize) -> Option<usize> {
+        let name = sort_key(&before.genres.get(place)?.name);
+        let mut genres = self.genres.iter();
+        genres.position(|it| sort_key(&it.name) == name)
+    }
+
     pub fn playlist_as_in(&self, before: &Self, place: usize) -> Option<usize> {
         let id = &before.playlists.get(place)?.id;
         self.playlists.iter().position(|it| it.id == *id)
@@ -480,10 +499,19 @@ impl Records {
 
     /// Whether the listener put this song in their list.
     pub fn is_in_list(&self, track: &Track) -> bool {
+        let mut tracks = self.list().iter();
+        tracks.any(|it| it.song().id == track.song().id)
+    }
+
+    /// The identifiers of the songs of that list.
+    pub fn listed(&self) -> HashSet<&str> {
+        self.list().iter().map(|it| &*it.song().id).collect()
+    }
+
+    fn list(&self) -> &[Track] {
         let mut lists = self.playlists.iter();
         let list = lists.find(|playlist| playlist.title.is_none());
-        let mut tracks = list.iter().flat_map(|list| &list.tracks);
-        tracks.any(|it| it.song().id == track.song().id)
+        list.map_or(&[], |list| &list.tracks)
     }
 
     /// The one whose page has this album.

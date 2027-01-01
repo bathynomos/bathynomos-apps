@@ -14,23 +14,25 @@ ItemPage {
     readonly property var browse: audio.browse
     // Said of all of them once they are here, in the gender of what holds them.
     required property string downloaded
+    // They have an order of their own, and play from the first.
+    property bool ordered: true
 
     // By their `Browse.Spot`, with what a finger touches.
     readonly property var buttons: {
+        const listen = {
+            spot: Browse.Listen,
+            touched: Touching.Listen,
+            icon: Icons.path("play"),
+            label: qsTr("Listen")
+        };
+        const mix = {
+            spot: Browse.Shuffle,
+            touched: Touching.Mix,
+            icon: KitIcons.path("shuffle"),
+            label: qsTr("Shuffle")
+        };
         const all = [
-            {
-                spot: Browse.Listen,
-                touched: Touching.Listen,
-                icon: Icons.path("play"),
-                label: qsTr("Listen")
-            },
-            download.button,
-            {
-                spot: Browse.Shuffle,
-                touched: Touching.Mix,
-                icon: KitIcons.path("shuffle"),
-                label: qsTr("Shuffle")
-            },
+            ...(ordered ? [listen, download.button, mix] : [mix, download.button]),
             {
                 spot: Browse.More,
                 touched: Touching.More,

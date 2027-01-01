@@ -21,7 +21,7 @@ pub struct Tags {
     pub album: Option<String>,
     /// Who made the album, when some of its songs have other artists.
     pub album_artist: Option<String>,
-    pub genre: Option<String>,
+    pub genres: Vec<String>,
     pub disc: Option<u32>,
     pub track: Option<u32>,
     pub year: Option<u32>,
@@ -52,13 +52,21 @@ pub fn read(path: &Path) -> io::Result<Option<Tags>> {
         artist: text(ItemKey::TrackArtist),
         album: text(ItemKey::AlbumTitle),
         album_artist: text(ItemKey::AlbumArtist),
-        genre: text(ItemKey::Genre),
+        genres: genres(tag),
         disc: number(ItemKey::DiscNumber),
         track: number(ItemKey::TrackNumber),
         // A date starts with its year: `2004-05-01`, `20040501`.
         year: year(ItemKey::RecordingDate).or_else(|| year(ItemKey::Year)),
         length,
     }))
+}
+
+/// A file tells each in its own field, or all in one, with a mark between them.
+fn genres(tag: &Tag) -> Vec<String> {
+    let told = tag.get_strings(ItemKey::Genre);
+    let names = told.flat_map(|it| it.split([';', '\0'])).map(str::trim);
+    let names = names.filter(|name| !name.is_empty());
+    names.map(str::to_owned).collect()
 }
 
 /// The picture of the album in the file, as it is written there.

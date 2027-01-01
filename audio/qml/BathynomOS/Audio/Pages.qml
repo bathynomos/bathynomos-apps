@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import BathynomOS.Design
 import BathynomOS.Kit
 import BathynomOS.Audio
 
@@ -38,6 +39,8 @@ Navigation {
             return "artist";
         case Browse.Album:
             return "album";
+        case Browse.Genre:
+            return "genre";
         case Browse.Kept:
             return "kept";
         case Browse.Book:
@@ -55,6 +58,7 @@ Navigation {
     kinds: ({
             artist: artist,
             album: album,
+            genre: genre,
             playlist: playlist,
             kept: kept,
             book: book,
@@ -101,7 +105,7 @@ Navigation {
     Part {
         tab: Browse.Albums
         content: AlbumsPage {
-            barEnd: tabs.end
+            barEnd: tabs.endOf(Browse.Albums)
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -112,7 +116,7 @@ Navigation {
     Part {
         tab: Browse.Artists
         content: ArtistsPage {
-            barEnd: tabs.end
+            barEnd: tabs.endOf(Browse.Artists)
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -123,7 +127,18 @@ Navigation {
     Part {
         tab: Browse.Songs
         content: AllSongsPage {
-            barEnd: tabs.end
+            barEnd: tabs.endOf(Browse.Songs)
+            headHeight: root.metrics.space4
+            footRoom: root.footOver(menu.footHeight)
+            audio: root.audio
+            metrics: root.metrics
+        }
+    }
+
+    Part {
+        tab: Browse.Genres
+        content: GenresPage {
+            barEnd: tabs.endOf(Browse.Genres)
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -134,7 +149,7 @@ Navigation {
     Part {
         tab: Browse.Playlists
         content: PlaylistsPage {
-            barEnd: tabs.end
+            barEnd: tabs.endOf(Browse.Playlists)
             headHeight: root.metrics.space4
             footRoom: root.footOver(menu.footHeight)
             audio: root.audio
@@ -145,14 +160,23 @@ Navigation {
     MusicTabs {
         id: tabs
 
-        readonly property real end: y + height + root.metrics.space2
-
-        x: root.metrics.marginX
         y: (root.metrics.upright ? 146 : 134) * root.metrics.unit
-        width: root.metrics.upright ? parent.width - 2 * x : implicitWidth
+        width: parent.width
         visible: root.browse.pages > 0 && root.browse.section === Browse.Music
         audio: root.audio
         metrics: root.metrics
+    }
+
+    // The filter leaves out all that there is.
+    UiText {
+        anchors.centerIn: parent
+        width: parent.width - 2 * root.metrics.marginX
+        visible: tabs.visible && root.onMenu && root.browse.shown === 0
+        metrics: root.metrics
+        color: Tokens.textSecondary
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        text: qsTr("Nothing matches this filter")
     }
 
     Section {
@@ -248,6 +272,16 @@ Navigation {
         id: album
 
         AlbumPage {
+            footHeight: root.footOver(0)
+            audio: root.audio
+            metrics: root.metrics
+        }
+    }
+
+    Component {
+        id: genre
+
+        GenrePage {
             footHeight: root.footOver(0)
             audio: root.audio
             metrics: root.metrics

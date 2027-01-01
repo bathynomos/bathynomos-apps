@@ -2,6 +2,7 @@
 //! artist and the album that stand over them. It decides what each button does.
 
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use bathynomos_audio_core::book::{Book, Bookmark};
@@ -17,11 +18,14 @@ use bathynomos_kit::item::{Focus, Layout};
 use bathynomos_kit::menu::{self, Entry, Menu};
 use bathynomos_kit::rows::{self, Rows};
 use bathynomos_kit::shelf::Line;
+use jiff::Timestamp;
 
 use crate::books::Books;
 use crate::kept::{Kept, Wish};
+use crate::looks::{Known, Line as Chosen, Look, Looks, Orders, Panel, Sheet};
 use crate::options::{Choice, Deed, Options, Subject};
 use crate::playing::{beside, direction_of};
+use crate::plays::Plays;
 use crate::queue::Queue;
 use crate::records::{Card, Records};
 use crate::search::{self, Hit, Kind, Search, Step as Found};
@@ -59,7 +63,29 @@ pub enum Tab {
     Albums,
     Artists,
     Songs,
+    Genres,
     Playlists,
+}
+
+/// What is over the cards of a page of the music, beside its tabs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Tool {
+    /// It opens what the page can be sorted by.
+    #[default]
+    Sort,
+    /// It opens what the page can leave out.
+    Filter,
+    /// It plays all that the page shows, mixed.
+    Shuffle,
+}
+
+/// The parts of a page of the music, from its top.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Zone {
+    Tabs,
+    Tools,
+    #[default]
+    Cards,
 }
 
 /// What the settings have, from the top to the bottom.
@@ -121,6 +147,8 @@ pub enum Sign {
     AddPodcast(usize),
     /// They do not follow the one at this place any more.
     LeavePodcast(usize),
+    /// A page of the music has another order, or leaves out something else.
+    Looked,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,6 +279,8 @@ pub enum Leaf {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Of {
     Album(usize),
+    /// Its page has its albums.
+    Genre(usize),
     Playlist(usize),
     /// All of them.
     Songs,
@@ -263,6 +293,7 @@ pub enum Target {
     Entry(Section),
     /// Over the music.
     Tab(Tab),
+    Tool(Tool),
     /// An album of the home.
     Card {
         row: usize,
@@ -282,7 +313,7 @@ pub enum Target {
         row: usize,
         column: usize,
     },
-    /// One of the options.
+    /// One of the options, or a line of the panel.
     Choice(usize),
     /// A line of the downloads, or what it offers.
     Kept {
@@ -299,6 +330,7 @@ pub enum Target {
 enum On {
     Artist(usize),
     Album(usize),
+    Genre(usize),
     Playlist(usize),
     Song(Of, usize),
     /// By its place among the readings.
@@ -320,6 +352,12 @@ pub struct Browsing {
     copies: Copies,
     /// The songs that were copied from the server, the last asked for first.
     downloaded: Vec<String>,
+    plays: Plays,
+    looks: Looks,
+    /// How many times the listener changed them.
+    looked: usize,
+    /// What the pages of the music show, as they are looked through.
+    orders: Orders,
     menu: Menu<Section>,
     rows: Rows<Row>,
     /// Those of the page of the podcasts.
@@ -327,15 +365,18 @@ pub struct Browsing {
     suggested: Vec<Suggested>,
     /// The one of those that is being added.
     adding: Option<usize>,
-    /// Where the focus is in the grids of the pages.
+    /// What has the focus in the grids of the pages, by its place in the records.
     book: usize,
     album: usize,
     artist: usize,
     song: usize,
+    genre: usize,
     playlist: usize,
     tab: Tab,
-    /// The tabs of the music have the focus, and not what they show.
-    is_on_tabs: bool,
+    /// Where the focus is on the page of the music.
+    zone: Zone,
+    tool: Tool,
+    panel: Option<Panel>,
     kept: Kept,
     search: Search,
     leaves: Vec<Leaf>,
@@ -379,6 +420,10 @@ impl Browsing {
             played,
             copies: Copies::default(),
             downloaded: Vec::new(),
+            plays: Plays::default(),
+            looks: Looks::default(),
+            looked: 0,
+            orders: Orders::default(),
             menu: Menu::new(vec![Section::Settings, Section::Home]),
             rows: Rows::default(),
             podcast_rows: Rows::default(),
@@ -388,9 +433,12 @@ impl Browsing {
             album: 0,
             artist: 0,
             song: 0,
+            genre: 0,
             playlist: 0,
             tab: Tab::default(),
-            is_on_tabs: false,
+            zone: Zone::default(),
+            tool: Tool::default(),
+            panel: None,
             kept: Kept::default(),
             search: Search::default(),
             leaves: Vec::new(),
@@ -414,6 +462,126 @@ impl Browsing {
     /// Remembers the books as these do. To call before there are any.
     pub fn open_books(&mut self, books: Books) {
         self.books = books;
+    }
+
+    /// Has what was heard before, and how the music was looked through. To call before
+    /// there is any.
+    pub fn open_music(&mut self, plays: Plays, looks: Looks) {
+        self.plays = plays;
+        self.looks = looks;
+    }
+
+    pub fn plays(&self) -> &Plays {
+        &self.plays
+    }
+
+    /// The listener heard this song, which counts.
+    pub fn count(&mut self, song: &Song, at: Timestamp) {
+        self.plays.add(&song.id, at);
+        self.sort();
+    }
+
+    pub fn forget_plays(&mut self) {
+        self.plays = Plays::default();
+        self.sort();
+    }
+
+    pub fn looks(&self) -> &Looks {
+        &self.looks
+    }
+
+    /// How the page of the music is looked through, if it has several orders.
+    pub fn look(&self) -> Option<&Look> {
+        self.looks.of(self.tab)
+    }
+
+    /// Changes with the order of a page of the music, or with what it leaves out.
+    pub fn looked(&self) -> usize {
+        self.looked
+    }
+
+    pub fn panel(&self) -> Option<&Panel> {
+        self.panel.as_ref()
+    }
+
+    /// The places in the records of what this page of the music shows.
+    pub fn shown(&self, tab: Tab) -> &[usize] {
+        self.orders.of(tab)
+    }
+
+    fn downloaded_songs(&self) -> HashSet<&str> {
+        self.downloaded.iter().map(String::as_str).collect()
+    }
+
+    fn known<'a>(&'a self, downloaded: &'a HashSet<&'a str>) -> Known<'a> {
+        Known {
+            records: &self.records,
+            plays: &self.plays,
+            downloaded,
+        }
+    }
+
+    /// Puts the pages of the music in the order that the listener chose.
+    fn sort(&mut self) {
+        let downloaded = self.downloaded_songs();
+        let known = self.known(&downloaded);
+        let orders = Orders::new(&self.looks, known);
+        let panel = self.panel.as_ref();
+        let panel = panel.map(|panel| panel.renewed(&self.looks, known));
+        self.orders = orders;
+        self.panel = panel;
+    }
+
+    fn open_panel(&mut self, sheet: Sheet) {
+        let downloaded = self.downloaded_songs();
+        let known = self.known(&downloaded);
+        self.panel = Some(Panel::new(self.tab, sheet, &self.looks, known));
+    }
+
+    /// Goes back to the panel that this one came from, or to the page.
+    fn leave_panel(&mut self) {
+        let Some(panel) = self.panel.take() else {
+            return;
+        };
+        if let Some(over) = panel.over() {
+            self.open_panel(over);
+            self.hold_facet(panel.sheet());
+        }
+    }
+
+    /// Puts the focus on the line of the filter that led to this panel.
+    fn hold_facet(&mut self, sheet: Sheet) {
+        if let (Sheet::Values(facet), Some(panel)) = (sheet, &mut self.panel) {
+            panel.lines.hold(Some(Chosen::Facet(facet)));
+        }
+    }
+
+    fn choose_line(&mut self, line: Chosen) {
+        let Some(panel) = self.panel.take() else {
+            return;
+        };
+        let before = self.looks.clone();
+        let next = panel.choose(line, &mut self.looks);
+        if before != self.looks {
+            self.sort();
+            // What comes first now is what they look for.
+            if let Some(&first) = self.shown(panel.tab()).first() {
+                self.hold_in_grid(first);
+            }
+            self.looked += 1;
+            self.signs.push(Sign::Looked);
+        }
+        let Some(next) = next else {
+            return;
+        };
+        self.open_panel(next);
+        if next == panel.sheet() {
+            if let Some(panel) = &mut self.panel {
+                panel.lines.hold(Some(line));
+            }
+        } else {
+            self.hold_facet(panel.sheet());
+        }
     }
 
     pub fn records(&self) -> &Records {
@@ -497,6 +665,9 @@ impl Browsing {
         if !self.records.artists().is_empty() {
             tabs.insert(1, Tab::Artists);
         }
+        if !self.records.genres().is_empty() {
+            tabs.push(Tab::Genres);
+        }
         if !self.records.playlists().is_empty() {
             tabs.push(Tab::Playlists);
         }
@@ -507,12 +678,30 @@ impl Browsing {
         self.tab
     }
 
+    /// What can be done with the page of the music that is open.
+    pub fn tools(&self) -> &'static [Tool] {
+        match self.tab {
+            Tab::Albums | Tab::Artists | Tab::Songs => &[Tool::Sort, Tool::Filter, Tool::Shuffle],
+            Tab::Genres => &[Tool::Sort],
+            Tab::Playlists => &[],
+        }
+    }
+
     /// Whether the tabs of the music have the focus.
     pub fn is_on_tabs(&self) -> bool {
-        self.section() == Section::Music
-            && self.is_on_tabs
-            && self.leaves.is_empty()
-            && self.entry().is_none()
+        self.zone() == Some(Zone::Tabs)
+    }
+
+    /// The one that has the focus, over the music.
+    pub fn tool(&self) -> Option<Tool> {
+        (self.zone() == Some(Zone::Tools)).then_some(self.tool)
+    }
+
+    /// The part of the page of the music that has the focus.
+    fn zone(&self) -> Option<Zone> {
+        let is_there =
+            self.section() == Section::Music && self.leaves.is_empty() && self.entry().is_none();
+        is_there.then_some(self.zone)
     }
 
     /// All that the menu leads to.
@@ -589,44 +778,94 @@ impl Browsing {
 
     /// The same, and how many cards that grid has.
     fn grid(&self) -> Option<(usize, usize)> {
-        let records = &self.records;
-        match (self.section(), self.tab) {
-            (Section::Books, _) => Some((self.book, records.books().len())),
-            (Section::Music, Tab::Albums) => Some((self.album, records.albums().len())),
-            (Section::Music, Tab::Artists) => Some((self.artist, records.artists().len())),
-            (Section::Music, Tab::Songs) => Some((self.song, records.songs().len())),
-            (Section::Music, Tab::Playlists) => Some((self.playlist, records.playlists().len())),
+        match self.section() {
+            Section::Books => Some((self.book, self.records.books().len())),
+            Section::Music => {
+                let shown = self.shown(self.tab);
+                let held = self.held_in_grid();
+                let focus = shown.iter().position(|it| *it == held);
+                Some((focus.unwrap_or_default(), shown.len()))
+            }
             _ => None,
         }
     }
 
+    /// What has the focus on the page of the music, by its place in the records.
+    fn held_in_grid(&self) -> usize {
+        match self.tab {
+            Tab::Albums => self.album,
+            Tab::Artists => self.artist,
+            Tab::Songs => self.song,
+            Tab::Genres => self.genre,
+            Tab::Playlists => self.playlist,
+        }
+    }
+
+    fn hold_in_grid(&mut self, held: usize) {
+        match self.tab {
+            Tab::Albums => self.album = held,
+            Tab::Artists => self.artist = held,
+            Tab::Songs => self.song = held,
+            Tab::Genres => self.genre = held,
+            Tab::Playlists => self.playlist = held,
+        }
+    }
+
     fn go_in_grid(&mut self, place: usize) {
-        match (self.section(), self.tab) {
-            (Section::Books, _) => self.book = place,
-            (Section::Music, Tab::Albums) => self.album = place,
-            (Section::Music, Tab::Artists) => self.artist = place,
-            (Section::Music, Tab::Songs) => self.song = place,
-            (Section::Music, Tab::Playlists) => self.playlist = place,
+        match self.section() {
+            Section::Books => self.book = place,
+            Section::Music => {
+                if let Some(&held) = self.shown(self.tab).get(place) {
+                    self.hold_in_grid(held);
+                }
+            }
             _ => {}
         }
-        self.is_on_tabs = false;
+        self.zone = Zone::Cards;
     }
 
     /// Opens what the focus is on in the grid of the page of the menu.
     fn open_in_grid(&mut self) {
-        match (self.section(), self.tab) {
-            (Section::Books, _) => self.open_book(self.book),
-            (Section::Music, Tab::Albums) => self.open(Of::Album(self.album)),
-            (Section::Music, Tab::Artists) => self.leaves.push(Leaf::Artist {
-                artist: self.artist,
+        if self.section() == Section::Books {
+            return self.open_book(self.book);
+        }
+        let Some(&held) = self.shown(self.tab).get(self.grid_focus()) else {
+            return self.nudge(Button::Confirm);
+        };
+        match self.tab {
+            Tab::Albums => self.open(Of::Album(held)),
+            Tab::Artists => self.leaves.push(Leaf::Artist {
+                artist: held,
                 focus: 0,
             }),
-            (Section::Music, Tab::Songs) => {
-                let song = self.song;
-                self.play(Of::Songs, |tracks| Queue::new(tracks, song));
+            Tab::Songs => {
+                let place = self.grid_focus();
+                self.chosen = Some(Queue::new(self.shown_tracks(), place));
             }
-            (Section::Music, Tab::Playlists) => self.open(Of::Playlist(self.playlist)),
-            _ => {}
+            Tab::Genres => self.open(Of::Genre(held)),
+            Tab::Playlists => self.open(Of::Playlist(held)),
+        }
+    }
+
+    /// All the songs of what the page of the music shows, in its order.
+    fn shown_tracks(&self) -> Vec<Track> {
+        let records = &self.records;
+        let of_albums = |albums: &[usize]| -> Vec<_> {
+            let albums = albums.iter().map(|&it| songs_of(records, Of::Album(it)));
+            albums.flatten().collect()
+        };
+        let shown = self.shown(self.tab);
+        match self.tab {
+            Tab::Albums => of_albums(shown),
+            Tab::Artists => {
+                let artists = shown.iter().filter_map(|&it| records.artists().get(it));
+                artists.flat_map(|it| of_albums(&it.albums)).collect()
+            }
+            Tab::Songs => {
+                let songs = shown.iter().filter_map(|&it| records.songs().get(it));
+                songs.filter_map(|it| records.find(it)).cloned().collect()
+            }
+            Tab::Genres | Tab::Playlists => Vec::new(),
         }
     }
 
@@ -681,7 +920,7 @@ impl Browsing {
 
     /// Whether what has the focus has options.
     pub fn has_options(&self) -> bool {
-        self.options.is_none() && self.subject().is_some()
+        self.options.is_none() && self.panel.is_none() && self.subject().is_some()
     }
 
     pub fn take_signs(&mut self) -> Vec<Sign> {
@@ -700,7 +939,7 @@ impl Browsing {
 
     /// The keyboard of the system typed the whole of what is looked for.
     pub fn look_for(&mut self, text: &str) {
-        if self.section() == Section::Search && self.leaves.is_empty() && self.options.is_none() {
+        if self.section() == Section::Search && self.is_page_seen() {
             self.menu.enter();
             self.search.retype(text, &self.records);
         }
@@ -716,6 +955,7 @@ impl Browsing {
         let playlist = |place| after.playlist_as_in(&before, place);
         let book = |place| after.reading_as_in(&before, place);
         let podcast = |place| after.podcast_as_in(&before, place);
+        let genre = |place| after.genre_as_in(&before, place);
         let song = before.songs().get(self.song).and_then(|song| {
             let held = after.song_as_in(&before, song)?;
             after.songs().iter().position(|it| it == held)
@@ -725,6 +965,7 @@ impl Browsing {
         self.book = book(self.book).unwrap_or_default();
         self.album = album(self.album).unwrap_or_default();
         self.artist = artist(self.artist).unwrap_or_default();
+        self.genre = genre(self.genre).unwrap_or_default();
         self.playlist = playlist(self.playlist).unwrap_or_default();
         let card = |card: &Card| match *card {
             Card::Album(place) => album(place).map(Card::Album),
@@ -761,10 +1002,18 @@ impl Browsing {
                 Leaf::Songs { of: it, mut focus } => {
                     let of = match it {
                         Of::Album(it) => Of::Album(album(it)?),
+                        Of::Genre(it) => Of::Genre(genre(it)?),
                         Of::Playlist(it) => Of::Playlist(playlist(it)?),
                         Of::Songs => Of::Songs,
                     };
-                    if let Some(song) = focus.held() {
+                    if let (Of::Genre(before_it), Of::Genre(genre)) = (it, of) {
+                        let held = before.genres().get(before_it)?.albums.get(focus.place());
+                        let held = held.and_then(|&held| album(held));
+                        let mut albums = after.genres().get(genre)?.albums.iter();
+                        if let Some(place) = albums.position(|&it| Some(it) == held) {
+                            focus.keep_place(place, count_of(after, of));
+                        }
+                    } else if let Some(song) = focus.held() {
                         let old = songs_of(&before, it);
                         let old = old.get(song)?;
                         let held = after.song_as_in(&before, &old.song().id);
@@ -810,6 +1059,7 @@ impl Browsing {
                 Leaf::Suggestions { .. } | Leaf::Kept => Some(leaf),
             })
             .collect();
+        self.sort();
         self.keep_to_entries();
         self.arrange();
         self.search.renew(self.offered(), &before, &self.records);
@@ -845,6 +1095,7 @@ impl Browsing {
     /// These songs were copied, the last asked for first, and no other.
     pub fn show_downloaded(&mut self, songs: Vec<String>) {
         self.downloaded = songs;
+        self.sort();
         self.arrange();
         self.search.offer(self.offered(), &self.records);
     }
@@ -884,21 +1135,27 @@ impl Browsing {
         first.into_iter().chain(removal).collect()
     }
 
-    /// The buttons of the page of these songs.
+    /// The buttons of the page of these songs. Those of a genre have no order of their own.
     fn actions(&self, of: Of) -> Vec<Action> {
-        let mut actions = vec![Action::Listen, Action::Shuffle, Action::More];
+        let mut actions = match of {
+            Of::Genre(_) => vec![Action::Shuffle, Action::More],
+            _ => vec![Action::Listen, Action::Shuffle, Action::More],
+        };
         if self.has_download(of) {
             actions.insert(1, Action::Download);
         }
         actions
     }
 
-    /// The page of these songs, which are one under the other.
+    /// The page of these songs, which are one under the other, or of the albums of a genre.
     fn layout<'a>(&self, of: Of, actions: &'a [Action]) -> Layout<'a, Action> {
         Layout {
             actions,
             held: count_of(&self.records, of),
-            columns: 1,
+            columns: match of {
+                Of::Genre(_) => self.columns,
+                _ => 1,
+            },
             is_upright: self.menu.is_upright,
         }
     }
@@ -1050,6 +1307,7 @@ impl Browsing {
         self.suggested.clear();
         self.leaves.clear();
         self.options = None;
+        self.panel = None;
         self.menu.open(Section::Podcasts);
         self.open_podcast(podcast);
         true
@@ -1194,6 +1452,9 @@ impl Browsing {
 
     /// Puts the focus on what a finger touches. False when it is not there any more.
     pub fn point(&mut self, target: Target) -> bool {
+        if let Some(panel) = &mut self.panel {
+            return matches!(target, Target::Choice(place) if panel.lines.point(place));
+        }
         if let Some(options) = &mut self.options {
             return matches!(target, Target::Choice(place) if options.choices.point(place));
         }
@@ -1204,7 +1465,14 @@ impl Browsing {
                     return false;
                 }
                 self.tab = tab;
-                self.is_on_tabs = true;
+                self.zone = Zone::Tabs;
+            }
+            (Target::Tool(tool), None) if self.section() == Section::Music => {
+                if !self.tools().contains(&tool) {
+                    return false;
+                }
+                self.tool = tool;
+                self.zone = Zone::Tools;
             }
             (Target::Card { row, column }, None)
                 if matches!(self.section(), Section::Home | Section::Podcasts) =>
@@ -1328,6 +1596,15 @@ impl Browsing {
     }
 
     fn act(&mut self, button: Button, repeats: bool) {
+        if let Some(panel) = &mut self.panel {
+            match panel.lines.press(button) {
+                choices::Step::Done => {}
+                choices::Step::Nowhere => self.nudge(button),
+                choices::Step::Choose(line) => self.choose_line(line),
+                choices::Step::Leave => self.leave_panel(),
+            }
+            return;
+        }
         if let Some(options) = &mut self.options {
             match options.choices.press(button) {
                 choices::Step::Done => {}
@@ -1368,7 +1645,7 @@ impl Browsing {
 
     /// Whether nothing is over the page of the menu.
     pub fn is_page_seen(&self) -> bool {
-        self.leaves.is_empty() && self.options.is_none()
+        self.leaves.is_empty() && self.options.is_none() && self.panel.is_none()
     }
 
     /// Whether nothing is over the settings.
@@ -1435,6 +1712,7 @@ impl Browsing {
     pub fn go_home(&mut self) {
         self.leaves.clear();
         self.options = None;
+        self.panel = None;
         self.adding = None;
         self.menu.open(Section::Home);
         self.rows.go_to_start();
@@ -1456,7 +1734,12 @@ impl Browsing {
                 albums.get(focus).copied().map(On::Album)
             }
             (Some(Leaf::Songs { of, focus }), ..) => Some(match (Spot::from(focus), of) {
+                (Spot::Song(album), Of::Genre(genre)) => {
+                    let albums = &self.records.genres().get(genre)?.albums;
+                    On::Album(*albums.get(album)?)
+                }
                 (Spot::Song(song), _) => On::Song(of, song),
+                (Spot::Action(_), Of::Genre(genre)) => On::Genre(genre),
                 (Spot::Action(_), Of::Album(album)) => On::Album(album),
                 (Spot::Action(_), Of::Playlist(playlist)) => On::Playlist(playlist),
                 (Spot::Action(_), Of::Songs) => return None,
@@ -1473,13 +1756,17 @@ impl Browsing {
                 Card::Episode(episode) => Some(On::Episode(episode)),
                 Card::Book(_) | Card::Podcast(_) | Card::FindPodcast => None,
             },
-            (.., Section::Music) if self.is_on_tabs => None,
-            (.., Section::Music) => Some(match self.tab {
-                Tab::Albums => On::Album(self.album),
-                Tab::Artists => On::Artist(self.artist),
-                Tab::Songs => On::Song(Of::Songs, self.song),
-                Tab::Playlists => On::Playlist(self.playlist),
-            }),
+            (.., Section::Music) if self.zone != Zone::Cards => None,
+            (.., Section::Music) => {
+                let held = *self.shown(self.tab).get(self.grid_focus())?;
+                Some(match self.tab {
+                    Tab::Albums => On::Album(held),
+                    Tab::Artists => On::Artist(held),
+                    Tab::Songs => On::Song(Of::Songs, held),
+                    Tab::Genres => On::Genre(held),
+                    Tab::Playlists => On::Playlist(held),
+                })
+            }
             (.., Section::Search) => Some(match self.search.found()? {
                 Hit::Artist(artist) => On::Artist(artist),
                 Hit::Album(album) => On::Album(album),
@@ -1503,6 +1790,14 @@ impl Browsing {
             On::Album(place) => {
                 let title = records.albums().get(place)?.title.clone();
                 (Subject::Album, title, songs_of(records, Of::Album(place)))
+            }
+            On::Genre(place) => {
+                let name = records.genres().get(place)?.name.clone();
+                (
+                    Subject::Genre,
+                    Some(name),
+                    songs_of(records, Of::Genre(place)),
+                )
             }
             On::Playlist(place) => {
                 let title = records.playlists().get(place)?.title.clone();
@@ -1644,7 +1939,7 @@ impl Browsing {
                 self.menu.open(section);
                 let first = self.settings().next();
                 self.setting = first.unwrap_or_default();
-                self.is_on_tabs = false;
+                self.zone = Zone::Cards;
             }
             menu::Step::Leave => self.signs.push(Sign::Leave),
             menu::Step::Nowhere => self.nudge(button),
@@ -1680,27 +1975,19 @@ impl Browsing {
         }
     }
 
-    /// The cards of the page, and the tabs that are over those of the music.
+    /// The cards of the page, and what is over those of the music.
     fn press_on_grid(&mut self, button: Button) {
-        if self.is_on_tabs() {
-            match button {
-                Button::Left | Button::Right => {
-                    match beside(&self.tabs(), &self.tab, button == Button::Right) {
-                        Some(tab) => self.tab = tab,
-                        None => self.nudge(button),
-                    }
-                }
-                Button::Confirm | Button::Down => self.is_on_tabs = false,
-                _ => self.leave_page(button),
-            }
-            return;
+        match self.zone() {
+            Some(Zone::Tabs) => return self.press_on_tabs(button),
+            Some(Zone::Tools) => return self.press_on_tools(button),
+            _ => {}
         }
         let Some((focus, count)) = self.grid() else {
             return;
         };
-        let has_tabs = self.section() == Section::Music;
+        let is_music = self.section() == Section::Music;
         // The songs are one under the other.
-        let columns = if has_tabs && self.tab == Tab::Songs {
+        let columns = if is_music && self.tab == Tab::Songs {
             1
         } else {
             self.columns
@@ -1708,7 +1995,78 @@ impl Browsing {
         match (button, walk(focus, count, columns, button)) {
             (Button::Confirm, _) => self.open_in_grid(),
             (_, Some(place)) => self.go_in_grid(place),
-            (Button::Up, None) if has_tabs => self.is_on_tabs = true,
+            (Button::Up, None) if is_music => {
+                self.zone = if self.has_line_of_tools() {
+                    Zone::Tools
+                } else {
+                    Zone::Tabs
+                };
+            }
+            _ => self.leave_page(button),
+        }
+    }
+
+    /// The tools are under the tabs of an upright window, and beside them in another one.
+    fn has_line_of_tools(&self) -> bool {
+        self.menu.is_upright && !self.tools().is_empty()
+    }
+
+    fn press_on_tabs(&mut self, button: Button) {
+        match button {
+            Button::Left | Button::Right => {
+                match beside(&self.tabs(), &self.tab, button == Button::Right) {
+                    Some(tab) => self.tab = tab,
+                    None => match self.tools().first() {
+                        Some(&tool) if button == Button::Right && !self.menu.is_upright => {
+                            self.tool = tool;
+                            self.zone = Zone::Tools;
+                        }
+                        _ => self.nudge(button),
+                    },
+                }
+            }
+            Button::Down if self.has_line_of_tools() => {
+                self.keep_tool();
+                self.zone = Zone::Tools;
+            }
+            Button::Confirm | Button::Down => self.zone = Zone::Cards,
+            _ => self.leave_page(button),
+        }
+    }
+
+    /// The page that was seen before may have had more of them.
+    fn keep_tool(&mut self) {
+        if !self.tools().contains(&self.tool) {
+            self.tool = Tool::default();
+        }
+    }
+
+    fn press_on_tools(&mut self, button: Button) {
+        self.keep_tool();
+        match button {
+            Button::Left | Button::Right => {
+                match beside(self.tools(), &self.tool, button == Button::Right) {
+                    Some(tool) => self.tool = tool,
+                    None if button == Button::Left && !self.menu.is_upright => {
+                        self.zone = Zone::Tabs;
+                    }
+                    None => self.nudge(button),
+                }
+            }
+            Button::Up if self.menu.is_upright => self.zone = Zone::Tabs,
+            Button::Down => self.zone = Zone::Cards,
+            Button::Confirm => match self.tool {
+                Tool::Sort => self.open_panel(Sheet::Sorting),
+                Tool::Filter => self.open_panel(Sheet::Filter),
+                Tool::Shuffle => {
+                    let tracks = self.shown_tracks();
+                    if tracks.is_empty() {
+                        self.nudge(button);
+                    } else {
+                        self.chosen = Some(Queue::mixed(tracks, &mut rand::rng()));
+                    }
+                }
+            },
             _ => self.leave_page(button),
         }
     }
@@ -1884,6 +2242,12 @@ impl Browsing {
                 self.ask_for(&songs_of(&self.records, of));
             }
             (Button::Confirm, Spot::Action(Action::More)) => self.open_options(button),
+            (Button::Confirm, Spot::Song(place)) if let Of::Genre(genre) = of => {
+                let albums = self.records.genres().get(genre).map(|it| &it.albums);
+                if let Some(&album) = albums.and_then(|albums| albums.get(place)) {
+                    self.open(Of::Album(album));
+                }
+            }
             (Button::Confirm, Spot::Song(song)) => {
                 self.play(of, |tracks| Queue::new(tracks, song));
             }
@@ -1969,7 +2333,10 @@ impl Browsing {
     }
 
     fn open(&mut self, of: Of) {
-        let focus = Focus::new(Action::Listen);
+        let focus = Focus::new(match of {
+            Of::Genre(_) => Action::Shuffle,
+            _ => Action::Listen,
+        });
         self.leaves.push(Leaf::Songs { of, focus });
     }
 
@@ -1984,9 +2351,11 @@ impl Browsing {
     }
 }
 
+/// How many lines or cards their page has.
 fn count_of(records: &Records, of: Of) -> usize {
     let count = match of {
         Of::Album(place) => records.albums().get(place).map(|it| it.songs.len()),
+        Of::Genre(place) => records.genres().get(place).map(|it| it.albums.len()),
         Of::Playlist(place) => records.playlists().get(place).map(|it| it.tracks.len()),
         Of::Songs => Some(records.songs().len()),
     };
@@ -2010,6 +2379,12 @@ fn songs_of(records: &Records, of: Of) -> Vec<Track> {
         Of::Album(place) => {
             let album = records.albums().get(place);
             album.map_or_else(Vec::new, |album| records.tracks_of(album))
+        }
+        Of::Genre(place) => {
+            let genre = records.genres().get(place);
+            let songs = genre.iter().flat_map(|it| &it.songs);
+            let tracks = songs.filter_map(|song| records.find(song));
+            tracks.cloned().collect()
         }
         Of::Playlist(place) => {
             let playlist = records.playlists().get(place);

@@ -50,7 +50,8 @@ fn song(number: usize) -> Value {
     json!({
         "id": format!("song{number}"), "title": "Low tide", "artist": "Ada", "album": "Tides",
         "albumId": "tides", "coverArt": "al-tides", "displayAlbumArtist": "", "track": number, "year": 2004,
-        "duration": 185, "genre": "Jazz"
+        "duration": 185, "genre": "Jazz", "playCount": 3,
+        "played": "2026-05-01T20:00:00Z"
     })
 }
 
@@ -75,6 +76,9 @@ fn the_songs_are_read_a_page_at_a_time() -> Outcome {
     assert_eq!(last.album_artist, None);
     assert_eq!((last.track, last.year), (Some(249), Some(2004)));
     assert_eq!(last.length, Duration::from_secs(185));
+    assert_eq!(last.genres, ["Jazz"]);
+    assert_eq!(last.plays, 3);
+    assert_eq!(last.played, Some("2026-05-01T20:00:00Z".parse()?));
     assert_eq!(last.shelf, "tides");
     assert_eq!(last.cover.as_deref(), Some("al-tides"));
     Ok(())
@@ -93,12 +97,14 @@ fn a_song_written_wrong_does_not_lose_the_others() -> Outcome {
     odd["duration"] = Value::Null;
     odd["year"] = json!(-1);
     odd["track"] = json!("3");
+    odd["genres"] = json!([{ "name": "Jazz" }, { "name": "Folk" }]);
     let songs = json!([odd, { "title": "Without a name" }, song(2)]);
     let (server, _) = serve(move |_, _| success("searchResult3", json!({ "song": songs })))?;
     let songs = server.songs()?;
     let ids: Vec<_> = songs.iter().map(|song| &*song.id).collect();
     assert_eq!(ids, ["song1", "song2"]);
     assert_eq!((songs[0].year, songs[0].length), (None, Duration::ZERO));
+    assert_eq!(songs[0].genres, ["Jazz", "Folk"]);
     Ok(())
 }
 

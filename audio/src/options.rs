@@ -45,6 +45,7 @@ impl Deed {
 pub enum Subject {
     Artist,
     Album,
+    Genre,
     Playlist,
     Song,
     Episode,

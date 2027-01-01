@@ -56,6 +56,8 @@ pub struct Item {
     image_tags: Images,
     #[serde(default, deserialize_with = "lenient")]
     album_primary_image_tag: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    user_data: UserData,
 }
 
 #[derive(Default, Deserialize)]
@@ -84,7 +86,9 @@ impl From<Item> for Song {
             artist: (!song.artists.is_empty()).then(|| song.artists.join(", ")),
             album: song.album,
             album_artist: song.album_artist,
-            genre: song.genres.into_iter().next(),
+            genres: song.genres,
+            plays: song.user_data.play_count,
+            played: song.user_data.last_played_date,
             disc: number(song.parent_index_number),
             track: number(song.index_number),
             year: number(song.production_year),
@@ -98,9 +102,12 @@ impl From<Item> for Song {
     }
 }
 
-#[derive(Deserialize)]
+/// What the listener did with a song.
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct UserData {
+    #[serde(default, deserialize_with = "lenient")]
+    play_count: u32,
     pub last_played_date: Option<Timestamp>,
 }
 

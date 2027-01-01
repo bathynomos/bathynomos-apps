@@ -32,8 +32,9 @@ Item {
     property string icon
     // How high a cover is for its width, where the picture does not tell.
     property real coverShape: 1
-    // That of CardGrid.
+    // Those of CardGrid.
     property alias lineHeight: grid.lineHeight
+    property alias leastWidth: grid.leastWidth
     // Something else is over the page, or it does not know yet what it is about.
     property bool covered: false
     property bool waiting: false

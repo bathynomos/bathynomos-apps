@@ -14,13 +14,13 @@ CoverGrid {
     readonly property var maker: audio.edition, audio.artistAt(artist)
     readonly property string name: maker.name ?? ""
 
-    entries: artist >= 0 ? maker.count ?? 0 : audio.browse.albums
+    entries: artist >= 0 ? maker.count ?? 0 : audio.browse.shown
     place: (artist >= 0 ? audio.browse.card : audio.browse.focus) ?? 0
 
     delegate: CoverCard {
         required property int index
 
-        readonly property var album: root.audio.edition, root.artist >= 0 ? root.audio.albumOf(root.artist, index) : root.audio.albumAt(index)
+        readonly property var album: root.audio.edition, root.artist >= 0 ? root.audio.albumOf(root.artist, index) : root.audio.albumAt(root.audio.shownAt(Browse.Albums, index))
 
         width: root.cardWidth
         metrics: root.metrics
