@@ -35,6 +35,7 @@ RowFrame {
         visible: root.current
         name: "speaker-high"
         size: root.metrics.iconRow
+        asynchronous: true
         color: Tokens.textPrimary
     }
 

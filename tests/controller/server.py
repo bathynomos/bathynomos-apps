@@ -1,4 +1,4 @@
-"""A pretend film server for the walk of Cinema: a series of two episodes
+"""A pretend film server for the walk of Cinema: a series of two seasons
 and a few films. Usage: server.py <video> <picture>. Prints its port."""
 
 import json
@@ -16,12 +16,12 @@ def title(identifier, name, kind, **more):
             "ImageTags": {"Primary": "a"}, "BackdropImageTags": ["b"], **more}
 
 
-def episode(number, position=0):
+def episode(number, position=0, season=1):
     data = {"PlaybackPositionTicks": position}
     if position:
         data["LastPlayedDate"] = "2026-01-02T10:00:00Z"
     return title(f"e{number}", f"Episode {number}", "Episode", SeriesId="show", SeriesName="A Series",
-                 ParentIndexNumber=1, IndexNumber=number, RunTimeTicks=600000000, UserData=data)
+                 ParentIndexNumber=season, IndexNumber=number, RunTimeTicks=600000000, UserData=data)
 
 
 TITLES = [title("show", "A Series", "Series")] + [
@@ -64,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/UserItems/Resume":
             answer = {"Items": [episode(1, 200000000)]}
         elif path == "/Shows/show/Episodes":
-            answer = {"Items": [episode(1, 200000000), episode(2)]}
+            answer = {"Items": [episode(1, 200000000), *map(episode, range(2, 9)), episode(9, season=2)]}
         elif path == "/Items" and "Movie" in query.get("includeItemTypes", [""])[0]:
             if query.get("startIndex", ["0"])[0] == "0":
                 answer = {"Items": TITLES}

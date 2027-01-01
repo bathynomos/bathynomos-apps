@@ -102,6 +102,7 @@ Rectangle {
         visible: root.track.current ?? false
         name: "check"
         size: 32 * root.metrics.unit
+        asynchronous: true
         color: root.ink
     }
 

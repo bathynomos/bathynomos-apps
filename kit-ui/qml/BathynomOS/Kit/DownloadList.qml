@@ -123,6 +123,7 @@ FocusList {
                 path: DownloadWords.icon(line.told.state)
                 drawingSize: Icons.viewBoxSize
                 size: 34 * root.metrics.unit
+                asynchronous: true
                 color: action.lit ? Tokens.textOnFocus : Tokens.textPrimary
             }
 

@@ -9,7 +9,8 @@ Usage: walk.py [cinema|reader|audio]...
 A line of a walk presses a button (up, down, left, right, a, b, y, menu), as many
 times as it says, or waits for a text to be on the screen (see), to have left it
 (gone), or to have nothing that scrolls go over it (clear). `size` changes the size of
-the window, such as 412x500, `tap` puts a finger on a text, and `type` has a keyboard
+the window, such as 412x500, `tap` puts a finger on a text, `drag` moves that
+finger so many pixels down, or up when it is negative, and `type` has a keyboard
 type one, where `$FEED` is the address of a podcast. The last line leaves the application."""
 
 import json

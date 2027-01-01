@@ -77,6 +77,7 @@ Item {
     }
 
     Waiting {
+        asynchronous: true
         anchors.centerIn: parent
         metrics: root.metrics
         expected: image.status === Image.Loading && image.implicitWidth === 0 && !root.isMissing
@@ -105,6 +106,7 @@ Item {
         anchors.centerIn: parent
         visible: root.isMissing
         name: "warning-circle"
+        asynchronous: true
         size: root.metrics.emptyStateIcon
         color: Tokens.textTertiary
     }

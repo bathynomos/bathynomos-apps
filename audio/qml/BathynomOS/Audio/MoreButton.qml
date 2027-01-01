@@ -19,6 +19,7 @@ Item {
         path: KitIcons.path("dots-three")
         drawingSize: Icons.viewBoxSize
         size: root.metrics.iconRow
+        asynchronous: true
         color: Tokens.textSecondary
     }
 

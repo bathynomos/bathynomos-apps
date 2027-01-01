@@ -65,6 +65,7 @@ RowFrame {
         visible: root.current
         name: "check"
         size: root.metrics.chevronSize
+        asynchronous: true
         color: Tokens.textPrimary
     }
 }

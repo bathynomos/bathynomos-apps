@@ -119,8 +119,9 @@ void type(const QString &text)
     }
 }
 
-// A finger taps this text. Tells whether it is on the screen.
-bool tap(const QString &text)
+// A finger touches this text, and goes that far up or down before it leaves. Tells
+// whether the text is on the screen.
+bool touch(const QString &text, int way)
 {
     static QPointingDevice *const screen = QTest::createTouchDevice();
     QRectF at;
@@ -130,7 +131,14 @@ bool tap(const QString &text)
     const QPoint point = at.center().toPoint();
     there([&] { QTest::touchEvent(window(), screen).press(0, point); });
     nap(40);
-    there([&] { QTest::touchEvent(window(), screen).release(0, point); });
+    constexpr int steps = 20;
+    for (int step = 1; way != 0 && step <= steps; ++step) {
+        there([&] { QTest::touchEvent(window(), screen).move(0, point + QPoint(0, way * step / steps)); });
+        nap(16);
+    }
+    // One that stays does not throw the page.
+    nap(way != 0 ? 200 : 0);
+    there([&] { QTest::touchEvent(window(), screen).release(0, point + QPoint(0, way)); });
     nap(500);
     return true;
 }
@@ -175,7 +183,9 @@ void walk()
             type(QString(rest).replace("$FEED", qEnvironmentVariable("FEED")));
             continue;
         }
-        if (verb == "tap" && tap(rest))
+        if (verb == "tap" && touch(rest, 0))
+            continue;
+        if (verb == "drag" && touch(rest.section(' ', 1), rest.section(' ', 0, 0).toInt()))
             continue;
         const bool isKnown = verb == "see" || verb == "gone" || verb == "clear";
         bool found = false;

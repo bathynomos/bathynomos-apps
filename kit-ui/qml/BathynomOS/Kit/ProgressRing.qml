@@ -21,6 +21,8 @@ Rectangle {
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
+        // As `PathShape` in a list.
+        asynchronous: true
 
         ShapePath {
             strokeColor: root.lit ? Tokens.textOnFocus : Tokens.textPrimary

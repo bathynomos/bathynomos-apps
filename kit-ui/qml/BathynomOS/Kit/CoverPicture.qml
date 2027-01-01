@@ -28,6 +28,7 @@ Card {
         path: KitIcons.path(root.icon) || Icons.path(root.icon)
         drawingSize: Icons.viewBoxSize
         size: Math.min(root.metrics.emptyStateIcon, parent.width / 3)
+        asynchronous: true
         color: Tokens.textTertiary
     }
 

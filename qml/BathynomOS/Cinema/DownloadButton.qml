@@ -46,6 +46,7 @@ Rectangle {
             return "check";
         }
         size: 34 * root.metrics.unit
+        asynchronous: true
         color: root.focused ? Tokens.textOnFocus : Tokens.textPrimary
     }
 

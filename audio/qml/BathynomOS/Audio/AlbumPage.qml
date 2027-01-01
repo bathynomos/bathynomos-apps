@@ -63,6 +63,7 @@ SongsPage {
                 visible: row.song.playing === true
                 name: "speaker-high"
                 size: root.metrics.iconRow
+                asynchronous: true
                 color: Tokens.textPrimary
             }
 
@@ -112,6 +113,7 @@ SongsPage {
                 visible: row.song.downloaded === true
                 name: "download-simple"
                 size: root.metrics.chevronSize
+                asynchronous: true
                 color: Tokens.textSecondary
             }
 
