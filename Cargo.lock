@@ -191,7 +191,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bathynomos-audio"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "anyhow",
  "bathynomos-audio-core",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-audio-android"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "bathynomos-audio",
  "bathynomos-kit-ui",
@@ -232,7 +232,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-audio-core"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "anyhow",
  "bathynomos-kit",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-cinema"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "anyhow",
  "bathynomos-controller",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-cinema-android"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "bathynomos-cinema",
  "bathynomos-kit-ui",
@@ -312,7 +312,7 @@ dependencies = [
 [[package]]
 name = "bathynomos-controller"
 version = "0.0.0"
-source = "git+https://github.com/bathynomos/bathynomos?rev=3503d200094465de1072f70734956633d6209fdf#3503d200094465de1072f70734956633d6209fdf"
+source = "git+https://github.com/bathynomos/bathynomos?rev=fe97c5691b5604762542bd4f1496909c3eaf0ace#fe97c5691b5604762542bd4f1496909c3eaf0ace"
 dependencies = [
  "gilrs",
  "tracing",
@@ -321,7 +321,7 @@ dependencies = [
 [[package]]
 name = "bathynomos-design"
 version = "0.0.0"
-source = "git+https://github.com/bathynomos/bathynomos?rev=3503d200094465de1072f70734956633d6209fdf#3503d200094465de1072f70734956633d6209fdf"
+source = "git+https://github.com/bathynomos/bathynomos?rev=fe97c5691b5604762542bd4f1496909c3eaf0ace#fe97c5691b5604762542bd4f1496909c3eaf0ace"
 dependencies = [
  "bathynomos-qt-build",
  "cxx",
@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-kit"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "bathynomos-controller",
  "fs4",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-kit-ui"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "bathynomos-controller",
  "bathynomos-design",
@@ -376,7 +376,7 @@ dependencies = [
 [[package]]
 name = "bathynomos-linguist"
 version = "0.0.0"
-source = "git+https://github.com/bathynomos/bathynomos?rev=3503d200094465de1072f70734956633d6209fdf#3503d200094465de1072f70734956633d6209fdf"
+source = "git+https://github.com/bathynomos/bathynomos?rev=fe97c5691b5604762542bd4f1496909c3eaf0ace#fe97c5691b5604762542bd4f1496909c3eaf0ace"
 dependencies = [
  "anyhow",
  "roxmltree",
@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-novel"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "hypher",
  "image",
@@ -400,7 +400,7 @@ dependencies = [
 [[package]]
 name = "bathynomos-qt-build"
 version = "0.0.0"
-source = "git+https://github.com/bathynomos/bathynomos?rev=3503d200094465de1072f70734956633d6209fdf#3503d200094465de1072f70734956633d6209fdf"
+source = "git+https://github.com/bathynomos/bathynomos?rev=fe97c5691b5604762542bd4f1496909c3eaf0ace#fe97c5691b5604762542bd4f1496909c3eaf0ace"
 dependencies = [
  "bathynomos-linguist",
  "cc",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-reader"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "anyhow",
  "bathynomos-controller",
@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-reader-android"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "bathynomos-kit-ui",
  "bathynomos-reader",
@@ -437,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-reader-core"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "base64 0.22.1",
  "bathynomos-book-files",
@@ -468,7 +468,7 @@ dependencies = [
 
 [[package]]
 name = "bathynomos-reader-pdf"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "anyhow",
  "hayro",
@@ -3713,7 +3713,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.4.11"
+version = "0.4.12"
 dependencies = [
  "anyhow",
  "bathynomos-linguist",
